@@ -4,6 +4,7 @@ import { getDashboard, getMonth, getNotes, getStats, saveNote, toggleHabit, type
 import { BottomNav } from './components/BottomNav'
 import { EmptyState } from './components/EmptyState'
 import { ProgressRing } from './components/ProgressRing'
+import { getTelegramWebApp } from './lib/telegram'
 import './App.css'
 
 type View = 'today' | 'calendar' | 'stats' | 'notes'
@@ -27,6 +28,16 @@ function App() {
 
   const load = async () => {
     setLoading(true); setError('')
+
+    if (import.meta.env.PROD && !getTelegramWebApp()) {
+      console.error('Production app opened outside Telegram WebApp', {
+        hasTelegramWebApp: false,
+      })
+      setError('این Mini App باید داخل تلگرام باز شود. لطفاً آن را از داخل Telegram اجرا کنید.')
+      setLoading(false)
+      return
+    }
+
     try {
       const data = await getDashboard()
       setDashboard(data); setMonth(data.month)
@@ -35,9 +46,16 @@ function App() {
       setSelectedDate((current) => current || data.today)
       setNoteDraft((nextNotes.notes || {})[data.today] || '')
     } catch (loadError) {
-      setError(loadError instanceof Error && loadError.message === 'API error 401'
-        ? 'نشست تلگرام معتبر نیست. لطفاً Mini App را دوباره از داخل تلگرام باز کنید.'
-        : import.meta.env.PROD ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.' : 'ارتباط با سرور محلی برقرار نشد. API محلی را اجرا کنید.')
+      console.error('Initial dashboard load failed', loadError)
+
+      const message = loadError instanceof Error ? loadError.message : 'Unknown error'
+      setError(
+        message.includes('401')
+          ? 'نشست تلگرام معتبر نیست. لطفاً Mini App را دوباره از داخل تلگرام باز کنید.'
+          : import.meta.env.PROD
+            ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.'
+            : 'ارتباط با سرور محلی برقرار نشد. API محلی را اجرا کنید.'
+      )
     } finally { setLoading(false) }
   }
   useEffect(() => {

@@ -17,6 +17,19 @@ function withDevelopmentUser(path: string): string {
   return import.meta.env.DEV ? `${path}${path.includes('?') ? '&' : '?'}user_id=${USER_ID}` : path
 }
 
+function getRequestHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+
+  const initData = getTelegramInitData()
+  if (initData) {
+    headers.Authorization = `tma ${initData}`
+  }
+
+  return headers
+}
+
 export type Habit = {
   id: string
   name: string
@@ -77,17 +90,44 @@ export type NotesResponse = {
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${apiPath(path)}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `tma ${getTelegramInitData()}`,
-    },
+  const url = `${API_URL}${apiPath(path)}`
+  const response = await fetch(url, {
     ...options,
+    headers: {
+      ...getRequestHeaders(),
+      ...(options?.headers && typeof options.headers === 'object' ? options.headers as Record<string, string> : {}),
+    },
   })
-  if (!response.ok) {
-    throw new Error(`API error ${response.status}`)
+
+  const bodyText = await response.text()
+  let errorBody: unknown
+  try {
+    errorBody = bodyText ? JSON.parse(bodyText) : null
+  } catch {
+    errorBody = bodyText || null
   }
-  return response.json() as Promise<T>
+
+  if (!response.ok) {
+    const errorDetail = typeof errorBody === 'object' && errorBody && 'detail' in errorBody
+      ? String((errorBody as { detail?: unknown }).detail ?? '')
+      : bodyText || 'No response body'
+
+    console.error('API request failed', {
+      url,
+      status: response.status,
+      detail: errorDetail,
+      body: errorBody,
+      authHeaderPresent: Boolean(getTelegramInitData()),
+    })
+
+    throw new Error(`API error ${response.status}${errorDetail ? `: ${errorDetail}` : ''}`)
+  }
+
+  if (!bodyText) {
+    return {} as T
+  }
+
+  return JSON.parse(bodyText) as T
 }
 
 export function getDashboard() {
