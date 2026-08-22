@@ -1,0 +1,23 @@
+# Environment variables - NEVER upload secrets
+.env
+
+# Virtual environment
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Logs
+*.log
+
+# Local backups
+*_backup.py
+
+# OS / Editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
