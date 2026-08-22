@@ -9,7 +9,11 @@ from .main import create_application
 
 
 def run_http_server() -> None:
-    port = int(os.getenv("PORT", "8000"))
+    port = int(os.environ["PORT"])
+    print(
+        f"HabitFlow HTTP server starting on 0.0.0.0:{port}",
+        flush=True,
+    )
     uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
 
 
