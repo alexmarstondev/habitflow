@@ -4,10 +4,11 @@ import { getDashboard, getMonth, getNotes, getStats, saveNote, toggleHabit, type
 import { BottomNav } from './components/BottomNav'
 import { EmptyState } from './components/EmptyState'
 import { ProgressRing } from './components/ProgressRing'
-import { getTelegramWebApp } from './lib/telegram'
+import { getTelegramWebApp, getTelegramInitData, isTelegramWebApp } from './lib/telegram'
 import './App.css'
 
 type View = 'today' | 'calendar' | 'stats' | 'notes'
+type TelegramStatus = 'checking' | 'inside' | 'outside' | 'incomplete'
 const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 
@@ -25,14 +26,48 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [addOpen, setAddOpen] = useState(false)
+  const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('checking')
+
+  useEffect(() => {
+    const checkTelegram = () => {
+      const webApp = getTelegramWebApp()
+      if (!webApp) {
+        setTelegramStatus('outside')
+        return
+      }
+
+      try {
+        webApp.ready?.()
+        webApp.expand?.()
+      } catch (telegramError) {
+        console.warn('[HabitFlow] Telegram ready/expand failed.', telegramError)
+      }
+
+      setTelegramStatus(webApp.initData ? 'inside' : 'incomplete')
+    }
+
+    checkTelegram()
+    const timer = window.setTimeout(checkTelegram, 150)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const load = async () => {
     setLoading(true); setError('')
 
-    if (import.meta.env.PROD && !getTelegramWebApp()) {
-      console.error('Production app opened outside Telegram WebApp', {
-        hasTelegramWebApp: false,
-      })
+    const webApp = getTelegramWebApp()
+    if (!isTelegramWebApp()) {
+      setError('این Mini App باید داخل تلگرام باز شود. لطفاً آن را از داخل Telegram اجرا کنید.')
+      setLoading(false)
+      return
+    }
+
+    if (!getTelegramInitData()) {
+      setError('اتصال امن تلگرام کامل نشد. لطفاً Mini App را ببندید و دوباره از داخل ربات باز کنید.')
+      setLoading(false)
+      return
+    }
+
+    if (!webApp) {
       setError('این Mini App باید داخل تلگرام باز شود. لطفاً آن را از داخل Telegram اجرا کنید.')
       setLoading(false)
       return
@@ -58,10 +93,12 @@ function App() {
       )
     } finally { setLoading(false) }
   }
+
   useEffect(() => {
+    if (telegramStatus !== 'inside' || dashboard) return
     const loadTimer = window.setTimeout(() => { void load() }, 0)
     return () => window.clearTimeout(loadTimer)
-  }, [])
+  }, [dashboard, telegramStatus])
   const todayDay = month?.days.find((day) => day.date === dashboard?.today)?.day
   async function changeHabit(id: string) {
     if (!dashboard || busyHabit) return
@@ -82,6 +119,9 @@ function App() {
   }
   function selectDate(date: string) { setSelectedDate(date); setNoteDraft(notes[date] || '') }
 
+  if (telegramStatus === 'checking' && !dashboard) return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال اتصال به سیستم</span><div className="loading-bar" /></main>
+  if (telegramStatus === 'outside') return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>این Mini App باید داخل تلگرام باز شود.</span></main>
+  if (telegramStatus === 'incomplete') return <main className="loading-screen"><div className="loading-seal"><LockKeyhole size={22} /></div><span>اتصال امن تلگرام کامل نشد. لطفاً Mini App را ببندید و دوباره از داخل ربات باز کنید.</span></main>
   if (loading && !dashboard) return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال اتصال به سیستم</span><div className="loading-bar" /></main>
   const daily = dashboard?.stats
   return <main className="app-shell" dir="rtl">

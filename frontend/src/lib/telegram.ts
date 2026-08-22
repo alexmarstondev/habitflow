@@ -7,31 +7,65 @@ export type TelegramWebApp = {
   viewportStableHeight?: number
   ready?: () => void
   expand?: () => void
+  viewport?: {
+    height?: number
+    stableHeight?: number
+  }
+}
+
+declare global {
+  interface Window {
+    Telegram?: {
+      WebApp?: TelegramWebApp
+    }
+  }
 }
 
 export function getTelegramWebApp(): TelegramWebApp | undefined {
-  const telegram = (window as Window & { Telegram?: { WebApp?: TelegramWebApp } }).Telegram
-  return telegram?.WebApp
+  return window.Telegram?.WebApp
+}
+
+export function isTelegramWebApp(): boolean {
+  return Boolean(getTelegramWebApp())
+}
+
+export function getTelegramInitData(): string {
+  return getTelegramWebApp()?.initData ?? ''
 }
 
 export function initializeTelegram(): TelegramWebApp | undefined {
   const webApp = getTelegramWebApp()
-  webApp?.ready?.()
-  webApp?.expand?.()
-  if (webApp?.colorScheme) {
+  const initData = getTelegramInitData()
+
+  if (import.meta.env.PROD) {
+    console.log('[HabitFlow] Telegram WebApp detected:', Boolean(webApp))
+    console.log('[HabitFlow] Telegram initData present:', Boolean(initData))
+    console.log('[HabitFlow] Telegram initData length:', initData.length)
+  }
+
+  if (!webApp) {
+    return undefined
+  }
+
+  try {
+    webApp.ready?.()
+    webApp.expand?.()
+  } catch (error) {
+    console.warn('[HabitFlow] Telegram WebApp initialization failed.', error)
+  }
+
+  if (webApp.colorScheme) {
     document.documentElement.dataset.telegramTheme = webApp.colorScheme
   }
-  if (webApp?.viewportStableHeight) {
-    document.documentElement.style.setProperty('--telegram-viewport-height', `${webApp.viewportStableHeight}px`)
+
+  const viewportStableHeight = webApp.viewportStableHeight ?? webApp.viewport?.stableHeight
+  if (viewportStableHeight) {
+    document.documentElement.style.setProperty('--telegram-viewport-height', `${viewportStableHeight}px`)
   }
+
   return webApp
 }
 
 export function resolveUserId(): number {
-  return getTelegramWebApp()?.initDataUnsafe?.user?.id || Number(import.meta.env.VITE_DEV_USER_ID || 1538326285)
-}
-
-/** Returns the raw Telegram WebApp initData for server-side validation. */
-export function getTelegramInitData(): string {
-  return getTelegramWebApp()?.initData || ''
+  return getTelegramWebApp()?.initDataUnsafe?.user?.id ?? Number(import.meta.env.VITE_DEV_USER_ID || 1538326285)
 }
