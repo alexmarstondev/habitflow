@@ -34,7 +34,9 @@ function App() {
       setStats(nextStats); setNotes(nextNotes.notes || {})
       setSelectedDate((current) => current || data.today)
       setNoteDraft((nextNotes.notes || {})[data.today] || '')
-    } catch { setError('ارتباط با سرور برقرار نشد. API محلی را اجرا کنید.') } finally { setLoading(false) }
+    } catch {
+      setError(import.meta.env.PROD ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.' : 'ارتباط با سرور محلی برقرار نشد. API محلی را اجرا کنید.')
+    } finally { setLoading(false) }
   }
   useEffect(() => {
     const loadTimer = window.setTimeout(() => { void load() }, 0)

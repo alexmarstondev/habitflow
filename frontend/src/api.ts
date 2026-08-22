@@ -1,8 +1,11 @@
 import { USER_ID } from './config/user'
 
+const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim()
+const isLocalApiUrl = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
 const API_URL = (
-  import.meta.env.VITE_API_URL
-  || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')
+  import.meta.env.PROD
+    ? (configuredApiUrl && !isLocalApiUrl ? configuredApiUrl : '')
+    : (configuredApiUrl || 'http://127.0.0.1:8000')
 ).replace(/\/$/, '')
 
 function apiPath(path: string): string {
