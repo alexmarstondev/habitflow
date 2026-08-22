@@ -1,23 +1,8 @@
-# Environment variables - NEVER upload secrets
 .env
-
-# Virtual environment
-venv/
 .venv/
-
-# Python
+venv/
 __pycache__/
-*.py[cod]
-*.pyo
-
-# Logs
+*.pyc
 *.log
-
-# Local backups
-*_backup.py
-
-# OS / Editor
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
+backend/habitflow_data.json
+backend/habitflow_data_backup.json
