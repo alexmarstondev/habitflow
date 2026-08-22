@@ -92,6 +92,9 @@ ADD_HABIT = 1
 ADD_CHECKLIST = 2
 ADD_NOTE = 3
 
+# حداکثر طول اسم عادت
+MAX_HABIT_NAME_LENGTH = 30
+
 TEXT_FILTER = (
     filters.TEXT
     & ~filters.COMMAND
@@ -1327,9 +1330,10 @@ async def receive_habit_name(
         )
         return ADD_HABIT
 
-    if len(name) > 100:
+    if len(name) > MAX_HABIT_NAME_LENGTH:
         await update.effective_message.reply_text(
-            "اسم عادت خیلی طولانیه. حداکثر ۱۰۰ کاراکتر."
+            f"اسم عادت خیلی طولانیه. "
+            f"حداکثر {MAX_HABIT_NAME_LENGTH} کاراکتر."
         )
         return ADD_HABIT
 
@@ -1559,6 +1563,7 @@ async def toggle_habit_callback(
 # CALLBACK: DELETE HABIT
 # ============================================================
 
+
 @safe_handler
 async def delete_habit_callback(
     update: Update,
@@ -1571,13 +1576,13 @@ async def delete_habit_callback(
     if query is None or user is None:
         return
 
-    await query.answer()
-
     try:
-        habit_id = str(
-            query.data.split(":", 1)[1]
-        )
+        habit_id = str(query.data.split(":", 1)[1])
     except (IndexError, AttributeError):
+        await query.answer(
+            "شناسه عادت نامعتبر است.",
+            show_alert=True,
+        )
         return
 
     habit = find_habit(
@@ -1599,15 +1604,51 @@ async def delete_habit_callback(
         habit_id,
     )
 
-    if success:
-        try:
-            await query.answer(
-                f"🗑 «{habit_name}» غیرفعال شد."
-            )
-        except TelegramError:
-            pass
+    if not success:
+        await query.answer(
+            "حذف عادت ناموفق بود.",
+            show_alert=True,
+        )
+        return
 
-    await show_today(update, context)
+    await query.answer(
+        f"🗑 «{habit_name}» حذف شد."
+    )
+
+    # همیشه کیبورد را بعد از حذف از نو بساز
+    habits = get_active_habits(user.id)
+    stats = get_day_statistics(user.id)
+
+    text = (
+        f"🌱 <b>HabitFlow — امروز</b>\n\n"
+        f"📅 {today_key()}\n"
+        f"👤 {user.first_name}\n\n"
+        f"📈 <b>{stats['progress']}%</b>\n"
+        f"{progress_bar(stats['progress'])}\n\n"
+        f"🔁 عادت‌ها: "
+        f"{stats['completed_habits']}/"
+        f"{stats['total_habits']}\n"
+        f"📋 چک‌لیست: "
+        f"{stats['completed_checklist']}/"
+        f"{stats['total_checklist']}\n\n"
+    )
+
+    if habits:
+        text += (
+            "روی هر عادت بزن تا وضعیتش "
+            "بین ⭕ و ✅ تغییر کند.\n"
+        )
+    else:
+        text += (
+            "هنوز هیچ عادت دائمی اضافه نکردی.\n"
+            "از دکمه «➕ افزودن عادت» شروع کن 👇"
+        )
+
+    await query.edit_message_text(
+        text=text,
+        reply_markup=habits_keyboard(user.id),
+        parse_mode=ParseMode.HTML,
+    )
 
 
 # ============================================================
