@@ -34,8 +34,10 @@ function App() {
       setStats(nextStats); setNotes(nextNotes.notes || {})
       setSelectedDate((current) => current || data.today)
       setNoteDraft((nextNotes.notes || {})[data.today] || '')
-    } catch {
-      setError(import.meta.env.PROD ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.' : 'ارتباط با سرور محلی برقرار نشد. API محلی را اجرا کنید.')
+    } catch (loadError) {
+      setError(loadError instanceof Error && loadError.message === 'API error 401'
+        ? 'نشست تلگرام معتبر نیست. لطفاً Mini App را دوباره از داخل تلگرام باز کنید.'
+        : import.meta.env.PROD ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.' : 'ارتباط با سرور محلی برقرار نشد. API محلی را اجرا کنید.')
     } finally { setLoading(false) }
   }
   useEffect(() => {

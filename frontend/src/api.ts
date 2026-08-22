@@ -1,4 +1,5 @@
 import { USER_ID } from './config/user'
+import { getTelegramInitData } from './lib/telegram'
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim()
 const isLocalApiUrl = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
@@ -10,6 +11,10 @@ const API_URL = (
 
 function apiPath(path: string): string {
   return API_URL.endsWith('/api') && path.startsWith('/api/') ? path.slice(4) : path
+}
+
+function withDevelopmentUser(path: string): string {
+  return import.meta.env.DEV ? `${path}${path.includes('?') ? '&' : '?'}user_id=${USER_ID}` : path
 }
 
 export type Habit = {
@@ -75,7 +80,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${apiPath(path)}`, {
     headers: {
       'Content-Type': 'application/json',
-      'X-Telegram-Init-Data': (window as Window & { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData || '',
+      Authorization: `tma ${getTelegramInitData()}`,
     },
     ...options,
   })
@@ -86,31 +91,31 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export function getDashboard() {
-  return request<DashboardResponse>(`/api/dashboard?user_id=${USER_ID}`)
+  return request<DashboardResponse>(withDevelopmentUser('/api/dashboard'))
 }
 
 export function getMonth(year: number, month: number) {
-  return request<MonthResponse>(`/api/month/${year}/${month}?user_id=${USER_ID}`)
+  return request<MonthResponse>(withDevelopmentUser(`/api/month/${year}/${month}`))
 }
 
 export function getStats(year: number, month: number) {
-  return request<MonthlyStats>(`/api/stats?user_id=${USER_ID}&year=${year}&month=${month}`)
+  return request<MonthlyStats>(withDevelopmentUser(`/api/stats?year=${year}&month=${month}`))
 }
 
 export function getNotes(year: number, month: number) {
-  return request<NotesResponse>(`/api/notes?user_id=${USER_ID}&year=${year}&month=${month}`)
+  return request<NotesResponse>(withDevelopmentUser(`/api/notes?year=${year}&month=${month}`))
 }
 
 export function toggleHabit(habitId: string, date: string) {
   return request<{ completed: boolean }>(
-    `/api/habits/${encodeURIComponent(habitId)}/toggle?user_id=${USER_ID}&date=${date}`,
+    withDevelopmentUser(`/api/habits/${encodeURIComponent(habitId)}/toggle?date=${date}`),
     { method: 'POST' },
   )
 }
 
 export function saveNote(date: string, note: string) {
   return request<{ date: string; note: string }>(
-    `/api/notes?user_id=${USER_ID}&date=${date}`,
+    withDevelopmentUser(`/api/notes?date=${date}`),
     { method: 'POST', body: JSON.stringify({ note }) },
   )
 }
