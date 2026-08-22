@@ -93,7 +93,7 @@ ADD_CHECKLIST = 2
 ADD_NOTE = 3
 
 # حداکثر طول اسم عادت
-MAX_HABIT_NAME_LENGTH = 30
+MAX_HABIT_NAME_LENGTH = 25
 
 TEXT_FILTER = (
     filters.TEXT
