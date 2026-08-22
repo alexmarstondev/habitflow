@@ -36,7 +36,10 @@ function App() {
       setNoteDraft((nextNotes.notes || {})[data.today] || '')
     } catch { setError('ارتباط با سرور برقرار نشد. API محلی را اجرا کنید.') } finally { setLoading(false) }
   }
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    const loadTimer = window.setTimeout(() => { void load() }, 0)
+    return () => window.clearTimeout(loadTimer)
+  }, [])
   const todayDay = month?.days.find((day) => day.date === dashboard?.today)?.day
   async function changeHabit(id: string) {
     if (!dashboard || busyHabit) return

@@ -1,10 +1,15 @@
 from datetime import date, datetime, timedelta
+import hashlib
+import hmac
+import json
 import os
 from pathlib import Path
 from typing import Any, Optional
+from time import time
+from urllib.parse import parse_qsl
 
 import jdatetime
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -39,6 +44,49 @@ app.add_middleware(
 
 class NotePayload(BaseModel):
     note: str = Field(default="", max_length=4000)
+
+
+def authenticated_user_id(
+    user_id: int,
+    telegram_init_data: Optional[str],
+) -> int:
+    """Validate Telegram WebApp data in production; allow local DEBUG fallback."""
+    if os.getenv("DEBUG", "false").lower() == "true":
+        return user_id
+    if not telegram_init_data:
+        raise HTTPException(status_code=401, detail="Telegram authentication required.")
+
+    values = dict(parse_qsl(telegram_init_data, keep_blank_values=True))
+    received_hash = values.pop("hash", "")
+    auth_date = values.get("auth_date", "")
+    bot_token = os.getenv("BOT_TOKEN", "").strip()
+    if not received_hash or not auth_date or not bot_token:
+        raise HTTPException(status_code=401, detail="Invalid Telegram authentication.")
+    try:
+        if time() - int(auth_date) > 86400:
+            raise ValueError
+    except ValueError as error:
+        raise HTTPException(status_code=401, detail="Invalid Telegram authentication.") from error
+
+    data_check_string = "\n".join(f"{key}={value}" for key, value in sorted(values.items()))
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+    expected_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected_hash, received_hash):
+        raise HTTPException(status_code=401, detail="Invalid Telegram authentication.")
+    try:
+        telegram_user_id = int(json.loads(values["user"])["id"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=401, detail="Invalid Telegram authentication.") from error
+    if telegram_user_id != user_id:
+        raise HTTPException(status_code=403, detail="Telegram user mismatch.")
+    return telegram_user_id
+
+
+def require_authenticated_user(
+    user_id: int,
+    telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data"),
+) -> dict:
+    return habitflow.get_user(authenticated_user_id(user_id, telegram_init_data))
 
 
 def parse_date(value: str) -> date:
@@ -169,20 +217,20 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/habits")
-def get_habits(user_id: int = Query(...)) -> dict[str, list[dict]]:
-    require_user(user_id)
+def get_habits(user_id: int = Query(...), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, list[dict]]:
+    require_authenticated_user(user_id, telegram_init_data)
     return {"habits": habitflow.get_active_habits(user_id)}
 
 
 @app.get("/api/month/{year}/{month}")
-def get_month(year: int, month: int, user_id: int = Query(...)) -> dict[str, Any]:
-    require_user(user_id)
+def get_month(year: int, month: int, user_id: int = Query(...), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, Any]:
+    require_authenticated_user(user_id, telegram_init_data)
     return month_payload(user_id, year, month)
 
 
 @app.get("/api/dashboard")
-def get_dashboard(user_id: int = Query(...)) -> dict[str, Any]:
-    require_user(user_id)
+def get_dashboard(user_id: int = Query(...), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, Any]:
+    require_authenticated_user(user_id, telegram_init_data)
     today = date.today()
     jalali_today = jdatetime.date.fromgregorian(date=today)
     month = month_payload(user_id, jalali_today.year, jalali_today.month)
@@ -200,8 +248,9 @@ def get_stats(
     user_id: int = Query(...),
     year: Optional[int] = Query(default=None),
     month: Optional[int] = Query(default=None),
+    telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data"),
 ) -> dict[str, Any]:
-    require_user(user_id)
+    require_authenticated_user(user_id, telegram_init_data)
     if (year is None) != (month is None):
         raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
     if year is None or month is None:
@@ -225,8 +274,9 @@ def get_notes(
     user_id: int = Query(...),
     year: Optional[int] = Query(default=None),
     month: Optional[int] = Query(default=None),
+    telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data"),
 ) -> dict[str, Any]:
-    user = require_user(user_id)
+    user = require_authenticated_user(user_id, telegram_init_data)
     if (year is None) != (month is None):
         raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
     if year is not None and month is not None:
@@ -240,8 +290,8 @@ def get_notes(
 
 
 @app.post("/api/habits/{habit_id}/toggle")
-def toggle_habit(habit_id: str, user_id: int = Query(...), target_date: str = Query(..., alias="date")) -> dict[str, Any]:
-    require_user(user_id)
+def toggle_habit(habit_id: str, user_id: int = Query(...), target_date: str = Query(..., alias="date"), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, Any]:
+    require_authenticated_user(user_id, telegram_init_data)
     parsed_date = parse_date(target_date)
     if habitflow.find_habit(user_id, habit_id) is None:
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
@@ -259,8 +309,8 @@ def toggle_habit(habit_id: str, user_id: int = Query(...), target_date: str = Qu
 
 
 @app.post("/api/notes")
-def save_note(payload: NotePayload, user_id: int = Query(...), target_date: Optional[str] = Query(default=None, alias="date")) -> dict[str, str]:
-    require_user(user_id)
+def save_note(payload: NotePayload, user_id: int = Query(...), target_date: Optional[str] = Query(default=None, alias="date"), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, str]:
+    require_authenticated_user(user_id, telegram_init_data)
     parsed_date = parse_date(target_date) if target_date else date.today()
     day = habitflow.get_day(user_id, parsed_date.isoformat())
     day["note"] = payload.note.strip()

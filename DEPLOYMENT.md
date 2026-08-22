@@ -1,10 +1,16 @@
-# HabitFlow deployment
+# HabitFlow production deployment
 
 ## Railway
 
-The single Railway service uses:
+The single Railway service uses the repository `Dockerfile`:
 
-- Build: `pip install -r requirements.txt && npm --prefix frontend ci && npm --prefix frontend run build`
+1. Push this repository to GitHub.
+2. Connect the repository to one Railway project and one service.
+3. Add one Railway Volume mounted at `/data`.
+4. Generate the Railway public domain and use it as `WEBAPP_URL`.
+5. Deploy the service. Your local PC is not required afterward.
+
+- Docker build: Node 22 builds `frontend/dist`; Python 3.12 runs the final image.
 - Start: `python -m backend.production`
 
 Railway supplies `PORT` automatically. The production server binds to `0.0.0.0`, serves `frontend/dist`, and runs the existing bot polling application exactly once.
@@ -16,9 +22,13 @@ BOT_TOKEN=<secret>
 WEBAPP_URL=https://<railway-domain>
 ADMIN_ID=<optional Telegram user id>
 DEBUG=false
+HABITFLOW_DATA_DIR=/data
 ```
 
 `CORS_ORIGINS` is only needed when a separate development origin calls the API. Production uses the same origin.
+
+Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments.
+Keep the service at one replica. Multiple replicas would cause Telegram polling conflicts.
 
 ## Local verification
 
@@ -30,15 +40,27 @@ npm.cmd run build
 npm.cmd run lint
 ```
 
-Run the local API with `python backend/api_server.py`, then open the frontend with `npm.cmd run dev`.
+Run the local API with `python backend/api_server.py`, then open the frontend with `npm.cmd run dev`. Local browser API access requires `DEBUG=true`; production never uses this fallback.
 
 ## BotFather
 
 1. Use `/setdomain` and register the Railway HTTPS domain.
 2. Configure the Mini App menu button with `/setmenubutton` if the persistent menu entry is desired.
 
+## Production verification
+
+```powershell
+curl.exe https://<railway-domain>/api/health
+curl.exe -I https://<railway-domain>/
+curl.exe -I https://<railway-domain>/settings
+```
+
+Open the URL in Telegram, toggle a habit, save a note, and confirm `/start` and `/today` in the bot.
+
 ## Limitations
 
-The app still stores data in `backend/habitflow_data.json`. The file is excluded from git, but Railway's ephemeral filesystem is not database persistence; a replacement/redeploy can lose data. Attach a Railway Volume at the storage path or migrate the storage layer to PostgreSQL later.
+The app still stores data in `HABITFLOW_DATA_DIR/habitflow_data.json`. Use the Railway Volume mounted at `/data`; without that volume, Railway's ephemeral filesystem can lose data during replacement/redeploy.
 
-Telegram `initData` is sent by the frontend but is not server-side HMAC validated yet. The current `user_id` query parameter remains for compatibility and must not be treated as authentication until validation is added.
+Telegram `initData` is server-side HMAC validated in production. Local browser development requires `DEBUG=true` and uses the configured development user ID.
+
+Troubleshooting: `502` means the service did not bind `0.0.0.0:$PORT`; `npm not found` means Railway is not using the Dockerfile; `409 Conflict` means another polling process or replica exists; invalid init data means BotFather's domain, `WEBAPP_URL`, or `BOT_TOKEN` do not match; persistence problems require checking the `/data` volume mount.

@@ -1,6 +1,5 @@
 [build]
-builder = "RAILPACK"
-buildCommand = "pip install -r requirements.txt && npm --prefix frontend ci && npm --prefix frontend run build"
+builder = "DOCKERFILE"
 
 [deploy]
 startCommand = "python -m backend.production"

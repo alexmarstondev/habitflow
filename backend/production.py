@@ -9,7 +9,7 @@ from .main import create_application
 
 
 def run_http_server() -> None:
-    port = int(os.environ["PORT"])
+    port = int(os.getenv("PORT", "8000"))
     print(
         f"HabitFlow HTTP server starting on 0.0.0.0:{port}",
         flush=True,

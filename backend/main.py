@@ -48,7 +48,9 @@ for env_path in ENV_PATHS:
         load_dotenv(env_path)
         break
 
-DATA_FILE = BASE_DIR / "habitflow_data.json"
+DATA_DIR = Path(os.getenv("HABITFLOW_DATA_DIR", str(BASE_DIR))).expanduser()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DATA_FILE = DATA_DIR / "habitflow_data.json"
 LOG_FILE = BASE_DIR / "habitflow.log"
 
 # ============================================================
