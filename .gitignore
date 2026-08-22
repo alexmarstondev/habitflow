@@ -6,3 +6,4 @@ __pycache__/
 *.log
 backend/habitflow_data.json
 backend/habitflow_data_backup.json
+backend/main_backup.py
