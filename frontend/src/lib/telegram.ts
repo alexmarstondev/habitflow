@@ -30,3 +30,8 @@ export function initializeTelegram(): TelegramWebApp | undefined {
 export function resolveUserId(): number {
   return getTelegramWebApp()?.initDataUnsafe?.user?.id || Number(import.meta.env.VITE_DEV_USER_ID || 1538326285)
 }
+
+/** Returns the raw Telegram WebApp initData for server-side validation. */
+export function getTelegramInitData(): string {
+  return getTelegramWebApp()?.initData || ''
+}
