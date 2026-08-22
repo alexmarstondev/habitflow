@@ -11,6 +11,7 @@ from telegram import (
     Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    WebAppInfo,
 )
 from telegram.constants import ParseMode
 from telegram.error import (
@@ -55,6 +56,7 @@ LOG_FILE = BASE_DIR / "habitflow.log"
 # ============================================================
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 
 ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
 try:
@@ -83,6 +85,11 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger("HabitFlow")
+
+if not WEBAPP_URL:
+    logger.warning(
+        "WEBAPP_URL is not configured; the Mini App button is disabled."
+    )
 
 # ============================================================
 # CONVERSATION STATES
@@ -520,6 +527,7 @@ def delete_habit(
         return False
 
     habit["active"] = False
+    habit["deleted_at"] = datetime.now().isoformat()
     save_data(data)
 
     return True
@@ -829,6 +837,12 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
             ),
         ],
     ]
+
+    if WEBAPP_URL:
+        keyboard.insert(0, [InlineKeyboardButton(
+            "📊 باز کردن HabitFlow",
+            web_app=WebAppInfo(url=WEBAPP_URL),
+        )])
 
     return InlineKeyboardMarkup(keyboard)
 
@@ -1936,8 +1950,7 @@ async def post_init(
 # MAIN
 # ============================================================
 
-def main() -> None:
-
+def create_application() -> Application:
     logger.info(
         "HabitFlow is starting..."
     )
@@ -2056,9 +2069,13 @@ def main() -> None:
         error_handler
     )
 
-    logger.info(
-        "HabitFlow is running."
-    )
+    return application
+
+
+def main() -> None:
+    logger.info("HabitFlow is starting...")
+    application = create_application()
+    logger.info("HabitFlow is running.")
 
     try:
 

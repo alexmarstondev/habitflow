@@ -1,0 +1,84 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Command, FileText, LockKeyhole, Plus, RefreshCw, X } from 'lucide-react'
+import { getDashboard, getMonth, getNotes, getStats, saveNote, toggleHabit, type DashboardResponse, type MonthResponse, type MonthlyStats } from './api'
+import { BottomNav } from './components/BottomNav'
+import { EmptyState } from './components/EmptyState'
+import { ProgressRing } from './components/ProgressRing'
+import './App.css'
+
+type View = 'today' | 'calendar' | 'stats' | 'notes'
+const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
+const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
+
+function ProgressLine({ value }: { value: number }) { return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div> }
+
+function App() {
+  const [view, setView] = useState<View>('today')
+  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
+  const [month, setMonth] = useState<MonthResponse | null>(null)
+  const [stats, setStats] = useState<MonthlyStats | null>(null)
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [selectedDate, setSelectedDate] = useState('')
+  const [noteDraft, setNoteDraft] = useState('')
+  const [busyHabit, setBusyHabit] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [addOpen, setAddOpen] = useState(false)
+
+  const load = async () => {
+    setLoading(true); setError('')
+    try {
+      const data = await getDashboard()
+      setDashboard(data); setMonth(data.month)
+      const [nextStats, nextNotes] = await Promise.all([getStats(data.month.year, data.month.month), getNotes(data.month.year, data.month.month)])
+      setStats(nextStats); setNotes(nextNotes.notes || {})
+      setSelectedDate((current) => current || data.today)
+      setNoteDraft((nextNotes.notes || {})[data.today] || '')
+    } catch { setError('ارتباط با سرور برقرار نشد. API محلی را اجرا کنید.') } finally { setLoading(false) }
+  }
+  useEffect(() => { void load() }, [])
+  const todayDay = month?.days.find((day) => day.date === dashboard?.today)?.day
+  async function changeHabit(id: string) {
+    if (!dashboard || busyHabit) return
+    setBusyHabit(id)
+    try { await toggleHabit(id, dashboard.today); await load() } catch { setError('تغییر وضعیت عادت انجام نشد.') } finally { setBusyHabit(null) }
+  }
+  function navigateMonth(direction: number) {
+    if (!month) return
+    const next = month.month + direction
+    const year = next === 0 ? month.year - 1 : next === 13 ? month.year + 1 : month.year
+    const monthNumber = next === 0 ? 12 : next === 13 ? 1 : next
+    setLoading(true)
+    Promise.all([getMonth(year, monthNumber), getStats(year, monthNumber), getNotes(year, monthNumber)]).then(([m, s, n]) => { setMonth(m); setStats(s); setNotes(n.notes || {}); setSelectedDate(m.days[0].date); setNoteDraft('') }).catch(() => setError('بارگذاری ماه انجام نشد.')).finally(() => setLoading(false))
+  }
+  async function submitNote() {
+    if (!selectedDate) return
+    try { await saveNote(selectedDate, noteDraft); setNotes((current) => ({ ...current, [selectedDate]: noteDraft })) } catch { setError('ذخیره یادداشت انجام نشد.') }
+  }
+  function selectDate(date: string) { setSelectedDate(date); setNoteDraft(notes[date] || '') }
+
+  if (loading && !dashboard) return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال اتصال به سیستم</span><div className="loading-bar" /></main>
+  const daily = dashboard?.stats
+  return <main className="app-shell" dir="rtl">
+    <header className="topbar"><div className="brand"><div className="brand-wordmark"><b>HABIT</b><b>FLOW</b></div><span className="brand-rule" /><div className="brand-meta"><small>DAILY CONTROL</small><span>سیستم عادت‌ها</span></div></div><div className="header-date"><small>امروز</small><b>{dashboard?.jalali_today.replaceAll('-', '/')}</b><span>● ONLINE</span></div></header>
+    {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={15} /></button>}
+    <section className="content">
+      {view === 'today' && dashboard && <Today dashboard={dashboard} daily={daily!} todayDay={todayDay} busyHabit={busyHabit} onHabit={changeHabit} onAdd={() => setAddOpen(true)} />}
+      {view === 'calendar' && month && <Calendar month={month} selectedDate={selectedDate} today={dashboard?.today || ''} onSelect={(date) => { selectDate(date); setView('notes') }} onMove={navigateMonth} />}
+      {view === 'stats' && stats && <Stats stats={stats} />}
+      {view === 'notes' && month && <Notes month={month} notes={notes} selectedDate={selectedDate} draft={noteDraft} onSelect={selectDate} onDraft={setNoteDraft} onSave={() => void submitNote()} />}
+    </section>
+    <BottomNav view={view} onChange={setView} />
+    {addOpen && <div className="modal-backdrop" onClick={() => setAddOpen(false)}><div className="modal" onClick={(event) => event.stopPropagation()}><div className="modal-mark"><Plus size={18} /></div><span className="section-label">NEW COMMAND</span><h2>افزودن عادت</h2><p>ساخت عادت جدید در API فعلی هنوز فعال نیست.</p><button onClick={() => setAddOpen(false)}>متوجه شدم <ArrowLeft size={16} /></button></div></div>}
+  </main>
+}
+
+function Today({ dashboard, daily, todayDay, busyHabit, onHabit, onAdd }: { dashboard: DashboardResponse; daily: DashboardResponse['stats']; todayDay?: number; busyHabit: string | null; onHabit: (id: string) => void; onAdd: () => void }) {
+  return <><div className="page-intro"><div><span className="section-label">TODAY / {dashboard.jalali_today}</span><h1>روز شما،<br /><em>تحت کنترل.</em></h1></div><span className="day-index">DAY<br /><b>{dashboard.jalali_today.slice(-2)}</b></span></div><section className="control-panel"><div className="control-copy"><span className="section-label">TODAY'S CONTROL</span><div className="progress-figure"><span>{daily.progress}%</span><small>کنترل امروز</small></div><p>{daily.completed_habits} از {daily.total_habits} فرمان اجرا شده</p></div><div className="control-stamp"><span>HF</span><small>CONTROL<br />ROOM</small></div><ProgressLine value={daily.progress} /></section><div className="section-head"><div><span className="section-label">ACTIVE COMMANDS</span><h2>فرمان‌های امروز</h2></div><span className="counter">{String(daily.completed_habits).padStart(2, '0')} / {String(daily.total_habits).padStart(2, '0')}</span></div><div className="habit-list">{dashboard.habits.length ? dashboard.habits.map((habit, index) => { const done = dashboard.month.habits.find((item) => item.id === habit.id)?.days[String(todayDay)] || false; return <button className={`habit-row ${done ? 'done' : ''}`} key={habit.id} onClick={() => onHabit(habit.id)}><span className="habit-number">{String(index + 1).padStart(2, '0')}</span><span className="habit-copy"><b>{habit.name}</b><small>{done ? 'فرمان اجرا شد' : 'فرمان در انتظار اجرا'}</small></span><span className="habit-state">{busyHabit === habit.id ? <RefreshCw size={17} className="spin" /> : done ? <Check size={18} /> : <span />}</span></button> }) : <EmptyState>هنوز فرمان فعالی ثبت نشده است.</EmptyState>}</div><button className="add-button" onClick={onAdd}><Plus size={16} /> فرمان جدید <small>ADD COMMAND</small></button></>
+}
+function PageHeader({ eyebrow, title, accent, trailing }: { eyebrow: string; title: string; accent?: string; trailing?: ReactNode }) { return <div className="page-title"><div><span className="section-label">{eyebrow}</span><h1>{title} {accent && <em>{accent}</em>}</h1></div>{trailing}</div> }
+function Calendar({ month, selectedDate, today, onSelect, onMove }: { month: MonthResponse; selectedDate: string; today: string; onSelect: (date: string) => void; onMove: (direction: number) => void }) { return <><PageHeader eyebrow="MONTHLY RECORD / CALENDAR" title={monthNames[month.month - 1]} accent={String(month.year)} trailing={<div className="month-arrows"><button onClick={() => onMove(-1)} aria-label="ماه قبل"><ChevronRight size={17} /></button><button onClick={() => onMove(1)} aria-label="ماه بعد"><ChevronLeft size={17} /></button></div>} /><div className="calendar-card"><div className="week-labels">{weekDays.map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{month.days.map((day) => { const activity = month.habits.filter((habit) => habit.days[String(day.day)]).length; return <button key={day.date} className={`${day.date === selectedDate ? 'selected' : ''} ${day.date === today ? 'today' : ''}`} onClick={() => onSelect(day.date)}><span>{String(day.day).padStart(2, '0')}</span>{activity > 0 && <i style={{ opacity: Math.min(activity * .3 + .2, 1), width: `${Math.min(activity * 25, 100)}%` }} />}</button> })}</div></div><div className="calendar-detail"><span className="section-label">SELECTED RECORD</span><b>{selectedDate}</b><p>{month.days.find((day) => day.date === selectedDate)?.day || ''} · برای مشاهده یادداشت انتخاب کنید</p></div></> }
+function Stats({ stats }: { stats: MonthlyStats }) { return <><PageHeader eyebrow="MONTHLY ANALYSIS / MONTH" title="آمار" accent="ماه" trailing={<span className="month-label">{monthNames[stats.month - 1]} {stats.year}</span>} /><section className="stats-hero"><div><span className="section-label">CONSISTENCY INDEX</span><strong>{stats.progress}<small>%</small></strong><p>{stats.completed} از {stats.total} ثبت تکمیل‌شده</p></div><ProgressRing value={stats.progress} size={116} /></section><div className="section-head"><div><span className="section-label">COMMAND BREAKDOWN</span><h2>عملکرد عادت‌ها</h2></div></div><div className="progress-list">{stats.habits.length ? stats.habits.map((habit, index) => <div className="progress-item" key={habit.id}><div><span>{String(index + 1).padStart(2, '0')}</span><b>{habit.name}</b><strong>{habit.progress}%</strong></div><ProgressLine value={habit.progress} /></div>) : <div className="empty-state">داده‌ای برای این ماه ثبت نشده است.</div>}</div></> }
+function Notes({ month, notes, selectedDate, draft, onSelect, onDraft, onSave }: { month: MonthResponse; notes: Record<string, string>; selectedDate: string; draft: string; onSelect: (date: string) => void; onDraft: (note: string) => void; onSave: () => void }) { return <><PageHeader eyebrow="PRIVATE ARCHIVE / DAILY RECORD" title="یادداشت" accent="روزانه" /><div className="date-strip">{month.days.map((day) => <button className={day.date === selectedDate ? 'selected' : ''} key={day.date} onClick={() => onSelect(day.date)}><small>{weekDays[day.weekday]}</small><b>{String(day.day).padStart(2, '0')}</b></button>)}</div><section className="note-editor"><div className="note-editor-head"><span><BookOpen size={14} /> RECORD / {selectedDate}</span><span><LockKeyhole size={13} /> PRIVATE</span></div><textarea value={draft} onChange={(event) => onDraft(event.target.value)} placeholder="ثبت روزانه را آغاز کنید..." /><button onClick={onSave}>ذخیره رکورد <ArrowLeft size={16} /></button></section><div className="saved-notes">{Object.entries(notes).filter(([, note]) => note).map(([date, note]) => <button key={date} onClick={() => onSelect(date)}><FileText size={16} /><div><b>{date}</b><p>{note}</p></div><ChevronLeft size={16} /></button>)}</div></> }
+
+export default App
