@@ -1,7 +1,8 @@
 import json
 import logging
 import os
-from datetime import datetime, date
+from zoneinfo import ZoneInfo
+from datetime import datetime, date, timedelta, time as datetime_time
 from functools import wraps
 from pathlib import Path
 from typing import Any, Optional
@@ -66,6 +67,23 @@ try:
 except ValueError:
     ADMIN_ID = None
 
+ADMIN_REPORT_CHAT_ID_RAW = os.getenv("ADMIN_REPORT_CHAT_ID", "7151518943").strip()
+try:
+    ADMIN_REPORT_CHAT_ID = int(ADMIN_REPORT_CHAT_ID_RAW) if ADMIN_REPORT_CHAT_ID_RAW else None
+except ValueError:
+    ADMIN_REPORT_CHAT_ID = None
+
+REMINDER_HOUR = int(os.getenv("REMINDER_HOUR", "20"))
+REMINDER_MINUTE = int(os.getenv("REMINDER_MINUTE", "0"))
+FINALIZATION_HOUR = int(os.getenv("FINALIZATION_HOUR", "23"))
+FINALIZATION_MINUTE = int(os.getenv("FINALIZATION_MINUTE", "55"))
+USER_TIMEZONE = os.getenv("USER_TIMEZONE", "Asia/Tehran")
+try:
+    SCHEDULE_TIMEZONE = ZoneInfo(USER_TIMEZONE)
+except Exception:
+    print(f"Invalid USER_TIMEZONE {USER_TIMEZONE!r}; using UTC.")
+    SCHEDULE_TIMEZONE = ZoneInfo("UTC")
+
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
 if not BOT_TOKEN:
@@ -117,6 +135,7 @@ def empty_data() -> dict:
     return {
         "version": 2,
         "users": {},
+        "admin_reports": {},
     }
 
 
@@ -220,9 +239,12 @@ def normalize_data(raw: Any) -> dict:
 
     raw.setdefault("version", 2)
     raw.setdefault("users", {})
+    raw.setdefault("admin_reports", {})
 
     if not isinstance(raw["users"], dict):
         raw["users"] = {}
+    if not isinstance(raw["admin_reports"], dict):
+        raw["admin_reports"] = {}
 
     for user_id, user in list(raw["users"].items()):
 
@@ -233,12 +255,16 @@ def normalize_data(raw: Any) -> dict:
         user.setdefault("habits", [])
         user.setdefault("days", {})
         user.setdefault("created_at", datetime.now().isoformat())
+        user.setdefault("display_name", "")
+        user.setdefault("streaks", {})
 
         if not isinstance(user["habits"], list):
             user["habits"] = []
 
         if not isinstance(user["days"], dict):
             user["days"] = {}
+        if not isinstance(user["streaks"], dict):
+            user["streaks"] = {}
 
         # ----------------------------------------------------
         # NORMALIZE HABITS
@@ -290,12 +316,48 @@ def normalize_data(raw: Any) -> dict:
             day.setdefault("note", "")
             day.setdefault("submitted", False)
             day.setdefault("submitted_at", None)
+            day.setdefault("habit_snapshot", [])
+            day.setdefault("completed_at", {})
+            day.setdefault("report", None)
 
             if not isinstance(day["completed_habits"], list):
                 day["completed_habits"] = []
 
             if not isinstance(day["checklist"], list):
                 day["checklist"] = []
+
+            if not isinstance(day["habit_snapshot"], list):
+                day["habit_snapshot"] = []
+            if not isinstance(day["completed_at"], dict):
+                day["completed_at"] = {}
+
+            # Older records only had completion IDs. Reconstruct their
+            # historical habit list once, then never derive it again.
+            if not day["habit_snapshot"]:
+                try:
+                    target_date = date.fromisoformat(str(day_key))
+                except ValueError:
+                    target_date = None
+                if target_date is not None:
+                    for habit in user["habits"]:
+                        try:
+                            created_date = datetime.fromisoformat(
+                                habit.get("created_at", "")
+                            ).date()
+                        except (TypeError, ValueError):
+                            created_date = date.min
+                        deleted_at = habit.get("deleted_at")
+                        try:
+                            deleted_date = datetime.fromisoformat(deleted_at).date() if deleted_at else None
+                        except (TypeError, ValueError):
+                            deleted_date = None
+                        if created_date <= target_date and (
+                            deleted_date is None or target_date < deleted_date
+                        ):
+                            day["habit_snapshot"].append({
+                                "id": str(habit["id"]),
+                                "name": habit["name"],
+                            })
 
             # همه IDهای completion را string کن
             normalized_completed = []
@@ -376,6 +438,8 @@ def get_user(user_id: int) -> dict:
             "habits": [],
             "days": {},
             "created_at": datetime.now().isoformat(),
+            "display_name": "",
+            "streaks": {},
         }
         save_data(data)
 
@@ -383,7 +447,7 @@ def get_user(user_id: int) -> dict:
 
 
 def today_key() -> str:
-    return date.today().isoformat()
+    return datetime.now(SCHEDULE_TIMEZONE).date().isoformat()
 
 
 def get_day(user_id: int, day_key: Optional[str] = None) -> dict:
@@ -404,12 +468,20 @@ def get_day(user_id: int, day_key: Optional[str] = None) -> dict:
         day_key = today_key()
 
     if day_key not in user["days"]:
+        habit_snapshot = [
+            {"id": str(habit["id"]), "name": habit["name"]}
+            for habit in user["habits"]
+            if habit.get("active", True)
+        ]
         user["days"][day_key] = {
             "completed_habits": [],
+            "completed_at": {},
+            "habit_snapshot": habit_snapshot,
             "checklist": [],
             "note": "",
             "submitted": False,
             "submitted_at": None,
+            "report": None,
         }
         save_data(data)
 
@@ -430,6 +502,56 @@ def get_active_habits(user_id: int) -> list:
     ]
 
 
+def record_user_display_name(user_id: int, display_name: str) -> None:
+    user = get_user(user_id)
+    display_name = display_name.strip()
+    if display_name and user.get("display_name") != display_name:
+        user["display_name"] = display_name
+        save_data(data)
+
+
+def habit_streaks(user_id: int, habit_id: str) -> dict[str, int]:
+    """Calculate one habit's current and best streak from immutable day records."""
+    habit_id = str(habit_id)
+    user = get_user(user_id)
+    completed_dates = []
+    for day_key, day in user.get("days", {}).items():
+        if habit_id in {str(item) for item in day.get("completed_habits", [])}:
+            try:
+                completed_dates.append(date.fromisoformat(day_key))
+            except ValueError:
+                continue
+    completed_dates = sorted(set(completed_dates))
+    best = 0
+    run = 0
+    previous = None
+    for completed_date in completed_dates:
+        run = run + 1 if previous and completed_date == previous + timedelta(days=1) else 1
+        best = max(best, run)
+        previous = completed_date
+
+    completed = set(completed_dates)
+    current = 0
+    cursor = date.fromisoformat(today_key())
+    while cursor in completed:
+        current += 1
+        cursor -= timedelta(days=1)
+    stored_best = get_user(user_id).get("streaks", {}).get(habit_id, {}).get("best", 0)
+    return {"current": current, "best": max(best, int(stored_best or 0))}
+
+
+def user_habit_streaks(user_id: int) -> list[dict[str, Any]]:
+    user = get_user(user_id)
+    return [
+        {
+            "id": str(habit["id"]),
+            "name": habit.get("name", ""),
+            **habit_streaks(user_id, str(habit["id"])),
+        }
+        for habit in user.get("habits", [])
+    ]
+
+
 # ============================================================
 # HABIT LOGIC
 # ============================================================
@@ -445,6 +567,11 @@ def add_habit(user_id: int, name: str) -> dict:
     }
 
     user["habits"].append(habit)
+    today = get_today(user_id)
+    today.setdefault("habit_snapshot", []).append({
+        "id": habit["id"],
+        "name": habit["name"],
+    })
     save_data(data)
 
     return habit
@@ -488,10 +615,15 @@ def toggle_habit(
 
     if habit_id in completed:
         completed.remove(habit_id)
+        today.setdefault("completed_at", {}).pop(habit_id, None)
         save_data(data)
         return False
 
     completed.append(habit_id)
+    today.setdefault("completed_at", {})[habit_id] = datetime.now().isoformat()
+    user = get_user(user_id)
+    stored_streak = user.setdefault("streaks", {}).setdefault(habit_id, {"best": 0})
+    stored_streak["best"] = max(int(stored_streak.get("best", 0)), habit_streaks(user_id, habit_id)["best"])
     save_data(data)
 
     return True
@@ -613,11 +745,7 @@ def get_day_statistics(
     user = get_user(user_id)
     day = get_day(user_id, day_key)
 
-    active_habits = [
-        habit
-        for habit in user["habits"]
-        if habit.get("active", True)
-    ]
+    active_habits = day.get("habit_snapshot", [])
 
     completed_ids = {
         str(habit_id)
@@ -686,11 +814,7 @@ def build_daily_report(
     day = get_today(user_id)
     stats = get_day_statistics(user_id)
 
-    active_habits = [
-        habit
-        for habit in user["habits"]
-        if habit.get("active", True)
-    ]
+    active_habits = day.get("habit_snapshot", [])
 
     completed_ids = {
         str(habit_id)
@@ -799,6 +923,131 @@ def build_daily_report(
     return "\n".join(lines)
 
 
+def users_with_activity(day_key: str) -> list[tuple[int, dict, dict]]:
+    result = []
+    for user_id, user in data.get("users", {}).items():
+        day = user.get("days", {}).get(day_key)
+        if not isinstance(day, dict) and any(
+            habit.get("active", True) for habit in user.get("habits", [])
+        ):
+            day = get_day(int(user_id), day_key)
+        if not isinstance(day, dict):
+            continue
+        stats = get_day_statistics(int(user_id), day_key)
+        if stats["total_items"] or day.get("submitted"):
+            result.append((int(user_id), user, day))
+    return result
+
+
+def build_admin_daily_report(day_key: Optional[str] = None) -> str:
+    day_key = day_key or today_key()
+    records = users_with_activity(day_key)
+    complete = []
+    partial = []
+    inactive = []
+    no_report = []
+    for user_id, user, day in records:
+        stats = get_day_statistics(user_id, day_key)
+        entry = (user_id, user, day, stats)
+        if stats["total_items"] and stats["completed_items"] == 0:
+            inactive.append(entry)
+        elif stats["total_items"] and stats["completed_items"] == stats["total_items"]:
+            complete.append(entry)
+        else:
+            partial.append(entry)
+        if not day.get("submitted", False):
+            no_report.append(entry)
+
+    lines = [
+        "📊 <b>گزارش نهایی HabitFlow</b>",
+        f"📅 تاریخ: {day_key}",
+        f"👥 کاربران فعال: {len(records)}",
+        f"🏆 تکمیل کامل: {len(complete)}",
+        f"🟢 فعالیت ناقص: {len(partial)}",
+        f"🔴 بدون فعالیت: {len(inactive)}",
+        f"📝 گزارش ثبت‌شده: {len(records) - len(no_report)}/{len(records)}",
+    ]
+
+    def section(title: str, entries: list[tuple[int, dict, dict, dict]]) -> None:
+        lines.extend(["", "━━━━━━━━━━━━", title])
+        for user_id, user, day, stats in entries:
+            name = user.get("display_name") or f"کاربر {user_id}"
+            lines.extend([
+                f"👤 {name} ({user_id})",
+                f"📈 {stats['completed_items']}/{stats['total_items']} — {stats['progress']}%",
+                f"📝 {'ثبت شده' if day.get('submitted') else 'ثبت نشده'}",
+            ])
+            streaks = user_habit_streaks(user_id)
+            if streaks:
+                lines.append("🔥 " + " | ".join(
+                    f"{item['name']}: {item['current']}/{item['best']}"
+                    for item in streaks
+                ))
+
+    section("🏆 تکمیل کامل", complete)
+    section("🟢 فعالیت ناقص", partial)
+    section("🔴 بدون فعالیت", inactive)
+    section("🟡 گزارش ندادند", no_report)
+    return "\n".join(lines)
+
+
+def mark_reminder_sent(user_id: int, day_key: Optional[str] = None) -> bool:
+    day = get_day(user_id, day_key)
+    if day.get("reminder_sent_at") or day.get("submitted"):
+        return False
+    if not day.get("habit_snapshot"):
+        return False
+    day["reminder_sent_at"] = datetime.now().isoformat()
+    save_data(data)
+    return True
+
+
+def mark_day_finalized(day_key: Optional[str] = None) -> bool:
+    day_key = day_key or today_key()
+    changed = False
+    for user_id, user, day in users_with_activity(day_key):
+        if not day.get("finalized_at"):
+            day["finalized_at"] = datetime.now().isoformat()
+            changed = True
+    if changed:
+        save_data(data)
+    return changed
+
+
+async def send_daily_reminders(context: ContextTypes.DEFAULT_TYPE) -> None:
+    day_key = today_key()
+    for user_id, user, day in users_with_activity(day_key):
+        if not mark_reminder_sent(user_id, day_key):
+            continue
+        await context.bot.send_message(
+            chat_id=user_id,
+            text=(
+                "⏰ گزارش امروزت رو هنوز ثبت نکردی.\n\n"
+                "چند دقیقه وقت بذار و گزارش امروزت رو ثبت کن.\n\n"
+                "🔥 بعضی از استریک‌هات هنوز قابل حفظ شدن هستن."
+            ),
+        )
+
+
+async def finalize_day(context: ContextTypes.DEFAULT_TYPE) -> None:
+    day_key = today_key()
+    if data.get("admin_reports", {}).get(day_key):
+        return
+    report = build_admin_daily_report(day_key)
+    mark_day_finalized(day_key)
+    data.setdefault("admin_reports", {})[day_key] = {
+        "sent_at": datetime.now().isoformat(),
+        "report": report,
+    }
+    save_data(data)
+    if ADMIN_REPORT_CHAT_ID is not None:
+        await context.bot.send_message(
+            chat_id=ADMIN_REPORT_CHAT_ID,
+            text=report,
+            parse_mode=ParseMode.HTML,
+        )
+
+
 # ============================================================
 # KEYBOARDS
 # ============================================================
@@ -830,6 +1079,12 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(
                 "📊 گزارش امروز",
                 callback_data="daily_report",
+            ),
+        ],
+        [
+            InlineKeyboardButton(
+                "🗂 تاریخچه روزها",
+                callback_data=f"history:{(date.fromisoformat(today_key()) - timedelta(days=1)).isoformat()}",
             ),
         ],
         [
@@ -965,6 +1220,30 @@ def checklist_keyboard(
     return InlineKeyboardMarkup(keyboard)
 
 
+def history_keyboard(user_id: int, day_key: str) -> InlineKeyboardMarkup:
+    user = get_user(user_id)
+    stored_dates = sorted(
+        key for key in user.get("days", {})
+        if isinstance(key, str)
+    )
+    try:
+        position = stored_dates.index(day_key)
+    except ValueError:
+        position = len(stored_dates)
+
+    navigation = []
+    if position > 0:
+        navigation.append(InlineKeyboardButton("⬅️ روز قبل", callback_data=f"history:{stored_dates[position - 1]}"))
+    if position + 1 < len(stored_dates) and stored_dates[position + 1] <= today_key():
+        navigation.append(InlineKeyboardButton("روز بعد ➡️", callback_data=f"history:{stored_dates[position + 1]}"))
+
+    keyboard = [navigation] if navigation else []
+    if day_key != today_key():
+        keyboard.append([InlineKeyboardButton("📅 امروز", callback_data="today")])
+    keyboard.append([InlineKeyboardButton("🏠 منوی اصلی", callback_data="main_menu")])
+    return InlineKeyboardMarkup(keyboard)
+
+
 def report_keyboard() -> InlineKeyboardMarkup:
 
     return InlineKeyboardMarkup([
@@ -1048,6 +1327,8 @@ async def show_today(
 
     if user is None:
         return
+
+    record_user_display_name(user.id, user.full_name)
 
     habits = get_active_habits(user.id)
     stats = get_day_statistics(user.id)
@@ -1150,6 +1431,51 @@ async def show_daily_report(
     )
 
 
+async def show_historical_day(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    day_key: str,
+) -> None:
+    user = update.effective_user
+    if user is None:
+        return
+
+    try:
+        selected_date = date.fromisoformat(day_key)
+    except ValueError:
+        return
+    if selected_date > date.fromisoformat(today_key()):
+        return
+
+    day = get_day(user.id, day_key)
+    snapshot = day.get("habit_snapshot", [])
+    completed_ids = {str(item) for item in day.get("completed_habits", [])}
+    completed = sum(1 for habit in snapshot if str(habit.get("id")) in completed_ids)
+    total = len(snapshot)
+    text = (
+        f"📅 <b>رکورد روزانه</b>\n\n"
+        f"تاریخ: {day_key}\n"
+        f"📊 عادت‌ها: {completed}/{total}\n\n"
+    )
+    text += "\n".join(
+        f"{'✅' if str(habit.get('id')) in completed_ids else '⬜'} {habit.get('name', '')}"
+        for habit in snapshot
+    ) or "— عادتی برای این روز ثبت نشده"
+    checklist = day.get("checklist", [])
+    text += f"\n\n📋 <b>چک‌لیست: {sum(1 for item in checklist if item.get('done'))}/{len(checklist)}</b>"
+    if checklist:
+        text += "\n" + "\n".join(
+            f"{'✅' if item.get('done') else '⬜'} {item.get('text', '')}"
+            for item in checklist
+        )
+    note = day.get("note", "").strip()
+    text += f"\n\n📝 <b>یادداشت:</b>\n{note or '— بدون توضیح'}"
+    if day.get("submitted"):
+        text += "\n\n📌 گزارش این روز ثبت نهایی شده است."
+
+    await safe_edit_or_reply(update, text, history_keyboard(user.id, day_key))
+
+
 # ============================================================
 # SAFE HANDLER DECORATOR
 # ============================================================
@@ -1242,6 +1568,8 @@ async def start(
 
     if user is None:
         return
+
+    record_user_display_name(user.id, user.full_name)
 
     get_user(user.id)
 
@@ -1734,6 +2062,7 @@ async def submit_report(
 
     today["submitted"] = True
     today["submitted_at"] = datetime.now().isoformat()
+    today["report"] = report
 
     save_data(data)
 
@@ -1741,11 +2070,11 @@ async def submit_report(
     # SEND TO ADMIN
     # --------------------------------------------------------
 
-    if ADMIN_ID is not None:
+    if ADMIN_REPORT_CHAT_ID is not None:
 
         try:
             await context.bot.send_message(
-                chat_id=ADMIN_ID,
+                chat_id=ADMIN_REPORT_CHAT_ID,
                 text=(
                     "📨 <b>گزارش جدید HabitFlow</b>\n\n"
                     + report
@@ -1838,6 +2167,9 @@ async def callback_router(
             update,
             context,
         )
+
+    elif data_value.startswith("history:"):
+        await show_historical_day(update, context, data_value.split(":", 1)[1])
 
     else:
 
@@ -1963,6 +2295,19 @@ def create_application() -> Application:
         .post_init(post_init)
         .build()
     )
+    if application.job_queue is not None:
+        application.job_queue.run_daily(
+            send_daily_reminders,
+            time=datetime_time(hour=REMINDER_HOUR, minute=REMINDER_MINUTE, tzinfo=SCHEDULE_TIMEZONE),
+            name="daily-report-reminder",
+        )
+        application.job_queue.run_daily(
+            finalize_day,
+            time=datetime_time(hour=FINALIZATION_HOUR, minute=FINALIZATION_MINUTE, tzinfo=SCHEDULE_TIMEZONE),
+            name="daily-finalization",
+        )
+    else:
+        logger.error("JobQueue unavailable; install python-telegram-bot[job-queue].")
 
     # --------------------------------------------------------
     # CONVERSATION HANDLER

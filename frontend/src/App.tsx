@@ -29,10 +29,12 @@ function App() {
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('checking')
 
   useEffect(() => {
+    let attempts = 0
     const checkTelegram = () => {
       const webApp = getTelegramWebApp()
       if (!webApp) {
-        setTelegramStatus('outside')
+        attempts += 1
+        if (attempts >= 20) setTelegramStatus('outside')
         return
       }
 
@@ -43,12 +45,17 @@ function App() {
         console.warn('[HabitFlow] Telegram ready/expand failed.', telegramError)
       }
 
-      setTelegramStatus(webApp.initData ? 'inside' : 'incomplete')
+      if (webApp.initData) {
+        setTelegramStatus('inside')
+      } else {
+        attempts += 1
+        if (attempts >= 30) setTelegramStatus('incomplete')
+      }
     }
 
     checkTelegram()
-    const timer = window.setTimeout(checkTelegram, 150)
-    return () => window.clearTimeout(timer)
+    const timer = window.setInterval(checkTelegram, 100)
+    return () => window.clearInterval(timer)
   }, [])
 
   const load = async () => {
@@ -87,6 +94,8 @@ function App() {
       setError(
         message.includes('401')
           ? 'نشست تلگرام معتبر نیست. لطفاً Mini App را دوباره از داخل تلگرام باز کنید.'
+          : message.includes('422')
+            ? 'درخواست داشبورد نامعتبر بود. لطفاً Mini App را دوباره باز کنید.'
           : import.meta.env.PROD
             ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.'
             : 'ارتباط با سرور محلی برقرار نشد. API محلی را اجرا کنید.'
@@ -101,7 +110,7 @@ function App() {
   }, [dashboard, telegramStatus])
   const todayDay = month?.days.find((day) => day.date === dashboard?.today)?.day
   async function changeHabit(id: string) {
-    if (!dashboard || busyHabit) return
+    if (!dashboard || busyHabit || dashboard.selected_date !== dashboard.today) return
     setBusyHabit(id)
     try { await toggleHabit(id, dashboard.today); await load() } catch { setError('تغییر وضعیت عادت انجام نشد.') } finally { setBusyHabit(null) }
   }
@@ -114,10 +123,21 @@ function App() {
     Promise.all([getMonth(year, monthNumber), getStats(year, monthNumber), getNotes(year, monthNumber)]).then(([m, s, n]) => { setMonth(m); setStats(s); setNotes(n.notes || {}); setSelectedDate(m.days[0].date); setNoteDraft('') }).catch(() => setError('بارگذاری ماه انجام نشد.')).finally(() => setLoading(false))
   }
   async function submitNote() {
-    if (!selectedDate) return
+    if (!selectedDate || selectedDate !== dashboard?.today) return
     try { await saveNote(selectedDate, noteDraft); setNotes((current) => ({ ...current, [selectedDate]: noteDraft })) } catch { setError('ذخیره یادداشت انجام نشد.') }
   }
-  function selectDate(date: string) { setSelectedDate(date); setNoteDraft(notes[date] || '') }
+  async function selectDate(date: string) {
+    setSelectedDate(date)
+    setNoteDraft(notes[date] || '')
+    try {
+      const selected = await getDashboard(date)
+      setDashboard(selected)
+      setMonth(selected.month)
+      setNoteDraft(selected.note || notes[date] || '')
+    } catch {
+      setError('بارگذاری رکورد روز انجام نشد.')
+    }
+  }
 
   if (telegramStatus === 'checking' && !dashboard) return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال اتصال به سیستم</span><div className="loading-bar" /></main>
   if (telegramStatus === 'outside') return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>این Mini App باید داخل تلگرام باز شود.</span></main>
@@ -129,7 +149,7 @@ function App() {
     {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={15} /></button>}
     <section className="content">
       {view === 'today' && dashboard && <Today dashboard={dashboard} daily={daily!} todayDay={todayDay} busyHabit={busyHabit} onHabit={changeHabit} onAdd={() => setAddOpen(true)} />}
-      {view === 'calendar' && month && <Calendar month={month} selectedDate={selectedDate} today={dashboard?.today || ''} onSelect={(date) => { selectDate(date); setView('notes') }} onMove={navigateMonth} />}
+      {view === 'calendar' && month && <Calendar month={month} selectedDate={selectedDate} today={dashboard?.today || ''} onSelect={(date) => { void selectDate(date); setView('today') }} onMove={navigateMonth} />}
       {view === 'stats' && stats && <Stats stats={stats} />}
       {view === 'notes' && month && <Notes month={month} notes={notes} selectedDate={selectedDate} draft={noteDraft} onSelect={selectDate} onDraft={setNoteDraft} onSave={() => void submitNote()} />}
     </section>
@@ -138,8 +158,9 @@ function App() {
   </main>
 }
 
-function Today({ dashboard, daily, todayDay, busyHabit, onHabit, onAdd }: { dashboard: DashboardResponse; daily: DashboardResponse['stats']; todayDay?: number; busyHabit: string | null; onHabit: (id: string) => void; onAdd: () => void }) {
-  return <><div className="page-intro"><div><span className="section-label">TODAY / {dashboard.jalali_today}</span><h1>روز شما،<br /><em>تحت کنترل.</em></h1></div><span className="day-index">DAY<br /><b>{dashboard.jalali_today.slice(-2)}</b></span></div><section className="control-panel"><div className="control-copy"><span className="section-label">TODAY'S CONTROL</span><div className="progress-figure"><span>{daily.progress}%</span><small>کنترل امروز</small></div><p>{daily.completed_habits} از {daily.total_habits} فرمان اجرا شده</p></div><div className="control-stamp"><span>HF</span><small>CONTROL<br />ROOM</small></div><ProgressLine value={daily.progress} /></section><div className="section-head"><div><span className="section-label">ACTIVE COMMANDS</span><h2>فرمان‌های امروز</h2></div><span className="counter">{String(daily.completed_habits).padStart(2, '0')} / {String(daily.total_habits).padStart(2, '0')}</span></div><div className="habit-list">{dashboard.habits.length ? dashboard.habits.map((habit, index) => { const done = dashboard.month.habits.find((item) => item.id === habit.id)?.days[String(todayDay)] || false; return <button className={`habit-row ${done ? 'done' : ''}`} key={habit.id} onClick={() => onHabit(habit.id)}><span className="habit-number">{String(index + 1).padStart(2, '0')}</span><span className="habit-copy"><b>{habit.name}</b><small>{done ? 'فرمان اجرا شد' : 'فرمان در انتظار اجرا'}</small></span><span className="habit-state">{busyHabit === habit.id ? <RefreshCw size={17} className="spin" /> : done ? <Check size={18} /> : <span />}</span></button> }) : <EmptyState>هنوز فرمان فعالی ثبت نشده است.</EmptyState>}</div><button className="add-button" onClick={onAdd}><Plus size={16} /> فرمان جدید <small>ADD COMMAND</small></button></>
+function Today({ dashboard, daily, busyHabit, onHabit, onAdd }: { dashboard: DashboardResponse; daily: DashboardResponse['stats']; todayDay?: number; busyHabit: string | null; onHabit: (id: string) => void; onAdd: () => void }) {
+  const isToday = dashboard.selected_date === dashboard.today
+  return <><div className="page-intro"><div><span className="section-label">{isToday ? 'TODAY' : 'HISTORICAL RECORD'} / {dashboard.selected_jalali_date}</span><h1>{isToday ? <>روز شما،<br /><em>تحت کنترل.</em></> : <>رکورد<br /><em>ثبت‌شده.</em></>}</h1></div><span className="day-index">DAY<br /><b>{dashboard.selected_jalali_date.slice(-2)}</b></span></div><section className="control-panel"><div className="control-copy"><span className="section-label">{isToday ? "TODAY'S CONTROL" : 'DAILY SNAPSHOT'}</span><div className="progress-figure"><span>{daily.progress}%</span><small>پیشرفت روز</small></div><p>{daily.completed_habits} از {daily.total_habits} فرمان اجرا شده</p></div><div className="control-stamp"><span>HF</span><small>CONTROL<br />ROOM</small></div><ProgressLine value={daily.progress} /></section><div className="section-head"><div><span className="section-label">{isToday ? 'ACTIVE COMMANDS' : 'ARCHIVED COMMANDS'}</span><h2>فرمان‌های {isToday ? 'امروز' : 'این روز'}</h2></div><span className="counter">{String(daily.completed_habits).padStart(2, '0')} / {String(daily.total_habits).padStart(2, '0')}</span></div><div className="habit-list">{dashboard.habits.length ? dashboard.habits.map((habit, index) => { const done = habit.completed || false; return <button className={`habit-row ${done ? 'done' : ''}`} key={habit.id} onClick={() => onHabit(habit.id)} disabled={!isToday}><span className="habit-number">{String(index + 1).padStart(2, '0')}</span><span className="habit-copy"><b>{habit.name}</b><small>{done ? 'فرمان اجرا شد' : 'فرمان در انتظار اجرا'} {habit.streak ? ` · 🔥 ${habit.streak.current} / ${habit.streak.best}` : ''}</small></span><span className="habit-state">{busyHabit === habit.id ? <RefreshCw size={17} className="spin" /> : done ? <Check size={18} /> : <span />}</span></button> }) : <EmptyState>هنوز فرمان فعالی ثبت نشده است.</EmptyState>}</div><section className="calendar-detail"><span className="section-label">DAILY CHECKLIST</span><p>{dashboard.checklist.length ? dashboard.checklist.map((item) => `${item.done ? '✅' : '⬜'} ${item.text}`).join(' · ') : '— موردی ثبت نشده'}</p><span className="section-label">DAILY NOTE</span><p>{dashboard.note || '— بدون توضیح'}</p></section>{isToday && <button className="add-button" onClick={onAdd}><Plus size={16} /> فرمان جدید <small>ADD COMMAND</small></button>}</>
 }
 function PageHeader({ eyebrow, title, accent, trailing }: { eyebrow: string; title: string; accent?: string; trailing?: ReactNode }) { return <div className="page-title"><div><span className="section-label">{eyebrow}</span><h1>{title} {accent && <em>{accent}</em>}</h1></div>{trailing}</div> }
 function Calendar({ month, selectedDate, today, onSelect, onMove }: { month: MonthResponse; selectedDate: string; today: string; onSelect: (date: string) => void; onMove: (direction: number) => void }) { return <><PageHeader eyebrow="MONTHLY RECORD / CALENDAR" title={monthNames[month.month - 1]} accent={String(month.year)} trailing={<div className="month-arrows"><button onClick={() => onMove(-1)} aria-label="ماه قبل"><ChevronRight size={17} /></button><button onClick={() => onMove(1)} aria-label="ماه بعد"><ChevronLeft size={17} /></button></div>} /><div className="calendar-card"><div className="week-labels">{weekDays.map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{month.days.map((day) => { const activity = month.habits.filter((habit) => habit.days[String(day.day)]).length; return <button key={day.date} className={`${day.date === selectedDate ? 'selected' : ''} ${day.date === today ? 'today' : ''}`} onClick={() => onSelect(day.date)}><span>{String(day.day).padStart(2, '0')}</span>{activity > 0 && <i style={{ opacity: Math.min(activity * .3 + .2, 1), width: `${Math.min(activity * 25, 100)}%` }} />}</button> })}</div></div><div className="calendar-detail"><span className="section-label">SELECTED RECORD</span><b>{selectedDate}</b><p>{month.days.find((day) => day.date === selectedDate)?.day || ''} · برای مشاهده یادداشت انتخاب کنید</p></div></> }

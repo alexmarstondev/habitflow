@@ -34,6 +34,9 @@ export type Habit = {
   id: string
   name: string
   active?: boolean
+  completed?: boolean
+  completed_at?: string | null
+  streak?: { current: number; best: number }
 }
 
 export type Day = {
@@ -69,7 +72,18 @@ export type DashboardResponse = {
   jalali_today: string
   stats: DailyStats
   habits: Habit[]
+  selected_date: string
+  selected_jalali_date: string
+  checklist: ChecklistItem[]
+  note: string
+  report: unknown
   month: MonthResponse
+}
+
+export type ChecklistItem = {
+  id: string
+  text: string
+  done: boolean
 }
 
 export type MonthlyStats = {
@@ -130,8 +144,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return JSON.parse(bodyText) as T
 }
 
-export function getDashboard() {
-  return request<DashboardResponse>(withDevelopmentUser('/api/dashboard'))
+export function getDashboard(date?: string) {
+  const query = date ? `?date=${encodeURIComponent(date)}` : ''
+  return request<DashboardResponse>(withDevelopmentUser(`/api/dashboard${query}`))
 }
 
 export function getMonth(year: number, month: number) {

@@ -38,9 +38,7 @@ export function initializeTelegram(): TelegramWebApp | undefined {
   const initData = getTelegramInitData()
 
   if (import.meta.env.PROD) {
-    console.log('[HabitFlow] Telegram WebApp detected:', Boolean(webApp))
-    console.log('[HabitFlow] Telegram initData present:', Boolean(initData))
-    console.log('[HabitFlow] Telegram initData length:', initData.length)
+    console.log('[HabitFlow] Telegram WebApp:', Boolean(webApp), 'initData present:', Boolean(initData))
   }
 
   if (!webApp) {

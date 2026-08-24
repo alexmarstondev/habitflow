@@ -20,9 +20,15 @@ Set these Railway variables:
 ```text
 BOT_TOKEN=<secret>
 WEBAPP_URL=https://<railway-domain>
-ADMIN_ID=<optional Telegram user id>
+ADMIN_REPORT_CHAT_ID=7151518943
+ADMIN_ID=<legacy optional Telegram user id>
 DEBUG=false
 HABITFLOW_DATA_DIR=/data
+REMINDER_HOUR=20
+REMINDER_MINUTE=0
+FINALIZATION_HOUR=23
+FINALIZATION_MINUTE=55
+USER_TIMEZONE=Asia/Tehran
 ```
 
 `CORS_ORIGINS` is only needed when a separate development origin calls the API. Production uses the same origin.
