@@ -20,6 +20,7 @@ Set these Railway variables:
 ```text
 BOT_TOKEN=<secret>
 WEBAPP_URL=https://<railway-domain>
+VITE_TELEGRAM_BOT_USERNAME=<bot-username-without-@>
 ADMIN_REPORT_CHAT_ID=7151518943
 ADMIN_ID=<legacy optional Telegram user id>
 DEBUG=false
@@ -33,7 +34,7 @@ USER_TIMEZONE=Asia/Tehran
 
 `CORS_ORIGINS` is only needed when a separate development origin calls the API. Production uses the same origin.
 
-Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments.
+Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments. The app also keeps `habitflow_data.backup.json` on that volume before replacing the main file.
 Keep the service at one replica. Multiple replicas would cause Telegram polling conflicts.
 
 ## Local verification
@@ -65,7 +66,7 @@ Open the URL in Telegram, toggle a habit, save a note, and confirm `/start` and 
 
 ## Limitations
 
-The app still stores data in `HABITFLOW_DATA_DIR/habitflow_data.json`. Use the Railway Volume mounted at `/data`; without that volume, Railway's ephemeral filesystem can lose data during replacement/redeploy.
+The app still stores data in `HABITFLOW_DATA_DIR/habitflow_data.json`. Use the Railway Volume mounted at `/data`; without that volume, Railway's ephemeral filesystem can lose data during replacement/redeploy. Writes are atomic and serialized, and unreadable or corrupted data files are backed up and rejected instead of being replaced with an empty database.
 
 Telegram `initData` is server-side HMAC validated in production. Local browser development requires `DEBUG=true` and uses the configured development user ID.
 

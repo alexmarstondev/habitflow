@@ -1,6 +1,8 @@
 import json
 import logging
 import os
+import shutil
+import threading
 from zoneinfo import ZoneInfo
 from datetime import datetime, date, timedelta, time as datetime_time
 from functools import wraps
@@ -52,7 +54,18 @@ for env_path in ENV_PATHS:
 DATA_DIR = Path(os.getenv("HABITFLOW_DATA_DIR", str(BASE_DIR))).expanduser()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DATA_FILE = DATA_DIR / "habitflow_data.json"
+DATA_BACKUP_FILE = DATA_DIR / "habitflow_data.backup.json"
 LOG_FILE = BASE_DIR / "habitflow.log"
+DATA_LOCK = threading.RLock()
+
+
+def synchronized(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        with DATA_LOCK:
+            return function(*args, **kwargs)
+
+    return wrapper
 
 # ============================================================
 # CONFIG
@@ -156,16 +169,24 @@ def load_data() -> dict:
 
         if not isinstance(raw, dict):
             logger.warning("Data file root is not a dictionary.")
-            return empty_data()
+            backup_path = DATA_FILE.with_name(
+                f"{DATA_FILE.stem}.invalid.{datetime.now().strftime('%Y%m%d%H%M%S')}.json"
+            )
+            shutil.copy2(DATA_FILE, backup_path)
+            raise RuntimeError(
+                f"Data file has an invalid structure; refusing to replace it: {DATA_FILE}"
+            )
 
         return raw
 
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as error:
         logger.exception("JSON file is corrupted.")
-        backup_path = DATA_FILE.with_suffix(".corrupted.json")
+        backup_path = DATA_FILE.with_name(
+            f"{DATA_FILE.stem}.corrupted.{datetime.now().strftime('%Y%m%d%H%M%S')}.json"
+        )
 
         try:
-            DATA_FILE.replace(backup_path)
+            shutil.copy2(DATA_FILE, backup_path)
             logger.warning(
                 "Corrupted data file moved to %s",
                 backup_path
@@ -173,11 +194,15 @@ def load_data() -> dict:
         except Exception:
             logger.exception("Could not backup corrupted JSON.")
 
-        return empty_data()
+        raise RuntimeError(
+            f"Data file is corrupted; refusing to replace it: {DATA_FILE}"
+        ) from error
 
-    except Exception:
+    except OSError as error:
         logger.exception("Could not load data.")
-        return empty_data()
+        raise RuntimeError(
+            f"Data file could not be read; refusing to start with empty data: {DATA_FILE}"
+        ) from error
 
 
 def save_data(data_to_save: dict) -> None:
@@ -187,25 +212,31 @@ def save_data(data_to_save: dict) -> None:
 
     temp_file = DATA_FILE.with_suffix(".tmp")
 
-    try:
-        with open(temp_file, "w", encoding="utf-8") as file:
-            json.dump(
-                data_to_save,
-                file,
-                ensure_ascii=False,
-                indent=2,
-            )
-
-        temp_file.replace(DATA_FILE)
-
-    except Exception:
-        logger.exception("Could not save data.")
-
+    with DATA_LOCK:
         try:
-            if temp_file.exists():
-                temp_file.unlink()
+            with open(temp_file, "w", encoding="utf-8") as file:
+                json.dump(
+                    data_to_save,
+                    file,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                file.flush()
+                os.fsync(file.fileno())
+
+            if DATA_FILE.exists():
+                shutil.copy2(DATA_FILE, DATA_BACKUP_FILE)
+            os.replace(temp_file, DATA_FILE)
+
         except Exception:
-            pass
+            logger.exception("Could not save data; existing data was left untouched.")
+
+            try:
+                if temp_file.exists():
+                    temp_file.unlink()
+            except OSError:
+                logger.exception("Could not remove temporary data file.")
+            raise
 
 
 def make_id(prefix: str) -> str:
@@ -430,6 +461,7 @@ def user_key(user_id: int) -> str:
     return str(user_id)
 
 
+@synchronized
 def get_user(user_id: int) -> dict:
     key = user_key(user_id)
 
@@ -450,6 +482,7 @@ def today_key() -> str:
     return datetime.now(SCHEDULE_TIMEZONE).date().isoformat()
 
 
+@synchronized
 def get_day(user_id: int, day_key: Optional[str] = None) -> dict:
     """
     هر روز داده جدا دارد.
@@ -502,6 +535,7 @@ def get_active_habits(user_id: int) -> list:
     ]
 
 
+@synchronized
 def record_user_display_name(user_id: int, display_name: str) -> None:
     user = get_user(user_id)
     display_name = display_name.strip()
@@ -556,6 +590,7 @@ def user_habit_streaks(user_id: int) -> list[dict[str, Any]]:
 # HABIT LOGIC
 # ============================================================
 
+@synchronized
 def add_habit(user_id: int, name: str) -> dict:
     user = get_user(user_id)
 
@@ -593,6 +628,7 @@ def find_habit(
     return None
 
 
+@synchronized
 def toggle_habit(
     user_id: int,
     habit_id: str,
@@ -645,6 +681,7 @@ def is_habit_completed(
     return habit_id in completed
 
 
+@synchronized
 def delete_habit(
     user_id: int,
     habit_id: str,
@@ -671,6 +708,7 @@ def delete_habit(
 # CHECKLIST LOGIC
 # ============================================================
 
+@synchronized
 def add_daily_checklist_item(
     user_id: int,
     text: str,
@@ -690,6 +728,7 @@ def add_daily_checklist_item(
     return item
 
 
+@synchronized
 def toggle_checklist_item(
     user_id: int,
     item_id: str,
@@ -718,6 +757,7 @@ def toggle_checklist_item(
 # NOTE LOGIC
 # ============================================================
 
+@synchronized
 def set_daily_note(
     user_id: int,
     note: str,

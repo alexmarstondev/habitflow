@@ -4,13 +4,14 @@ import hmac
 import json
 import os
 import logging
+import secrets
 from pathlib import Path
 from typing import Any, Optional
 from time import time
 from urllib.parse import parse_qsl
 
 import jdatetime
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -49,11 +50,82 @@ class NotePayload(BaseModel):
     note: str = Field(default="", max_length=4000)
 
 
+class HabitPayload(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class TelegramLoginPayload(BaseModel):
+    id: int
+    first_name: str = ""
+    last_name: str = ""
+    username: str = ""
+    photo_url: str = ""
+    auth_date: int
+    hash: str
+
+
+SESSION_COOKIE = "habitflow_session"
+SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
+
+
+def _session_store() -> dict[str, dict[str, Any]]:
+    sessions = habitflow.data.setdefault("sessions", {})
+    if not isinstance(sessions, dict):
+        sessions = {}
+        habitflow.data["sessions"] = sessions
+    return sessions
+
+
+def _session_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _create_browser_session(user_id: int) -> str:
+    token = secrets.token_urlsafe(32)
+    _session_store()[_session_digest(token)] = {
+        "user_id": user_id,
+        "created_at": datetime.utcnow().isoformat(),
+        "expires_at": int(time()) + SESSION_TTL_SECONDS,
+    }
+    habitflow.save_data(habitflow.data)
+    return token
+
+
+def _user_from_session(token: Optional[str]) -> Optional[int]:
+    if not token:
+        return None
+    record = _session_store().get(_session_digest(token))
+    if not isinstance(record, dict) or int(record.get("expires_at", 0)) <= int(time()):
+        return None
+    try:
+        return int(record["user_id"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _verify_telegram_login(payload: TelegramLoginPayload) -> None:
+    bot_token = os.getenv("BOT_TOKEN", "").strip()
+    if not bot_token or time() - payload.auth_date > 86400 or payload.auth_date > time() + 60:
+        raise HTTPException(status_code=401, detail="Invalid Telegram login.")
+    values = payload.model_dump(exclude={"hash"})
+    data_check_string = "\n".join(
+        f"{key}={value}" for key, value in sorted(values.items()) if value not in ("", None)
+    )
+    secret_key = hashlib.sha256(bot_token.encode("utf-8")).digest()
+    expected_hash = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected_hash, payload.hash):
+        raise HTTPException(status_code=401, detail="Invalid Telegram login.")
+
+
 def authenticated_user_id(
     user_id: Optional[int],
     authorization: Optional[str],
+    session_token: Optional[str] = None,
 ) -> int:
     """Validate Telegram WebApp data in production; allow local DEBUG fallback."""
+    session_user_id = _user_from_session(session_token)
+    if session_user_id is not None:
+        return session_user_id
     if os.getenv("DEBUG", "false").lower() == "true":
         if user_id is None:
             raise HTTPException(status_code=400, detail="شناسه کاربر لازم است.")
@@ -71,7 +143,7 @@ def authenticated_user_id(
         logger.warning("Telegram authentication rejected: missing hash, auth_date, or BOT_TOKEN")
         raise HTTPException(status_code=401, detail="Invalid Telegram authentication.")
     try:
-        if time() - int(auth_date) > 86400:
+        if time() - int(auth_date) > 86400 or int(auth_date) > time() + 60:
             raise ValueError
     except ValueError as error:
         logger.warning("Telegram authentication rejected: invalid or expired auth_date")
@@ -94,8 +166,9 @@ def authenticated_user_id(
 def require_authenticated_user(
     user_id: Optional[int],
     authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> int:
-    return authenticated_user_id(user_id, authorization)
+    return authenticated_user_id(user_id, authorization, session_token)
 
 
 def parse_date(value: str) -> date:
@@ -228,15 +301,61 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.post("/api/auth/telegram")
+def telegram_login(payload: TelegramLoginPayload, response: Response) -> dict[str, Any]:
+    _verify_telegram_login(payload)
+    user = habitflow.get_user(payload.id)
+    display_name = " ".join(part for part in (payload.first_name, payload.last_name) if part).strip()
+    if display_name:
+        habitflow.record_user_display_name(payload.id, display_name)
+    token = _create_browser_session(payload.id)
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=os.getenv("DEBUG", "false").lower() != "true",
+        samesite="lax",
+    )
+    return {"authenticated": True, "user": {"id": payload.id, "name": user.get("display_name", "")}}
+
+
+@app.get("/api/auth/session")
+def auth_session(session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = _user_from_session(session_token)
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Not authenticated.")
+    user = habitflow.get_user(user_id)
+    return {"authenticated": True, "user": {"id": user_id, "name": user.get("display_name", "")}}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response, session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, bool]:
+    if session_token:
+        _session_store().pop(_session_digest(session_token), None)
+        habitflow.save_data(habitflow.data)
+    response.delete_cookie(SESSION_COOKIE)
+    return {"authenticated": False}
+
+
 @app.get("/api/habits")
-def get_habits(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None)) -> dict[str, list[dict]]:
-    user_id = require_authenticated_user(user_id, authorization)
+def get_habits(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, list[dict]]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
     return {"habits": habitflow.get_active_habits(user_id)}
 
 
+@app.post("/api/habits")
+def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="نام عادت نمی‌تواند خالی باشد.")
+    return habitflow.add_habit(user_id, name)
+
+
 @app.get("/api/month/{year}/{month}")
-def get_month(year: int, month: int, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None)) -> dict[str, Any]:
-    user_id = require_authenticated_user(user_id, authorization)
+def get_month(year: int, month: int, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
     return month_payload(user_id, year, month)
 
 
@@ -245,8 +364,9 @@ def get_dashboard(
     user_id: Optional[int] = Query(default=None),
     target_date: Optional[str] = Query(default=None, alias="date"),
     authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
-    user_id = require_authenticated_user(user_id, authorization)
+    user_id = require_authenticated_user(user_id, authorization, session_token)
     today = date.fromisoformat(habitflow.today_key())
     selected_date = parse_date(target_date) if target_date else today
     selected_key = selected_date.isoformat()
@@ -286,8 +406,9 @@ def get_stats(
     year: Optional[int] = Query(default=None),
     month: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
-    user_id = require_authenticated_user(user_id, authorization)
+    user_id = require_authenticated_user(user_id, authorization, session_token)
     if (year is None) != (month is None):
         raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
     if year is None or month is None:
@@ -312,8 +433,9 @@ def get_notes(
     year: Optional[int] = Query(default=None),
     month: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
-    user_id = require_authenticated_user(user_id, authorization)
+    user_id = require_authenticated_user(user_id, authorization, session_token)
     user = habitflow.get_user(user_id)
     if (year is None) != (month is None):
         raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
@@ -328,8 +450,8 @@ def get_notes(
 
 
 @app.post("/api/habits/{habit_id}/toggle")
-def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), target_date: str = Query(..., alias="date"), authorization: Optional[str] = Header(default=None)) -> dict[str, Any]:
-    user_id = require_authenticated_user(user_id, authorization)
+def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), target_date: str = Query(..., alias="date"), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date)
     if parsed_date.isoformat() != habitflow.today_key():
         raise HTTPException(status_code=409, detail="رکوردهای روزهای گذشته فقط خواندنی هستند.")
@@ -340,8 +462,8 @@ def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), ta
 
 
 @app.post("/api/notes")
-def save_note(payload: NotePayload, user_id: Optional[int] = Query(default=None), target_date: Optional[str] = Query(default=None, alias="date"), authorization: Optional[str] = Header(default=None)) -> dict[str, str]:
-    user_id = require_authenticated_user(user_id, authorization)
+def save_note(payload: NotePayload, user_id: Optional[int] = Query(default=None), target_date: Optional[str] = Query(default=None, alias="date"), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, str]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date) if target_date else date.fromisoformat(habitflow.today_key())
     if parsed_date.isoformat() != habitflow.today_key():
         raise HTTPException(status_code=409, detail="رکوردهای روزهای گذشته فقط خواندنی هستند.")

@@ -1,5 +1,5 @@
-import { USER_ID } from './config/user'
 import { getTelegramInitData } from './lib/telegram'
+import { USER_ID } from './config/user'
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim()
 const isLocalApiUrl = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
@@ -103,15 +103,25 @@ export type NotesResponse = {
   notes?: Record<string, string>
 }
 
+export type ApiError = Error & { status?: number; code?: 'auth' | 'network' | 'server' | 'client' }
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const url = `${API_URL}${apiPath(path)}`
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...getRequestHeaders(),
-      ...(options?.headers && typeof options.headers === 'object' ? options.headers as Record<string, string> : {}),
-    },
-  })
+  let response: Response
+  try {
+    response = await fetch(url, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        ...getRequestHeaders(),
+        ...(options?.headers && typeof options.headers === 'object' ? options.headers as Record<string, string> : {}),
+      },
+    })
+  } catch {
+    const error = new Error('Network request failed.') as ApiError
+    error.code = 'network'
+    throw error
+  }
 
   const bodyText = await response.text()
   let errorBody: unknown
@@ -134,7 +144,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       authHeaderPresent: Boolean(getTelegramInitData()),
     })
 
-    throw new Error(`API error ${response.status}${errorDetail ? `: ${errorDetail}` : ''}`)
+    const error = new Error(`API error ${response.status}${errorDetail ? `: ${errorDetail}` : ''}`) as ApiError
+    error.status = response.status
+    error.code = response.status === 401 || response.status === 403 ? 'auth' : response.status >= 500 ? 'server' : 'client'
+    throw error
   }
 
   if (!bodyText) {
@@ -142,6 +155,21 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   return JSON.parse(bodyText) as T
+}
+
+export function authenticateTelegram(payload: Record<string, unknown>) {
+  return request<{ authenticated: boolean; user: { id: number; name: string } }>('/api/auth/telegram', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function getSession() {
+  return request<{ authenticated: boolean; user: { id: number; name: string } }>('/api/auth/session')
+}
+
+export function createHabit(name: string) {
+  return request<Habit>('/api/habits', { method: 'POST', body: JSON.stringify({ name }) })
 }
 
 export function getDashboard(date?: string) {
