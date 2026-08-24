@@ -40,7 +40,7 @@ app.add_middleware(
         ).split(",")
         if origin.strip()
     ],
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -302,6 +302,7 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/auth/telegram")
+@app.post("/api/auth/login")
 def telegram_login(payload: TelegramLoginPayload, response: Response) -> dict[str, Any]:
     _verify_telegram_login(payload)
     user = habitflow.get_user(payload.id)

@@ -99,11 +99,6 @@ except Exception:
 
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
-if not BOT_TOKEN:
-    raise RuntimeError(
-        "BOT_TOKEN پیدا نشد. فایل .env را بررسی کن."
-    )
-
 # ============================================================
 # LOGGING
 # ============================================================
@@ -2325,6 +2320,10 @@ async def post_init(
 # ============================================================
 
 def create_application() -> Application:
+    if not BOT_TOKEN:
+        raise RuntimeError(
+            "BOT_TOKEN پیدا نشد. فایل .env را بررسی کن."
+        )
     logger.info(
         "HabitFlow is starting..."
     )
