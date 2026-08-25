@@ -269,6 +269,16 @@ def save_data(data_to_save: dict) -> None:
                 raise RuntimeError("Saved data failed post-write validation.")
             LAST_SAVE_AT = datetime.now().isoformat()
             DATA_INTEGRITY = "ok"
+            if DATA_METADATA_FILE.exists():
+                metadata = ensure_store_metadata()
+                metadata["last_successful_save"] = LAST_SAVE_AT
+                metadata["last_backup"] = LAST_BACKUP_AT or ""
+                temporary_metadata = DATA_METADATA_FILE.with_suffix(".tmp")
+                with open(temporary_metadata, "w", encoding="utf-8") as file:
+                    json.dump(metadata, file, ensure_ascii=True, indent=2)
+                    file.flush()
+                    os.fsync(file.fileno())
+                os.replace(temporary_metadata, DATA_METADATA_FILE)
 
         except Exception:
             DATA_INTEGRITY = "error"
@@ -516,6 +526,8 @@ def ensure_store_metadata() -> dict[str, str]:
         "store_id": str(uuid.uuid4()),
         "initialized_at": datetime.now().isoformat(),
         "schema_version": str(data.get("version", 2)),
+        "last_successful_save": datetime.now().isoformat() if not data_file_was_present else "",
+        "last_backup": "",
     }
     temporary_metadata = DATA_METADATA_FILE.with_suffix(".tmp")
     with open(temporary_metadata, "w", encoding="utf-8") as file:
@@ -537,6 +549,8 @@ def persistence_status() -> dict[str, Any]:
         file_exists = False
         file_size = 0
     users = data.get("users", {})
+    last_save = store_metadata.get("last_successful_save") or LAST_SAVE_AT
+    last_backup = store_metadata.get("last_backup") or LAST_BACKUP_AT
     habits_count = sum(
         len(user.get("habits", []))
         for user in users.values()
@@ -549,8 +563,8 @@ def persistence_status() -> dict[str, Any]:
         "data_size": file_size,
         "users_count": len(users) if isinstance(users, dict) else 0,
         "habits_count": habits_count,
-        "last_save": LAST_SAVE_AT,
-        "last_backup": LAST_BACKUP_AT,
+        "last_save": last_save,
+        "last_backup": last_backup,
         "integrity": DATA_INTEGRITY,
     }
 
