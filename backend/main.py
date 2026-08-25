@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlparse
 
+import html
+
 from dotenv import load_dotenv
 from telegram import (
     Update,
@@ -1483,6 +1485,34 @@ async def group_engine_tick(context: ContextTypes.DEFAULT_TYPE) -> None:
 
     await engine_tick(context.application)
 
+    # Welcome auto-delete queue (restart-safe, idempotent).
+    try:
+        from datetime import datetime as _dt, timezone as _tz
+
+        from .services.group_extras import (
+            is_already_gone_error,
+            process_due_deletions,
+        )
+
+        async def _delete(chat_id, message_id):
+            try:
+                await context.bot.delete_message(chat_id=int(chat_id), message_id=int(message_id))
+            except TelegramError as error:
+                if is_already_gone_error(error):
+                    from .services.group_extras import _AlreadyGone
+
+                    raise _AlreadyGone() from error
+                raise
+
+        result = await process_due_deletions(
+            data, _dt.now(_tz.utc), _delete,
+        )
+        if result["deleted"] or result["dropped"]:
+            save_data(data)
+            logger.info("[GROUP] Welcome deletions: %s", result)
+    except Exception:
+        logger.exception("Welcome auto-delete pass failed")
+
 
 async def catchup_on_startup(context: ContextTypes.DEFAULT_TYPE) -> None:
     """After restarts, finalize any group days that missed their deadline."""
@@ -2087,6 +2117,105 @@ def group_board_keyboard(group: dict) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
+_recent_welcome: dict[tuple[int, int], float] = {}
+WELCOME_DEDUPE_TTL = 600.0
+_flood_guard = None
+_delete_fail_cooldown: dict[int, float] = {}
+
+
+def _flood_guard_instance():
+    global _flood_guard
+    if _flood_guard is None:
+        from .services.group_extras import FloodGuard
+
+        _flood_guard = FloodGuard()
+    return _flood_guard
+
+
+async def _send_group_welcome(context: ContextTypes.DEFAULT_TYPE, group: dict, member_user: Any) -> None:
+    """Send the Ascend welcome for a newly arrived real member, queue auto-delete.
+
+    Deduped per (chat,user) to stay clean when Telegram double-reports joins.
+    Never raises — delivery failures are logged only.
+    """
+    import time as _time
+
+    from .services.group_extras import (
+        BOT_URL,
+        record_pending_deletion,
+        should_welcome,
+        welcome_text,
+    )
+
+    chat_id = group.get("id")
+    uid = int(member_user.id)
+    now_ts = _time.time()
+
+    cache_key = (int(chat_id), uid)
+    last = _recent_welcome.get(cache_key)
+    if last and now_ts - last < WELCOME_DEDUPE_TTL:
+        return
+    _recent_welcome[cache_key] = now_ts
+
+    if not should_welcome(group):
+        return
+
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("🚀 ورود به HabitFlow", url=BOT_URL),
+    ]])
+    try:
+        sent = await context.bot.send_message(
+            chat_id=int(chat_id),
+            text=welcome_text(getattr(member_user, "first_name", None)),
+            parse_mode=ParseMode.HTML,
+            reply_markup=keyboard,
+        )
+    except TelegramError as error:
+        logger.warning("Welcome send failed for %s in %s: %s",
+                       getattr(member_user, "id", "?"), chat_id, type(error).__name__)
+        return
+
+    welcome_cfg = group.get("welcome") or {}
+    if welcome_cfg.get("auto_delete", True):
+        seconds = max(10, int(welcome_cfg.get("delete_after_seconds", 60)))
+        delete_at = (datetime.now() + timedelta(seconds=seconds)).isoformat()
+        if record_pending_deletion(data, chat_id, sent.message_id, delete_at):
+            save_data(data)
+
+
+@safe_handler
+async def new_members_arrived(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Service-message path for members joining the group."""
+    message = update.effective_message
+    chat = update.effective_chat
+    if message is None or chat is None or chat.type not in ("group", "supergroup"):
+        return
+    newcomers = getattr(message, "new_chat_members", None)
+    if not newcomers:
+        return
+
+    group = _group_or_none(chat.id)
+    if group is None:
+        return
+
+    from .services.groups import touch_presence, upsert_member
+
+    for member_user in newcomers:
+        if getattr(member_user, "is_bot", False):
+            continue   # never welcome other bots
+        # presence bookkeeping stays consistent with auto-participation rules
+        upsert_member(group, member_user.id,
+                      username=member_user.username or "",
+                      first_name=member_user.first_name or "",
+                      now_iso=datetime.now().isoformat())
+        touch_presence(group, member_user.id,
+                       username=member_user.username or "",
+                       first_name=member_user.first_name or "",
+                       now_iso=datetime.now().isoformat())
+        save_data(data)
+        await _send_group_welcome(context, group, member_user)
+
+
 @safe_handler
 async def group_membership_changed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Track the bot being added to / removed from groups."""
@@ -2143,20 +2272,55 @@ async def group_presence_touch(update: Update, context: ContextTypes.DEFAULT_TYP
     group registers their presence — no /join required.
 
     Unknown strangers are deliberately ignored so they can never be unfairly
-    reported as missing.
+    reported as missing. Also runs the conservative flood guard.
     """
     message = update.effective_message
     user = update.effective_user
     chat = update.effective_chat
     if message is None or user is None or chat is None or chat.type not in ("group", "supergroup"):
         return
-    if not data.get("groups", {}).get(str(chat.id)):
+
+    group = data.get("groups", {}).get(str(chat.id))
+
+    # ---- conservative anti-spam --------------------------------------
+    import time as _time
+
+    from .services.group_extras import spam_enabled
+
+    if group is not None and spam_enabled(group):
+        flooded = _flood_guard_instance().register(chat.id, user.id)
+        if flooded:
+            import time as time_mod
+
+            now_ts = time_mod.time()
+            cooldown_key = int(chat.id) * 0 + user.id
+            last_notice = _delete_fail_cooldown.get(cooldown_key, 0)
+            try:
+                await context.bot.delete_message(chat_id=chat.id, message_id=message.message_id)
+            except TelegramError as error:
+                # No delete permission (or already gone): back off for 10 min.
+                _delete_fail_cooldown[cooldown_key] = now_ts + 600
+                logger.info("Anti-spam delete skipped in %s: %s", chat.id, type(error).__name__)
+            if now_ts - last_notice > 60:
+                _delete_fail_cooldown[cooldown_key] = max(
+                    _delete_fail_cooldown.get(cooldown_key, 0), now_ts)
+                try:
+                    await context.bot.send_message(
+                        chat_id=chat.id,
+                        text=f"⚠️ {html.escape(user.first_name or '')} لطفاً از ارسال پیام پشت‌سرهم خودداری کن.",
+                        parse_mode=ParseMode.HTML,
+                    )
+                except TelegramError:
+                    pass
+            return   # do not count flooded chatter as presence
+
+    if group is None:
         return
 
     from .services.groups import touch_presence
 
     created = touch_presence(
-        group=data["groups"][str(chat.id)],
+        group=group,
         user_id=user.id,
         username=user.username or "",
         first_name=user.first_name or "",
@@ -2188,12 +2352,14 @@ async def group_member_changed(update: Update, context: ContextTypes.DEFAULT_TYP
     if new_status == "left" and old_status in ("member", "administrator", "restricted"):
         remove_member_from_group(group, target.id)
         save_data(data)
-    elif new_status in ("member", "administrator") and old_status == "kicked":
-        # re-joined after being removed: treat like fresh presence
+    elif new_status in ("member", "administrator") and old_status in ("left", "kicked"):
+        # fresh arrival (or re-join): presence bookkeeping + welcome
         touch_presence(group, target.id, username=target.username or "",
                        first_name=target.first_name or "",
                        now_iso=datetime.now().isoformat())
         save_data(data)
+        if not getattr(target, "is_bot", False):
+            await _send_group_welcome(context, group, target)
     _ = upsert_member
 
 
@@ -2591,7 +2757,7 @@ async def group_settings_command(update: Update, context: ContextTypes.DEFAULT_T
     user = update.effective_user
     chat = update.effective_chat
     if user is None or chat is None or chat.type not in ("group", "supergroup"):
-        await update.effective_message.reply_text("/group works inside your accountability group.")
+        await update.effective_message.reply_text("دستور /group فقط داخل گروه کار می‌کند.")
         return
     from .services.groups import ensure_group
 
@@ -2599,26 +2765,124 @@ async def group_settings_command(update: Update, context: ContextTypes.DEFAULT_T
     save_data(data)
 
     if not await _is_group_admin(context, chat.id, user.id):
-        await update.effective_message.reply_text("🔒 Only group admins can change settings.")
+        await update.effective_message.reply_text("🔒 تغییر تنظیمات فقط برای ادمین‌های گروه مجاز است. قوانین را با /rules ببین.")
         return
 
+    welcome_cfg = group.get("welcome") or {}
     keyboard = [
-        [InlineKeyboardButton(f"🌙 Deadline {h}", callback_data=f"gset:{chat.id}:{h}")]
+        [InlineKeyboardButton(f"🌙 ددلاین {h}", callback_data=f"gset:{chat.id}:{h}")]
         for h in ("21:00", "22:00", "23:00", "00:00")
     ]
+    keyboard.append([
+        InlineKeyboardButton(
+            f"👋 خوش‌آمد: {'روشن' if welcome_cfg.get('enabled', True) else 'خاموش'}",
+            callback_data=f"gsetw:{chat.id}:welcome",
+        ),
+        InlineKeyboardButton(
+            f"🗑 حذف خودکار: {'روشن' if welcome_cfg.get('auto_delete', True) else 'خاموش'}",
+            callback_data=f"gsetw:{chat.id}:autodel",
+        ),
+    ])
     if WEBAPP_URL:
         keyboard.append([InlineKeyboardButton(
-            "📊 Open Mini App", web_app=WebAppInfo(url=WEBAPP_URL),
+            "📊 باز کردن Mini App", web_app=WebAppInfo(url=WEBAPP_URL),
         )])
     text = (
-        f"⚙️ <b>{group.get('title')} — Group Settings</b>\n\n"
-        f"⏰ Deadline: <b>{group.get('deadline')}</b>\n"
-        f"🌍 Timezone: <b>{group.get('timezone')}</b>\n"
-        f"🔔 Reminders: <b>{', '.join(str(m) + ' min before' for m in group.get('reminder_minutes_before', []))}</b>\n\n"
-        "Pick a daily submission deadline:"
+        f"⚙️ <b>{group.get('title')} — تنظیمات گروه</b>\n\n"
+        f"⏰ ددلاین روزانه: <b>{group.get('deadline')}</b>\n"
+        f"🌍 منطقه زمانی: <b>{group.get('timezone')}</b>\n"
+        f"🔔 یادآوری: <b>{'، '.join(str(m) + ' دقیقه قبل' for m in group.get('reminder_minutes_before', []))}</b>\n"
+        f"👋 خوش‌آمد جدید: <b>{'فعال' if welcome_cfg.get('enabled', True) else 'غیرفعال'}</b>\n"
+        f"🗑 حذف خودکار خوش‌آمد: <b>{'فعال' if welcome_cfg.get('auto_delete', True) else 'غیرفعال'}</b>"
+        f" ({welcome_cfg.get('delete_after_seconds', 60)} ثانیه)\n"
+        f"🛡 ضداسپم پایه: <b>فعال</b>\n\n"
+        f"📜 قوانین با /rules نمایش داده می‌شوند و با /setrules قابل تغییرند."
     )
     await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML,
                                                reply_markup=InlineKeyboardMarkup(keyboard))
+
+
+@safe_handler
+async def rules_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show the group's rules (defaults provided per group)."""
+    chat = update.effective_chat
+    if chat is None or chat.type not in ("group", "supergroup"):
+        await update.effective_message.reply_text("دستور /rules داخل گروه کار می‌کند.")
+        return
+    from .services.groups import ensure_group
+
+    group = ensure_group(data, chat.id, chat.title or "", chat.type, now_iso=datetime.now().isoformat())
+    save_data(data)
+    await update.effective_message.reply_text(str(group.get("rules")), parse_mode=ParseMode.HTML)
+
+
+@safe_handler
+async def set_rules_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/setrules <text> — admin-only rules replacement."""
+    user = update.effective_user
+    chat = update.effective_chat
+    if user is None or chat is None or chat.type not in ("group", "supergroup"):
+        return
+    if not await _is_group_admin(context, chat.id, user.id):
+        await update.effective_message.reply_text("🔒 تغییر قوانین فقط برای ادمین‌های گروه مجاز است.")
+        return
+
+    raw = " ".join(context.args).strip() if context.args else ""
+    if not raw:
+        await update.effective_message.reply_text(
+            "متن قوانین را بعد از دستور بفرست:\n<code>/setrules متن قوانین</code>",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+    if len(raw) > 3500:
+        await update.effective_message.reply_text("متن قوانین خیلی طولانی است. حداکثر ۳۵۰۰ کاراکتر.")
+        return
+
+    from .services.groups import ensure_group
+
+    group = ensure_group(data, chat.id, chat.title or "", chat.type, now_iso=datetime.now().isoformat())
+    # store as-is but escaped for safe HTML rendering later
+    group["rules"] = html.escape(raw)
+    save_data(data)
+    await update.effective_message.reply_text("✅ قوانین گروه به‌روزرسانی شد.")
+
+
+@safe_handler
+async def group_welcome_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """gsetw:<chat_id>:welcome|autodel — admin toggles."""
+    query = update.callback_query
+    user = update.effective_user
+    if query is None or user is None:
+        return
+    parts = (query.data or "").split(":")
+    if len(parts) != 3:
+        return
+    _, chat_id, what = parts
+    if not await _is_group_admin(context, chat_id, user.id):
+        await query.answer("فقط ادمین‌ها.", show_alert=True)
+        return
+    group = _group_or_none(chat_id)
+    if group is None:
+        await query.answer("گروه پیدا نشد.", show_alert=True)
+        return
+
+    from .services.group_extras import ensure_group_extras
+
+    ensure_group_extras(group)
+    welcome_cfg = group["welcome"]
+    if what == "welcome":
+        welcome_cfg["enabled"] = not bool(welcome_cfg.get("enabled", True))
+        label = "خوش‌آمد جدید: " + ("روشن ✅" if welcome_cfg["enabled"] else "خاموش ⛔")
+    elif what == "autodel":
+        welcome_cfg["auto_delete"] = not bool(welcome_cfg.get("auto_delete", True))
+        label = "حذف خودکار خوش‌آمد: " + ("روشن ✅" if welcome_cfg["auto_delete"] else "خاموش ⛔")
+    else:
+        return
+    save_data(data)
+    try:
+        await query.answer(label)
+    except TelegramError:
+        pass
 
 
 @safe_handler
@@ -2705,7 +2969,20 @@ async def start(
 
     record_user_display_name(user.id, user.full_name)
 
-    get_user(user.id)
+    user_record = get_user(user.id)
+
+    # First-time onboarding: shown once, until the user taps 🚀 شروع.
+    # Existing users migrated with tutorial_completed=True never see it.
+    if not user_record.get("tutorial_completed"):
+        await update.effective_message.reply_text(
+            TUTORIAL_TEXT,
+            reply_markup=InlineKeyboardMarkup([[
+                InlineKeyboardButton("🚀 شروع", callback_data="tutorial_done"),
+            ]]),
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
     gamification = evaluate_user_gamification(user.id)
     profile = gamification.get("profile", {})
     checkin = gamification.get("checkin", {})
@@ -2734,6 +3011,44 @@ async def start(
         text,
         reply_markup=main_menu_keyboard(),
         parse_mode=ParseMode.HTML,
+    )
+
+
+TUTORIAL_TEXT = (
+    "👋 به <b>HabitFlow</b> خوش اومدی!\n\n"
+    "این ربات بهت کمک می‌کنه عادت‌هات رو ثبت کنی، استریکت بسازی و پیشرفتت رو دنبال کنی.\n\n"
+    "چند قدم ساده تا شروع مونده.\n\n"
+    "<b>مرحله ۱ — ساخت عادت 🎯</b>\n"
+    "عادت‌هایی که می‌خوای روی اون‌ها تمرکز کنی اضافه کن.\n\n"
+    "<b>مرحله ۲ — ثبت روزانه 🔥</b>\n"
+    "هر روز انجام شدن عادت‌هات رو ثبت کن تا استریکتت حفظ بشه.\n\n"
+    "<b>مرحله ۳ — پیشرفت کن ⚡</b>\n"
+    "با استمرار XP بگیر، Level بالاتر برو و پیشرفتت رو دنبال کن."
+)
+
+
+@safe_handler
+async def tutorial_done_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """🚀 شروع — completes onboarding and opens the main menu."""
+    query = update.callback_query
+    user = update.effective_user
+    if query is None or user is None:
+        return
+
+    user_record = get_user(user.id)
+    if not user_record.get("tutorial_completed"):
+        user_record["tutorial_completed"] = True
+        save_data(data)
+
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
+    await safe_edit_or_reply(
+        update,
+        "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+        "همه‌چیز آماده‌ست. از گزینه‌های زیر استفاده کن 👇",
+        main_menu_keyboard(),
     )
 
 
@@ -3347,6 +3662,12 @@ async def callback_router(
     elif data_value.startswith("gset:"):
         await group_setting_button(update, context)
 
+    elif data_value.startswith("gsetw:"):
+        await group_welcome_toggle(update, context)
+
+    elif data_value == "tutorial_done":
+        await tutorial_done_callback(update, context)
+
     else:
 
         try:
@@ -3606,6 +3927,14 @@ def create_application() -> Application:
     )
 
     application.add_handler(
+        CommandHandler("rules", rules_command)
+    )
+
+    application.add_handler(
+        CommandHandler("setrules", set_rules_command)
+    )
+
+    application.add_handler(
         CommandHandler("group", group_settings_command)
     )
 
@@ -3620,6 +3949,7 @@ def create_application() -> Application:
     application.add_handler(ChatMemberHandler(group_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER))
     application.add_handler(ChatMemberHandler(group_member_changed, ChatMemberHandler.CHAT_MEMBER))
     application.add_handler(MessageHandler(filters.StatusUpdate.LEFT_CHAT_MEMBER, handle_member_leave))
+    application.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, new_members_arrived))
     # Auto-participation presence tracking (known users only) — before the
     # generic fallback so it always sees group chatter first.
     application.add_handler(MessageHandler(
