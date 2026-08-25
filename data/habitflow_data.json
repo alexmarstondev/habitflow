@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "users": {
+    "8175115730": {
+      "habits": [],
+      "days": {},
+      "created_at": "2026-08-25T11:11:13.056596",
+      "display_name": "میم'",
+      "streaks": {}
+    },
+    "5017856862": {
+      "habits": [],
+      "days": {},
+      "created_at": "2026-08-25T11:11:14.402590",
+      "display_name": "Tabassom",
+      "streaks": {}
+    },
+    "1538326285": {
+      "habits": [],
+      "days": {},
+      "created_at": "2026-08-25T11:11:17.669677",
+      "display_name": "Deleted Account",
+      "streaks": {}
+    }
+  },
+  "admin_reports": {}
+}
