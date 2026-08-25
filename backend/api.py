@@ -162,7 +162,8 @@ def authenticated_user_id(
         raise HTTPException(status_code=401, detail="Invalid Telegram authentication.") from error
 
     data_check_string = "\n".join(f"{key}={value}" for key, value in sorted(values.items()))
-    secret_key = hmac.new(bot_token.encode(), b"WebAppData", hashlib.sha256).digest()
+    # Telegram WebApp spec: secret_key = HMAC_SHA256(key="WebAppData", data=bot_token)
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
     expected_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected_hash, received_hash):
         logger.warning("Telegram authentication rejected: HMAC mismatch")
@@ -172,7 +173,64 @@ def authenticated_user_id(
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
         logger.warning("Telegram authentication rejected: malformed user payload")
         raise HTTPException(status_code=401, detail="Invalid Telegram authentication.") from error
+
+    # Cache display identity so groups/profiles can render names without
+    # exposing private data anywhere else.
+    try:
+        tuser = json.loads(values["user"])
+        habitflow.record_telegram_identity(
+            telegram_user_id,
+            username=str(tuser.get("username") or ""),
+            first_name=str(tuser.get("first_name") or ""),
+            full_name=" ".join(p for p in (tuser.get("first_name"), tuser.get("last_name")) if p).strip(),
+        )
+    except Exception:
+        logger.debug("Identity caching skipped", exc_info=True)
     return telegram_user_id
+
+
+@app.post("/api/auth/diag")
+async def auth_diagnostics(request: Request) -> dict[str, Any]:
+    """Safe connectivity diagnostics — booleans only, never echoes secrets.
+
+    The client posts {has_webapp, has_init_data, init_data?}. We validate the
+    initData if provided and report ONLY structural flags.
+    """
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+
+    init_data = str(payload.get("init_data") or "")
+    client_webapp = bool(payload.get("has_webapp"))
+    result: dict[str, Any] = {
+        "telegram_webapp_detected": client_webapp,
+        "init_data_present": bool(init_data),
+        "init_data_valid": False,
+        "authenticated": False,
+        "user_id_present": False,
+        "session_active": False,
+        "bot_configured": bool(os.getenv("BOT_TOKEN", "").strip()),
+    }
+
+    session_token = request.cookies.get(SESSION_COOKIE)
+    session_user = _user_from_session(session_token)
+    result["session_active"] = session_user is not None
+    result["authenticated"] = session_user is not None
+    if session_user is not None:
+        result["user_id_present"] = True
+
+    if init_data:
+        class _Probe:
+            authorization = f"tma {init_data}"
+        try:
+            uid = authenticated_user_id(None, _Probe.authorization, None)
+            result["init_data_valid"] = True
+            result["authenticated"] = True
+            result["user_id_present"] = bool(uid)
+        except HTTPException:
+            pass
+    return result
 
 
 def require_authenticated_user(
