@@ -1,0 +1,80 @@
+"""Versioned, idempotent, non-destructive data migrations.
+
+``run_migrations(payload)`` upgrades an already-loaded data dict in place.
+Migrations are additive only: they never delete or reinterpret existing
+records. The persistence layer snapshots a timestamped backup *before* the
+first migration touches a file, giving every deployment a rollback path.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+LATEST_VERSION = 3
+
+
+def _ensure_user_economy(user: dict[str, Any]) -> None:
+    user.setdefault("xp_total", 0)
+    user.setdefault("xp_events", [])
+    user.setdefault("xp_by_date", {})
+    user.setdefault("xp_keys", [])
+    stats = user.setdefault("stats", {})
+    for key in (
+        "perfect_days",
+        "total_checkins",
+        "champion_wins",
+        "early_count",
+        "late_saves",
+        "best_habit_streak",
+        "habits_completed_total",
+        "miss_streak",
+        "total_misses",
+        "xp_earned_total",
+        "xp_lost_total",
+    ):
+        stats.setdefault(key, 0)
+    user.setdefault("achievements", {})
+    user.setdefault("checkin_streak_current", 0)
+    user.setdefault("checkin_streak_best", 0)
+
+
+def migrate_v2_to_v3(payload: dict[str, Any]) -> None:
+    """Introduce gamification + group structures without touching existing data."""
+    users = payload.get("users")
+    if isinstance(users, dict):
+        for user in users.values():
+            if isinstance(user, dict):
+                _ensure_user_economy(user)
+
+    groups = payload.setdefault("groups", {})
+    if not isinstance(groups, dict):
+        payload["groups"] = {}
+
+    scheduler_state = payload.get("scheduler_state")
+    if not isinstance(scheduler_state, dict) and scheduler_state is not None:
+        payload["scheduler_state"] = {}
+
+    payload["version"] = 3
+
+
+MIGRATIONS: dict[int, Any] = {
+    2: migrate_v2_to_v3,
+}
+
+
+def run_migrations(payload: dict[str, Any]) -> list[str]:
+    """Apply all pending migrations. Returns applied step descriptions."""
+    try:
+        version = int(payload.get("version") or 2)
+    except (TypeError, ValueError):
+        version = 2
+
+    applied: list[str] = []
+    while version < LATEST_VERSION:
+        step = MIGRATIONS.get(version)
+        if step is None:
+            # Unknown intermediate version: stop rather than guess.
+            break
+        step(payload)
+        applied.append(f"v{version}->v{version + 1}")
+        version = int(payload.get("version") or version + 1)
+    return applied

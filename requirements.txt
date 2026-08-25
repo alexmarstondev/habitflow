@@ -4,3 +4,4 @@ python-telegram-bot[job-queue]==22.8
 uvicorn==0.52.3
 jdatetime==5.2.0
 tzdata==2025.2
+pytest==8.3.4

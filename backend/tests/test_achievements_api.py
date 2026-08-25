@@ -1,0 +1,142 @@
+"""Achievements unlock exactly once; API security gates behave."""
+from __future__ import annotations
+
+from backend.domain import achievements as ach
+from backend.domain.xp import UserXPAccessor
+
+
+def make_user() -> dict:
+    return {"habits": [], "days": {}, "achievements": {}, "stats": {}, "xp_total": 0,
+            "xp_events": [], "xp_by_date": {}, "xp_keys": []}
+
+
+def ctx(**overrides) -> dict:
+    base = {
+        "level": 1, "best_habit_streak": 0, "checkin_streak_best": 0,
+        "checkin_total": 0, "perfect_total": 0, "champion_wins": 0,
+        "early_count": 0, "habits_completed_total": 0,
+        "comeback": False, "night_owl_hit": False,
+    }
+    base.update(overrides)
+    return base
+
+
+def test_first_step_unlocks_once():
+    user = make_user()
+    assert ach.evaluate(user, ctx(habits_completed_total=1)) == ["first_step"]
+
+    user["achievements"]["first_step"] = {"unlocked_at": "now"}
+    assert ach.evaluate(user, ctx(habits_completed_total=5)) == []
+
+
+def test_secret_achievements_hidden_until_unlocked():
+    user = make_user()
+    view = ach.public_view(user)
+    night_owl = next(a for a in view if a["key"] == "night_owl")
+    assert night_owl["title"] == "???"
+
+    user["achievements"]["night_owl"] = {"unlocked_at": "now"}
+    view = ach.public_view(user)
+    night_owl = next(a for a in view if a["key"] == "night_owl")
+    assert night_owl["title"] == "Night Owl"
+
+
+def test_level_achievement_requires_real_level():
+    user = make_user()
+    assert ach.evaluate(user, ctx(level=4)) == []
+    assert "level_5" in ach.evaluate(user, ctx(level=5))
+
+
+def test_champion_dynasty_needs_five_wins():
+    user = make_user()
+    assert "champion" in ach.evaluate(user, ctx(champion_wins=1))
+    user["achievements"]["champion"] = {"unlocked_at": "n"}
+    # champion itself must NOT unlock twice; dynasty appears at 5 wins
+    assert "champion" not in ach.evaluate(user, ctx(champion_wins=5))
+    assert "champion_5" in ach.evaluate(user, ctx(champion_wins=5))
+
+
+def test_predicate_crash_does_not_break_evaluation():
+    def boom(_ctx):
+        raise RuntimeError("boom")
+
+    custom = {"key": "x", "title": "X", "emoji": "x", "description": "",
+              "secret": False, "predicate": boom}
+    saved = list(ach.ACHIEVEMENTS)
+    ach.ACHIEVEMENTS.append(custom)
+    try:
+        user = make_user()
+        assert ach.evaluate(user, ctx()) == []  # no crash
+        assert not ach._safe(boom, {})
+    finally:
+        ach.ACHIEVEMENTS[:] = saved
+
+
+def test_context_combines_stats_and_live_streaks(sample_user):
+    from backend.domain.streaks import checkin_summary
+    from datetime import date
+
+    checkin = checkin_summary(sample_user["days"], date(2026, 3, 2))
+    context = ach.build_context(
+        total_xp=1200,
+        user_stats={"champion_wins": 2},
+        habit_best_streak=8,
+        checkin=checkin,
+        perfect={"total": 11, "best": 3, "current": 1},
+        habits_completed_total=42,
+    )
+    user = make_user()
+    unlocked = set(ach.evaluate(user, context))
+    assert {"first_step", "on_fire", "perfectionist", "champion",
+            "level_5"} <= unlocked
+    # only 2 check-ins and best streak 2 → long-streak achievements stay locked
+    assert "consistent" not in unlocked
+    assert "checkin_7" not in unlocked
+
+
+# ---------------------------------------------------------------------------
+# API auth gates
+# ---------------------------------------------------------------------------
+
+def test_test_login_blocked_in_production(monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend.api import app
+
+    monkeypatch.delenv("DEBUG", raising=False)
+    client = TestClient(app)
+    response = client.post("/api/auth/test-login", json={"identifier": "hacker"})
+    assert response.status_code == 403
+
+
+def test_test_login_allowed_in_debug(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    from backend import main as hf
+    from backend.api import app
+
+    monkeypatch.setenv("DEBUG", "true")
+    client = TestClient(app)
+    response = client.post("/api/auth/test-login", json={"identifier": "tester1"})
+    assert response.status_code == 200
+    assert response.json()["authenticated"] is True
+    # session cookie issued
+    assert any(c.name == "habitflow_session" for c in client.cookies.jar)
+
+
+def test_protected_endpoint_rejects_anonymous():
+    from fastapi.testclient import TestClient
+    from backend.api import app
+
+    client = TestClient(app)
+    response = client.get("/api/habits")
+    assert response.status_code in (401, 403)
+
+
+def test_persistence_status_hides_secrets():
+    """The diagnostics endpoint must never leak tokens or paths with secrets."""
+    from fastapi.testclient import TestClient
+    from backend.api import app
+
+    client = TestClient(app)
+    body = client.get("/api/persistence/status").json()
+    raw = str(body).lower()
+    assert "token" not in raw and "bot" not in raw
