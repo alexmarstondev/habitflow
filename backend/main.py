@@ -73,7 +73,10 @@ def synchronized(function):
 # ============================================================
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
+WEBAPP_URL = os.getenv(
+    "WEBAPP_URL",
+    "https://habitflow-production-ec72.up.railway.app",
+).strip()
 
 ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
 try:
@@ -117,9 +120,11 @@ logger = logging.getLogger("HabitFlow")
 
 if WEBAPP_URL:
     parsed_webapp_url = urlparse(WEBAPP_URL)
-    if parsed_webapp_url.scheme not in {"http", "https"} or not parsed_webapp_url.netloc:
+    if parsed_webapp_url.scheme != "https" or not parsed_webapp_url.netloc:
         logger.warning("WEBAPP_URL is invalid; the Mini App button is disabled.")
         WEBAPP_URL = ""
+    else:
+        WEBAPP_URL = f"{parsed_webapp_url.scheme}://{parsed_webapp_url.netloc}{parsed_webapp_url.path.rstrip('/')}"
 
 if not WEBAPP_URL:
     logger.warning(
@@ -1611,6 +1616,8 @@ async def start(
     if user is None:
         return
 
+    logger.info("[BOT] /start received from Telegram user")
+
     record_user_display_name(user.id, user.full_name)
 
     get_user(user.id)
@@ -2331,9 +2338,7 @@ def create_application() -> Application:
         raise RuntimeError(
             "BOT_TOKEN پیدا نشد. فایل .env را بررسی کن."
         )
-    logger.info(
-        "HabitFlow is starting..."
-    )
+    logger.info("[BOT] Creating Telegram application")
 
     application = (
         Application.builder()
@@ -2354,6 +2359,8 @@ def create_application() -> Application:
         )
     else:
         logger.error("JobQueue unavailable; install python-telegram-bot[job-queue].")
+
+    logger.info("[BOT] Registering handlers")
 
     # --------------------------------------------------------
     # CONVERSATION HANDLER

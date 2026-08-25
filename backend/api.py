@@ -18,8 +18,10 @@ from pydantic import BaseModel, Field
 
 try:
     from . import main as habitflow
+    from .runtime_status import snapshot as runtime_status
 except ImportError:
     import main as habitflow
+    from runtime_status import snapshot as runtime_status
 
 
 app = FastAPI(
@@ -309,6 +311,11 @@ def require_user(user_id: int) -> dict:
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/status")
+def status() -> dict[str, Any]:
+    return runtime_status(bool(habitflow.BOT_TOKEN))
 
 
 @app.post("/api/auth/telegram")
