@@ -37,6 +37,12 @@ USER_TIMEZONE=Asia/Tehran
 Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments. The app also keeps `habitflow_data.backup.json` on that volume before replacing the main file.
 Keep the service at one replica. Multiple replicas would cause Telegram polling conflicts.
 
+`HABITFLOW_ALLOW_NEW_DATA` defaults to `false` for `/data`. Set it to `true` only for an explicitly approved first initialization of a genuinely new empty volume, then remove it. A missing data file, an initialized volume, or an unexpected path change fails startup instead of creating an empty production store.
+
+At startup, the application resolves `HABITFLOW_DATA_DIR` and logs only its path, file existence, file size, and parsed user count. A missing `habitflow_data.json` in an initialized or non-empty directory is a fatal startup error; it is never replaced with an empty structure. A genuinely new empty directory may initialize once and receives a marker file. Every write keeps the fixed backup and creates a timestamped backup in the same persistent directory.
+
+Before deploying a storage-related change, verify the Railway Volume is still attached to `/data` and inspect `/api/status`. A healthy HTTP response does not prove the volume contains the expected users; recovery must be performed from the volume or a verified backup, never from a Git-tracked runtime file.
+
 ## Local verification
 
 ```powershell
