@@ -6,10 +6,13 @@ __pycache__/
 *.log
 backend/habitflow_data.json
 backend/habitflow_data_backup.json
-backend/habitflow_data*.backup.json
+backend/habitflow_data*.backup*.json
 backend/habitflow_data*.corrupted.*.json
 backend/habitflow_data*.invalid.*.json
-data/habitflow_data*.backup.json
+data/habitflow_data*.backup*.json
 data/habitflow_data*.corrupted.*.json
 data/habitflow_data*.invalid.*.json
+**/.habitflow_data_initialized
+**/.habitflow_store.json
+data/recovery/
 backend/main_backup.py

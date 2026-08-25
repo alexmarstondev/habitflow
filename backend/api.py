@@ -318,6 +318,11 @@ def status() -> dict[str, Any]:
     return runtime_status(bool(habitflow.BOT_TOKEN))
 
 
+@app.get("/api/persistence/status")
+def persistence_status() -> dict[str, Any]:
+    return habitflow.persistence_status()
+
+
 @app.post("/api/auth/telegram")
 @app.post("/api/auth/login")
 def telegram_login(payload: TelegramLoginPayload, request: Request, response: Response) -> dict[str, Any]:

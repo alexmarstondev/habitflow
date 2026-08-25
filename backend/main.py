@@ -3,6 +3,7 @@ import logging
 import os
 import shutil
 import threading
+import uuid
 from zoneinfo import ZoneInfo
 from datetime import datetime, date, timedelta, time as datetime_time
 from functools import wraps
@@ -20,7 +21,6 @@ from telegram import (
 from telegram.constants import ParseMode
 from telegram.error import (
     BadRequest,
-    Conflict,
     InvalidToken,
     NetworkError,
     TelegramError,
@@ -56,8 +56,17 @@ DATA_DIR = Path(os.getenv("HABITFLOW_DATA_DIR", str(BASE_DIR))).expanduser()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DATA_FILE = DATA_DIR / "habitflow_data.json"
 DATA_BACKUP_FILE = DATA_DIR / "habitflow_data.backup.json"
+DATA_INITIALIZED_MARKER = DATA_DIR / ".habitflow_data_initialized"
+DATA_METADATA_FILE = DATA_DIR / ".habitflow_store.json"
+ALLOW_NEW_DATA = os.getenv(
+    "HABITFLOW_ALLOW_NEW_DATA",
+    "false" if DATA_DIR == Path("/data") else "true",
+).lower() == "true"
 LOG_FILE = BASE_DIR / "habitflow.log"
 DATA_LOCK = threading.RLock()
+LAST_SAVE_AT: Optional[str] = None
+LAST_BACKUP_AT: Optional[str] = None
+DATA_INTEGRITY = "ok"
 
 
 def synchronized(function):
@@ -167,7 +176,14 @@ def load_data() -> dict:
     """
 
     if not DATA_FILE.exists():
-        logger.info("Data file does not exist. Creating new data structure.")
+        if DATA_INITIALIZED_MARKER.exists() or any(DATA_DIR.iterdir()):
+            raise RuntimeError(
+                f"Data file is missing from an initialized or non-empty data directory: {DATA_FILE}"
+            )
+        if not ALLOW_NEW_DATA:
+            raise RuntimeError(
+                f"Data directory is empty and initialization is disabled: {DATA_DIR}"
+            )
         return empty_data()
 
     try:
@@ -217,6 +233,12 @@ def save_data(data_to_save: dict) -> None:
     ذخیره امن‌تر با فایل موقت.
     """
 
+    global LAST_BACKUP_AT, LAST_SAVE_AT, DATA_INTEGRITY
+
+    if not isinstance(data_to_save, dict) or not isinstance(data_to_save.get("users"), dict):
+        DATA_INTEGRITY = "error"
+        raise ValueError("Refusing to save data with an invalid root/users structure.")
+
     temp_file = DATA_FILE.with_suffix(".tmp")
 
     with DATA_LOCK:
@@ -233,9 +255,23 @@ def save_data(data_to_save: dict) -> None:
 
             if DATA_FILE.exists():
                 shutil.copy2(DATA_FILE, DATA_BACKUP_FILE)
+                timestamped_backup = DATA_DIR / (
+                    f"{DATA_FILE.stem}.backup.{datetime.now().strftime('%Y%m%d%H%M%S%f')}.json"
+                )
+                shutil.copy2(DATA_FILE, timestamped_backup)
+                LAST_BACKUP_AT = datetime.now().isoformat()
             os.replace(temp_file, DATA_FILE)
+            DATA_INITIALIZED_MARKER.touch(exist_ok=True)
+
+            with open(DATA_FILE, "r", encoding="utf-8") as file:
+                saved_data = json.load(file)
+            if not isinstance(saved_data, dict) or not isinstance(saved_data.get("users"), dict):
+                raise RuntimeError("Saved data failed post-write validation.")
+            LAST_SAVE_AT = datetime.now().isoformat()
+            DATA_INTEGRITY = "ok"
 
         except Exception:
+            DATA_INTEGRITY = "error"
             logger.exception("Could not save data; existing data was left untouched.")
 
             try:
@@ -457,8 +493,80 @@ def normalize_data(raw: Any) -> dict:
     return raw
 
 
+data_file_was_present = DATA_FILE.exists()
 data = normalize_data(load_data())
-save_data(data)
+if not data_file_was_present:
+    save_data(data)
+else:
+    DATA_INITIALIZED_MARKER.touch(exist_ok=True)
+
+
+def ensure_store_metadata() -> dict[str, str]:
+    if DATA_METADATA_FILE.exists():
+        try:
+            with open(DATA_METADATA_FILE, "r", encoding="utf-8") as file:
+                metadata = json.load(file)
+            if not isinstance(metadata, dict) or not isinstance(metadata.get("store_id"), str):
+                raise RuntimeError(f"Invalid store metadata: {DATA_METADATA_FILE}")
+            return metadata
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"Could not read store metadata: {DATA_METADATA_FILE}") from error
+
+    metadata = {
+        "store_id": str(uuid.uuid4()),
+        "initialized_at": datetime.now().isoformat(),
+        "schema_version": str(data.get("version", 2)),
+    }
+    temporary_metadata = DATA_METADATA_FILE.with_suffix(".tmp")
+    with open(temporary_metadata, "w", encoding="utf-8") as file:
+        json.dump(metadata, file, ensure_ascii=True, indent=2)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(temporary_metadata, DATA_METADATA_FILE)
+    return metadata
+
+
+store_metadata = ensure_store_metadata()
+
+
+def persistence_status() -> dict[str, Any]:
+    try:
+        file_exists = DATA_FILE.exists()
+        file_size = DATA_FILE.stat().st_size if file_exists else 0
+    except OSError:
+        file_exists = False
+        file_size = 0
+    users = data.get("users", {})
+    habits_count = sum(
+        len(user.get("habits", []))
+        for user in users.values()
+        if isinstance(user, dict) and isinstance(user.get("habits", []), list)
+    ) if isinstance(users, dict) else 0
+    return {
+        "status": "ok" if DATA_INTEGRITY == "ok" and file_exists else "error",
+        "data_path": str(DATA_FILE),
+        "data_exists": file_exists,
+        "data_size": file_size,
+        "users_count": len(users) if isinstance(users, dict) else 0,
+        "habits_count": habits_count,
+        "last_save": LAST_SAVE_AT,
+        "last_backup": LAST_BACKUP_AT,
+        "integrity": DATA_INTEGRITY,
+    }
+
+try:
+    data_users = data.get("users", {})
+    data_user_count = len(data_users) if isinstance(data_users, dict) else 0
+    data_file_size = DATA_FILE.stat().st_size if DATA_FILE.exists() else 0
+    logger.info(
+        "[DATA] path=%s file_exists=%s file_size=%s users=%s",
+        DATA_DIR.resolve(),
+        DATA_FILE.exists(),
+        data_file_size,
+        data_user_count,
+    )
+except OSError:
+    logger.exception("[DATA] Could not read data store metadata")
 
 # ============================================================
 # USER / DAY HELPERS
@@ -2473,41 +2581,9 @@ def create_application() -> Application:
 
 
 def main() -> None:
-    logger.info("HabitFlow is starting...")
-    application = create_application()
-    logger.info("HabitFlow is running.")
+    from .production import main as production_main
 
-    try:
-
-        application.run_polling(
-            allowed_updates=Update.ALL_TYPES,
-            drop_pending_updates=False,
-        )
-
-    except Conflict:
-
-        logger.error(
-            "Conflict detected: another bot instance "
-            "is already using getUpdates."
-        )
-
-        print(
-            "\n❌ یک نسخه دیگر از ربات در حال اجراست.\n"
-            "تمام ترمینال‌ها/پروسس‌های قبلی ربات را ببند "
-            "و دوباره اجرا کن."
-        )
-
-    except KeyboardInterrupt:
-
-        logger.info(
-            "HabitFlow stopped by user."
-        )
-
-    except Exception:
-
-        logger.exception(
-            "Fatal error while running HabitFlow."
-        )
+    production_main()
 
 
 if __name__ == "__main__":
