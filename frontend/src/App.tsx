@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Command, FileText, LockKeyhole, Plus, RefreshCw, X } from 'lucide-react'
 import { createHabit, getDashboard, getMonth, getNotes, getSession, getStats, logout, saveNote, testLogin, toggleHabit, type ApiError, type DashboardResponse, type MonthResponse, type MonthlyStats } from './api'
-import { BottomNav } from './components/BottomNav'
+import { BottomNav, type View } from './components/BottomNav'
 import { EmptyState } from './components/EmptyState'
 import { ProgressRing } from './components/ProgressRing'
+import { ProfileView } from './views/Profile'
+import { GroupsView } from './views/Groups'
 import { getTelegramWebApp } from './lib/telegram'
 import './App.css'
 
-type View = 'today' | 'calendar' | 'stats' | 'notes'
 type TelegramStatus = 'checking' | 'inside' | 'outside' | 'incomplete'
 const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
@@ -155,6 +156,8 @@ function App() {
       {view === 'calendar' && month && <Calendar month={month} selectedDate={selectedDate} today={dashboard?.today || ''} onSelect={(date) => { void selectDate(date); setView('today') }} onMove={navigateMonth} />}
       {view === 'stats' && stats && <Stats stats={stats} />}
       {view === 'notes' && month && <Notes month={month} notes={notes} selectedDate={selectedDate} draft={noteDraft} onSelect={selectDate} onDraft={setNoteDraft} onSave={() => void submitNote()} />}
+      {view === 'profile' && <ProfileView />}
+      {view === 'groups' && <GroupsView />}
     </section>
     <BottomNav view={view} onChange={setView} />
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}

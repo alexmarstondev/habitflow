@@ -208,3 +208,72 @@ export function saveNote(date: string, note: string) {
     { method: 'POST', body: JSON.stringify({ note }) },
   )
 }
+
+// ============================================================
+// GAMIFICATION / GROUPS
+// ============================================================
+
+export type LevelInfo = {
+  level: number; title: string; emoji: string
+  xp_total: number; xp_into_level: number; xp_for_next: number
+  progress: number; next_title: string; next_emoji: string
+}
+
+export type AchievementView = {
+  key: string; title: string; emoji: string; description: string
+  unlocked: boolean; unlocked_at?: string | null
+}
+
+export type ProfileResponse = {
+  user_id: string
+  display_name: string
+  level: LevelInfo
+  checkin_streak: { current: number; best: number; total: number }
+  perfect_days: { current: number; best: number; total: number }
+  achievements: AchievementView[]
+  achievements_unlocked: number
+  groups: { id: string; title: string; role: string }[]
+  today: { date: string; submitted: boolean; progress: number }
+}
+
+export const getMe = () => request<ProfileResponse>('/api/me')
+
+export const getAchievements = () =>
+  request<{ achievements: AchievementView[] }>('/api/achievements')
+
+export type AnalyticsDay = {
+  date: string; completed: number; total: number
+  checklist_done: number; checklist_total: number
+  perfect: boolean; submitted: boolean; xp_gained: number
+}
+
+export type AnalyticsHabit = {
+  id: string; name: string; relevant_days: number; completed: number
+  rate: number; streak_current: number; streak_best: number
+}
+
+export type AnalyticsResponse = {
+  days: AnalyticsDay[]
+  habits: AnalyticsHabit[]
+  summary: { best_habit: string | null; worst_habit: string | null; active_streak: number; submission_rate: number }
+}
+
+export const getAnalytics = (days = 180) =>
+  request<AnalyticsResponse>(`/api/analytics?days=${days}`)
+
+export type GroupSummary = {
+  id: string; title: string; timezone?: string; deadline?: string
+  minutes_left: number; my_submitted: boolean; member_count: number
+  today: { name: string; uid: string; submitted: boolean; early: boolean; at?: string | null; is_me: boolean }[]
+}
+
+export const getMyGroups = () => request<{ groups: GroupSummary[] }>('/api/groups')
+
+export type LeaderboardRow = {
+  rank: number; name: string; xp_gained: number; xp_total: number; streak: number
+}
+
+export const getGroupLeaderboard = (chatId: string, period: string) =>
+  request<{ period: string; title: string; rows: LeaderboardRow[]; text: string }>(
+    `/api/groups/${encodeURIComponent(chatId)}/leaderboard?period=${period}`,
+  )

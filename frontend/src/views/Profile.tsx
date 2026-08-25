@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react'
+import { Flame, Medal, Star } from 'lucide-react'
+import { getAnalytics, getMe, type AnalyticsResponse, type LevelInfo } from '../api'
+
+function ProgressLine({ value }: { value: number }) {
+  return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
+}
+
+function XPRing({ level }: { level: LevelInfo }) {
+  const radius = 52
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference * (1 - level.progress / 100)
+  return (
+    <div className="xp-ring-wrap">
+      <svg viewBox="0 0 130 130" width={130} height={130} role="img" aria-label={`سطح ${level.level}`}>
+        <circle cx={65} cy={65} r={radius} className="xp-ring-bg" />
+        <circle cx={65} cy={65} r={radius} className="xp-ring-fg" strokeDasharray={circumference} strokeDashoffset={offset} />
+      </svg>
+      <div className="xp-ring-center">
+        <span className="xp-emoji">{level.emoji}</span>
+        <b>{'Lv.' + level.level}</b>
+        <small>{level.title}</small>
+      </div>
+    </div>
+  )
+}
+
+export function Heatmap({ days }: { days: { date: string; completed: number; total: number; perfect: boolean; submitted: boolean }[] }) {
+  if (!days.length) return <div className="empty-state">داده‌ای برای نمایش نیست.</div>
+  const first = new Date(days[0].date + 'T00:00:00')
+  const lead = (first.getDay() + 1) % 7 // Persian week starts Saturday
+  type Cell = { date: string; completed: number; total: number; perfect: boolean; submitted: boolean }
+  const cells: (Cell | null)[] = [...Array(lead).fill(null), ...days]
+  while (cells.length % 7 !== 0) cells.push(null)
+  const weeks: (Cell | null)[][] = []
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
+
+  function intensity(cell: Cell | null): number {
+    if (!cell || cell.total === 0) return cell?.submitted ? 1 : 0
+    if (cell.perfect) return 4
+    return 1 + Math.round((cell.completed / cell.total) * 2)
+  }
+
+  return <div className="heatmap-scroll"><div className="heatmap" dir="ltr">
+    {weeks.map((week, wi) => <div className="heatmap-col" key={wi}>
+      {week.map((cell, di) => {
+        const lvl = intensity(cell)
+        const titleText = cell ? cell.date + ' — ' + cell.completed + '/' + cell.total : ''
+        return <span key={di}
+          className={'heat-cell l' + lvl + (cell?.perfect ? ' perfect' : '')}
+          title={titleText}
+        >{cell?.perfect ? '★' : ''}</span>
+      })}
+    </div>)}
+  </div></div>
+}
+
+export function ProfileView() {
+  const [profile, setProfile] = useState<Awaited<ReturnType<typeof getMe>> | null>(null)
+  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    Promise.all([getMe(), getAnalytics(180)])
+      .then(([me, a]) => { setProfile(me); setAnalytics(a) })
+      .catch(() => setError('بارگذاری پروفایل انجام نشد.'))
+  }, [])
+
+  if (error) return <div className="empty-state">{error}</div>
+  if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
+
+  const { level, checkin_streak, perfect_days, achievements } = profile
+
+  return <div className="profile-view">
+    <div className="page-title"><div><span className="section-label">OPERATOR PROFILE</span><h1>پروفایل <em>من</em></h1></div></div>
+
+    <section className="level-card">
+      <XPRing level={level} />
+      <div className="level-meta">
+        <span className="section-label">EXPERIENCE</span>
+        <b>⚡ {level.xp_total.toLocaleString()} XP</b>
+        <ProgressLine value={level.progress} />
+        <p>تا سطح بعدی: {level.xp_for_next} XP → {level.next_emoji} {level.next_title}</p>
+      </div>
+    </section>
+
+    <div className="stat-tiles">
+      <div className="stat-tile"><Flame size={17} /><b>{checkin_streak.current}</b><small>استریک چک‌این</small><span>رکورد: {checkin_streak.best}</span></div>
+      <div className="stat-tile"><Star size={17} /><b>{perfect_days.total}</b><small>روز کامل</small><span>رکورد: {perfect_days.best}</span></div>
+      <div className="stat-tile"><Medal size={17} /><b>{profile.achievements_unlocked}</b><small>دستاورد</small><span>از {achievements.length}</span></div>
+    </div>
+
+    <div className="section-head"><div><span className="section-label">CONSISTENCY MAP / 180 DAYS</span><h2>نقشه فعالیت</h2></div></div>
+    <Heatmap days={analytics?.days ?? []} />
+
+    <div className="section-head"><div><span className="section-label">ACHIEVEMENT VAULT</span><h2>دستاوردها</h2></div></div>
+    <div className="achievement-grid">
+      {achievements.map((a) => (
+        <div key={a.key} className={'achievement-card ' + (a.unlocked ? 'unlocked' : '')} title={a.description}>
+          <span className="ach-emoji">{a.emoji}</span>
+          <b>{a.title}</b>
+          <small>{a.description}</small>
+          {a.unlocked && <i className="ach-check">✓</i>}
+        </div>
+      ))}
+    </div>
+  </div>
+}
