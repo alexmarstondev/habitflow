@@ -9,6 +9,17 @@ import traceback
 import uvicorn
 from telegram import Update
 
+if os.getenv("HABITFLOW_DATA_DIR"):
+    # Ensure persistent data exists before the app modules load their stores.
+    # Never overwrites existing data; seeds only an empty directory.
+    from . import bootstrap_data
+
+    _bootstrap_exit = bootstrap_data.main()
+    if _bootstrap_exit != 0:
+        raise SystemExit(
+            f"data bootstrap failed with exit code {_bootstrap_exit}"
+        )
+
 from .api import app
 from .main import BOT_TOKEN, create_application
 from .runtime_status import safe_error_summary, set_bot_error, set_bot_started, set_bot_stopped
