@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any, Callable
 
 BOT_URL = "https://t.me/Streak_counteralbot"
-DEFAULT_DELETE_AFTER_SECONDS = 60
+DEFAULT_DELETE_AFTER_SECONDS = 600
 MAX_DELETE_ATTEMPTS = 5
 
 DEFAULT_RULES = (
@@ -63,20 +63,20 @@ def should_welcome(group: dict[str, Any]) -> bool:
 
 def welcome_text(first_name: str | None) -> str:
     """Persian welcome with HTML-escaped name (omitted when unavailable)."""
-    lines = ["👋 به <b>Ascend</b> خوش اومدی!", ""]
+    greeting = "👋 به Ascend خوش اومدی!"
     if first_name:
         safe = html.escape(str(first_name)[:64])
-        lines[0] = f"👋 به Ascend خوش اومدی، <b>{safe}</b>!"
-    lines += [
+        greeting = f"👋 به Ascend خوش اومدی، <b>{safe}</b>!"
+    return "\n".join([
+        greeting,
         "",
-        "اینجا یه جمع برای پیشرفت فردی، ساختن عادت‌های بهتر و کمک به همدیگه برای استمرار کردنه.",
+        "اینجا قراره با هم برای بهتر شدن، ساختن عادت‌های خوب و پیشرفت روزانه تلاش کنیم. 🚀",
         "",
-        "برای استفاده از سیستم پیگیری پیشرفت و چالش‌های گروه، اول وارد ربات شو:",
-        f'🤖 <a href="{BOT_URL}">HabitFlow Bot</a>',
+        f"برای ثبت پیشرفت و استفاده از امکانات گروه، اول وارد ربات شو و حسابت رو فعال کن:",
+        f'🤖 <a href="{BOT_URL}">@Streak_counteralbot</a>',
         "",
-        "🔥 از امروز شروع کن.",
-    ]
-    return "\n".join(lines)
+        "بعد از فعال‌سازی، فعالیتت در گروه می‌تونه وارد سیستم پیشرفت HabitFlow بشه. 🔥",
+    ])
 
 
 # ---------------------------------------------------------------------------

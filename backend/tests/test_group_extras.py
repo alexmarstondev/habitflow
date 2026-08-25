@@ -48,7 +48,7 @@ def test_ensure_group_extras_backfills_everything_idempotently():
     group = fresh_group()
     ensure_group_extras(group)
     first = (group["welcome"], group["rules"], group["spam"])
-    assert first[0]["delete_after_seconds"] == 60
+    assert first[0]["delete_after_seconds"] == 600      # ۱۰ دقیقه پیش‌فرض
     assert "قوانین" in first[1]
     ensure_group_extras(group)
     second = (group["welcome"], group["rules"], group["spam"])
@@ -172,7 +172,7 @@ def test_existing_users_get_tutorial_completed_true_via_migration():
                "groups": {"-1": {"id": "-1"}},
                "announcements": {}, "seasons": {}}
     run_migrations(payload)
-    assert payload["version"] == 5
+    assert payload["version"] == 6
     assert payload["users"]["old"]["tutorial_completed"] is True
     assert payload["groups"]["-1"]["welcome"]["enabled"] is True
     assert isinstance(payload["pending_deletions"], list)
