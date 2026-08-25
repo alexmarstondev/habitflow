@@ -1,0 +1,433 @@
+"""Personal Growth OS core: focus sessions, goals, connections, notifications,
+daily/weekly reviews. All state lives in the user record; every reward path is
+idempotent via context keys or recorded markers.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import date as date_cls, datetime, timedelta
+from typing import Any
+
+from ..domain.xp import UserXPAccessor
+from .progression import week_start
+
+MAX_FOCUS_SESSIONS_KEPT = 500
+MAX_NOTIFICATIONS_KEPT = 100
+
+
+# ---------------------------------------------------------------------------
+# focus sessions
+# ---------------------------------------------------------------------------
+
+def focus_xp_for_minutes(minutes: int) -> int:
+    return max(10, min(int(minutes), 120))
+
+
+def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
+                           session_id: str | None = None, label: str = "",
+                           category: str | None = None, goal_id: str | None = None,
+                           now_iso: str | None = None, today_key: str | None = None,
+                           save: Any = None) -> dict[str, Any]:
+    """Record a finished focus session. Idempotent per client ``session_id``.
+
+    Awards XP (+1/min, clamped 10..120) with a dedup context key and returns
+    the stored session row plus award info.
+    """
+    minutes = max(1, min(int(minutes), 480))
+    sid = str(session_id or uuid.uuid4().hex[:16])
+    user = data.setdefault("users", {}).setdefault(uid, {})
+    sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
+
+    if any(s.get("id") == sid for s in sessions):
+        existing = next(s for s in sessions if s["id"] == sid)
+        return {"session": existing, "xp_awarded": False, "xp": int(existing.get("xp", 0))}
+
+    xp_amount = focus_xp_for_minutes(minutes)
+    day_key = today_key or date_cls.today().isoformat()
+    accessor = UserXPAccessor(user, save=save, today=lambda: day_key)
+    applied, total_after = accessor.award(
+        xp_amount,
+        reason="focus session",
+        context_key=f"focus:{uid}:{sid}",
+    )
+
+    session = {
+        "id": sid,
+        "minutes": minutes,
+        "label": str(label)[:120],
+        "category": category,
+        "goal_id": goal_id,
+        "date": day_key,
+        "at": now_iso or datetime.now().isoformat(),
+        "xp": xp_amount if applied else 0,
+    }
+    sessions.append(session)
+    if len(sessions) > MAX_FOCUS_SESSIONS_KEPT:
+        del sessions[: len(sessions) - MAX_FOCUS_SESSIONS_KEPT]
+
+    if goal_id:
+        _bump_goal_progress(data, uid, str(goal_id), minutes, save=save)
+
+    # season mirror for consistency with the rest of the economy
+    try:
+        from .progression import add_season_xp
+
+        add_season_xp(user, xp_amount if applied else 0,
+                      data.get("seasons", {}).get("current"))
+    except Exception:
+        pass
+
+    if save is not None:
+        save()
+    return {"session": session, "xp_awarded": applied, "total_after": total_after}
+
+
+def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
+    sessions = [s for s in user.get("focus_sessions", []) if isinstance(s, dict)]
+    today_iso = today.isoformat()
+    week_start_d = week_start(today)
+    today_min = sum(int(s.get("minutes", 0)) for s in sessions if str(s.get("date", ""))[:10] == today_iso)
+    week_min = sum(int(s.get("minutes", 0)) for s in sessions
+                   if week_start_d <= date_cls.fromisoformat(str(s.get("date"))[:10]) <= today)
+    total_min = sum(int(s.get("minutes", 0)) for s in sessions)
+    return {
+        "today_minutes": today_min,
+        "week_minutes": week_min,
+        "total_minutes": total_min,
+        "sessions_count": len(sessions),
+    }
+
+
+def focus_history(user: dict[str, Any], limit: int = 30) -> list[dict[str, Any]]:
+    rows = [s for s in reversed(user.get("focus_sessions", [])) if isinstance(s, dict)]
+    return rows[:limit]
+
+
+# ---------------------------------------------------------------------------
+# goals
+# ---------------------------------------------------------------------------
+
+GOAL_CATEGORIES = {"health", "learning", "coding", "mind", "language", "work", "creative", "other"}
+
+
+def create_goal(user: dict[str, Any], *, title: str, description: str = "",
+                target_value: float = 100.0, unit: str = "", category: str = "other",
+                target_date: str | None = None, habit_ids: list[str] | None = None,
+                progress_source: str = "manual", start_date: str | None = None,
+                now_iso: str | None = None) -> dict[str, Any]:
+    goals: dict[str, Any] = user.setdefault("goals", {})
+    gid = uuid.uuid4().hex[:12]
+    goal = {
+        "id": gid,
+        "title": str(title)[:140],
+        "description": str(description)[:1000],
+        "category": category if category in GOAL_CATEGORIES else "other",
+        "target_value": float(target_value),
+        "current_value": 0.0,
+        "unit": str(unit)[:24],
+        "start_date": start_date or date_cls.today().isoformat(),
+        "target_date": target_date,
+        "habit_ids": [str(h) for h in (habit_ids or [])],
+        "progress_source": progress_source if progress_source in ("manual", "habit") else "manual",
+        "created_at": now_iso or datetime.now().isoformat(),
+        "completed_at": None,
+        "milestones_awarded": [],
+    }
+    goals[gid] = goal
+    return goal
+
+
+def list_goals(user: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for goal in user.get("goals", {}).values():
+        row = dict(goal)
+        target = float(goal.get("target_value") or 1)
+        row["progress_pct"] = min(100, round(float(goal.get("current_value", 0)) / target * 100)) if target else 0
+        row["done"] = bool(goal.get("completed_at"))
+        rows.append(row)
+    rows.sort(key=lambda r: (r.get("completed_at") is not None, r.get("created_at") or ""))
+    return rows
+
+
+def update_goal_value(user: dict[str, Any], goal_id: str, value: float,
+                      save: Any = None) -> dict[str, Any] | None:
+    goal = user.get("goals", {}).get(goal_id)
+    if goal is None:
+        return None
+    goal["current_value"] = max(0.0, float(value))
+    return _check_goal_milestones(user, goal, save=save)
+
+
+def _bump_goal_progress(data: dict[str, Any], uid: str, goal_id: str, delta: float,
+                        save: Any = None) -> dict[str, Any] | None:
+    """Linked-source progress bump (e.g. focus minutes, habit completions)."""
+    user = data.get("users", {}).get(uid)
+    if not isinstance(user, dict):
+        return None
+    goal = user.get("goals", {}).get(goal_id)
+    if goal is None or goal.get("completed_at"):
+        return None
+    goal["current_value"] = float(goal.get("current_value", 0)) + float(delta)
+    return _check_goal_milestones(user, goal, save=save)
+
+
+def on_habit_completed(data: dict[str, Any], uid: str, habit_id: str,
+                       save: Any = None) -> list[dict[str, Any]]:
+    """Auto-progress any habit-linked goal by +1 unit."""
+    user = data.get("users", {}).get(uid)
+    results: list[dict[str, Any]] = []
+    if not isinstance(user, dict):
+        return results
+    for goal in user.get("goals", {}).values():
+        if goal.get("progress_source") == "habit" and str(habit_id) in (goal.get("habit_ids") or []):
+            outcome = _bump_goal_progress(data, uid, goal["id"], 1, save=save)
+            if outcome:
+                results.append(outcome)
+    return results
+
+
+MILESTONES = (25, 50, 75, 100)
+
+
+def _check_goal_milestones(user: dict[str, Any], goal: dict[str, Any],
+                           save: Any = None) -> dict[str, Any] | None:
+    """Mark milestones + completion; returns milestone events to notify about."""
+    target = float(goal.get("target_value") or 1)
+    pct = min(100, round(float(goal.get("current_value", 0)) / target * 100)) if target else 0
+
+    awarded: list[int] = list(goal.get("milestones_awarded") or [])
+    new_events: list[int] = []
+    for m in MILESTONES:
+        if pct >= m and m not in awarded:
+            awarded.append(m)
+            new_events.append(m)
+
+    completed_now = False
+    if pct >= 100 and not goal.get("completed_at"):
+        goal["completed_at"] = datetime.now().isoformat()
+        completed_now = True
+        if 100 not in new_events:
+            new_events.append(100)
+
+    goal["milestones_awarded"] = awarded
+    for event in new_events:
+        kind = "goal_completed" if event >= 100 else f"goal_milestone_{event}"
+        add_notification(
+            user,
+            kind=kind,
+            title=("🎯 هدف تکمیل شد!" if event >= 100 else f"🎯 {event}% از هدف"),
+            text=goal.get("title", ""),
+        )
+        if event >= 100:
+            badges: list[dict[str, Any]] = user.setdefault("badges", [])
+            badges.append({
+                "key": f"goal_{goal['id']}",
+                "title": f"🎯 {goal.get('title', 'Goal')}",
+                "season_id": None,
+                "earned_at": date_cls.today().isoformat(),
+            })
+    if (new_events or completed_now) and save is not None:
+        save()
+    return {"goal_id": goal["id"], "pct": pct, "events": new_events} if new_events else None
+
+
+# ---------------------------------------------------------------------------
+# connections (extensible provider framework)
+# ---------------------------------------------------------------------------
+
+PROVIDERS = {
+    "github": {
+        "title": "GitHub",
+        "emoji": "💻",
+        "status": "available",
+        "description": "فعالیت عمومی GitHub به Activity Score و Analytics اضافه می‌شود.",
+    },
+    "duolingo": {
+        "title": "Duolingo",
+        "emoji": "🌍",
+        "status": "upcoming",
+        "description": "Duolingo هنوز API عمومی پایدار برای این داده‌ها ندارد؛ به‌زودی.",
+    },
+    "tryhackme": {
+        "title": "TryHackMe",
+        "emoji": "🛡️",
+        "status": "upcoming",
+        "description": "اتصال TryHackMe در نسخه بعدی فعال می‌شود.",
+    },
+}
+
+
+def connect_provider(user: dict[str, Any], provider: str, username: str,
+                     now_iso: str | None = None) -> dict[str, Any]:
+    conns: dict[str, Any] = user.setdefault("connections", {})
+    connection = {
+        "provider": provider,
+        "username": str(username)[:80],
+        "status": "connected",
+        "connected_at": now_iso or datetime.now().isoformat(),
+        "last_synced_at": None,
+        "sync_status": "never",
+        "snapshot": {},
+    }
+    conns[provider] = connection
+    return connection
+
+
+def disconnect_provider(user: dict[str, Any], provider: str) -> bool:
+    conns = user.setdefault("connections", {})
+    if provider in conns:
+        del conns[provider]
+        return True
+    return False
+
+
+def get_connection(user: dict[str, Any], provider: str) -> dict[str, Any] | None:
+    conn = user.get("connections", {}).get(provider)
+    return conn if isinstance(conn, dict) else None
+
+
+def mark_sync(connection: dict[str, Any], status: str, snapshot: dict[str, Any] | None = None,
+              error: str = "") -> None:
+    connection["last_synced_at"] = datetime.now().isoformat()
+    connection["sync_status"] = status
+    if error:
+        connection["sync_error"] = str(error)[:200]
+    elif "sync_error" in connection:
+        connection.pop("sync_error", None)
+    if snapshot is not None:
+        connection["snapshot"] = snapshot
+
+
+def merge_external_activity(user: dict[str, Any], provider: str,
+                            counts_by_date: dict[str, int]) -> int:
+    """Merge provider daily counts into the unified external activity map."""
+    external: dict[str, Any] = user.setdefault("external_activity", {})
+    provider_map: dict[str, Any] = external.setdefault(provider, {})
+    changed = 0
+    for day_key, count in counts_by_date.items():
+        provider_map[day_key] = int(count)
+        changed += 1
+    # keep the unified view used by the activity engine
+    unified: dict[str, int] = external.setdefault("_unified", {})
+    all_days = set(unified.keys()) | set(counts_by_date.keys())
+    for day_key in all_days:
+        total = 0
+        for prov_map in external.values():
+            if isinstance(prov_map, dict) and prov_map is not unified:
+                total += int(prov_map.get(day_key, 0))
+        unified[day_key] = total
+    return changed
+
+
+def prune_external_activity(user: dict[str, Any], keep_days: int = 120,
+                            today: date_cls | None = None) -> None:
+    today = today or date_cls.today()
+    cutoff = (today - timedelta(days=keep_days)).isoformat()
+    external = user.get("external_activity", {})
+    for key in list(external.keys()):
+        bucket = external[key]
+        if isinstance(bucket, dict):
+            for day_key in list(bucket.keys()):
+                if day_key < cutoff:
+                    del bucket[day_key]
+
+
+# ---------------------------------------------------------------------------
+# notifications
+# ---------------------------------------------------------------------------
+
+def add_notification(user: dict[str, Any], *, kind: str, title: str,
+                     text: str = "") -> dict[str, Any]:
+    notes: list[dict[str, Any]] = user.setdefault("notifications", [])
+    note = {
+        "id": uuid.uuid4().hex[:12],
+        "kind": kind,
+        "title": str(title)[:120],
+        "text": str(text)[:240],
+        "at": datetime.now().isoformat(),
+        "read": False,
+    }
+    notes.append(note)
+    if len(notes) > MAX_NOTIFICATIONS_KEPT:
+        del notes[: len(notes) - MAX_NOTIFICATIONS_KEPT]
+    return note
+
+
+def unread_count(user: dict[str, Any]) -> int:
+    return sum(1 for n in user.get("notifications", []) if not n.get("read"))
+
+
+# ---------------------------------------------------------------------------
+# reviews
+# ---------------------------------------------------------------------------
+
+def get_review(day: dict[str, Any]) -> dict[str, str]:
+    review = day.get("review")
+    if isinstance(review, dict):
+        return {"good": str(review.get("good", "")), "improve": str(review.get("improve", ""))}
+    return {"good": "", "improve": ""}
+
+
+def set_review(day: dict[str, Any], good: str, improve: str) -> None:
+    day["review"] = {
+        "good": str(good)[:2000],
+        "improve": str(improve)[:2000],
+        "updated_at": datetime.now().isoformat(),
+    }
+
+
+def weekly_review(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
+    """This-week vs previous-week comparison built only from real records."""
+    def window(start: date_cls, end: date_cls) -> dict[str, Any]:
+        days_map = user.get("days", {})
+        submitted = perfect = active = 0
+        xp = sum(int((user.get("xp_by_date") or {}).get(d.isoformat(), 0))
+                 for d in _daterange(start, end))
+        focus = 0
+        for s in user.get("focus_sessions", []):
+            d = str(s.get("date", ""))[:10]
+            if start <= date_cls.fromisoformat(d) <= end:
+                focus += int(s.get("minutes", 0))
+        for d in _daterange(start, end):
+            day = days_map.get(d.isoformat()) or {}
+            if day.get("submitted"):
+                submitted += 1
+            snap = day.get("habit_snapshot") or []
+            done = {str(i) for i in (day.get("completed_habits") or [])}
+            if snap and all(str(h.get("id")) in done for h in snap):
+                perfect += 1
+            if day.get("submitted") or done:
+                active += 1
+        return {"submitted": submitted, "perfect": perfect, "active_days": active,
+                "xp": xp, "focus_minutes": focus}
+
+    this_start = week_start(today)
+    this_end = this_start + timedelta(days=6)
+    prev_start = this_start - timedelta(days=7)
+    prev_end = this_start - timedelta(days=1)
+
+    current = window(this_start, min(this_end, today))
+    previous = window(prev_start, prev_end)
+
+    comparison = {}
+    if previous["active_days"] > 0 or previous["xp"] > 0:
+        for field in ("submitted", "perfect", "active_days", "xp", "focus_minutes"):
+            base = previous[field]
+            comparison[field] = (round((current[field] - base) / base * 100)
+                                 if base else None)
+    else:
+        comparison = None
+
+    return {
+        "week_start": this_start.isoformat(),
+        "current": current,
+        "previous": previous,
+        "comparison": comparison,
+    }
+
+
+def _daterange(start: date_cls, end: date_cls):
+    cursor = start
+    while cursor <= end:
+        yield cursor
+        cursor += timedelta(days=1)

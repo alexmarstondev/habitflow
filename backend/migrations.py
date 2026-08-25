@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-LATEST_VERSION = 5
+LATEST_VERSION = 6
 
 
 def _ensure_user_economy(user: dict[str, Any]) -> None:
@@ -120,10 +120,28 @@ def migrate_v4_to_v5(payload: dict[str, Any]) -> None:
     payload["version"] = 5
 
 
+def migrate_v5_to_v6(payload: dict[str, Any]) -> None:
+    """Personal Growth OS structures: focus, goals, connections,
+    notifications, external activity. Purely additive containers."""
+    users = payload.get("users")
+    if isinstance(users, dict):
+        for user in users.values():
+            if not isinstance(user, dict):
+                continue
+            user.setdefault("focus_sessions", [])
+            user.setdefault("goals", {})
+            user.setdefault("connections", {})
+            user.setdefault("notifications", [])
+            user.setdefault("external_activity", {})
+
+    payload["version"] = 6
+
+
 MIGRATIONS: dict[int, Any] = {
     2: migrate_v2_to_v3,
     3: migrate_v3_to_v4,
     4: migrate_v4_to_v5,
+    5: migrate_v5_to_v6,
 }
 
 

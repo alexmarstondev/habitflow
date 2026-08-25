@@ -849,6 +849,7 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
     )
 
     unlocked: list[dict[str, str]] = []
+    store_mutated = False
     for key in ach.evaluate(user, context):
         user.setdefault("achievements", {})[key] = {
             "unlocked_at": datetime.now().isoformat(),
@@ -861,11 +862,40 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
             reason=f"achievement:{key}",
             context_key=f"ach:{key}:{uid}",
         )
+        store_mutated = True
+        try:
+            from .services.personal_os import add_notification
 
-    if unlocked:
-        save_data(data)
+            add_notification(
+                user,
+                kind="achievement",
+                title=f"🏅 {definition['emoji']} {definition['title']}",
+                text=definition.get("description", ""),
+            )
+        except Exception:
+            pass
 
+    # level-up notification (only when the stored mirror increases)
     profile = levels.level_progress(int(user.get("xp_total", 0)))
+    try:
+        stats = user.setdefault("stats", {})
+        previous_level = int(stats.get("level_seen", 1))
+        if profile["level"] > previous_level:
+            stats["level_seen"] = profile["level"]
+            store_mutated = True
+            from .services.personal_os import add_notification
+
+            add_notification(
+                user,
+                kind="level_up",
+                title=f"⭐ به Level {profile['level']} رسیدی!",
+                text=f"{profile['emoji']} {profile['title']}",
+            )
+    except Exception:
+        pass
+
+    if store_mutated or unlocked:
+        save_data(data)
 
     # Streak freeze grants at level milestones (10, 20, 30 ...).
     try:

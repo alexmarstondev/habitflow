@@ -561,6 +561,357 @@ def get_group_leaderboard(chat_id: str, period: str = Query(default="all"), user
     }
 
 
+# ============================================================
+# PERSONAL GROWTH OS API
+# ============================================================
+
+@app.get("/api/activity")
+def get_activity(days: int = Query(default=365, ge=30, le=365), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Contribution-graph payload: per-day activity score + headline stats."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.activity import aggregate_days, activity_summary
+
+    uid = str(user_id)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    today = date.fromisoformat(habitflow.today_key())
+    rows = aggregate_days(user, days, today)
+    return {
+        "days": rows,
+        "summary": activity_summary(rows, today),
+        "today": rows[-1] if rows else None,
+    }
+
+
+class FocusCompletePayload(BaseModel):
+    minutes: int = Field(ge=1, le=480)
+    session_id: str | None = Field(default=None, max_length=64)
+    label: str = Field(default="", max_length=120)
+    category: str | None = Field(default=None, max_length=32)
+    goal_id: str | None = Field(default=None, max_length=64)
+
+
+@app.post("/api/focus/complete")
+def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import complete_focus_session
+
+    result = complete_focus_session(
+        habitflow.data, str(user_id),
+        minutes=payload.minutes,
+        session_id=payload.session_id or None,
+        label=payload.label,
+        category=payload.category,
+        goal_id=payload.goal_id or None,
+        today_key=habitflow.today_key(),
+        save=lambda: habitflow.save_data(habitflow.data),
+    )
+    return {
+        "session": result["session"],
+        "xp_awarded": result["xp_awarded"],
+        "duplicate": not result["xp_awarded"],
+    }
+
+
+@app.get("/api/focus/history")
+def focus_history(limit: int = Query(default=30, ge=1, le=100), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import focus_history as _history, focus_summary
+
+    user = habitflow.get_user(user_id)
+    today = date.fromisoformat(habitflow.today_key())
+    return {"sessions": _history(user, limit), "summary": focus_summary(user, today)}
+
+
+class GoalPayload(BaseModel):
+    title: str = Field(min_length=1, max_length=140)
+    description: str = Field(default="", max_length=1000)
+    target_value: float = Field(default=100, gt=0)
+    unit: str = Field(default="", max_length=24)
+    category: str = Field(default="other", max_length=32)
+    target_date: str | None = Field(default=None, max_length=10)
+    habit_ids: list[str] = Field(default_factory=list, max_length=20)
+    progress_source: str = Field(default="manual", max_length=16)
+
+
+@app.get("/api/goals")
+def get_goals(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import list_goals
+
+    return {"goals": list_goals(habitflow.get_user(user_id))}
+
+
+@app.post("/api/goals")
+def create_goal_endpoint(payload: GoalPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import create_goal
+
+    if payload.target_date:
+        parse_date(payload.target_date)
+    goal = create_goal(
+        habitflow.get_user(user_id),
+        title=payload.title.strip(),
+        description=payload.description,
+        target_value=payload.target_value,
+        unit=payload.unit.strip(),
+        category=payload.category,
+        target_date=payload.target_date,
+        habit_ids=[str(h)[:64] for h in payload.habit_ids],
+        progress_source=payload.progress_source,
+        save=lambda: habitflow.save_data(habitflow.data),
+    )
+    habitflow.save_data(habitflow.data)
+    return goal
+
+
+class GoalProgressPayload(BaseModel):
+    value: float = Field(ge=0)
+
+
+@app.patch("/api/goals/{goal_id}")
+def update_goal(goal_id: str, payload: GoalProgressPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import update_goal_value
+
+    outcome = update_goal_value(habitflow.get_user(user_id), goal_id, payload.value,
+                                save=lambda: habitflow.save_data(habitflow.data))
+    if outcome is None:
+        raise HTTPException(status_code=404, detail="Goal not found.")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, **outcome}
+
+
+@app.delete("/api/goals/{goal_id}")
+def delete_goal(goal_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    goals = habitflow.get_user(user_id).get("goals", {})
+    if goal_id not in goals:
+        raise HTTPException(status_code=404, detail="Goal not found.")
+    del goals[goal_id]
+    habitflow.save_data(habitflow.data)
+    return {"ok": True}
+
+
+@app.get("/api/connections")
+def get_connections(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import PROVIDERS, get_connection
+
+    user = habitflow.get_user(user_id)
+    providers = []
+    for key, meta in PROVIDERS.items():
+        conn = get_connection(user, key)
+        providers.append({
+            "provider": key,
+            **meta,
+            "connection": {
+                "username": (conn or {}).get("username"),
+                "status": (conn or {}).get("status"),
+                "connected_at": (conn or {}).get("connected_at"),
+                "last_synced_at": (conn or {}).get("last_synced_at"),
+                "sync_status": (conn or {}).get("sync_status"),
+                "sync_error": (conn or {}).get("sync_error"),
+                "snapshot": (conn or {}).get("snapshot") or {},
+            } if conn else None,
+        })
+    return {"providers": providers}
+
+
+class ConnectPayload(BaseModel):
+    username: str = Field(min_length=1, max_length=80)
+
+
+@app.post("/api/connections/{provider}/connect")
+def connect_provider_endpoint(provider: str, payload: ConnectPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services import providers as prov
+    from .services.personal_os import connect_provider, get_connection
+
+    if provider not in prov.PROVIDERS:
+        raise HTTPException(status_code=404, detail="Unknown provider.")
+
+    username = payload.username.strip().lstrip("@")
+    if not username.replace("-", "").replace("_", "").isalnum():
+        raise HTTPException(status_code=422, detail="شناسه نامعتبر است.")
+
+    user = habitflow.get_user(user_id)
+
+    # GitHub: validate immediately so the UI gets honest feedback.
+    sync_error = None
+    if provider == "github":
+        try:
+            prov.fetch_github_profile(username)
+        except prov.SyncError as error:
+            sync_error = str(error)
+
+    connection = connect_provider(user, provider, username,
+                                  now_iso=datetime.utcnow().isoformat() + "Z")
+    if sync_error:
+        from .services.personal_os import mark_sync
+
+        mark_sync(connection, "error", error=sync_error)
+        habitflow.save_data(habitflow.data)
+        raise HTTPException(status_code=400, detail=sync_error)
+
+    habitflow.save_data(habitflow.data)
+    # best-effort first sync for github
+    if provider == "github":
+        try:
+            prov.sync_github(user)
+            habitflow.save_data(habitflow.data)
+        except Exception:
+            logger.info("Initial GitHub sync deferred", exc_info=True)
+    conn = get_connection(user, provider) or {}
+    return {"ok": True, "connection": conn}
+
+
+@app.post("/api/connections/{provider}/disconnect")
+def disconnect_provider_endpoint(provider: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import disconnect_provider
+
+    if not disconnect_provider(habitflow.get_user(user_id), provider):
+        raise HTTPException(status_code=404, detail="Not connected.")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True}
+
+
+@app.post("/api/connections/{provider}/sync")
+def sync_provider_endpoint(provider: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services import providers as prov
+    from .services.personal_os import get_connection, mark_sync
+
+    user = habitflow.get_user(user_id)
+    try:
+        result = prov.sync_provider(user, provider)
+    except prov.SyncError as error:
+        connection = get_connection(user, provider)
+        if connection is not None:
+            mark_sync(connection, "error", error=str(error))
+            habitflow.save_data(habitflow.data)
+        raise HTTPException(status_code=503, detail=str(error))
+
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "snapshot": result.get("snapshot", {}),
+            "merged_days": result.get("merged_days", 0)}
+
+
+@app.get("/api/notifications")
+def get_notifications(limit: int = Query(default=40, ge=1, le=100), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import unread_count
+
+    user = habitflow.get_user(user_id)
+    notes = [n for n in reversed(user.get("notifications", [])) if isinstance(n, dict)][:limit]
+    return {"notifications": notes, "unread": unread_count(user)}
+
+
+class NotificationReadPayload(BaseModel):
+    ids: list[str] = Field(default_factory=list, max_length=100)
+    all: bool = False
+
+
+@app.post("/api/notifications/read")
+def mark_notifications_read(payload: NotificationReadPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(user_id)
+    changed = 0
+    for note in user.get("notifications", []):
+        if payload.all or note.get("id") in payload.ids:
+            if not note.get("read"):
+                note["read"] = True
+                changed += 1
+    if changed:
+        habitflow.save_data(habitflow.data)
+    return {"ok": True, "changed": changed}
+
+
+@app.delete("/api/notifications/{note_id}")
+def dismiss_notification(note_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    notes = habitflow.get_user(user_id).get("notifications", [])
+    before = len(notes)
+    habitflow.get_user(user_id)["notifications"] = [n for n in notes if n.get("id") != note_id]
+    removed = len(notes) - len(habitflow.get_user(user_id)["notifications"])
+    if not removed:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True}
+
+
+class ReviewPayload(BaseModel):
+    good: str = Field(default="", max_length=2000)
+    improve: str = Field(default="", max_length=2000)
+
+
+@app.get("/api/review/{day_key}")
+def get_review(day_key: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    parsed = parse_date(day_key)
+    day = habitflow.get_day(user_id, parsed.isoformat())
+    from .services.personal_os import get_review as _get_review
+
+    return {"date": parsed.isoformat(), **_get_review(day)}
+
+
+@app.post("/api/review/{day_key}")
+def save_review(day_key: str, payload: ReviewPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    parsed = parse_date(day_key)
+    day = habitflow.get_day(user_id, parsed.isoformat())
+    from .services.personal_os import set_review as _set_review
+
+    _set_review(day, payload.good, payload.improve)
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "date": parsed.isoformat()}
+
+
+@app.get("/api/weekly-review")
+def get_weekly_review(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import weekly_review
+
+    today = date.fromisoformat(habitflow.today_key())
+    return weekly_review(habitflow.get_user(user_id), today)
+
+
+@app.get("/api/overview")
+def get_overview(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Single aggregated payload powering the main dashboard."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.activity import aggregate_days
+    from .services.personal_os import focus_summary, unread_count
+
+    uid = str(user_id)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    today = date.fromisoformat(habitflow.today_key())
+
+    profile = habitflow.build_profile_view(uid)  # type: ignore[arg-type]
+    week_rows = aggregate_days(user, 7, today)
+    unread = unread_count(user)
+    focus = focus_summary(user, today)
+
+    rank = None
+    first_group = next((g for g in profile.get("groups", [])), None)
+    if first_group is not None:
+        from .services.groups import get_group, leaderboard
+
+        group = get_group(habitflow.data, first_group["id"])
+        if group is not None:
+            rows = leaderboard(habitflow.data, group, "all", today_key=habitflow.today_key())
+            rank = next((r["rank"] for r in rows if r["uid"] == uid), None)
+
+    return {
+        "profile": profile,
+        "week_activity": week_rows,
+        "focus": focus,
+        "unread_notifications": unread,
+        "group_rank": rank,
+        "jalali_today": profile.get("today", {}).get("date"),
+    }
+
+
 @app.post("/api/auth/telegram")
 @app.post("/api/auth/login")
 def telegram_login(payload: TelegramLoginPayload, request: Request, response: Response) -> dict[str, Any]:
