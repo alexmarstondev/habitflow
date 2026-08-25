@@ -2,7 +2,7 @@
 builder = "DOCKERFILE"
 
 [deploy]
-startCommand = "python -m backend.production"
+startCommand = "python -m backend.bootstrap_data && python -m backend.production"
 preDeployCommand = "python -m backend.bootstrap_data"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
