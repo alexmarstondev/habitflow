@@ -2380,13 +2380,13 @@ async def group_settings_command(update: Update, context: ContextTypes.DEFAULT_T
         return
 
     keyboard = [
-        [InlineKeyboardButton(f"🌙 Deadline {h}" , callback_data=f"gset:{chat.id}:{h}")]
+        [InlineKeyboardButton(f"🌙 Deadline {h}", callback_data=f"gset:{chat.id}:{h}")]
         for h in ("21:00", "22:00", "23:00", "00:00")
     ]
-    keyboard.append([InlineKeyboardButton(
-        "📊 Open Mini App", web_app=WebAppInfo(url=WEBAPP_URL) if WEBAPP_URL else None,
-    )])
-    keyboard = [[b for b in row if b.web_app or b.callback_data] for row in keyboard]
+    if WEBAPP_URL:
+        keyboard.append([InlineKeyboardButton(
+            "📊 Open Mini App", web_app=WebAppInfo(url=WEBAPP_URL),
+        )])
     text = (
         f"⚙️ <b>{group.get('title')} — Group Settings</b>\n\n"
         f"⏰ Deadline: <b>{group.get('deadline')}</b>\n"
