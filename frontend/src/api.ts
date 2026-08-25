@@ -302,3 +302,133 @@ export const getGroupLeaderboard = (chatId: string, period: string) =>
   request<{ period: string; title: string; rows: LeaderboardRow[]; text: string }>(
     `/api/groups/${encodeURIComponent(chatId)}/leaderboard?period=${period}`,
   )
+
+// ============================================================
+// PERSONAL GROWTH OS API
+// ============================================================
+
+export type ActivityRow = {
+  date: string; completed: number; total_habits: number
+  checklist_done: number; checklist_total: number
+  submitted: boolean; freeze_used: boolean; perfect: boolean
+  xp: number; focus_minutes: number; external_events: number
+  score: number; level: number
+}
+
+export type ActivitySummary = {
+  current_streak: number; active_days: number
+  best_day: { date: string; score: number } | null
+  most_active_week: string | null
+  best_weekday: number | null
+  total_xp: number; total_focus_minutes: number; perfect_days: number
+}
+
+export const getActivity = (days = 365) =>
+  request<{ days: ActivityRow[]; summary: ActivitySummary; today: ActivityRow | null }>(
+    `/api/activity?days=${days}`,
+  )
+
+export type FocusSession = {
+  id: string; minutes: number; label?: string; category?: string | null
+  goal_id?: string | null; date: string; at: string; xp: number
+}
+
+export type FocusSummary = {
+  today_minutes: number; week_minutes: number; total_minutes: number; sessions_count: number
+}
+
+export const completeFocus = (payload: { minutes: number; session_id: string; label?: string; category?: string }) =>
+  request<{ session: FocusSession; xp_awarded: boolean; duplicate: boolean }>('/api/focus/complete', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+
+export const getFocusHistory = (limit = 30) =>
+  request<{ sessions: FocusSession[]; summary: FocusSummary }>(`/api/focus/history?limit=${limit}`)
+
+export type Goal = {
+  id: string; title: string; description: string; category: string
+  target_value: number; current_value: number; unit: string
+  start_date?: string; target_date?: string | null
+  progress_source: string; habit_ids: string[]
+  progress_pct: number; done: boolean; created_at?: string
+}
+
+export const getGoals = () => request<{ goals: Goal[] }>('/api/goals')
+
+export const createGoal = (payload: Partial<Goal>) =>
+  request<Goal>('/api/goals', { method: 'POST', body: JSON.stringify(payload) })
+
+export const updateGoal = (goalId: string, value: number) =>
+  request<{ ok: boolean }>(`/api/goals/${encodeURIComponent(goalId)}`, {
+    method: 'PATCH', body: JSON.stringify({ value }),
+  })
+
+export const deleteGoal = (goalId: string) =>
+  request<{ ok: boolean }>(`/api/goals/${encodeURIComponent(goalId)}`, { method: 'DELETE' })
+
+export type ProviderInfo = {
+  provider: string; title: string; emoji: string; status: 'available' | 'upcoming'
+  description: string
+  connection: {
+    username?: string; status?: string; connected_at?: string
+    last_synced_at?: string; sync_status?: string; sync_error?: string
+    snapshot?: Record<string, unknown>
+  } | null
+}
+
+export const getConnections = () => request<{ providers: ProviderInfo[] }>('/api/connections')
+
+export const connectProvider = (provider: string, username: string) =>
+  request<{ ok: boolean }>(`/api/connections/${provider}/connect`, {
+    method: 'POST', body: JSON.stringify({ username }),
+  })
+
+export const disconnectProvider = (provider: string) =>
+  request<{ ok: boolean }>(`/api/connections/${provider}/disconnect`, { method: 'POST' })
+
+export const syncProvider = (provider: string) =>
+  request<{ ok: boolean; merged_days?: number }>(`/api/connections/${provider}/sync`, { method: 'POST' })
+
+export type NotificationItem = {
+  id: string; kind: string; title: string; text: string
+  at: string; read: boolean
+}
+
+export const getNotifications = () =>
+  request<{ notifications: NotificationItem[]; unread: number }>('/api/notifications')
+
+export const markNotificationsRead = (ids?: string[], all = false) =>
+  request<{ ok: boolean }>('/api/notifications/read', {
+    method: 'POST', body: JSON.stringify({ ids: ids ?? [], all }),
+  })
+
+export const dismissNotification = (id: string) =>
+  request<{ ok: boolean }>(`/api/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+export const getReview = (date: string) =>
+  request<{ date: string; good: string; improve: string }>(`/api/review/${date}`)
+
+export const saveReview = (date: string, good: string, improve: string) =>
+  request<{ ok: boolean }>(`/api/review/${date}`, {
+    method: 'POST', body: JSON.stringify({ good, improve }),
+  })
+
+export type WeeklyReviewResponse = {
+  week_start: string
+  current: { submitted: number; perfect: number; active_days: number; xp: number; focus_minutes: number }
+  previous: { submitted: number; perfect: number; active_days: number; xp: number; focus_minutes: number }
+  comparison: Record<string, number | null> | null
+}
+
+export const getWeeklyReview = () => request<WeeklyReviewResponse>('/api/weekly-review')
+
+export type OverviewResponse = {
+  profile: ProfileResponse
+  week_activity: ActivityRow[]
+  focus: FocusSummary
+  unread_notifications: number
+  group_rank: number | null
+  jalali_today?: string
+}
+
+export const getOverview = () => request<OverviewResponse>('/api/overview')

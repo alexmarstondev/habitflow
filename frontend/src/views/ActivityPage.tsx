@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useState } from 'react'
+import { getActivity, type ActivityRow, type ActivitySummary } from '../api'
+
+const RANGES = [
+  [365, 'یک سال'], [180, '۶ ماه'], [90, '۳ ماه'], [30, '۳۰ روز'],
+] as const
+const WEEKDAYS_FA = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه']
+type Metric = 'total' | 'habits' | 'focus'
+
+export default function ActivityPage() {
+  const [rangeDays, setRangeDays] = useState<number>(365)
+  const [metric, setMetric] = useState<Metric>('total')
+  const [days, setDays] = useState<ActivityRow[] | null>(null)
+  const [summary, setSummary] = useState<ActivitySummary | null>(null)
+
+  useEffect(() => {
+    setDays(null)
+    getActivity(rangeDays)
+      .then((data) => { setDays(data.days); setSummary(data.summary) })
+      .catch(() => setDays([]))
+  }, [rangeDays])
+
+  function rowMetric(row: ActivityRow): number {
+    if (metric === 'habits') return row.total_habits ? Math.round(row.completed / row.total_habits * 100) : 0
+    if (metric === 'focus') return Math.min(100, Math.round(row.focus_minutes / 60 * 100))
+    return row.score
+  }
+
+  const weeks = useMemo(() => {
+    if (!days) return []
+    const first = new Date(days[0].date + 'T00:00:00')
+    const lead = (first.getDay() + 1) % 7          // Saturday-start grid
+    const cells: (ActivityRow | null)[] = [...Array(lead).fill(null), ...days]
+    while (cells.length % 7 !== 0) cells.push(null)
+    const cols: (ActivityRow | null)[][] = []
+    for (let i = 0; i < cells.length; i += 7) cols.push(cells.slice(i, i + 7))
+    return cols
+  }, [days])
+
+  function levelOf(row: ActivityRow | null): number {
+    if (!row) return -1
+    if (metric === 'total') return row.level
+    return rowMetric(row) === 0 ? 0 : rowMetric(row) < 25 ? 1
+      : rowMetric(row) < 50 ? 2 : rowMetric(row) < 75 ? 3 : 4
+  }
+
+  return <div className="page-view">
+    <header className="page-header">
+      <div><span className="section-label">GROWTH ACTIVITY</span><h1>فعالیت <em>من</em></h1></div>
+      <div className="range-tabs">
+        {RANGES.map(([value, label]) => (
+          <button key={value} className={rangeDays === value ? 'active' : ''} onClick={() => setRangeDays(value)}>{label}</button>
+        ))}
+        <span className="metric-sep" />
+        {[['total', 'کل'], ['habits', 'عادت'], ['focus', 'فوکوس']].map(([key, label]) => (
+          <button key={key} className={metric === key ? 'active' : ''} onClick={() => setMetric(key as Metric)}>{label}</button>
+        ))}
+      </div>
+    </header>
+
+    {!days && <div className="skeleton-view"><div className="skel skel-card tall" /></div>}
+
+    {days && <>
+      <div className="heatmap-scroll"><div className="contribution-grid" dir="ltr">
+          {weeks.map((week, wi) => <div className="cg-col" key={wi}>
+            {week.map((row, di) => {
+              const lvl = levelOf(row)
+              const tip = row ? `${row.date} · ${metric === 'focus' ? `فوکوس: ${row.focus_minutes} دقیقه` : metric === 'habits' ? `عادت: ${row.completed}/${row.total_habits}` : `امتیاز: ${row.score}`} · XP: ${row.xp}` : ''
+              return <span key={di}
+                className={`heat-cell l${lvl}${row?.perfect && metric === 'total' ? ' perfect' : ''}`}
+                title={tip}
+              >{row?.perfect && metric === 'total' ? '★' : ''}</span>
+            })}
+          </div>)}
+        </div></div>
+
+      <div className="heat-legend">
+        <small>کمتر</small>
+        {[0, 1, 2, 3, 4].map((l) => <span key={l} className={`heat-cell l${l}`} />)}
+        <small>بیشتر · ★ روز عالی</small>
+      </div>
+
+      {summary && <section className="stat-strip">
+        <div className="stat-chip"><b>🔥</b><div><small>استریک فعالیت</small><b>{summary.current_streak} روز</b></div></div>
+        <div className="stat-chip"><b>📅</b><div><small>روزهای فعال</small><b>{summary.active_days}</b></div></div>
+        <div className="stat-chip"><b>⭐</b><div><small>مجموع XP</small><b>{summary.total_xp.toLocaleString()}</b></div></div>
+        <div className="stat-chip"><b>🧠</b><div><small>فوکوس کل</small><b>{Math.round(summary.total_focus_minutes / 60 * 10) / 10} ساعت</b></div></div>
+        <div className="stat-chip"><b>💯</b><div><small>روزهای عالی</small><b>{summary.perfect_days}</b></div></div>
+        {summary.best_day && <div className="stat-chip"><b>⭐</b><div><small>بهترین روز</small><b>{summary.best_day.date}</b></div></div>}
+        {summary.best_weekday != null && <div className="stat-chip"><b>📈</b><div><small>پرکاربردترین روز هفته</small><b>{WEEKDAYS_FA[summary.best_weekday]}</b></div></div>}
+      </section>}
+    </>}
+  </div>
+}
