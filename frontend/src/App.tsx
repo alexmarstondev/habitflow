@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Command, FileText, LockKeyhole, Plus, RefreshCw, X } from 'lucide-react'
-import { authenticateTelegram, createHabit, getDashboard, getMonth, getNotes, getSession, getStats, saveNote, toggleHabit, type ApiError, type DashboardResponse, type MonthResponse, type MonthlyStats } from './api'
+import { createHabit, getDashboard, getMonth, getNotes, getSession, getStats, logout, saveNote, testLogin, toggleHabit, type ApiError, type DashboardResponse, type MonthResponse, type MonthlyStats } from './api'
 import { BottomNav } from './components/BottomNav'
 import { EmptyState } from './components/EmptyState'
 import { ProgressRing } from './components/ProgressRing'
-import { getTelegramWebApp, getTelegramInitData, isTelegramWebApp } from './lib/telegram'
+import { getTelegramWebApp } from './lib/telegram'
 import './App.css'
 
 type View = 'today' | 'calendar' | 'stats' | 'notes'
@@ -50,7 +50,7 @@ function App() {
         setTelegramStatus('inside')
       } else {
         attempts += 1
-        if (attempts >= 30) setTelegramStatus('incomplete')
+        if (attempts >= 30) setTelegramStatus('outside')
       }
     }
 
@@ -63,11 +63,6 @@ function App() {
     setLoading(true); setError('')
 
     const webApp = getTelegramWebApp()
-    if (isTelegramWebApp() && !getTelegramInitData()) {
-      setError('اتصال امن تلگرام کامل نشد. لطفاً Mini App را ببندید و دوباره از داخل ربات باز کنید.')
-      setLoading(false)
-      return
-    }
 
     if (!webApp && browserAuth !== 'authenticated') {
       setLoading(false)
@@ -102,6 +97,7 @@ function App() {
 
   useEffect(() => {
     if (telegramStatus === 'outside') {
+      if (dashboard) return
       void getSession().then(() => { setBrowserAuth('authenticated'); void load() }).catch(() => { setBrowserAuth('unauthenticated'); setLoading(false) })
       return
     }
@@ -152,7 +148,7 @@ function App() {
   if (loading && !dashboard) return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال اتصال به سیستم</span><div className="loading-bar" /></main>
   const daily = dashboard?.stats
   return <main className="app-shell" dir="rtl">
-    <header className="topbar"><div className="brand"><div className="brand-wordmark"><b>HABIT</b><b>FLOW</b></div><span className="brand-rule" /><div className="brand-meta"><small>DAILY CONTROL</small><span>سیستم عادت‌ها</span></div></div><div className="header-date"><small>امروز</small><b>{dashboard?.jalali_today.replaceAll('-', '/')}</b><span>● ONLINE</span></div></header>
+    <header className="topbar"><div className="brand"><div className="brand-wordmark"><b>HABIT</b><b>FLOW</b></div><span className="brand-rule" /><div className="brand-meta"><small>DAILY CONTROL</small><span>سیستم عادت‌ها</span></div></div><div className="header-date"><small>امروز</small><b>{dashboard?.jalali_today.replaceAll('-', '/')}</b><span>● ONLINE</span><button className="logout-button" onClick={() => { void logout().then(() => window.location.reload()) }}>خروج</button></div></header>
     {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={15} /></button>}
     <section className="content">
       {view === 'today' && dashboard && <Today dashboard={dashboard} daily={daily!} todayDay={todayDay} busyHabit={busyHabit} onHabit={changeHabit} onAdd={() => setAddOpen(true)} />}
@@ -166,28 +162,16 @@ function App() {
 }
 
 function BrowserLogin() {
+  const [identifier, setIdentifier] = useState('')
   const [loginError, setLoginError] = useState('')
-  useEffect(() => {
-    const callbackName = 'habitflowTelegramLogin'
-    const callback = async (payload: Record<string, unknown>) => {
-      try {
-        await authenticateTelegram(payload)
-        window.location.reload()
-      } catch {
-        setLoginError('تأیید حساب انجام نشد. دوباره تلاش کنید.')
-      }
-    }
-    ;(window as unknown as Record<string, unknown>)[callbackName] = callback
-    const script = document.createElement('script')
-    script.src = 'https://telegram.org/js/telegram-widget.js?22'
-    script.async = true
-    script.dataset.telegramLogin = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME || '').replace(/^@/, '')
-    script.dataset.size = 'large'
-    script.dataset.onauth = `${callbackName}(user)`
-    document.getElementById('telegram-login-widget')?.appendChild(script)
-    return () => { delete (window as unknown as Record<string, unknown>)[callbackName] }
-  }, [])
-  return <main className="auth-screen" dir="rtl"><div className="auth-orbit"><Command size={28} /></div><span className="section-label">WELCOME TO HABITFLOW</span><h1>هر روز، یک قدم<br /><em>رو به جلو.</em></h1><p>با حساب Telegram وارد شوید تا عادت‌ها و پیشرفت شما در همه‌جا امن و یکسان بماند.</p><div id="telegram-login-widget" className="telegram-widget" />{loginError && <div className="auth-error">{loginError}</div>}<small>ورود با تأیید رسمی Telegram انجام می‌شود.</small></main>
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!identifier.trim() || busy) return
+    setBusy(true); setLoginError('')
+    try { await testLogin(identifier.trim()); await getSession(); window.location.reload() } catch { setLoginError('ورود آزمایشی انجام نشد. شناسه را بررسی کنید و دوباره تلاش کنید.') } finally { setBusy(false) }
+  }
+  return <main className="auth-screen" dir="rtl"><div className="auth-orbit"><Command size={28} /></div><span className="section-label">WELCOME TO HABITFLOW</span><h1>ورود آزمایشی</h1><p>برای تست مستقل dashboard و session، یک شناسه ساده وارد کنید.</p><form className="test-login-form" onSubmit={submit}><label htmlFor="test-identifier">شناسه</label><input id="test-identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} maxLength={64} autoFocus placeholder="arsham" /><button type="submit" disabled={busy || !identifier.trim()}>{busy ? 'در حال ورود...' : 'ورود و تست'} <ArrowLeft size={16} /></button></form>{loginError && <div className="auth-error">{loginError}</div>}<small>این مسیر موقت است و هویت Telegram را شبیه‌سازی نمی‌کند.</small></main>
 }
 
 function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (name: string) => Promise<void> }) {

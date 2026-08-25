@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import logging
+import re
 import secrets
 from pathlib import Path
 from typing import Any, Optional
@@ -32,14 +33,7 @@ FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        origin.strip()
-        for origin in os.getenv(
-            "CORS_ORIGINS",
-            "http://127.0.0.1:5173,http://localhost:5173",
-        ).split(",")
-        if origin.strip()
-    ],
+    allow_origins=[origin.strip().rstrip("/") for origin in os.getenv("CORS_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173").split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -64,6 +58,10 @@ class TelegramLoginPayload(BaseModel):
     hash: str
 
 
+class TestLoginPayload(BaseModel):
+    identifier: str
+
+
 SESSION_COOKIE = "habitflow_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 
@@ -80,7 +78,7 @@ def _session_digest(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _create_browser_session(user_id: int) -> str:
+def _create_browser_session(user_id: int | str) -> str:
     token = secrets.token_urlsafe(32)
     _session_store()[_session_digest(token)] = {
         "user_id": user_id,
@@ -91,14 +89,17 @@ def _create_browser_session(user_id: int) -> str:
     return token
 
 
-def _user_from_session(token: Optional[str]) -> Optional[int]:
+def _user_from_session(token: Optional[str]) -> Optional[int | str]:
     if not token:
         return None
     record = _session_store().get(_session_digest(token))
     if not isinstance(record, dict) or int(record.get("expires_at", 0)) <= int(time()):
         return None
     try:
-        return int(record["user_id"])
+        user_id = record["user_id"]
+        if isinstance(user_id, int) or isinstance(user_id, str) and user_id.startswith("test:"):
+            return user_id
+        return None
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -107,6 +108,7 @@ def _verify_telegram_login(payload: TelegramLoginPayload) -> None:
     bot_token = os.getenv("BOT_TOKEN", "").strip()
     if not bot_token or time() - payload.auth_date > 86400 or payload.auth_date > time() + 60:
         raise HTTPException(status_code=401, detail="Invalid Telegram login.")
+
     values = payload.model_dump(exclude={"hash"})
     data_check_string = "\n".join(
         f"{key}={value}" for key, value in sorted(values.items()) if value not in ("", None)
@@ -117,19 +119,27 @@ def _verify_telegram_login(payload: TelegramLoginPayload) -> None:
         raise HTTPException(status_code=401, detail="Invalid Telegram login.")
 
 
+def _secure_cookie_for_request(request: Request) -> bool:
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip().lower()
+    return (forwarded_proto or request.url.scheme).lower() == "https"
+
+
+def _test_user_key(identifier: str) -> str:
+    normalized = identifier.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", normalized):
+        raise HTTPException(status_code=400, detail="شناسه آزمایشی فقط می‌تواند شامل حروف، عدد، نقطه، خط تیره و زیرخط باشد.")
+    return f"test:{normalized.lower()}"
+
+
 def authenticated_user_id(
     user_id: Optional[int],
     authorization: Optional[str],
     session_token: Optional[str] = None,
-) -> int:
+) -> int | str:
     """Validate Telegram WebApp data in production; allow local DEBUG fallback."""
     session_user_id = _user_from_session(session_token)
     if session_user_id is not None:
         return session_user_id
-    if os.getenv("DEBUG", "false").lower() == "true":
-        if user_id is None:
-            raise HTTPException(status_code=400, detail="شناسه کاربر لازم است.")
-        return user_id
     if not authorization or not authorization.startswith("tma "):
         logger.warning("Dashboard/API authentication rejected: missing tma authorization")
         raise HTTPException(status_code=401, detail="Telegram authentication required.")
@@ -303,7 +313,7 @@ def health() -> dict[str, str]:
 
 @app.post("/api/auth/telegram")
 @app.post("/api/auth/login")
-def telegram_login(payload: TelegramLoginPayload, response: Response) -> dict[str, Any]:
+def telegram_login(payload: TelegramLoginPayload, request: Request, response: Response) -> dict[str, Any]:
     _verify_telegram_login(payload)
     user = habitflow.get_user(payload.id)
     display_name = " ".join(part for part in (payload.first_name, payload.last_name) if part).strip()
@@ -315,10 +325,37 @@ def telegram_login(payload: TelegramLoginPayload, response: Response) -> dict[st
         token,
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
-        secure=os.getenv("DEBUG", "false").lower() != "true",
+        secure=_secure_cookie_for_request(request),
         samesite="lax",
     )
     return {"authenticated": True, "user": {"id": payload.id, "name": user.get("display_name", "")}}
+
+
+@app.post("/api/auth/test-login")
+def test_login(payload: TestLoginPayload, request: Request, response: Response) -> dict[str, Any]:
+    if not isinstance(payload.identifier, str) or not 1 <= len(payload.identifier.strip()) <= 64:
+        raise HTTPException(status_code=400, detail="شناسه آزمایشی باید بین 1 تا 64 کاراکتر باشد.")
+    user_id = _test_user_key(payload.identifier)
+    user = habitflow.get_user(user_id)  # type: ignore[arg-type]
+    token = _create_browser_session(user_id)
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=_secure_cookie_for_request(request),
+        path="/",
+        samesite="lax",
+    )
+    return {"authenticated": True, "user": {"id": user_id, "name": user.get("display_name", user_id)}}
+
+
+@app.get("/api/auth/debug-session")
+def debug_session(session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = _user_from_session(session_token)
+    if user_id is None:
+        return {"authenticated": False}
+    return {"authenticated": True, "user_id": str(user_id), "auth_source": "session"}
 
 
 @app.get("/api/auth/session")

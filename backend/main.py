@@ -8,6 +8,7 @@ from datetime import datetime, date, timedelta, time as datetime_time
 from functools import wraps
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from telegram import (
@@ -113,6 +114,12 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger("HabitFlow")
+
+if WEBAPP_URL:
+    parsed_webapp_url = urlparse(WEBAPP_URL)
+    if parsed_webapp_url.scheme not in {"http", "https"} or not parsed_webapp_url.netloc:
+        logger.warning("WEBAPP_URL is invalid; the Mini App button is disabled.")
+        WEBAPP_URL = ""
 
 if not WEBAPP_URL:
     logger.warning(
