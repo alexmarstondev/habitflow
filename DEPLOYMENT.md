@@ -43,6 +43,16 @@ At startup, the application resolves `HABITFLOW_DATA_DIR` and logs only its path
 
 Before deploying a storage-related change, verify the Railway Volume is still attached to `/data` and inspect `/api/status`. A healthy HTTP response does not prove the volume contains the expected users; recovery must be performed from the volume or a verified backup, never from a Git-tracked runtime file.
 
+## Group accountability & gamification
+
+Groups activate automatically when the bot is added to a Telegram group. Members opt in with `/join`, check in daily with `/checkin` before the group deadline (default `23:00 Asia/Tehran`, configurable by admins via `/group`), and the nightly engine posts an accountability summary, crowns a Daily Champion and applies miss penalties.
+
+Engineering notes:
+
+- A single minute-tick job (`backend/services/scheduler_engine.py`) drives reminders/summaries for all groups. Summaries are idempotent through `groups.<id>.days.<date>.summary_sent_at`; XP awards are idempotent through per-event `context_key`s, so restarts and duplicate deliveries cannot double-post or double-award.
+- Schema migrations (`backend/migrations.py`) run at startup before handlers load. They are additive-only; the persistence layer snapshots a timestamped backup before persisting a migrated file.
+- `/api/auth/test-login` is hard-gated behind `DEBUG=true` and returns 403 in production.
+
 ## Local verification
 
 ```powershell

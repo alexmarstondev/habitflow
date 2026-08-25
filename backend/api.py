@@ -323,6 +323,186 @@ def persistence_status() -> dict[str, Any]:
     return habitflow.persistence_status()
 
 
+# ============================================================
+# GAMIFICATION / GROUPS API
+# ============================================================
+
+@app.get("/api/me")
+def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    return habitflow.build_profile_view(user_id)
+
+
+@app.get("/api/achievements")
+def get_achievements(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .domain import achievements as ach
+
+    user = habitflow.get_user(user_id)
+    return {"achievements": ach.public_view(user)}
+
+
+@app.get("/api/xp/history")
+def get_xp_history(limit: int = Query(default=20, ge=1, le=100), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .domain.xp import UserXPAccessor
+
+    user = habitflow.get_user(user_id)
+    accessor = UserXPAccessor(user)
+    return {"events": accessor.history(limit), "total": accessor.total()}
+
+
+@app.get("/api/analytics")
+def get_analytics(days: int = Query(default=180, ge=30, le=365), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Real per-day aggregates for the activity heatmap and trend charts."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(user_id)
+    today = date.fromisoformat(habitflow.today_key())
+    start = today - timedelta(days=days - 1)
+
+    day_rows = []
+    for offset in range(days):
+        target = start + timedelta(days=offset)
+        key = target.isoformat()
+        day = user.get("days", {}).get(key) or {}
+        snapshot = day.get("habit_snapshot", []) if isinstance(day, dict) else []
+        done_ids = {str(i) for i in (day.get("completed_habits", []) or [])}
+        completed = sum(1 for h in snapshot if str(h.get("id")) in done_ids)
+        total = len(snapshot)
+        checklist = day.get("checklist", []) if isinstance(day, dict) else []
+        checklist_done = sum(1 for item in checklist if item.get("done"))
+        day_rows.append({
+            "date": key,
+            "completed": completed,
+            "total": total,
+            "checklist_done": checklist_done,
+            "checklist_total": len(checklist),
+            "perfect": bool(total > 0 and completed == total),
+            "submitted": bool(day.get("submitted")) if isinstance(day, dict) else False,
+            "xp_gained": int((user.get("xp_by_date", {}) or {}).get(key, 0)),
+        })
+
+    # per-habit completion rates over the window
+    habit_rates = []
+    for habit in user.get("habits", []):
+        if not habit.get("active", True):
+            continue
+        habit_id = str(habit["id"])
+        relevant = 0
+        completed_count = 0
+        for row in day_rows:
+            day = user.get("days", {}).get(row["date"]) or {}
+            snap_ids = {str(h.get("id")) for h in (day.get("habit_snapshot", []) or [])}
+            if habit_id not in snap_ids:
+                continue
+            relevant += 1
+            if habit_id in {str(i) for i in (day.get("completed_habits", []) or [])}:
+                completed_count += 1
+        streaks = habitflow.habit_streaks(user_id, habit_id)
+        habit_rates.append({
+            "id": habit_id,
+            "name": habit.get("name", ""),
+            "relevant_days": relevant,
+            "completed": completed_count,
+            "rate": round(completed_count / relevant * 100) if relevant else 0,
+            "streak_current": streaks["current"],
+            "streak_best": streaks["best"],
+        })
+    habit_rates.sort(key=lambda item: item["rate"], reverse=True)
+
+    submitted_rows = [row for row in day_rows if row["submitted"]]
+    return {
+        "days": day_rows,
+        "habits": habit_rates,
+        "summary": {
+            "best_habit": habit_rates[0]["name"] if habit_rates else None,
+            "worst_habit": habit_rates[-1]["name"] if habit_rates else None,
+            "active_streak": len([r for r in day_rows if r["completed"] > 0]),
+            "submission_rate": round(len(submitted_rows) / days * 100),
+        },
+    }
+
+
+def _user_group_or_403(chat_id: str, user_id: Any) -> dict[str, Any]:
+    from .services.groups import active_members, get_group
+
+    group = get_group(habitflow.data, chat_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found.")
+    member = (group.get("members") or {}).get(str(user_id))
+    if not isinstance(member, dict) or member.get("status") != "active":
+        if str(user_id) not in active_members(group):
+            raise HTTPException(status_code=403, detail="You are not a member of this group.")
+    return group
+
+
+@app.get("/api/groups")
+def get_my_groups(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Groups the authenticated user belongs to — participation data only."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    uid = str(user_id)
+    result = []
+    from .services.groups import (
+        active_members, local_today, minutes_until_deadline, now_in_group,
+    )
+
+    for group in habitflow.data.get("groups", {}).values():
+        if not isinstance(group, dict):
+            continue
+        member = (group.get("members") or {}).get(uid)
+        if not isinstance(member, dict) or member.get("status") != "active":
+            continue
+        now_local = now_in_group(group)
+        day_key = local_today(group, now_local).isoformat()
+        day = (group.get("days") or {}).get(day_key) or {}
+        subs = day.get("submissions", {})
+        rows = []
+        for other_uid, other_member in active_members(group).items():
+            sub = subs.get(other_uid)
+            rows.append({
+                "name": (other_member.get("username") and f"@{other_member['username']}") or other_member.get("first_name", ""),
+                "uid": str(other_uid)[:4] + "…",
+                "submitted": bool(sub),
+                "early": bool(sub and sub.get("early")),
+                "at": (sub or {}).get("at"),
+                "is_me": other_uid == uid,
+            })
+        result.append({
+            "id": group["id"],
+            "title": group.get("title", ""),
+            "timezone": group.get("timezone"),
+            "deadline": group.get("deadline"),
+            "minutes_left": round(minutes_until_deadline(group, now_local)),
+            "my_submitted": uid in subs,
+            "member_count": len(active_members(group)),
+            "today": rows,
+        })
+    return {"groups": result}
+
+
+@app.get("/api/groups/{chat_id}/leaderboard")
+def get_group_leaderboard(chat_id: str, period: str = Query(default="all"), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    if period not in ("today", "week", "month", "all"):
+        raise HTTPException(status_code=400, detail="Invalid period.")
+    group = _user_group_or_403(chat_id, user_id)
+    from .services.groups import format_leaderboard, leaderboard
+
+    rows = leaderboard(habitflow.data, group, period, today_key=habitflow.today_key())
+    return {
+        "period": period,
+        "title": group.get("title", ""),
+        "rows": [
+            {
+                "rank": row["rank"], "name": row["name"], "xp_gained": row["xp_gained"],
+                "xp_total": row["xp_total"], "streak": row["checkin_streak"],
+            }
+            for row in rows
+        ],
+        "text": format_leaderboard(habitflow.data, group, period, today_key=habitflow.today_key()),
+    }
+
+
 @app.post("/api/auth/telegram")
 @app.post("/api/auth/login")
 def telegram_login(payload: TelegramLoginPayload, request: Request, response: Response) -> dict[str, Any]:
@@ -345,6 +525,11 @@ def telegram_login(payload: TelegramLoginPayload, request: Request, response: Re
 
 @app.post("/api/auth/test-login")
 def test_login(payload: TestLoginPayload, request: Request, response: Response) -> dict[str, Any]:
+    # Security: simulated logins are a development tool only. They must never
+    # be reachable in production where they would allow account takeover.
+    debug_mode = os.getenv("DEBUG", "false").strip().lower() == "true"
+    if not debug_mode:
+        raise HTTPException(status_code=403, detail="Test login is disabled on this server.")
     if not isinstance(payload.identifier, str) or not 1 <= len(payload.identifier.strip()) <= 64:
         raise HTTPException(status_code=400, detail="شناسه آزمایشی باید بین 1 تا 64 کاراکتر باشد.")
     user_id = _test_user_key(payload.identifier)

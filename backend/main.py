@@ -28,6 +28,7 @@ from telegram.error import (
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
+    ChatMemberHandler,
     CommandHandler,
     ContextTypes,
     ConversationHandler,
@@ -111,6 +112,15 @@ except Exception:
     SCHEDULE_TIMEZONE = ZoneInfo("UTC")
 
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
+
+# ------------------------------------------------------------
+# GAMIFICATION RULES (single source of truth: backend/domain/rules.py)
+# ------------------------------------------------------------
+from .domain import rules as _domain_rules  # noqa: E402
+
+GAMIFICATION_XP = _domain_rules.XP
+ACHIEVEMENT_XP = _domain_rules.ACHIEVEMENT_XP
+MISS_RULES = _domain_rules.MISS_RULES
 
 # ============================================================
 # LOGGING
@@ -504,7 +514,17 @@ def normalize_data(raw: Any) -> dict:
 
 
 data_file_was_present = DATA_FILE.exists()
-data = normalize_data(load_data())
+data = load_data()
+
+from .migrations import run_migrations as _run_migrations
+
+_applied_migrations = _run_migrations(data)
+data = normalize_data(data)
+if _applied_migrations:
+    # save_data snapshots a timestamped backup before rewriting, giving every
+    # schema upgrade a rollback path on the persistent volume.
+    logger.info("[DATA] Applied schema migrations: %s", ", ".join(_applied_migrations))
+    save_data(data)
 if not data_file_was_present:
     save_data(data)
 else:
@@ -716,6 +736,158 @@ def user_habit_streaks(user_id: int) -> list[dict[str, Any]]:
 
 
 # ============================================================
+# GAMIFICATION SERVICES (XP / levels / achievements / groups)
+# ============================================================
+
+def award_xp(
+    user_id: int | str,
+    amount: int,
+    reason: str,
+    context_key: Optional[str] = None,
+    chat_id: Optional[int | str] = None,
+) -> tuple[bool, int]:
+    """Idempotent XP mutation on the live data store."""
+    from .domain.xp import UserXPAccessor
+
+    uid = str(user_id)
+    users = data.setdefault("users", {})
+    user = users.get(uid)
+    if not isinstance(user, dict):
+        return False, 0
+
+    accessor = UserXPAccessor(
+        user,
+        today=today_key,  # aggregate under the schedule timezone's date
+    )
+    applied, total = accessor.award(amount, reason, context_key=context_key, chat_id=chat_id)
+    if applied:
+        save_data(data)
+    return applied, total
+
+
+def habits_completed_total(user_id: int) -> int:
+    """Lifetime single-habit completions across all day records."""
+    user = get_user(user_id)
+    count = 0
+    for day in user.get("days", {}).values():
+        if isinstance(day, dict):
+            count += len(day.get("completed_habits", []))
+    stats = user.get("stats", {})
+    return int(stats.get("habits_completed_total", 0)) or count
+
+
+def sync_user_gamification_state() -> None:
+    """Recompute streak fields + evaluate achievements for every known user.
+
+    Called by the nightly engine and after meaningful actions. Cheap at the
+    current scale; each user's streaks are derived from immutable records.
+    """
+    for uid in list(data.get("users", {}).keys()):
+        try:
+            evaluate_user_gamification(uid)
+        except Exception:
+            logger.exception("Gamification sync failed for user %s", uid)
+
+
+def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
+    """Refresh streak aggregates and unlock any due achievements for one user."""
+    from .domain import achievements as ach
+    from .domain import levels, streaks as streaks_domain
+    from .domain.xp import UserXPAccessor
+
+    uid = str(user_id)
+    user = data.get("users", {}).get(uid)
+    if not isinstance(user, dict):
+        return {}
+
+    today = date.fromisoformat(today_key())
+    checkin = streaks_domain.checkin_summary(user.get("days", {}), today)
+    perfect = streaks_domain.perfect_summary(user.get("days", {}), today)
+
+    user["checkin_streak_current"] = checkin["current"]
+    user["checkin_streak_best"] = max(checkin["best"], int(user.get("checkin_streak_best", 0)))
+    stats = user.setdefault("stats", {})
+    stats["perfect_days"] = max(int(stats.get("perfect_days", 0)), perfect["total"])
+    best_habit = 0
+    for habit in user.get("habits", []):
+        best_habit = max(best_habit, habit_streaks(uid, str(habit["id"]))["best"])
+    stats["best_habit_streak"] = max(int(stats.get("best_habit_streak", 0)), best_habit)
+
+    context = ach.build_context(
+        total_xp=int(user.get("xp_total", 0)),
+        user_stats=stats,
+        habit_best_streak=best_habit,
+        checkin=checkin,
+        perfect=perfect,
+        habits_completed_total=habits_completed_total(uid),
+        comeback=bool(stats.pop("_comeback_flag", False)),
+        night_owl_hit=bool(stats.get("late_saves")),
+    )
+
+    unlocked: list[dict[str, str]] = []
+    for key in ach.evaluate(user, context):
+        user.setdefault("achievements", {})[key] = {
+            "unlocked_at": datetime.now().isoformat(),
+        }
+        definition = ach.BY_KEY[key]
+        unlocked.append({"key": key, "title": definition["title"], "emoji": definition["emoji"]})
+        accessor = UserXPAccessor(user)
+        accessor.award(
+            ACHIEVEMENT_XP,
+            reason=f"achievement:{key}",
+            context_key=f"ach:{key}:{uid}",
+        )
+
+    if unlocked:
+        save_data(data)
+
+    profile = levels.level_progress(int(user.get("xp_total", 0)))
+    return {
+        "profile": profile,
+        "checkin": checkin,
+        "perfect": perfect,
+        "unlocked": unlocked,
+    }
+
+
+def build_profile_view(user_id: int | str) -> dict[str, Any]:
+    """Everything a profile card needs — shared by bot and website."""
+    from .domain import achievements as ach
+    from .domain import levels, streaks as streaks_domain
+
+    uid = str(user_id)
+    user = get_user(uid)  # type: ignore[arg-type]
+    today = date.fromisoformat(today_key())
+    checkin = streaks_domain.checkin_summary(user.get("days", {}), today)
+    perfect = streaks_domain.perfect_summary(user.get("days", {}), today)
+    profile = levels.level_progress(int(user.get("xp_total", 0)))
+
+    groups_view = []
+    for group in data.get("groups", {}).values():
+        if not isinstance(group, dict):
+            continue
+        member = (group.get("members") or {}).get(uid)
+        if isinstance(member, dict) and member.get("status") == "active":
+            groups_view.append({"id": group["id"], "title": group.get("title", ""), "role": "member"})
+
+    return {
+        "user_id": uid,
+        "display_name": user.get("display_name", ""),
+        "level": profile,
+        "checkin_streak": checkin,
+        "perfect_days": perfect,
+        "achievements": ach.public_view(user),
+        "achievements_unlocked": len(user.get("achievements", {})),
+        "groups": groups_view,
+        "today": {
+            "date": today.isoformat(),
+            "submitted": bool(get_today(uid).get("submitted")),  # type: ignore[arg-type]
+            "progress": get_day_statistics(uid)["progress"],  # type: ignore[arg-type]
+        },
+    }
+
+
+# ============================================================
 # HABIT LOGIC
 # ============================================================
 
@@ -790,6 +962,22 @@ def toggle_habit(
     stored_streak = user.setdefault("streaks", {}).setdefault(habit_id, {"best": 0})
     stored_streak["best"] = max(int(stored_streak.get("best", 0)), habit_streaks(user_id, habit_id)["best"])
     save_data(data)
+
+    # ---- gamification hooks (idempotent, never crash the bot) ----
+    try:
+        stats = user.setdefault("stats", {})
+        stats["habits_completed_total"] = habits_completed_total(user_id)
+        snapshot = today.get("habit_snapshot", [])
+        if snapshot and all(str(h.get("id")) in completed for h in snapshot):
+            award_xp(
+                user_id,
+                GAMIFICATION_XP["perfect_day"],
+                reason="perfect day",
+                context_key=f"perfect:{user_id}:{today_key()}",
+            )
+        evaluate_user_gamification(user_id)
+    except Exception:
+        logger.exception("Gamification hook failed after habit toggle")
 
     return True
 
@@ -1217,6 +1405,32 @@ async def finalize_day(context: ContextTypes.DEFAULT_TYPE) -> None:
         )
 
 
+async def group_engine_tick(context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Minute tick driving group reminders, deadlines and nightly summaries."""
+    from .services.scheduler_engine import engine_tick
+
+    await engine_tick(context.application)
+
+
+async def catchup_on_startup(context: ContextTypes.DEFAULT_TYPE) -> None:
+    """After restarts, finalize any group days that missed their deadline."""
+    from .services.scheduler_engine import catchup_past_days
+
+    try:
+        fired = catchup_past_days(data)
+        if fired:
+            save_data(data)
+            for item in fired:
+                try:
+                    await context.bot.send_message(
+                        chat_id=item["chat_id"], text=item["text"], parse_mode=ParseMode.HTML,
+                    )
+                except TelegramError:
+                    logger.exception("Catchup send failed for %s", item["chat_id"])
+    except Exception:
+        logger.exception("Group catchup failed")
+
+
 # ============================================================
 # KEYBOARDS
 # ============================================================
@@ -1248,6 +1462,10 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(
                 "📊 گزارش امروز",
                 callback_data="daily_report",
+            ),
+            InlineKeyboardButton(
+                "🎖 پروفایل من",
+                callback_data="profile",
             ),
         ],
         [
@@ -1646,7 +1864,7 @@ async def show_historical_day(
 
 
 # ============================================================
-# SAFE HANDLER DECORATOR
+# SAFE HANDLER DECORATOR (defined early: used by all bot handlers)
 # ============================================================
 
 def safe_handler(function):
@@ -1696,6 +1914,528 @@ def safe_handler(function):
     return wrapper
 
 
+# ============================================================
+# GROUP ACCOUNTABILITY SYSTEM
+# ============================================================
+
+_admin_cache: dict[str, tuple[float, set[int]]] = {}
+
+
+async def _is_group_admin(context: ContextTypes.DEFAULT_TYPE, chat_id: int | str, user_id: int) -> bool:
+    """Telegram-admin check with a short TTL cache; creator always allowed."""
+    import time as _time
+
+    key = str(chat_id)
+    now = _time.time()
+    cached = _admin_cache.get(key)
+    if cached and now - cached[0] < 60:
+        admins = cached[1]
+    else:
+        try:
+            admins = {admin.user.id for admin in await context.bot.get_chat_administrators(chat_id)}
+        except TelegramError:
+            return False
+        _admin_cache[key] = (now, admins)
+    if user_id in admins:
+        return True
+    try:
+        chat = await context.bot.get_chat(chat_id)
+        return bool(chat.creator_id == user_id)  # type: ignore[attr-defined]
+    except TelegramError:
+        return False
+
+
+def _group_or_none(chat_id: Optional[int]) -> Optional[dict]:
+    if chat_id is None:
+        return None
+    from .services.groups import get_group
+
+    return get_group(data, chat_id)
+
+
+def _member_label(member: dict, uid: str) -> str:
+    from .services.groups import display_name
+
+    return display_name(member, uid)
+
+
+def group_status_board(group: dict, now_local: Any = None) -> str:
+    from .services.groups import (
+        active_members,
+        local_today,
+        minutes_until_deadline,
+        now_in_group,
+    )
+
+    now_local = now_local or now_in_group(group)
+    day_key = local_today(group, now_local).isoformat()
+    day = ensure_group_day_record(group, day_key)
+    subs: dict = day.get("submissions", {})
+    members = active_members(group)
+    minutes_left = minutes_until_deadline(group, now_local)
+
+    lines = [f"👥 <b>{group.get('title') or 'Accountability Group'}</b>", ""]
+    if minutes_left > 0:
+        hours_left = max(1, round(minutes_left / 60))
+        lines.append(f"⏳ <b>{hours_left}h left</b> to submit today (deadline {group.get('deadline')})")
+    else:
+        lines.append(f"🌙 Deadline passed ({group.get('deadline')}). Summary coming up!")
+    lines.append("")
+    lines.append(f"✅ Submitted today: <b>{len(subs)}</b> / {len(members)}")
+    if subs:
+        for uid in list(subs.keys())[:10]:
+            member = group.get("members", {}).get(uid) or {}
+            early = "⚡" if subs[uid].get("early") else ""
+            lines.append(f"• {_member_label(member, uid)} {early}")
+    else:
+        lines.append("Nobody yet. Be the first! 🚀")
+    lines.append("")
+    lines.append("Tap below to check in 👇")
+    return "\n".join(lines)
+
+
+def ensure_group_day_record(group: dict, day_key: str) -> dict:
+    from .services.groups import ensure_group_day
+
+    return ensure_group_day(group, day_key)
+
+
+def group_board_keyboard(group: dict) -> InlineKeyboardMarkup:
+    chat_id = group["id"]
+    rows = [[InlineKeyboardButton("✅ CHECK IN TODAY", callback_data=f"gcheckin:{chat_id}")]]
+    rows.append([
+        InlineKeyboardButton("🏆 Today", callback_data=f"glb:{chat_id}:today"),
+        InlineKeyboardButton("📅 Week", callback_data=f"glb:{chat_id}:week"),
+    ])
+    rows.append([
+        InlineKeyboardButton("📈 Month", callback_data=f"glb:{chat_id}:month"),
+        InlineKeyboardButton("♾ All time", callback_data=f"glb:{chat_id}:all"),
+    ])
+    rows.append([InlineKeyboardButton("👥 Join challenge", callback_data=f"gjoin:{chat_id}")])
+    return InlineKeyboardMarkup(rows)
+
+
+@safe_handler
+async def group_membership_changed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Track the bot being added to / removed from groups."""
+    chat_member = update.my_chat_member
+    if chat_member is None:
+        return
+    chat = chat_member.chat
+    if chat.type not in ("group", "supergroup"):
+        return
+
+    from .services.groups import deactivate_group, ensure_group
+
+    new_state = chat_member.new_chat_member.status
+    old_state = chat_member.old_chat_member.status
+    actor = chat_member.from_user.id if chat_member.from_user else None
+    now_iso = datetime.now().isoformat()
+
+    if new_state in ("member", "administrator"):
+        group = ensure_group(
+            data, chat.id, chat.title or "", chat.type,
+            created_by=actor, now_iso=now_iso,
+        )
+        save_data(data)
+        logger.info("[GROUP] Bot added to %s (%s)", chat.title, chat.id)
+        try:
+            await context.bot.send_message(
+                chat_id=chat.id,
+                text=(
+                    "🌱 <b>HabitFlow activated!</b>\n\n"
+                    "Turn this group into an accountability arena:\n"
+                    "1️⃣ Everyone joins with <b>/join</b>\n"
+                    "2️⃣ Admin sets the deadline with <b>/group</b>\n"
+                    "3️⃣ Daily <b>/checkin</b> before the deadline\n"
+                    "4️⃣ Nightly summary crowns a champion 👑\n\n"
+                    f"Current deadline: <b>{group.get('deadline')}</b> "
+                    f"({group.get('timezone')})"
+                ),
+                parse_mode=ParseMode.HTML,
+                reply_markup=group_board_keyboard(group),
+            )
+        except TelegramError:
+            logger.exception("Could not welcome group %s", chat.id)
+    elif new_state in ("left", "kicked"):
+        group = _group_or_none(chat.id)
+        if group is not None:
+            deactivate_group(group, now_iso)
+            save_data(data)
+            logger.info("[GROUP] Bot removed from %s (%s)", chat.title, chat.id)
+
+
+@safe_handler
+async def group_join(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    chat = update.effective_chat
+    if user is None or chat is None or chat.type not in ("group", "supergroup"):
+        return
+
+    from .services.groups import ensure_group, upsert_member
+
+    group = ensure_group(data, chat.id, chat.title or "", chat.type, now_iso=datetime.now().isoformat())
+    member = upsert_member(
+        group, user.id,
+        username=user.username or "",
+        first_name=user.first_name or "",
+        now_iso=datetime.now().isoformat(),
+    )
+    # seed the user record so XP economy exists
+    get_user(user.id)
+    record_user_display_name(user.id, user.full_name)
+    save_data(data)
+
+    streak = int(user.get("checkin_streak_current", 0))
+    await update.effective_message.reply_text(
+        f"⚔️ <b>{user.first_name}</b> joined the challenge!\n\n"
+        + (f"🔥 Welcome back — current streak: {streak} days.\n" if streak else "")
+        + f"⏳ Submit daily before <b>{group.get('deadline')}</b> "
+          f"({group.get('timezone')}) with /checkin",
+        parse_mode=ParseMode.HTML,
+    )
+    _ = member
+
+
+@safe_handler
+async def group_leave(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    chat = update.effective_chat
+    if user is None or chat is None or chat.type not in ("group", "supergroup"):
+        return
+    from .services.groups import remove_member
+
+    group = _group_or_none(chat.id)
+    if group is None or not remove_member(group, user.id):
+        await update.effective_message.reply_text("You are not part of this challenge.")
+        return
+    save_data(data)
+    await update.effective_message.reply_text("👋 You left the challenge. Your history stays intact.")
+
+
+@safe_handler
+async def handle_member_leave(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Someone left the group physically."""
+    message = update.effective_message
+    if message is None or message.left_chat_member is None:
+        return
+    group = _group_or_none(update.effective_chat.id if update.effective_chat else None)
+    if group is not None:
+        from .services.groups import remove_member
+
+        remove_member(group, message.left_chat_member.id)
+        save_data(data)
+
+
+async def perform_checkin(user: Any, group: dict, source: str = "command") -> tuple[str, dict]:
+    """Shared check-in path used by command + button. Returns (message, result)."""
+    from .domain.xp import UserXPAccessor
+    from .services.groups import (
+        active_members,
+        submit_checkin,
+    )
+
+    uid = str(user.id)
+    member = group.get("members", {}).get(uid)
+    if not isinstance(member, dict) or member.get("status") != "active":
+        return (
+            "🚪 You are not part of this challenge yet.\nUse <b>/join</b> first!",
+            {"denied": True},
+        )
+
+    now_local = None
+    from .services.groups import now_in_group
+
+    now_local = now_in_group(group)
+    result = submit_checkin(
+        data, group, uid, now_local=now_local, source=source,
+        save=lambda: save_data(data),
+    )
+
+    if result["already"]:
+        return "✅ You already checked in today. See you tomorrow!", result
+
+    day_key = now_local.date().isoformat()
+    xp_parts = []
+    accessor = UserXPAccessor(get_user(uid))  # type: ignore[arg-type]
+
+    applied, total = award_xp(
+        uid, GAMIFICATION_XP["checkin_base"], reason="daily check-in",
+        context_key=f"chk:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
+    )
+    if applied:
+        xp_parts.append(f"+{GAMIFICATION_XP['checkin_base']} check-in")
+
+    if result["early"]:
+        applied_e, total = award_xp(
+            uid, GAMIFICATION_XP["checkin_early_bonus"], reason="early check-in",
+            context_key=f"chke:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
+        )
+        if applied_e:
+            xp_parts.append(f"+{GAMIFICATION_XP['checkin_early_bonus']} early ⚡")
+    if result["first"]:
+        applied_f, total = award_xp(
+            uid, GAMIFICATION_XP["first_of_day_bonus"], reason="first of the day",
+            context_key=f"chkf:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
+        )
+        if applied_f:
+            xp_parts.append(f"+{GAMIFICATION_XP['first_of_day_bonus']} first 🥇")
+
+    gap_days = None
+    from .domain.streaks import gap_days_since_last
+
+    days_map = get_user(uid).get("days", {})  # type: ignore[arg-type]
+    gap_days = gap_days_since_last(days_map, date.fromisoformat(day_key))
+    if gap_days is not None and gap_days >= GAMIFICATION_XP["comeback_gap_days"]:
+        stats = get_user(uid).setdefault("stats", {})  # type: ignore[union-attr]
+        stats["_comeback_flag"] = True
+
+    # mark the personal day as submitted (single source of truth for streaks)
+    personal_day = get_day(uid, day_key)
+    if not personal_day.get("submitted"):
+        personal_day["submitted"] = True
+        personal_day["submitted_at"] = datetime.now().isoformat()
+    save_data(data)
+
+    sync_result = evaluate_user_gamification(uid)
+    total = int(get_user(uid).get("xp_total", 0))  # type: ignore[arg-type]
+    profile = sync_result.get("profile", {})
+    level_line = f"Lv.{profile.get('level')} {profile.get('emoji', '')}"
+
+    newly = sync_result.get("unlocked", [])
+    achievement_lines = "".join(
+        f"\n🏅 Achievement unlocked: <b>{a['emoji']} {a['title']}</b> (+{ACHIEVEMENT_XP} XP)"
+        for a in newly
+    )
+    comeback_line = ""
+    if gap_days is not None and gap_days >= GAMIFICATION_XP["comeback_gap_days"]:
+        applied_c, total = award_xp(
+            uid, GAMIFICATION_XP["comeback_bonus"], reason="comeback",
+            context_key=f"comeback:{uid}:{day_key}", chat_id=group["id"],
+        )
+        if applied_c:
+            comeback_line = f"\n🪃 Comeback bonus +{GAMIFICATION_XP['comeback_bonus']} XP"
+
+    hours_left = max(0, round(result["minutes_left"] / 60))
+    timing = f"⚡ early — {hours_left}h to spare" if result["early"] else f"⏳ {hours_left}h left"
+    first_line = "\n🥇 FIRST of the day!" if result["first"] else ""
+
+    message = (
+        f"✅ <b>CHECK-IN CONFIRMED</b>\n\n"
+        f"{timing}{first_line}\n"
+        f"{' · '.join(xp_parts) if xp_parts else 'XP already recorded'}\n"
+        f"Σ {total} XP · {level_line}"
+        f"{achievement_lines}{comeback_line}\n\n"
+        f"🔥 Keep the chain alive!"
+    )
+    return message, result
+
+
+@safe_handler
+async def checkin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    chat = update.effective_chat
+    if user is None or chat is None:
+        return
+    if chat.type not in ("group", "supergroup"):
+        await update.effective_message.reply_text(
+            "Check-ins happen inside your accountability group.\n"
+            "Add me to a group and use /checkin there!"
+        )
+        return
+    group = _group_or_none(chat.id)
+    if group is None or not group.get("active"):
+        await update.effective_message.reply_text(
+            "This group hasn't activated HabitFlow yet."
+        )
+        return
+
+    message, _result = await perform_checkin(user, group, source="command")
+    await update.effective_message.reply_text(message, parse_mode=ParseMode.HTML)
+
+
+@safe_handler
+async def checkin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    user = update.effective_user
+    if query is None or user is None:
+        return
+    chat_id = (query.data or "").split(":", 1)[1]
+    group = _group_or_none(chat_id)
+    if group is None:
+        await query.answer("Group not found.", show_alert=True)
+        return
+
+    # Buttons pressed in other chats (e.g. forwarded): verify membership only.
+    message, result = await perform_checkin(user, group, source="button")
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
+    if result.get("denied"):
+        await query.answer("Use /join first!", show_alert=True)
+        return
+    await safe_edit_or_reply(update, message, group_board_keyboard(group))
+
+
+@safe_handler
+async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat = update.effective_chat
+    user = update.effective_user
+    if chat is None:
+        return
+    from .services.groups import format_leaderboard, get_group
+
+    if chat.type in ("group", "supergroup"):
+        group = get_group(data, chat.id)
+        if group is None:
+            await update.effective_message.reply_text("No HabitFlow challenge in this group yet.")
+            return
+        text = format_leaderboard(data, group, "today", today_key=today_key())
+        await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML,
+                                                   reply_markup=group_board_keyboard(group))
+        return
+
+    # Private chat: show the user's first active group leaderboard.
+    uid = str(user.id) if user else ""
+    for group in data.get("groups", {}).values():
+        member = isinstance(group, dict) and (group.get("members") or {}).get(uid)
+        if member and member.get("status") == "active":
+            text = format_leaderboard(data, group, "today", today_key=today_key())
+            await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML)
+            return
+    await update.effective_message.reply_text(
+        "You're not in any accountability group yet.\nAdd me to a group and use /join!"
+    )
+
+
+@safe_handler
+async def leaderboard_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    if query is None:
+        return
+    parts = (query.data or "").split(":")
+    if len(parts) != 3:
+        return
+    _, chat_id, period = parts
+    group = _group_or_none(chat_id)
+    if group is None:
+        await query.answer("Group not found.", show_alert=True)
+        return
+    from .services.groups import format_leaderboard
+
+    text = format_leaderboard(data, group, period, today_key=today_key())
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
+    await safe_edit_or_reply(update, text, group_board_keyboard(group))
+
+
+@safe_handler
+async def personal_stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    if user is None:
+        return
+    result = evaluate_user_gamification(user.id)
+    profile = result["profile"]
+    checkin = result["checkin"]
+    perfect = result["perfect"]
+    unlocked_now = result["unlocked"]
+
+    unlocked_count = len(get_user(user.id).get("achievements", {}))  # type: ignore[arg-type]
+    bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
+
+    lines = [
+        f"🎖 <b>PERSONAL PROFILE</b>",
+        "",
+        f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>",
+        f"⚡ {profile['xp_total']} XP",
+        f"{bars}",
+        f"{profile['xp_into_level']}/{profile['xp_level_start'] + (profile['xp_next_level'] - profile['xp_level_start'])} → next: {profile['next_emoji']} {profile['next_title']}",
+        "",
+        f"🔥 Check-in streak: <b>{checkin['current']}</b> (best {checkin['best']})",
+        f"💯 Perfect days: <b>{perfect['total']}</b>",
+        f"🏅 Achievements: <b>{unlocked_count}</b>",
+    ]
+    for a in unlocked_now:
+        lines.append(f"   ✨ NEW: {a['emoji']} {a['title']}")
+    await update.effective_message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
+
+
+@safe_handler
+async def group_settings_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    chat = update.effective_chat
+    if user is None or chat is None or chat.type not in ("group", "supergroup"):
+        await update.effective_message.reply_text("/group works inside your accountability group.")
+        return
+    from .services.groups import ensure_group
+
+    group = ensure_group(data, chat.id, chat.title or "", chat.type, now_iso=datetime.now().isoformat())
+    save_data(data)
+
+    if not await _is_group_admin(context, chat.id, user.id):
+        await update.effective_message.reply_text("🔒 Only group admins can change settings.")
+        return
+
+    keyboard = [
+        [InlineKeyboardButton(f"🌙 Deadline {h}" , callback_data=f"gset:{chat.id}:{h}")]
+        for h in ("21:00", "22:00", "23:00", "00:00")
+    ]
+    keyboard.append([InlineKeyboardButton(
+        "📊 Open Mini App", web_app=WebAppInfo(url=WEBAPP_URL) if WEBAPP_URL else None,
+    )])
+    keyboard = [[b for b in row if b.web_app or b.callback_data] for row in keyboard]
+    text = (
+        f"⚙️ <b>{group.get('title')} — Group Settings</b>\n\n"
+        f"⏰ Deadline: <b>{group.get('deadline')}</b>\n"
+        f"🌍 Timezone: <b>{group.get('timezone')}</b>\n"
+        f"🔔 Reminders: <b>{', '.join(str(m) + ' min before' for m in group.get('reminder_minutes_before', []))}</b>\n\n"
+        "Pick a daily submission deadline:"
+    )
+    await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML,
+                                               reply_markup=InlineKeyboardMarkup(keyboard))
+
+
+@safe_handler
+async def group_setting_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    user = update.effective_user
+    if query is None or user is None:
+        return
+    parts = (query.data or "").split(":")
+    if len(parts) != 3:
+        return
+    _, chat_id, deadline = parts
+    if not await _is_group_admin(context, chat_id, user.id):
+        await query.answer("Admins only.", show_alert=True)
+        return
+    from .services.groups import parse_hhmm
+
+    group = _group_or_none(chat_id)
+    if group is None:
+        await query.answer("Group not found.", show_alert=True)
+        return
+    group["deadline"] = parse_hhmm(deadline, group.get("deadline", "23:00"))
+    save_data(data)
+    await query.answer(f"Deadline set to {group['deadline']}")
+    try:
+        await query.edit_message_text(
+            f"⚙️ Deadline updated: <b>{group['deadline']}</b> ({group.get('timezone')})\n"
+            "Reminders fire automatically. 🌙",
+            parse_mode=ParseMode.HTML,
+        )
+    except TelegramError:
+        pass
+
+
+
+
+# ============================================================
+# ERROR NOTIFICATION
+# ============================================================
+
 async def notify_user_of_error(
     update: Update,
     error: Exception,
@@ -1743,9 +2483,19 @@ async def start(
     record_user_display_name(user.id, user.full_name)
 
     get_user(user.id)
+    gamification = evaluate_user_gamification(user.id)
+    profile = gamification.get("profile", {})
+    checkin = gamification.get("checkin", {})
+
+    level_line = (
+        f"\n{profile.get('emoji', '🌱')} <b>Lv.{profile.get('level', 1)} {profile.get('title', 'Rookie')}</b>"
+        f" · ⚡ {profile.get('xp_total', 0)} XP"
+        f" · 🔥 {checkin.get('current', 0)}-day streak\n"
+    )
 
     text = (
-        f"🌱 <b>سلام {user.first_name}!</b>\n\n"
+        f"🌱 <b>سلام {user.first_name}!</b>\n"
+        f"{level_line}\n"
         "به HabitFlow خوش اومدی.\n\n"
         "اینجا می‌تونی:\n"
         "🔁 عادت‌های دائمی بسازی\n"
@@ -1753,6 +2503,7 @@ async def start(
         "📝 توضیحات روز ثبت کنی\n"
         "📊 گزارش کامل بگیری\n"
         "📨 گزارش نهایی روزت رو ثبت کنی\n\n"
+        "🏆 در گروه‌ها: چک‌این روزانه، XP، لول و لیدربورد!\n\n"
         "از دکمه‌های زیر شروع کن 👇"
     )
 
@@ -2342,6 +3093,37 @@ async def callback_router(
     elif data_value.startswith("history:"):
         await show_historical_day(update, context, data_value.split(":", 1)[1])
 
+    elif data_value == "profile":
+        user = update.effective_user
+        if user is not None:
+            result = evaluate_user_gamification(user.id)
+            profile = result["profile"]
+            checkin = result["checkin"]
+            perfect = result["perfect"]
+            bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
+            text = (
+                f"🎖 <b>پروفایل HabitFlow</b>\n\n"
+                f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
+                f"⚡ {profile['xp_total']} XP\n{bars}\n"
+                f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
+                f"💯 روزهای کامل: {perfect['total']}\n"
+                f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
+                f"برای جزئیات کامل /stats را بزن."
+            )
+            await safe_edit_or_reply(update, text)
+
+    elif data_value.startswith("gcheckin:"):
+        await checkin_button(update, context)
+
+    elif data_value.startswith("gjoin:"):
+        await group_join(update, context)
+
+    elif data_value.startswith("glb:"):
+        await leaderboard_button(update, context)
+
+    elif data_value.startswith("gset:"):
+        await group_setting_button(update, context)
+
     else:
 
         try:
@@ -2380,6 +3162,10 @@ async def unknown_text(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ) -> None:
+    chat = update.effective_chat
+    if chat is not None and chat.type in ("group", "supergroup"):
+        # Never treat random group chatter as bot input.
+        return
 
     await update.effective_message.reply_text(
         "از دکمه‌های زیر استفاده کن 👇",
@@ -2479,6 +3265,18 @@ def create_application() -> Application:
             time=datetime_time(hour=FINALIZATION_HOUR, minute=FINALIZATION_MINUTE, tzinfo=SCHEDULE_TIMEZONE),
             name="daily-finalization",
         )
+        # Group accountability engine: one resilient tick per minute.
+        application.job_queue.run_repeating(
+            group_engine_tick,
+            interval=60,
+            first=15,
+            name="group-engine",
+        )
+        application.job_queue.run_once(
+            catchup_on_startup,
+            when=8,
+            name="group-catchup",
+        )
     else:
         logger.error("JobQueue unavailable; install python-telegram-bot[job-queue].")
 
@@ -2559,6 +3357,41 @@ def create_application() -> Application:
     application.add_handler(
         CommandHandler("report", report_command)
     )
+
+    application.add_handler(
+        CommandHandler("stats", personal_stats_command)
+    )
+
+    application.add_handler(
+        CommandHandler("join", group_join)
+    )
+
+    application.add_handler(
+        CommandHandler("leave", group_leave)
+    )
+
+    application.add_handler(
+        CommandHandler("checkin", checkin_command)
+    )
+
+    application.add_handler(
+        CommandHandler("leaderboard", leaderboard_command)
+    )
+
+    application.add_handler(
+        CommandHandler("group", group_settings_command)
+    )
+
+    application.add_handler(
+        CommandHandler("cancel", cancel_command)
+    )
+
+    # --------------------------------------------------------
+    # GROUP LIFECYCLE
+    # --------------------------------------------------------
+
+    application.add_handler(ChatMemberHandler(group_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER))
+    application.add_handler(MessageHandler(filters.StatusFilter.LEFT_CHAT_MEMBER, handle_member_leave))
 
     application.add_handler(
         CommandHandler("cancel", cancel_command)
