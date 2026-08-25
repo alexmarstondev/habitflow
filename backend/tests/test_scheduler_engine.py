@@ -61,12 +61,10 @@ def test_summary_fires_exactly_once_after_deadline():
     assert r3["summary"] is False
 
     summary_text = r1["summary_text"]
-    assert "DAILY ACCOUNTABILITY REPORT" in summary_text
-    # both members missed (nobody submitted) and penalties were applied
-    assert "MISSED TODAY (2)" in summary_text
+    assert "گزارش نهایی امروز" in summary_text
+    assert "هنوز تحویل ندادند (2)" in summary_text
     day_record = group["days"]["2026-03-10"]
     assert day_record["summary_sent_at"] is not None
-    # miss penalties applied (streak >= 2 on this synthetic run? no: first miss each)
     assert all(m.get("last_missed_day") == "2026-03-10" for m in group["members"].values())
 
 

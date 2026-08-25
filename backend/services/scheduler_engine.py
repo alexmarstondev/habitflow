@@ -30,6 +30,7 @@ def _award(data: dict[str, Any], uid: str, amount: int, reason: str,
            context_key: str | None = None, chat_id: str | None = None,
            day_key: str | None = None) -> bool:
     from ..domain.xp import UserXPAccessor
+    from .progression import add_season_xp
 
     user = data.get("users", {}).get(uid)
     if not isinstance(user, dict):
@@ -40,6 +41,11 @@ def _award(data: dict[str, Any], uid: str, amount: int, reason: str,
         today=(lambda d=day_key: d) if day_key else None,
     )
     applied, _ = accessor.award(amount, reason, context_key=context_key, chat_id=chat_id)
+    if applied:
+        try:
+            add_season_xp(user, amount, data.get("seasons", {}).get("current"))
+        except Exception:
+            pass
     return applied
 
 
@@ -55,8 +61,6 @@ def process_group_day(data: dict[str, Any], group: dict[str, Any],
     minutes_left = groups_service.minutes_until_deadline(group, now_local)
 
     # ---- reminders ---------------------------------------------------
-    if minutes_left > 0 and not day["submissions"]:
-        pass  # no submissions yet: reminders still useful
     if minutes_left > 0:
         for minutes_before in sorted(group.get("reminder_minutes_before", [])):
             if minutes_left <= minutes_before and minutes_before not in day["reminders_sent"]:
@@ -68,14 +72,25 @@ def process_group_day(data: dict[str, Any], group: dict[str, Any],
                     "minutes_left": minutes_left,
                     "text": (
                         f"⏳ <b>{group.get('title') or 'Group'}</b>\n\n"
-                        f"⌛ ~{hours_left}h left to submit today's check-in.\n"
-                        f"Use /checkin or the button below."
+                        f"تا تحویل لیست امروز حدود <b>{hours_left} ساعت</b> وقت داری!\n"
+                        "با /checkin وارد رقابت امروز شو 💪"
                     ),
                 })
 
     # ---- nightly summary --------------------------------------------
     if minutes_left <= 0 and not day.get("summary_sent_at"):
         day["summary_sent_at"] = now_local.isoformat()
+
+        # progression pre-steps: season rotation + weekly challenge claims
+        try:
+            from .progression import ensure_current_season, claim_weekly_if_done
+
+            ensure_current_season(data, now_local.date())
+            for uid in day["submissions"].keys():
+                if uid in data.get("users", {}):
+                    claim_weekly_if_done(data, uid, now_local.date())
+        except Exception:
+            logger.exception("Progression pre-step failed during summary")
 
         # champion (before rendering so the banner is included)
         champion_uid = groups_service.pick_champion(data, group, day_key)
@@ -174,6 +189,19 @@ async def engine_tick(app: Any) -> None:
                 sends.append((fired["chat_id"], fired["summary_text"]))
                 habitflow.sync_user_gamification_state()
 
+        # Season rotation guard (cheap; rotates only when a season expired).
+        try:
+            from datetime import datetime as _dt
+            from zoneinfo import ZoneInfo as _ZI
+            from .progression import ensure_current_season
+
+            before = data.get("seasons", {}).get("current")
+            ensure_current_season(data, _dt.now(_ZI("Asia/Tehran")).date())
+            if data.get("seasons", {}).get("current") is not before:
+                dirty = True
+        except Exception:
+            logger.exception("Season rotation tick failed")
+
         if dirty:
             habitflow.save_data(habitflow.data)
 
@@ -182,5 +210,14 @@ async def engine_tick(app: Any) -> None:
                 await app.bot.send_message(chat_id=chat_id, text=text, parse_mode="HTML")
             except Exception:
                 logger.exception("Scheduled send to %s failed", chat_id)
+
+        # Announcements: processed inside the same minute tick with their own
+        # internal rate budget; no-op when everything was delivered.
+        try:
+            from .announcements import process_announcements
+
+            await process_announcements(app)
+        except Exception:
+            logger.exception("Announcement pass failed")
     except Exception:
         logger.exception("Scheduler tick failed")

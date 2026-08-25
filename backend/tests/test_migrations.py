@@ -31,7 +31,7 @@ def _v2_payload() -> dict:
 def test_migration_upgrades_version_and_adds_fields():
     payload = _v2_payload()
     applied = run_migrations(payload)
-    assert applied == ["v2->v3"]
+    assert applied == ["v2->v3", "v3->v4"]
     assert payload["version"] == LATEST_VERSION
 
     user = payload["users"]["111"]
@@ -39,6 +39,11 @@ def test_migration_upgrades_version_and_adds_fields():
     assert user["xp_events"] == []
     assert user["achievements"] == {}
     assert isinstance(payload["groups"], dict)
+    # v4 additions
+    assert user["streak_freezes"] == 0
+    assert user["season_xp"] == {}
+    assert isinstance(payload["seasons"], dict)
+    assert isinstance(payload["announcements"], dict)
 
 
 def test_migration_preserves_existing_data():
@@ -59,7 +64,7 @@ def test_migration_is_idempotent():
     payload = _v2_payload()
     first = run_migrations(payload)
     second = run_migrations(payload)
-    assert first == ["v2->v3"]
+    assert first == ["v2->v3", "v3->v4"]
     assert second == []
     assert payload["version"] == LATEST_VERSION
 

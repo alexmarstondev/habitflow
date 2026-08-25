@@ -106,7 +106,14 @@ def deactivate_group(group: dict[str, Any], now_iso: str | None = None) -> None:
 
 
 def upsert_member(group: dict[str, Any], user_id: int | str, username: str = "",
-                  first_name: str = "", now_iso: str | None = None) -> dict[str, Any]:
+                  first_name: str = "", now_iso: str | None = None,
+                  source: str = "join") -> dict[str, Any]:
+    """Register/reconfirm a member.
+
+    ``source`` records *why* this person participates:
+      - "join"    explicit /join or check-in opt-in
+      - "auto"    known HabitFlow user detected among group members
+    """
     members: dict[str, Any] = group.setdefault("members", {})
     key = str(user_id)
     member = members.get(key)
@@ -118,15 +125,55 @@ def upsert_member(group: dict[str, Any], user_id: int | str, username: str = "",
             "status": "active",
             "miss_streak": 0,
             "total_misses": 0,
+            "source": source,
         }
         members[key] = member
     else:
-        member["status"] = "active"
+        if member.get("status") == "left" and source in ("join", "checkin"):
+            # an explicit re-opt-in reactivates membership; passive presence does not
+            member["status"] = "active"
+            member["joined_at"] = now_iso or member.get("joined_at")
         if username:
             member["username"] = username
         if first_name:
             member["first_name"] = first_name
+        member.setdefault("source", source)
     return member
+
+
+def touch_presence(group: dict[str, Any], user_id: int | str, username: str = "",
+                   first_name: str = "", now_iso: str | None = None) -> bool:
+    """Record that a KNOWN HabitFlow user is present in the group.
+
+    Auto-participation core: known users never need /join. Returns True when
+    a new membership was created. Unknown strangers are ignored entirely so
+    they can never be unfairly counted as missing.
+    """
+    members: dict[str, Any] = group.setdefault("members", {})
+    key = str(user_id)
+    existing = members.get(key)
+    if isinstance(existing, dict):
+        changed = False
+        if existing.get("status") == "left":
+            return False   # deliberate leave persists
+        if username and existing.get("username") != username:
+            existing["username"] = username
+            changed = True
+        if first_name and existing.get("first_name") != first_name:
+            existing["first_name"] = first_name
+            changed = True
+        _ = changed
+        return False
+    members[key] = {
+        "joined_at": now_iso,
+        "username": username or "",
+        "first_name": first_name or "",
+        "status": "active",
+        "miss_streak": 0,
+        "total_misses": 0,
+        "source": "auto",
+    }
+    return True
 
 
 def remove_member(group: dict[str, Any], user_id: int | str) -> bool:
@@ -224,39 +271,44 @@ def submit_checkin(
     return result
 
 
-def expected_uids(group: dict[str, Any], day_record: dict[str, Any] | None = None) -> set[str]:
-    """Members who owe a check-in for the day.
+def is_expected_participant(data: dict[str, Any], uid: str, member: dict[str, Any]) -> bool:
+    """Who owes a daily check-in?
 
-    A member counts as expected when they joined before the summary moment.
-    Members who left are excluded; AFK members are excluded from penalties but
-    still listed separately by the renderer.
+    - explicit opt-ins ("join"/"checkin") always count;
+    - auto-detected members count ONLY when they are known HabitFlow users
+      (they have interacted with the bot privately at least once).
+    Strangers seen in chat are never unfairly counted as missing.
     """
-    expected: set[str] = {}
-    for uid, member in active_members(group).items():
-        joined = member.get("joined_at")
-        if isinstance(joined, str) and day_record is not None:
-            # Members who joined today after the summary still count — they were
-            # present during the challenge day window in practice.
-            pass
-        expected[uid] = member
-    return set(expected.keys())
+    if member.get("status") != "active":
+        return False
+    if member.get("source") in ("join", "checkin"):
+        return True
+    return uid in data.get("users", {})
 
 
-def missed_members(group: dict[str, Any], day_key: str) -> list[tuple[str, dict[str, Any]]]:
+def expected_members(data: dict[str, Any], group: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {
+        uid: m for uid, m in active_members(group).items()
+        if is_expected_participant(data, uid, m)
+    }
+
+
+def missed_members(data: dict[str, Any], group: dict[str, Any], day_key: str) -> list[tuple[str, dict[str, Any]]]:
+    """Expected participants who have NOT submitted for the day.
+
+    Members preserved by a streak freeze are excluded here and rendered in
+    their own section by the summary renderer.
+    """
     day = group.get("days", {}).get(day_key) or {}
     submitted = set((day.get("submissions") or {}).keys())
-    now_iso_marker = None
+    frozen = set(day.get("frozen") or [])
     missed = []
-    for uid, member in active_members(group).items():
+    for uid, member in expected_members(data, group).items():
         joined = str(member.get("joined_at") or "")
-        # Only count members whose join date is strictly before the target day;
-        # someone joining late on day D still gets the chance to submit that day,
-        # so they remain expected unless they joined after the summary.
         if joined[:10] > day_key:
             continue
-        if uid not in submitted:
+        if uid not in submitted and uid not in frozen:
             missed.append((uid, member))
-    _ = now_iso_marker
     return missed
 
 
@@ -265,50 +317,90 @@ def missed_members(group: dict[str, Any], day_key: str) -> list[tuple[str, dict[
 # ---------------------------------------------------------------------------
 
 def build_summary_text(data: dict[str, Any], group: dict[str, Any], day_key: str) -> tuple[str, str | None]:
-    """Return (html_message, champion_uid_or_None) for the nightly report."""
+    """Persian nightly accountability report (sent once per group/day)."""
     day = group.get("days", {}).get(day_key) or {}
     subs: dict[str, dict[str, Any]] = day.get("submissions") or {}
     members = group.get("members", {})
+    frozen_uids = list(day.get("frozen") or [])
 
     submitted_rows = sorted(subs.items(), key=lambda kv: kv[1].get("at", ""))
-    missed = missed_members(group, day_key)
+    missed = missed_members(data, group, day_key)
+    total_expected = len(submitted_rows) + len(missed) + len(frozen_uids)
+    participation_pct = round(len(submitted_rows) / total_expected * 100) if total_expected else 0
 
     medals = ["🥇", "🥈", "🥉"]
+    sep = "━" * 13
     lines = [
-        "🌙 <b>DAILY ACCOUNTABILITY REPORT</b>",
+        "🌙 <b>گزارش نهایی امروز — HabitFlow</b>",
+        f"📅 {day_key}",
         "",
-        f"👥 <b>{group.get('title') or 'Group'}</b> — <code>{day_key}</code>",
+        sep,
         "",
-        f"✅ <b>COMPLETED CHECK-IN ({len(submitted_rows)})</b>",
+        f"✅ <b>لیست تحویل دادند ({len(submitted_rows)})</b>",
+        "",
     ]
-    for index, (uid, sub) in enumerate(submitted_rows):
-        member = members.get(uid) or {}
-        name = display_name(member, uid)
-        medal = medals[index] if index < len(medals) else "✅"
-        suffix = "— submitted early ⚡" if sub.get("early") else "— submitted"
-        lines.append(f"{medal} {name} {suffix}")
+    if submitted_rows:
+        for index, (uid, sub) in enumerate(submitted_rows):
+            member = members.get(uid) or {}
+            name = display_name(member, uid)
+            medal = medals[index] if index < len(medals) else "•"
+            user_row = data.get("users", {}).get(uid) or {}
+            streak = int(user_row.get("checkin_streak_current", 0))
+            early_mark = " ⚡" if sub.get("early") else ""
+            streak_part = f" 🔥 {streak} روز" if streak else ""
+            lines.append(f"{medal} {name}{early_mark}{streak_part}")
+    else:
+        lines.append("امروز هیچ‌کس لیست تحویل نداد 😅")
 
-    lines.append("")
-    lines.append(f"❌ <b>MISSED TODAY ({len(missed)})</b>")
+    lines += ["", sep, ""]
+
+    if frozen_uids:
+        lines.append(f"❄️ <b>با Streak Freeze حفظ شد ({len(frozen_uids)})</b>")
+        for uid in frozen_uids:
+            member = members.get(uid) or {}
+            lines.append(f"• {display_name(member, uid)}")
+        lines.append("")
+
+    lines.append(f"⚠️ <b>هنوز تحویل ندادند ({len(missed)})</b>")
     if missed:
         for uid, member in missed:
-            lines.append(f"• {display_name(member, uid)}")
+            name = display_name(member, uid)
+            miss_streak = int(member.get("miss_streak", 0)) + 1
+            tone = "" if miss_streak <= 1 else f" ({miss_streak} روز متوالی)"
+            lines.append(f"• {name}{tone}")
     else:
-        lines.append("🎉 Nobody! Full squad participation.")
+        lines.append("🎉 هیچ‌کس! مشارکت کامل.")
 
-    participation = f"{len(submitted_rows)} / {len(submitted_rows) + len(missed)}"
-    lines += ["", f"📊 <b>Participation:</b> {participation}"]
+    lines += [
+        "",
+        sep,
+        "",
+        "📊 <b>آمار امروز</b>",
+        "",
+        f"مشارکت: %{participation_pct}",
+        f"تحویل داده: {len(submitted_rows)}",
+        f"غایب: {len(missed)}",
+    ]
 
     champion_uid = pick_champion(data, group, day_key)
     if champion_uid:
         member = members.get(champion_uid) or {}
         lines += [
             "",
-            f"👑 <b>DAILY CHAMPION</b>",
-            f"{display_name(member, champion_uid)}",
-            f"<i>+{rules.XP['champion_bonus']} BONUS XP</i>",
+            "🏆 <b>قهرمان امروز:</b>",
+            display_name(member, champion_uid),
+            "⚡ +50 XP",
         ]
+
+    lines += [
+        "",
+        sep,
+        "",
+        "💬 فردا دوباره رقابت شروع می‌شه. ببینیم کی می‌تونه صدر جدول رو نگه داره 🔥",
+    ]
     return "\n".join(lines), champion_uid
+
+
 
 
 def pick_champion(data: dict[str, Any], group: dict[str, Any], day_key: str) -> str | None:
@@ -340,13 +432,18 @@ def apply_miss_consequences(
 ) -> list[dict[str, Any]]:
     """Update miss counters for members who missed ``day_key``.
 
-    Applies the configured escalation ladder and returns per-member outcomes
-    for rendering. Idempotent through the member's ``last_penalty_day`` marker.
+    Streak freezes are consumed first: an eligible member with a live streak
+    and a stored freeze gets the day protected instead of penalised. Idempotent
+    through the member's ``last_missed_day`` marker.
     """
     from ..domain.xp import UserXPAccessor  # local import to avoid cycles
+    from . import progression
 
     outcomes: list[dict[str, Any]] = []
-    for uid, member in missed_members(group, day_key):
+    day_record = ensure_group_day(group, day_key)
+    frozen_list: list[str] = list(day_record.get("frozen") or [])
+
+    for uid, member in missed_members(data, group, day_key):
         # Idempotency guard: never count the same group/day miss twice.
         if member.get("last_missed_day") == day_key:
             outcomes.append({"uid": uid, "miss_streak": int(member.get("miss_streak", 0)),
@@ -354,7 +451,18 @@ def apply_miss_consequences(
             continue
         member["last_missed_day"] = day_key
 
-        if uid not in data.get("users", {}):
+        user = data.get("users", {}).get(uid)
+        # Streak Freeze: protect a live streak before any penalty applies.
+        if isinstance(user, dict) and progression.freeze_protects_streak(user) \
+                and progression.consume_freeze(user, day_key):
+            frozen_list.append(uid)
+            day_record["frozen"] = frozen_list
+            personal_day = (user.setdefault("days", {}).setdefault(day_key, {}))
+            personal_day["freeze_used"] = True
+            outcomes.append({"uid": uid, "frozen": True, "penalty": 0})
+            continue
+
+        if user is None:
             # Unknown users cannot be penalised economically.
             member["miss_streak"] = int(member.get("miss_streak", 0)) + 1
             member["total_misses"] = int(member.get("total_misses", 0)) + 1

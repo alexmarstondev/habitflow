@@ -693,6 +693,23 @@ def record_user_display_name(user_id: int, display_name: str) -> None:
         save_data(data)
 
 
+def record_telegram_identity(user_id: int, username: str = "", first_name: str = "", full_name: str = "") -> None:
+    """Cache Telegram identity fields (display only — IDs remain the key)."""
+    user = get_user(user_id)
+    changed = False
+    if username and user.get("username") != username:
+        user["username"] = username
+        changed = True
+    if first_name and user.get("first_name") != first_name:
+        user["first_name"] = first_name
+        changed = True
+    if full_name and user.get("display_name") != full_name:
+        user["display_name"] = full_name
+        changed = True
+    if changed:
+        save_data(data)
+
+
 def habit_streaks(user_id: int, habit_id: str) -> dict[str, int]:
     """Calculate one habit's current and best streak from immutable day records."""
     habit_id = str(habit_id)
@@ -746,8 +763,9 @@ def award_xp(
     context_key: Optional[str] = None,
     chat_id: Optional[int | str] = None,
 ) -> tuple[bool, int]:
-    """Idempotent XP mutation on the live data store."""
+    """Idempotent XP mutation on the live data store (mirrors season ledger)."""
     from .domain.xp import UserXPAccessor
+    from .services.progression import add_season_xp
 
     uid = str(user_id)
     users = data.setdefault("users", {})
@@ -761,6 +779,10 @@ def award_xp(
     )
     applied, total = accessor.award(amount, reason, context_key=context_key, chat_id=chat_id)
     if applied:
+        try:
+            add_season_xp(user, amount, data.get("seasons", {}).get("current"))
+        except Exception:
+            logger.exception("Season XP mirroring failed")
         save_data(data)
     return applied, total
 
@@ -842,6 +864,16 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
         save_data(data)
 
     profile = levels.level_progress(int(user.get("xp_total", 0)))
+
+    # Streak freeze grants at level milestones (10, 20, 30 ...).
+    try:
+        from .services.progression import grant_level_freezes
+
+        if grant_level_freezes(user, profile["level"]):
+            save_data(data)
+    except Exception:
+        logger.exception("Freeze grant failed for %s", uid)
+
     return {
         "profile": profile,
         "checkin": checkin,
@@ -868,17 +900,57 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
             continue
         member = (group.get("members") or {}).get(uid)
         if isinstance(member, dict) and member.get("status") == "active":
-            groups_view.append({"id": group["id"], "title": group.get("title", ""), "role": "member"})
+            groups_view.append({"id": group["id"], "title": group.get("title", ""), "role": member.get("source", "auto")})
+
+    # progression extras (season / weekly challenge / freezes)
+    season = None
+    try:
+        from .services.progression import (
+            current_season as _current_season,
+            ensure_current_season as _ensure_season,
+            season_standings as _season_standings,
+            season_xp_for as _season_xp,
+        )
+
+        _ensure_season(data, today)
+        active = _current_season(data)
+        if isinstance(active, dict):
+            _season_rows_all, rows_top = _season_standings(data, limit=10)
+            my_row = next((r for r in rows_top if r["uid"] == uid), None)
+            season = {
+                "id": active["id"],
+                "title": active.get("title", ""),
+                "number": active.get("number"),
+                "ends_at": active.get("end_date"),
+                "xp": _season_xp(user, active["id"]),
+                "rank": my_row["rank"] if my_row else None,
+                "top": [{"rank": r["rank"], "name": r["name"], "xp": r["xp"]} for r in rows_top[:5]],
+            }
+    except Exception:
+        logger.exception("Season profile block failed")
+
+    weekly = None
+    try:
+        from .services.progression import weekly_progress as _weekly_progress
+
+        weekly = _weekly_progress(user, today)
+    except Exception:
+        logger.exception("Weekly challenge block failed")
 
     return {
         "user_id": uid,
         "display_name": user.get("display_name", ""),
+        "username": user.get("username") or None,
         "level": profile,
         "checkin_streak": checkin,
         "perfect_days": perfect,
         "achievements": ach.public_view(user),
         "achievements_unlocked": len(user.get("achievements", {})),
         "groups": groups_view,
+        "streak_freezes": int(user.get("streak_freezes", 0)),
+        "badges": list(user.get("badges", []))[-12:],
+        "season": season,
+        "weekly_challenge": weekly,
         "today": {
             "date": today.isoformat(),
             "submitted": bool(get_today(uid).get("submitted")),  # type: ignore[arg-type]
@@ -2066,6 +2138,72 @@ async def group_membership_changed(update: Update, context: ContextTypes.DEFAULT
 
 
 @safe_handler
+async def group_presence_touch(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Auto-participation: any message from a KNOWN HabitFlow user inside a
+    group registers their presence — no /join required.
+
+    Unknown strangers are deliberately ignored so they can never be unfairly
+    reported as missing.
+    """
+    message = update.effective_message
+    user = update.effective_user
+    chat = update.effective_chat
+    if message is None or user is None or chat is None or chat.type not in ("group", "supergroup"):
+        return
+    if not data.get("groups", {}).get(str(chat.id)):
+        return
+
+    from .services.groups import touch_presence
+
+    created = touch_presence(
+        group=data["groups"][str(chat.id)],
+        user_id=user.id,
+        username=user.username or "",
+        first_name=user.first_name or "",
+        now_iso=datetime.now().isoformat(),
+    )
+    if created and str(user.id) in data.get("users", {}):
+        save_data(data)
+
+
+@safe_handler
+async def group_member_changed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Track member join/leave events when Telegram reports them."""
+    member_update = update.chat_member
+    if member_update is None:
+        return
+    chat = member_update.chat
+    if chat.type not in ("group", "supergroup"):
+        return
+    group = _group_or_none(chat.id)
+    if group is None:
+        return
+
+    from .services.groups import touch_presence, upsert_member
+
+    new_status = member_update.new_chat_member.status
+    target = member_update.new_chat_member.user
+    old_status = member_update.old_chat_member.status
+
+    if new_status == "left" and old_status in ("member", "administrator", "restricted"):
+        remove_member_from_group(group, target.id)
+        save_data(data)
+    elif new_status in ("member", "administrator") and old_status == "kicked":
+        # re-joined after being removed: treat like fresh presence
+        touch_presence(group, target.id, username=target.username or "",
+                       first_name=target.first_name or "",
+                       now_iso=datetime.now().isoformat())
+        save_data(data)
+    _ = upsert_member
+
+
+def remove_member_from_group(group: dict, uid: int | str) -> bool:
+    from .services.groups import remove_member as _remove
+
+    return _remove(group, uid)
+
+
+@safe_handler
 async def group_join(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
     chat = update.effective_chat
@@ -2088,10 +2226,11 @@ async def group_join(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     streak = int(user.get("checkin_streak_current", 0))
     await update.effective_message.reply_text(
-        f"⚔️ <b>{user.first_name}</b> joined the challenge!\n\n"
-        + (f"🔥 Welcome back — current streak: {streak} days.\n" if streak else "")
-        + f"⏳ Submit daily before <b>{group.get('deadline')}</b> "
-          f"({group.get('timezone')}) with /checkin",
+        f"⚔️ <b>{user.first_name}</b> به چالش اضافه شد!\n\n"
+        + (f"🔥 استریک فعلی: {streak} روز\n" if streak else "")
+        + f"⏳ هر روز قبل از ساعت <b>{group.get('deadline')}</b> "
+          f"({group.get('timezone')}) با /checkin لیستت رو تحویل بده.\n\n"
+        f"💡 اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار هم دنبال می‌شه.",
         parse_mode=ParseMode.HTML,
     )
     _ = member
@@ -2128,69 +2267,62 @@ async def handle_member_leave(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 async def perform_checkin(user: Any, group: dict, source: str = "command") -> tuple[str, dict]:
-    """Shared check-in path used by command + button. Returns (message, result)."""
-    from .domain.xp import UserXPAccessor
-    from .services.groups import (
-        active_members,
-        submit_checkin,
-    )
+    """Shared check-in path used by command + button. Returns (message, result).
+
+    No /join required: any group member can check in; doing so registers them
+    explicitly and creates their HabitFlow account if it didn't exist yet.
+    """
+    from .services.groups import submit_checkin, now_in_group
 
     uid = str(user.id)
-    member = group.get("members", {}).get(uid)
-    if not isinstance(member, dict) or member.get("status") != "active":
-        return (
-            "🚪 You are not part of this challenge yet.\nUse <b>/join</b> first!",
-            {"denied": True},
-        )
-
-    now_local = None
-    from .services.groups import now_in_group
+    upsert_member_for_checkin(group, uid, username=getattr(user, "username", "") or "",
+                              first_name=getattr(user, "first_name", "") or "")
+    get_user(uid)  # ensure the account exists → user becomes "known"
 
     now_local = now_in_group(group)
     result = submit_checkin(
-        data, group, uid, now_local=now_local, source=source,
+        data, group, uid, now_local=now_local, source="checkin",
         save=lambda: save_data(data),
     )
 
     if result["already"]:
-        return "✅ You already checked in today. See you tomorrow!", result
+        return "✅ لیست امروزت رو قبلاً تحویل دادی. فردا منتظرتیم!", result
 
     day_key = now_local.date().isoformat()
     xp_parts = []
-    accessor = UserXPAccessor(get_user(uid))  # type: ignore[arg-type]
 
-    applied, total = award_xp(
+    applied, _ = award_xp(
         uid, GAMIFICATION_XP["checkin_base"], reason="daily check-in",
         context_key=f"chk:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
     )
     if applied:
-        xp_parts.append(f"+{GAMIFICATION_XP['checkin_base']} check-in")
+        xp_parts.append(f"+{GAMIFICATION_XP['checkin_base']} تحویل لیست")
 
     if result["early"]:
-        applied_e, total = award_xp(
+        applied_e, _ = award_xp(
             uid, GAMIFICATION_XP["checkin_early_bonus"], reason="early check-in",
             context_key=f"chke:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
         )
         if applied_e:
-            xp_parts.append(f"+{GAMIFICATION_XP['checkin_early_bonus']} early ⚡")
+            xp_parts.append(f"+{GAMIFICATION_XP['checkin_early_bonus']} زودهنگام ⚡")
     if result["first"]:
-        applied_f, total = award_xp(
+        applied_f, _ = award_xp(
             uid, GAMIFICATION_XP["first_of_day_bonus"], reason="first of the day",
             context_key=f"chkf:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
         )
         if applied_f:
-            xp_parts.append(f"+{GAMIFICATION_XP['first_of_day_bonus']} first 🥇")
+            xp_parts.append(f"+{GAMIFICATION_XP['first_of_day_bonus']} اولِ روز 🥇")
 
-    gap_days = None
+    # comeback detection + personal day sync
     from .domain.streaks import gap_days_since_last
 
-    days_map = get_user(uid).get("days", {})  # type: ignore[arg-type]
+    days_map = get_user(uid).get("days", {})
     gap_days = gap_days_since_last(days_map, date.fromisoformat(day_key))
+    comeback_line = ""
     if gap_days is not None and gap_days >= GAMIFICATION_XP["comeback_gap_days"]:
-        stats = get_user(uid).setdefault("stats", {})  # type: ignore[union-attr]
+        stats = get_user(uid).setdefault("stats", {})
         stats["_comeback_flag"] = True
 
-    # mark the personal day as submitted (single source of truth for streaks)
     personal_day = get_day(uid, day_key)
     if not personal_day.get("submitted"):
         personal_day["submitted"] = True
@@ -2198,37 +2330,58 @@ async def perform_checkin(user: Any, group: dict, source: str = "command") -> tu
     save_data(data)
 
     sync_result = evaluate_user_gamification(uid)
-    total = int(get_user(uid).get("xp_total", 0))  # type: ignore[arg-type]
+    total = int(get_user(uid).get("xp_total", 0))
     profile = sync_result.get("profile", {})
     level_line = f"Lv.{profile.get('level')} {profile.get('emoji', '')}"
+    streak_now = int(get_user(uid).get("checkin_streak_current", 0))
 
     newly = sync_result.get("unlocked", [])
     achievement_lines = "".join(
-        f"\n🏅 Achievement unlocked: <b>{a['emoji']} {a['title']}</b> (+{ACHIEVEMENT_XP} XP)"
+        f"\n🏅 دستاورد جدید: <b>{a['emoji']} {a['title']}</b>"
         for a in newly
     )
-    comeback_line = ""
     if gap_days is not None and gap_days >= GAMIFICATION_XP["comeback_gap_days"]:
-        applied_c, total = award_xp(
+        applied_c, _ = award_xp(
             uid, GAMIFICATION_XP["comeback_bonus"], reason="comeback",
             context_key=f"comeback:{uid}:{day_key}", chat_id=group["id"],
         )
         if applied_c:
-            comeback_line = f"\n🪃 Comeback bonus +{GAMIFICATION_XP['comeback_bonus']} XP"
+            comeback_line = f"\n🪃 بازگشت قهرمانانه! +{GAMIFICATION_XP['comeback_bonus']} XP"
+            xp_parts.append("+30 بازگشت")
 
     hours_left = max(0, round(result["minutes_left"] / 60))
-    timing = f"⚡ early — {hours_left}h to spare" if result["early"] else f"⏳ {hours_left}h left"
-    first_line = "\n🥇 FIRST of the day!" if result["first"] else ""
+    timing = f"⚡ {hours_left} ساعت قبل از ددلاین" if result["early"] else f"⏳ {hours_left} ساعت مانده"
+    first_line = "\n🥇 اولین نفر امروز!" if result["first"] else ""
+
+    from .services.groups import leaderboard
+    rank_rows = leaderboard(data, group, "today", today_key=day_key)
+    my_rank = next((r["rank"] for r in rank_rows if r["uid"] == uid), None)
+    rank_line = f"\n🏆 رتبه فعلی گروه: #{my_rank}" if my_rank else ""
+
+    xp_today = int(get_user(uid).get("xp_by_date", {}).get(day_key, 0))
 
     message = (
-        f"✅ <b>CHECK-IN CONFIRMED</b>\n\n"
+        f"🎉 <b>آفرین {getattr(user, 'first_name', '')}!</b>\n\n"
+        f"لیست امروزت تحویل شد. ✅\n\n"
+        f"🔥 استریک فعلی: {streak_now} روز\n"
+        f"⚡ XP امروز: {('+' + str(xp_today)) if xp_today else 'ثبت شده'}\n"
+        f"{rank_line}\n"
         f"{timing}{first_line}\n"
-        f"{' · '.join(xp_parts) if xp_parts else 'XP already recorded'}\n"
-        f"Σ {total} XP · {level_line}"
+        f"{level_line} · Σ {total} XP"
         f"{achievement_lines}{comeback_line}\n\n"
-        f"🔥 Keep the chain alive!"
+        f"🔥 زنجیره‌ات رو نشکن!"
     )
     return message, result
+
+
+def upsert_member_for_checkin(group: dict, uid: str, username: str, first_name: str) -> None:
+    """Check-ins act as an explicit opt-in (source='checkin')."""
+    from .services.groups import upsert_member
+
+    existing = (group.get("members") or {}).get(uid)
+    source = "join" if not isinstance(existing, dict) else "checkin"
+    upsert_member(group, uid, username=username, first_name=first_name,
+                  now_iso=datetime.now().isoformat(), source=source)
 
 
 @safe_handler
@@ -2272,9 +2425,6 @@ async def checkin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await query.answer()
     except TelegramError:
         pass
-    if result.get("denied"):
-        await query.answer("Use /join first!", show_alert=True)
-        return
     await safe_edit_or_reply(update, message, group_board_keyboard(group))
 
 
@@ -2337,13 +2487,28 @@ async def personal_stats_command(update: Update, context: ContextTypes.DEFAULT_T
     user = update.effective_user
     if user is None:
         return
+
+    # Season rotation + weekly challenge evaluation happen on every stats view.
+    try:
+        from .services.progression import ensure_current_season, weekly_progress, claim_weekly_if_done
+
+        today = date.fromisoformat(today_key())
+        season = ensure_current_season(data, today)
+        save_data(data)
+        claim_weekly_if_done(data, str(user.id), today, save=lambda: save_data(data))
+    except Exception:
+        logger.exception("Progression pre-step failed in /stats")
+        season = None
+
     result = evaluate_user_gamification(user.id)
     profile = result["profile"]
     checkin = result["checkin"]
     perfect = result["perfect"]
     unlocked_now = result["unlocked"]
 
-    unlocked_count = len(get_user(user.id).get("achievements", {}))  # type: ignore[arg-type]
+    user_record = get_user(user.id)
+    unlocked_count = len(user_record.get("achievements", {}))
+    freezes = int(user_record.get("streak_freezes", 0))
     bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
 
     lines = [
@@ -2352,14 +2517,72 @@ async def personal_stats_command(update: Update, context: ContextTypes.DEFAULT_T
         f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>",
         f"⚡ {profile['xp_total']} XP",
         f"{bars}",
-        f"{profile['xp_into_level']}/{profile['xp_level_start'] + (profile['xp_next_level'] - profile['xp_level_start'])} → next: {profile['next_emoji']} {profile['next_title']}",
+        f"{profile['xp_into_level']}/{profile['xp_next_level'] - profile['xp_level_start']} → next: {profile['next_emoji']} {profile['next_title']}",
         "",
         f"🔥 Check-in streak: <b>{checkin['current']}</b> (best {checkin['best']})",
         f"💯 Perfect days: <b>{perfect['total']}</b>",
+        f"❄️ Streak Freezes: <b>{freezes}</b>",
         f"🏅 Achievements: <b>{unlocked_count}</b>",
     ]
+
+    if isinstance(season, dict):
+        from .services.progression import season_standings
+
+        _season, rows = season_standings(data, limit=999)
+        my_rank = next((r["rank"] for r in rows if r["uid"] == str(user.id)), None)
+        season_xp = int((user_record.get("season_xp") or {}).get(season["id"], 0))
+        rank_part = f" · رتبه #{my_rank}" if my_rank else ""
+        lines.append(f"🏆 {season.get('title')}: {season_xp} XP{rank_part}")
+
+    try:
+        from .services.progression import weekly_progress as wp
+
+        wprog = wp(user_record, date.fromisoformat(today_key()))
+        lines.append(
+            f"🎯 چالش هفته «{wprog['title']}»: {wprog['progress']}/{wprog['target']}"
+            + (" ✅" if wprog["done"] else "")
+        )
+    except Exception:
+        logger.exception("Weekly challenge line failed")
+
     for a in unlocked_now:
         lines.append(f"   ✨ NEW: {a['emoji']} {a['title']}")
+    await update.effective_message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
+
+
+@safe_handler
+async def season_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Season standings."""
+    user = update.effective_user
+    if user is None:
+        return
+    try:
+        from .services.progression import ensure_current_season, season_standings
+
+        today = date.fromisoformat(today_key())
+        season = ensure_current_season(data, today)
+        save_data(data)
+    except Exception:
+        logger.exception("Season rotation failed in /season")
+        season = None
+
+    if not isinstance(season, dict):
+        await update.effective_message.reply_text("هنوز Seasonی شروع نشده.")
+        return
+
+    _season, rows = season_standings(data, limit=10)
+    medals = ["🥇", "🥈", "🥉"]
+    lines = [
+        f"🏆 <b>{season.get('title')}</b>",
+        f"📅 {season.get('start_date')} → {season.get('end_date')}",
+        "",
+    ]
+    if rows:
+        for row in rows:
+            prefix = medals[row["rank"] - 1] if row["rank"] <= 3 else f"#{row['rank']}"
+            lines.append(f"{prefix} {row['name']} — ⚡ {row['xp']} XP")
+    else:
+        lines.append("هنوز کسی امتیاز نگرفته! اولین نفر باش 💪")
     await update.effective_message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
 
 
@@ -3379,6 +3602,10 @@ def create_application() -> Application:
     )
 
     application.add_handler(
+        CommandHandler("season", season_command)
+    )
+
+    application.add_handler(
         CommandHandler("group", group_settings_command)
     )
 
@@ -3391,7 +3618,14 @@ def create_application() -> Application:
     # --------------------------------------------------------
 
     application.add_handler(ChatMemberHandler(group_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER))
+    application.add_handler(ChatMemberHandler(group_member_changed, ChatMemberHandler.CHAT_MEMBER))
     application.add_handler(MessageHandler(filters.StatusUpdate.LEFT_CHAT_MEMBER, handle_member_leave))
+    # Auto-participation presence tracking (known users only) — before the
+    # generic fallback so it always sees group chatter first.
+    application.add_handler(MessageHandler(
+        filters.TEXT & ~filters.COMMAND & (filters.ChatType.GROUP | filters.ChatType.SUPERGROUP),
+        group_presence_touch,
+    ))
 
     application.add_handler(
         CommandHandler("cancel", cancel_command)

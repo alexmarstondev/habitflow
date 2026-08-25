@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-LATEST_VERSION = 3
+LATEST_VERSION = 4
 
 
 def _ensure_user_economy(user: dict[str, Any]) -> None:
@@ -56,8 +56,45 @@ def migrate_v2_to_v3(payload: dict[str, Any]) -> None:
     payload["version"] = 3
 
 
+def migrate_v3_to_v4(payload: dict[str, Any]) -> None:
+    """Auto-participation groups, seasons, challenges, freezes, announcements."""
+    users = payload.get("users")
+    if isinstance(users, dict):
+        for user in users.values():
+            if not isinstance(user, dict):
+                continue
+            user.setdefault("streak_freezes", 0)
+            user.setdefault("freeze_history", [])
+            user.setdefault("badges", [])
+            user.setdefault("season_xp", {})
+            stats = user.setdefault("stats", {})
+            stats.setdefault("last_freeze_level", 0)
+
+    groups = payload.get("groups")
+    if isinstance(groups, dict):
+        for group in groups.values():
+            if not isinstance(group, dict):
+                continue
+            members = group.get("members")
+            if isinstance(members, dict):
+                for member in members.values():
+                    if isinstance(member, dict):
+                        member.setdefault("source", "join")
+
+    seasons = payload.get("seasons")
+    if not isinstance(seasons, dict):
+        payload["seasons"] = {}
+
+    announcements = payload.get("announcements")
+    if not isinstance(announcements, dict):
+        payload["announcements"] = {}
+
+    payload["version"] = 4
+
+
 MIGRATIONS: dict[int, Any] = {
     2: migrate_v2_to_v3,
+    3: migrate_v3_to_v4,
 }
 
 

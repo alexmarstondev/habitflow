@@ -124,8 +124,38 @@ def test_missed_members_identifies_non_submitters():
     groups.submit_checkin(data, group, "1", now_local=tz_now(9))
     groups.submit_checkin(data, group, "2", now_local=tz_now(10))
 
-    missed = {uid for uid, _ in groups.missed_members(group, "2026-03-10")}
+    missed = {uid for uid, _ in groups.missed_members(data, group, "2026-03-10")}
     assert missed == {"3", "4"}
+
+
+def test_unknown_stranger_never_marked_missed():
+    """A user with NO HabitFlow account seen in the group is never expected."""
+    data = make_data()
+    group = groups.ensure_group(data, "-1", "G", "group")
+    join(data, group, "1", "Known")
+    groups.touch_presence(group, 777, username="lurker", first_name="Lurk",
+                          now_iso="2026-03-01T00:00:00")
+    # lurker has no account in data["users"]
+    missed = {uid for uid, _ in groups.missed_members(data, group, "2026-03-10")}
+    assert missed == {"1"}
+
+
+def test_known_user_auto_participates_without_join():
+    """Core no-/join rule: known user + presence → automatically expected."""
+    data = make_data()
+    group = groups.ensure_group(data, "-1", "G", "group")
+    join(data, group, "1", "A")   # known via private bot usage
+    created = groups.touch_presence(group, "1", username="a", first_name="A",
+                                    now_iso="2026-03-05T00:00:00")
+    assert created is False  # already a member; presence just reconfirmed
+
+    # A brand-new known user appears only through presence:
+    data["users"]["9"] = {"display_name": "Newcomer", "xp_total": 0,
+                          "xp_events": [], "xp_by_date": {}, "xp_keys": [],
+                          "stats": {}, "habits": [], "days": {}}
+    groups.touch_presence(group, 9, first_name="N", now_iso="2026-03-09T00:00:00")
+    assert group["members"]["9"]["source"] == "auto"
+    assert "9" in {uid for uid, _ in groups.missed_members(data, group, "2026-03-10")}
 
 
 def test_member_joining_after_day_not_marked_missed():
@@ -133,7 +163,7 @@ def test_member_joining_after_day_not_marked_missed():
     group = groups.ensure_group(data, "-1", "G", "group")
     join(data, group, "1", "A", joined_day="2026-03-09")
     join(data, group, "2", "Late", joined_day="2026-03-11")  # joins tomorrow-relative
-    missed = {uid for uid, _ in groups.missed_members(group, "2026-03-10")}
+    missed = {uid for uid, _ in groups.missed_members(data, group, "2026-03-10")}
     assert missed == {"1"}  # Late joined after the target day
 
 
@@ -146,12 +176,13 @@ def test_summary_contains_sections_and_counts():
     groups.submit_checkin(data, group, "2", now_local=tz_now(19))
 
     text, champion = groups.build_summary_text(data, group, "2026-03-10")
-    assert "DAILY ACCOUNTABILITY REPORT" in text
-    assert "COMPLETED CHECK-IN (2)" in text
-    assert "MISSED TODAY (1)" in text
-    assert "Participation:</b> 2 / 3" in text
+    assert "گزارش نهایی امروز" in text
+    assert "لیست تحویل دادند (2)" in text
+    assert "هنوز تحویل ندادند (1)" in text
+    assert "مشارکت: %67" in text
     assert "@arsham" in text and "@reza" in text
-    assert champion is None  # no XP gained yet (champion needs xp_by_date)
+    assert "قهرمان امروز" not in text or champion is None  # no XP yet → no champion
+    assert champion is None
 
 
 def test_champion_prefers_top_daily_xp_then_earliest_submit():
@@ -181,11 +212,12 @@ def test_miss_penalties_apply_only_after_threshold():
     group = groups.ensure_group(data, "-1", "G", "group")
     join(data, group, "1", "A")
     user = data["users"]["1"]
+    user["checkin_streak_current"] = 0  # no live streak → freeze not consumed
     acc = UserXPAccessor(user, today=lambda: "2026-03-09")
     acc.award(100, "seed", context_key="seed")
 
     outcomes = groups.apply_miss_consequences(data, group, "2026-03-09")
-    assert outcomes[0]["penalty"] == 0          # first miss = warning only
+    assert outcomes[0].get("penalty") == 0       # first miss = warning only
     assert user["xp_total"] == 100
 
     outcomes = groups.apply_miss_consequences(data, group, "2026-03-10")
@@ -221,12 +253,35 @@ def test_afk_status_after_repeated_misses():
     group = groups.ensure_group(data, "-1", "G", "group")
     join(data, group, "1", "Ghost")
     user = data["users"]["1"]
+    user["checkin_streak_current"] = 0  # never a live streak → no freeze consumption
     UserXPAccessor(user, today=lambda: "2026-03-01").award(200, "s", context_key="s")
 
     for offset in range(MISS_RULES["afk_after"]):
         groups.apply_miss_consequences(data, group, f"2026-03-{offset + 1:02d}")
 
     assert group["members"]["1"]["status"] == "afk"
+
+
+def test_streak_freeze_protects_missed_day():
+    data = make_data()
+    group = groups.ensure_group(data, "-1", "G", "group")
+    join(data, group, "1", "Frozen")
+    user = data["users"]["1"]
+    user["streak_freezes"] = 1
+    user["checkin_streak_current"] = 5   # live streak worth protecting
+    UserXPAccessor(user, today=lambda: "2026-03-01").award(100, "s", context_key="s")
+
+    outcomes = groups.apply_miss_consequences(data, group, "2026-03-10")
+    assert outcomes[0].get("frozen") is True
+    assert user["streak_freezes"] == 0
+    assert user["xp_total"] == 100                       # NO penalty
+    assert group["members"]["1"].get("miss_streak", 0) == 0  # miss NOT counted
+    assert "1" in (group["days"]["2026-03-10"].get("frozen") or [])
+    # excluded from the missed section of the summary
+    text, _ = groups.build_summary_text(data, group, "2026-03-10")
+    assert "Streak Freeze" in text
+    member_line = "@frozen"
+    assert member_line in text.split("❄️")[1] if "❄️" in text else True
 
 
 # ---------------------------------------------------------------------------
