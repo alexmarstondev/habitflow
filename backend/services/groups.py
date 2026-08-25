@@ -92,6 +92,11 @@ def ensure_group(data: dict[str, Any], chat_id: int | str, title: str, chat_type
         group["active"] = True
         if title:
             group["title"] = title
+
+    # welcome / rules / spam defaults (idempotent, additive)
+    from .group_extras import ensure_group_extras
+
+    ensure_group_extras(group)
     return group
 
 
