@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Flame, Medal, Star } from 'lucide-react'
+import { Flame, Medal, Snowflake, Star } from 'lucide-react'
 import { getAnalytics, getMe, type AnalyticsResponse, type LevelInfo } from '../api'
 
 function ProgressLine({ value }: { value: number }) {
@@ -70,6 +70,8 @@ export function ProfileView() {
   if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
 
   const { level, checkin_streak, perfect_days, achievements } = profile
+  const weekly = profile.weekly_challenge
+  const season = profile.season
 
   return <div className="profile-view">
     <div className="page-title"><div><span className="section-label">OPERATOR PROFILE</span><h1>پروفایل <em>من</em></h1></div></div>
@@ -81,6 +83,9 @@ export function ProfileView() {
         <b>⚡ {level.xp_total.toLocaleString()} XP</b>
         <ProgressLine value={level.progress} />
         <p>تا سطح بعدی: {level.xp_for_next} XP → {level.next_emoji} {level.next_title}</p>
+        {(profile.username || profile.display_name) && (
+          <small className="identity-line">👤 {profile.display_name}{profile.username ? ` · @${profile.username}` : ''}</small>
+        )}
       </div>
     </section>
 
@@ -88,7 +93,44 @@ export function ProfileView() {
       <div className="stat-tile"><Flame size={17} /><b>{checkin_streak.current}</b><small>استریک چک‌این</small><span>رکورد: {checkin_streak.best}</span></div>
       <div className="stat-tile"><Star size={17} /><b>{perfect_days.total}</b><small>روز کامل</small><span>رکورد: {perfect_days.best}</span></div>
       <div className="stat-tile"><Medal size={17} /><b>{profile.achievements_unlocked}</b><small>دستاورد</small><span>از {achievements.length}</span></div>
+      <div className="stat-tile freeze-tile"><Snowflake size={17} /><b>{profile.streak_freezes ?? 0}</b><small>Streak Freeze</small><span>محافظ استریک</span></div>
     </div>
+
+    {weekly && <section className={'challenge-card' + (weekly.done ? ' done' : '')}>
+      <div className="challenge-head">
+        <span className="section-label">WEEKLY CHALLENGE 🎯</span>
+        {weekly.done && <i className="challenge-done">تکمیل شد ✓</i>}
+      </div>
+      <b>{weekly.title}</b>
+      <p>{weekly.description}</p>
+      <ProgressLine value={Math.round(weekly.progress / weekly.target * 100)} />
+      <small>{weekly.progress} / {weekly.target}</small>
+    </section>}
+
+    {season && <section className="season-card">
+      <div className="season-head">
+        <span className="section-label">SEASON {season.number} 🏆</span>
+        {season.rank && <b className="season-rank">رتبه #{season.rank}</b>}
+      </div>
+      <b>{season.title}</b>
+      <p>{season.xp.toLocaleString()} XP در این سیزن{season.ends_at ? ` · تا ${season.ends_at}` : ''}</p>
+      {season.top && season.top.length > 0 && (
+        <div className="season-top">
+          {season.top.map((row) => (
+            <span key={row.rank} className={row.rank <= 3 ? 'podium' : ''}>
+              {['🥇', '🥈', '🥉'][row.rank - 1] ?? row.rank} {row.name} — {row.xp}
+            </span>
+          ))}
+        </div>
+      )}
+    </section>}
+
+    {profile.badges && profile.badges.length > 0 && <>
+      <div className="section-head"><div><span className="section-label">BADGE COLLECTION</span><h2>نشان‌ها</h2></div></div>
+      <div className="badge-strip">
+        {profile.badges.map((badge, i) => <span key={i} className="badge-chip">{badge.title}</span>)}
+      </div>
+    </>}
 
     <div className="section-head"><div><span className="section-label">CONSISTENCY MAP / 180 DAYS</span><h2>نقشه فعالیت</h2></div></div>
     <Heatmap days={analytics?.days ?? []} />

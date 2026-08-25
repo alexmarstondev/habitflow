@@ -41,7 +41,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
     <div className="empty-state groups-empty">
       <Swords size={26} />
       <b>هنوز در هیچ چالش گروهی نیستی</b>
-      <p>ربات را به یک گروه تلگرامی اضافه کن، با /join عضو شو و هر روز قبل از ددلاین با /checkin ثبت کن.</p>
+      <p>ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده.</p>
       {telegramName && <small>شناسه تلگرام: {telegramName}</small>}
     </div>
   )

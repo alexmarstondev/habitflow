@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Command, FileText, LockKeyhole, Plus, RefreshCw, X } from 'lucide-react'
-import { createHabit, getDashboard, getMonth, getNotes, getSession, getStats, logout, saveNote, testLogin, toggleHabit, type ApiError, type DashboardResponse, type MonthResponse, type MonthlyStats } from './api'
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Command, FileText, LockKeyhole as LockIcon, Plus, RefreshCw, Send, X } from 'lucide-react'
+import { createHabit, getDashboard, getMonth, getNotes, getSession, getStats, logout, postAuthDiag, saveNote, toggleHabit, type ApiError, type DashboardResponse, type MonthResponse, type MonthlyStats } from './api'
 import { BottomNav, type View } from './components/BottomNav'
 import { EmptyState } from './components/EmptyState'
 import { ProgressRing } from './components/ProgressRing'
@@ -9,7 +9,9 @@ import { GroupsView } from './views/Groups'
 import { getTelegramWebApp } from './lib/telegram'
 import './App.css'
 
-type TelegramStatus = 'checking' | 'inside' | 'outside' | 'incomplete'
+type TelegramStatus = 'connecting' | 'inside' | 'outside' | 'incomplete'
+const BOT_USERNAME = 'Streak_counteralbot'
+const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات HabitFlow باز کنید.'
 const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 
@@ -27,36 +29,24 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [addOpen, setAddOpen] = useState(false)
-  const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('checking')
-  const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
+  const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
+  const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'dev'>('checking')
 
   useEffect(() => {
+    // Telegram WebApp detection: generous window for slow in-app webviews.
     let attempts = 0
     const checkTelegram = () => {
       const webApp = getTelegramWebApp()
       if (!webApp) {
         attempts += 1
-        if (attempts >= 20) { setTelegramStatus('outside'); setBrowserAuth('checking') }
+        if (attempts >= 40) { setTelegramStatus('outside'); setBrowserAuth('checking') }
         return
       }
-
-      try {
-        webApp.ready?.()
-        webApp.expand?.()
-      } catch (telegramError) {
-        console.warn('[HabitFlow] Telegram ready/expand failed.', telegramError)
-      }
-
-      if (webApp.initData) {
-        setTelegramStatus('inside')
-      } else {
-        attempts += 1
-        if (attempts >= 30) setTelegramStatus('outside')
-      }
+      try { webApp.ready?.(); webApp.expand?.() } catch { /* non-fatal */ }
+      setTelegramStatus(webApp.initData ? 'inside' : (attempts >= 50 ? 'incomplete' : 'connecting'))
     }
-
     checkTelegram()
-    const timer = window.setInterval(checkTelegram, 100)
+    const timer = window.setInterval(checkTelegram, 120)
     return () => window.clearInterval(timer)
   }, [])
 
@@ -64,11 +54,7 @@ function App() {
     setLoading(true); setError('')
 
     const webApp = getTelegramWebApp()
-
-    if (!webApp && browserAuth !== 'authenticated') {
-      setLoading(false)
-      return
-    }
+    if (!webApp && browserAuth !== 'authenticated') { setLoading(false); return }
 
     try {
       const data = await getDashboard()
@@ -78,17 +64,17 @@ function App() {
       setSelectedDate((current) => current || data.today)
       setNoteDraft((nextNotes.notes || {})[data.today] || '')
     } catch (loadError) {
-      console.error('Initial dashboard load failed', loadError)
-
-      const message = loadError instanceof Error ? loadError.message : 'Unknown error'
       const apiError = loadError as ApiError
+      if (apiError.status === 401) {
+        // Report diagnostics (booleans only — initData is validated server-side, never stored)
+        void postAuthDiag(Boolean(webApp), webApp?.initData ?? '').catch(() => undefined)
+        setTelegramStatus('incomplete')
+        setError(TELEGRAM_AUTH_ERROR)
+        return
+      }
       setError(
         apiError.code === 'network'
           ? 'نتوانستیم به HabitFlow وصل شویم. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'
-        : message.includes('401')
-          ? 'نشست تلگرام معتبر نیست. لطفاً Mini App را دوباره از داخل تلگرام باز کنید.'
-          : message.includes('422')
-            ? 'درخواست داشبورد نامعتبر بود. لطفاً Mini App را دوباره باز کنید.'
           : import.meta.env.PROD
             ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.'
             : 'ارتباط با سرور محلی برقرار نشد. API محلی را اجرا کنید.'
@@ -98,14 +84,17 @@ function App() {
 
   useEffect(() => {
     if (telegramStatus === 'outside') {
-      if (dashboard) return
-      void getSession().then(() => { setBrowserAuth('authenticated'); void load() }).catch(() => { setBrowserAuth('unauthenticated'); setLoading(false) })
+      if (dashboard || browserAuth !== 'checking') return
+      // Silent session restore for returning browser users.
+      void getSession()
+        .then(() => { setBrowserAuth('authenticated'); void load() })
+        .catch(() => { setBrowserAuth('unauthenticated') })
       return
     }
     if (telegramStatus !== 'inside' || dashboard) return
     const loadTimer = window.setTimeout(() => { void load() }, 0)
     return () => window.clearTimeout(loadTimer)
-  }, [dashboard, telegramStatus, load])
+  }, [dashboard, telegramStatus, browserAuth, load])
   const todayDay = month?.days.find((day) => day.date === dashboard?.today)?.day
   async function changeHabit(id: string) {
     if (!dashboard || busyHabit || dashboard.selected_date !== dashboard.today) return
@@ -142,10 +131,15 @@ function App() {
     }
   }
 
-  if (telegramStatus === 'checking' && !dashboard) return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال اتصال به سیستم</span><div className="loading-bar" /></main>
-  if (telegramStatus === 'outside' && browserAuth === 'checking') return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال بررسی نشست شما</span><div className="loading-bar" /></main>
-  if (telegramStatus === 'outside' && browserAuth === 'unauthenticated') return <BrowserLogin />
-  if (telegramStatus === 'incomplete') return <main className="loading-screen"><div className="loading-seal"><LockKeyhole size={22} /></div><span>اتصال امن تلگرام کامل نشد. لطفاً Mini App را ببندید و دوباره از داخل ربات باز کنید.</span></main>
+  if (telegramStatus === 'connecting') return <main className="loading-screen"><div className="loading-seal"><Send size={22} /></div><span>در حال اتصال به تلگرام…</span><div className="loading-bar" /></main>
+  if (telegramStatus === 'outside') {
+    if (browserAuth === 'checking') return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال بررسی نشست شما</span><div className="loading-bar" /></main>
+    if (browserAuth === 'unauthenticated') return import.meta.env.DEV
+      ? <BrowserLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
+      : <TelegramRequiredScreen />
+    // authenticated browser session → fall through to the app shell
+  }
+  if (telegramStatus === 'incomplete' && !dashboard) return <TelegramAuthErrorScreen onRetry={() => { setDashboard(null); void load() }} />
   if (loading && !dashboard) return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال اتصال به سیستم</span><div className="loading-bar" /></main>
   const daily = dashboard?.stats
   return <main className="app-shell" dir="rtl">
@@ -164,17 +158,57 @@ function App() {
   </main>
 }
 
-function BrowserLogin() {
+function TelegramRequiredScreen({ onDevLogin }: { onDevLogin?: () => void }) {
+  return <main className="auth-screen" dir="rtl">
+    <div className="auth-orbit"><Send size={28} /></div>
+    <span className="section-label">TELEGRAM REQUIRED</span>
+    <h1>از داخل تلگرام باز کن</h1>
+    <p>این داشبورد از طریق ربات HabitFlow به حساب تلگرام شما متصل می‌شود. ربات را باز کنید و دکمهٔ Mini App را بزنید.</p>
+    <a className="test-login-form" style={{ textDecoration: 'none' }} href={`https://t.me/${BOT_USERNAME}`} target="_blank" rel="noreferrer">
+      <button type="button">باز کردن ربات در تلگرام <ArrowLeft size={16} /></button>
+    </a>
+    {onDevLogin && <button className="logout-button" onClick={onDevLogin}>ورود توسعه‌دهنده (فقط لوکال)</button>}
+  </main>
+}
+
+function TelegramAuthErrorScreen({ onRetry }: { onRetry: () => void }) {
+  return <main className="auth-screen" dir="rtl">
+    <div className="auth-orbit"><RefreshCw size={26} /></div>
+    <span className="section-label">CONNECTION FAILED</span>
+    <h1>اتصال برقرار نشد</h1>
+    <p>{TELEGRAM_AUTH_ERROR}</p>
+    <div className="test-login-form">
+      <button onClick={() => { window.location.reload() }}>
+        تلاش دوباره <ArrowLeft size={16} />
+      </button>
+      <button className="ghost-button" onClick={onRetry}>
+        بارگذاری مجدد داده‌ها
+      </button>
+    </div>
+    <small>اگر مشکل ادامه داشت، ربات را یک بار /start کنید و Mini App را دوباره باز کنید.</small>
+  </main>
+}
+
+function BrowserLogin({ onDone }: { onDone: () => void }) {
+  // Development-only helper. Production auth is Telegram-validated end to end.
   const [identifier, setIdentifier] = useState('')
-  const [loginError, setLoginError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!identifier.trim() || busy) return
-    setBusy(true); setLoginError('')
-    try { await testLogin(identifier.trim()); await getSession(); window.location.reload() } catch { setLoginError('ورود آزمایشی انجام نشد. شناسه را بررسی کنید و دوباره تلاش کنید.') } finally { setBusy(false) }
+    const { testLogin } = await import('./api')
+    try { await testLogin(identifier.trim()); onDone() } finally { setBusy(false) }
   }
-  return <main className="auth-screen" dir="rtl"><div className="auth-orbit"><Command size={28} /></div><span className="section-label">WELCOME TO HABITFLOW</span><h1>ورود آزمایشی</h1><p>برای تست مستقل dashboard و session، یک شناسه ساده وارد کنید.</p><form className="test-login-form" onSubmit={submit}><label htmlFor="test-identifier">شناسه</label><input id="test-identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} maxLength={64} autoFocus placeholder="arsham" /><button type="submit" disabled={busy || !identifier.trim()}>{busy ? 'در حال ورود...' : 'ورود و تست'} <ArrowLeft size={16} /></button></form>{loginError && <div className="auth-error">{loginError}</div>}<small>این مسیر موقت است و هویت Telegram را شبیه‌سازی نمی‌کند.</small></main>
+  return <main className="auth-screen" dir="rtl">
+    <div className="auth-orbit"><Command size={28} /></div>
+    <span className="section-label">DEV LOGIN</span>
+    <h1>ورود آزمایشی</h1>
+    <p>فقط در محیط توسعه (DEBUG=true روی سرور) فعال است.</p>
+    <form className="test-login-form" onSubmit={submit}>
+      <input id="dev-identifier" value={identifier} onChange={(e) => setIdentifier(e.target.value)} maxLength={64} autoFocus placeholder="arsham" />
+      <button type="submit" disabled={busy || !identifier.trim()}>{busy ? '...' : 'ورود'} <ArrowLeft size={16} /></button>
+    </form>
+  </main>
 }
 
 function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (name: string) => Promise<void> }) {
@@ -191,6 +225,6 @@ function Today({ dashboard, daily, busyHabit, onHabit, onAdd }: { dashboard: Das
 function PageHeader({ eyebrow, title, accent, trailing }: { eyebrow: string; title: string; accent?: string; trailing?: ReactNode }) { return <div className="page-title"><div><span className="section-label">{eyebrow}</span><h1>{title} {accent && <em>{accent}</em>}</h1></div>{trailing}</div> }
 function Calendar({ month, selectedDate, today, onSelect, onMove }: { month: MonthResponse; selectedDate: string; today: string; onSelect: (date: string) => void; onMove: (direction: number) => void }) { return <><PageHeader eyebrow="MONTHLY RECORD / CALENDAR" title={monthNames[month.month - 1]} accent={String(month.year)} trailing={<div className="month-arrows"><button onClick={() => onMove(-1)} aria-label="ماه قبل"><ChevronRight size={17} /></button><button onClick={() => onMove(1)} aria-label="ماه بعد"><ChevronLeft size={17} /></button></div>} /><div className="calendar-card"><div className="week-labels">{weekDays.map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{month.days.map((day) => { const activity = month.habits.filter((habit) => habit.days[String(day.day)]).length; return <button key={day.date} className={`${day.date === selectedDate ? 'selected' : ''} ${day.date === today ? 'today' : ''}`} onClick={() => onSelect(day.date)}><span>{String(day.day).padStart(2, '0')}</span>{activity > 0 && <i style={{ opacity: Math.min(activity * .3 + .2, 1), width: `${Math.min(activity * 25, 100)}%` }} />}</button> })}</div></div><div className="calendar-detail"><span className="section-label">SELECTED RECORD</span><b>{selectedDate}</b><p>{month.days.find((day) => day.date === selectedDate)?.day || ''} · برای مشاهده یادداشت انتخاب کنید</p></div></> }
 function Stats({ stats }: { stats: MonthlyStats }) { return <><PageHeader eyebrow="MONTHLY ANALYSIS / MONTH" title="آمار" accent="ماه" trailing={<span className="month-label">{monthNames[stats.month - 1]} {stats.year}</span>} /><section className="stats-hero"><div><span className="section-label">CONSISTENCY INDEX</span><strong>{stats.progress}<small>%</small></strong><p>{stats.completed} از {stats.total} ثبت تکمیل‌شده</p></div><ProgressRing value={stats.progress} size={116} /></section><div className="section-head"><div><span className="section-label">COMMAND BREAKDOWN</span><h2>عملکرد عادت‌ها</h2></div></div><div className="progress-list">{stats.habits.length ? stats.habits.map((habit, index) => <div className="progress-item" key={habit.id}><div><span>{String(index + 1).padStart(2, '0')}</span><b>{habit.name}</b><strong>{habit.progress}%</strong></div><ProgressLine value={habit.progress} /></div>) : <div className="empty-state">داده‌ای برای این ماه ثبت نشده است.</div>}</div></> }
-function Notes({ month, notes, selectedDate, draft, onSelect, onDraft, onSave }: { month: MonthResponse; notes: Record<string, string>; selectedDate: string; draft: string; onSelect: (date: string) => void; onDraft: (note: string) => void; onSave: () => void }) { return <><PageHeader eyebrow="PRIVATE ARCHIVE / DAILY RECORD" title="یادداشت" accent="روزانه" /><div className="date-strip">{month.days.map((day) => <button className={day.date === selectedDate ? 'selected' : ''} key={day.date} onClick={() => onSelect(day.date)}><small>{weekDays[day.weekday]}</small><b>{String(day.day).padStart(2, '0')}</b></button>)}</div><section className="note-editor"><div className="note-editor-head"><span><BookOpen size={14} /> RECORD / {selectedDate}</span><span><LockKeyhole size={13} /> PRIVATE</span></div><textarea value={draft} onChange={(event) => onDraft(event.target.value)} placeholder="ثبت روزانه را آغاز کنید..." /><button onClick={onSave}>ذخیره رکورد <ArrowLeft size={16} /></button></section><div className="saved-notes">{Object.entries(notes).filter(([, note]) => note).map(([date, note]) => <button key={date} onClick={() => onSelect(date)}><FileText size={16} /><div><b>{date}</b><p>{note}</p></div><ChevronLeft size={16} /></button>)}</div></> }
+function Notes({ month, notes, selectedDate, draft, onSelect, onDraft, onSave }: { month: MonthResponse; notes: Record<string, string>; selectedDate: string; draft: string; onSelect: (date: string) => void; onDraft: (note: string) => void; onSave: () => void }) { return <><PageHeader eyebrow="PRIVATE ARCHIVE / DAILY RECORD" title="یادداشت" accent="روزانه" /><div className="date-strip">{month.days.map((day) => <button className={day.date === selectedDate ? 'selected' : ''} key={day.date} onClick={() => onSelect(day.date)}><small>{weekDays[day.weekday]}</small><b>{String(day.day).padStart(2, '0')}</b></button>)}</div><section className="note-editor"><div className="note-editor-head"><span><BookOpen size={14} /> RECORD / {selectedDate}</span><span><LockIcon size={13} /> PRIVATE</span></div><textarea value={draft} onChange={(event) => onDraft(event.target.value)} placeholder="ثبت روزانه را آغاز کنید..." /><button onClick={onSave}>ذخیره رکورد <ArrowLeft size={16} /></button></section><div className="saved-notes">{Object.entries(notes).filter(([, note]) => note).map(([date, note]) => <button key={date} onClick={() => onSelect(date)}><FileText size={16} /><div><b>{date}</b><p>{note}</p></div><ChevronLeft size={16} /></button>)}</div></> }
 
 export default App

@@ -227,16 +227,41 @@ export type AchievementView = {
 export type ProfileResponse = {
   user_id: string
   display_name: string
+  username?: string
   level: LevelInfo
   checkin_streak: { current: number; best: number; total: number }
   perfect_days: { current: number; best: number; total: number }
   achievements: AchievementView[]
   achievements_unlocked: number
   groups: { id: string; title: string; role: string }[]
+  streak_freezes?: number
+  badges?: { key: string; title: string; season_id?: string; earned_at?: string }[]
+  season?: {
+    id: string; title: string; number?: number
+    xp: number; rank: number | null; ends_at?: string
+    top?: { rank: number; name: string; xp: number }[]
+  } | null
+  weekly_challenge?: { key: string; title: string; description: string; progress: number; target: number; done: boolean }
   today: { date: string; submitted: boolean; progress: number }
 }
 
 export const getMe = () => request<ProfileResponse>('/api/me')
+
+export type AuthDiag = {
+  telegram_webapp_detected: boolean
+  init_data_present: boolean
+  init_data_valid: boolean
+  authenticated: boolean
+  user_id_present: boolean
+  session_active: boolean
+  bot_configured: boolean
+}
+
+export const postAuthDiag = (hasWebapp: boolean, initData: string) =>
+  request<AuthDiag>('/api/auth/diag', {
+    method: 'POST',
+    body: JSON.stringify({ has_webapp: hasWebapp, init_data: initData }),
+  })
 
 export const getAchievements = () =>
   request<{ achievements: AchievementView[] }>('/api/achievements')

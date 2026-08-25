@@ -45,13 +45,17 @@ Before deploying a storage-related change, verify the Railway Volume is still at
 
 ## Group accountability & gamification
 
-Groups activate automatically when the bot is added to a Telegram group. Members opt in with `/join`, check in daily with `/checkin` before the group deadline (default `23:00 Asia/Tehran`, configurable by admins via `/group`), and the nightly engine posts an accountability summary, crowns a Daily Champion and applies miss penalties.
+Groups activate automatically when the bot is added to a Telegram group. **Participation is automatic**: any user who already has a HabitFlow account (interacted privately with the bot) and is detected inside the group counts as an expected participant — no `/join` required. `/join` remains available as an explicit instant opt-in, and `/checkin` doubles as one. Strangers who never interacted with the bot are deliberately excluded from "missed" reporting.
+
+Members check in daily with `/checkin` before the group deadline (default `23:00 Asia/Tehran`, configurable by admins via `/group`). The nightly engine posts the Persian accountability summary, crowns a Daily Champion, applies miss penalties, and consumes Streak Freezes (earned at level 10/20/… milestones, max 3) to protect live streaks.
+
+Seasons rotate automatically every 30 days; top finishers receive permanent badges. A deterministic weekly challenge awards bonus XP once per user/week.
 
 Engineering notes:
 
-- A single minute-tick job (`backend/services/scheduler_engine.py`) drives reminders/summaries for all groups. Summaries are idempotent through `groups.<id>.days.<date>.summary_sent_at`; XP awards are idempotent through per-event `context_key`s, so restarts and duplicate deliveries cannot double-post or double-award.
-- Schema migrations (`backend/migrations.py`) run at startup before handlers load. They are additive-only; the persistence layer snapshots a timestamped backup before persisting a migrated file.
-- `/api/auth/test-login` is hard-gated behind `DEBUG=true` and returns 403 in production.
+- A single minute-tick job (`backend/services/scheduler_engine.py`) drives reminders/summaries for all groups. Summaries are idempotent through `groups.<id>.days.<date>.summary_sent_at`; XP awards are idempotent through per-event `context_key`s; announcement delivery persists per-destination state with a rate budget and overlap guard.
+- Schema migrations (`backend/migrations.py`, currently v4) run at startup before handlers load. They are additive-only; the persistence layer snapshots a timestamped backup before persisting a migrated file.
+- `/api/auth/test-login` is hard-gated behind `DEBUG=true` and returns 403 in production. Telegram Mini App initData is validated with the correct `HMAC_SHA256(key="WebAppData", data=bot_token)` derivation; `/api/auth/diag` reports connectivity booleans only.
 
 ## Local verification
 
