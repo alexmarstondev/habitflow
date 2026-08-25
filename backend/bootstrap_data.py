@@ -21,17 +21,17 @@ import os
 import sys
 from pathlib import Path
 
-SEED_FILE = Path(
-    os.getenv("HABITFLOW_SEED_FILE", "/app/seed/habitflow_data.json")
-)
-
-
 def sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         for chunk in iter(lambda: handle.read(65536), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def resolve_seed_file() -> Path:
+    """Resolve at call time so deployments/tests can control it via env."""
+    return Path(os.getenv("HABITFLOW_SEED_FILE", "/app/seed/habitflow_data.json"))
 
 
 def validate_store(path: Path) -> None:
@@ -42,6 +42,7 @@ def validate_store(path: Path) -> None:
 
 
 def main() -> int:
+    seed_file = resolve_seed_file()
     data_dir = Path(os.getenv("HABITFLOW_DATA_DIR", "/data")).expanduser()
     target = data_dir / "habitflow_data.json"
 
@@ -62,9 +63,9 @@ def main() -> int:
         )
         return 0
 
-    if not SEED_FILE.exists():
+    if not seed_file.exists():
         print(
-            f"[BOOTSTRAP] FATAL: no existing data file and seed is missing: {SEED_FILE}",
+            f"[BOOTSTRAP] FATAL: no existing data file and seed is missing: {seed_file}",
             file=sys.stderr,
         )
         return 1
@@ -87,19 +88,19 @@ def main() -> int:
         return 2
 
     try:
-        validate_store(SEED_FILE)
+        validate_store(seed_file)
     except (OSError, json.JSONDecodeError) as error:
         print(
-            f"[BOOTSTRAP] FATAL: seed file is not a valid store: {SEED_FILE} ({error})",
+            f"[BOOTSTRAP] FATAL: seed file is not a valid store: {seed_file} ({error})",
             file=sys.stderr,
         )
         return 1
-    source_sha = sha256_of(SEED_FILE)
+    source_sha = sha256_of(seed_file)
 
     data_dir.mkdir(parents=True, exist_ok=True)
     temporary = data_dir / "habitflow_data.bootstrap.tmp"
 
-    with open(SEED_FILE, "rb") as src, open(temporary, "wb") as dst:
+    with open(seed_file, "rb") as src, open(temporary, "wb") as dst:
         dst.write(src.read())
         dst.flush()
         os.fsync(dst.fileno())
