@@ -3391,7 +3391,7 @@ def create_application() -> Application:
     # --------------------------------------------------------
 
     application.add_handler(ChatMemberHandler(group_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER))
-    application.add_handler(MessageHandler(filters.StatusFilter.LEFT_CHAT_MEMBER, handle_member_leave))
+    application.add_handler(MessageHandler(filters.StatusUpdate.LEFT_CHAT_MEMBER, handle_member_leave))
 
     application.add_handler(
         CommandHandler("cancel", cancel_command)
