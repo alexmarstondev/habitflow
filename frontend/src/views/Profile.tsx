@@ -96,12 +96,25 @@ export function ProfileView() {
     <ProgressLine value={level.progress} />
     <p className="profile-hero__sub">⚡ {level.xp_total.toLocaleString()} XP · تا سطح بعدی {level.xp_for_next} XP ({level.next_emoji} {level.next_title})</p>
 
+    {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
+      <div className="milestone-banner" role="status">
+        🔥 {checkin_streak.current.toLocaleString()} روز استریک پیاپی! یک هفته کامل شکست‌ناپذیری — فردا هم ادامه بده تا رکوردت زنده بماند. 💪
+      </div>
+    )}
+
     <div className="stat-tiles">
       <div className="stat-tile"><Flame size={17} /><b>{checkin_streak.current}</b><small>استریک چک‌این</small><span>رکورد: {checkin_streak.best}</span></div>
       <div className="stat-tile"><Star size={17} /><b>{perfect_days.total}</b><small>روز کامل</small><span>رکورد: {perfect_days.best}</span></div>
       <div className="stat-tile"><Medal size={17} /><b>{profile.achievements_unlocked}</b><small>دستاورد</small><span>از {achievements.length}</span></div>
       <div className="stat-tile freeze-tile"><Snowflake size={17} /><b>{profile.streak_freezes ?? 0}</b><small>Streak Freeze</small><span>محافظ استریک</span></div>
     </div>
+
+    <section className="account-card">
+      <span className="section-label">ACCOUNT</span>
+      <div className="account-row"><span>ارتباط</span><b>{profile.provider === 'email' ? 'ایمیل' : 'Telegram'}</b></div>
+      {profile.habits_count != null && <div className="account-row"><span>عادت‌های فعال</span><b className="num">{profile.habits_count}</b></div>}
+      {profile.joined_at && <div className="account-row"><span>عضو از</span><b className="num">{profile.joined_at}</b></div>}
+    </section>
 
     {weekly && <section className={'challenge-card' + (weekly.done ? ' done' : '')}>
       <div className="challenge-head">

@@ -56,7 +56,7 @@
   --radius-pill: 999px;
 
   /* --- type --- */
-  --font-sans: 'Estedad', 'Vazirmatn', Tahoma, system-ui, sans-serif;
+  --font-sans: 'Vazirmatn', 'Estedad', Tahoma, system-ui, sans-serif;
   --font-display: 'Estedad', 'Vazirmatn', Tahoma, sans-serif;
   --font-mono: 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
   --mono: var(--font-mono);
@@ -286,25 +286,27 @@
   --shadow-card: 0 10px 26px -18px rgba(20, 30, 50, 0.2);
 }
 
-/* ----------------------------- Duolingo (Light, energetic) ---------------- */
+/* ----------------------------- Duolingo (playful, energetic, tactile) ------ */
 [data-theme='duolingo'] {
-  --bg: #f7fbf4;
+  --bg: #f4fbf1;
   --surface: #ffffff;
-  --surface-2: #eef7e6;
+  --surface-2: #edf6e6;
   --elevated: #ffffff;
-  --line: #d8ead0;
-  --line-soft: #eaf3e3;
-  --ink: #23314d;
-  --muted: #5f7a5a;
+  --line: #d5e8cd;
+  --line-soft: #ebf4e4;
+  --ink: #243a2c;
+  --muted: #6e8a66;
   --accent: #58cc02;
-  --accent-bright: #7be021;
-  --accent-soft: #e3f8d4;
-  --accent-glow: rgba(88, 204, 2, 0.28);
-  --success: #58cc02; --warning: #ffc800; --danger: #ff4b4b; --info: #1cb0f6;
+  --accent-bright: #7ed92f;
+  --accent-soft: #e5f8d7;
+  --accent-glow: rgba(88, 204, 2, 0.32);
+  --success: #58cc02; --warning: #ffb020; --danger: #ff4b4b; --info: #1cb0f6;
   --heat-0: #eef7e6; --heat-1: #cdeeb0; --heat-2: #a6e06a; --heat-3: #7bd13a; --heat-4: #58cc02;
   --heat-perfect: #ffc800;
-  --chart-1: #58cc02; --chart-2: #1cb0f6; --chart-3: #ffc800;
-  --shadow-card: 0 12px 30px -18px rgba(40, 90, 20, 0.25);
+  --chart-1: #58cc02; --chart-2: #1cb0f6; --chart-3: #ffb020;
+  --shadow-card: 0 14px 30px -18px rgba(40, 90, 20, 0.28);
+  --radius: 14px;
+  --radius-lg: 22px;
 }
 
 /* ----------------------------- VS Code (dark) ----------------------------- */
@@ -325,3 +327,23 @@
   --heat-0: #252526; --heat-1: #2d4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #4ec9b0;
   --chart-1: #0e639c; --chart-2: #4ec9b0; --chart-3: #d7ba7d;
 }
+
+/* ----------------------------- Duolingo tactile overrides ------------------- */
+[data-theme='duolingo'] .btn3d,
+[data-theme='duolingo'] .btn.primary {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-bottom: 3px solid color-mix(in srgb, var(--accent) 55%, #1d3b00);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 45%, #1d3b00), 0 12px 20px -10px var(--accent-glow);
+}
+[data-theme='duolingo'] .btn3d:hover,
+[data-theme='duolingo'] .btn.primary:hover { transform: translateY(-1px); }
+[data-theme='duolingo'] .btn3d:active,
+[data-theme='duolingo'] .btn.primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 45%, #1d3b00), 0 4px 10px -8px var(--accent-glow);
+}
+[data-theme='duolingo'] .card,
+[data-theme='duolingo'] .surface,
+[data-theme='duolingo'] .settings-card { border-radius: 18px; }
+[data-theme='duolingo'] .heat-cell { border-radius: 4px; }

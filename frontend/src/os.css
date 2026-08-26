@@ -104,14 +104,16 @@
 /* ---------- contribution graph ---------- */
 .contribution-grid{display:flex;gap:3.5px;width:max-content;padding:10px}
 .cg-col{display:grid;grid-template-rows:repeat(7,13px);gap:3.5px}
-.heat-cell{display:grid;place-items:center;width:13px;height:13px;color:transparent;background:var(--heat-0);border-radius:3px;font-size:8px;transition:transform .12s,box-shadow .12s}
+.heat-cell{display:grid;place-items:center;width:13px;height:13px;color:transparent;background:#0d1117;border-radius:3px;font-size:8px;transition:transform .12s,box-shadow .12s}
 .contribution-grid .heat-cell:hover{transform:scale(1.28);box-shadow:0 3px 10px rgba(0,0,0,.45);z-index:2;position:relative}
-.heat-cell.l0{background:var(--line-soft)}
-.heat-cell.l1{background:var(--heat-1)}
-.heat-cell.l2{background:var(--heat-2)}
-.heat-cell.l3{background:var(--heat-3)}
-.heat-cell.l4{background:var(--red-bright)}
-.heat-cell.perfect{background:var(--heat-perfect);color:var(--bg)}
+/* Activity graph uses a FIXED GitHub-style green scale — independent of the
+   selected site theme (switching to Duolingo/light must not recolor it). */
+.heat-cell.l0{background:#0d1117}
+.heat-cell.l1{background:#0e4429}
+.heat-cell.l2{background:#006d32}
+.heat-cell.l3{background:#26a641}
+.heat-cell.l4{background:#39d353}
+.heat-cell.perfect{background:#ffd33d;color:#1a1400}
 .heatmap-scroll{overflow-x:auto;padding:6px;background:var(--surface);border:1px solid var(--line-soft);border-radius:14px}
 .heat-legend{display:flex;align-items:center;gap:5px;margin-top:9px;color:var(--muted);font-size:10px}
 .heat-legend .heat-cell{width:11px;height:11px}
@@ -310,11 +312,13 @@
 .empty-state p{max-width:360px;margin:0;font-size:13px;line-height:2}
 
 /* ---------- 3D button system ---------- */
-.btn3d{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border:none;border-radius:12px;font:600 13px var(--font-sans);color:var(--on-accent);background:linear-gradient(180deg,var(--accent-bright),var(--accent));cursor:pointer;box-shadow:0 6px 0 color-mix(in srgb,var(--accent) 70%,#000),0 10px 18px -10px var(--accent-glow);transform:translateY(0);transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
-.btn3d:hover{filter:brightness(1.05)}
-.btn3d:active{transform:translateY(4px);box-shadow:0 2px 0 color-mix(in srgb,var(--accent) 70%,#000),0 4px 10px -8px var(--accent-glow)}
-.btn3d--ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
-.btn3d--ghost:active{transform:translateY(2px);box-shadow:none}
+.btn3d{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border:1px solid color-mix(in srgb,var(--accent-bright) 60%,transparent);border-radius:var(--radius);font:600 13.5px/1 var(--font-sans);letter-spacing:.1px;color:var(--on-accent);cursor:pointer;isolation:isolate;background:linear-gradient(180deg,var(--accent-bright),var(--accent));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgba(0,0,0,.35),0 8px 18px -12px var(--accent-glow);transform:translateY(0);transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .18s ease,filter .2s ease}
+.btn3d:hover{transform:translateY(-1.5px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 14px 26px -14px var(--accent-glow);filter:brightness(1.03)}
+.btn3d:active{transform:translateY(1px) scale(.99);box-shadow:inset 0 2px 5px rgba(0,0,0,.26),0 1px 2px rgba(0,0,0,.4);transition-duration:.06s}
+.btn3d:focus-visible{outline:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),var(--ring)}
+.btn3d--ghost{background:transparent;color:var(--ink);border-color:transparent;box-shadow:none}
+.btn3d--ghost:hover{background:color-mix(in srgb,var(--accent) 12%,transparent);transform:none;filter:none}
+.btn3d--ghost:active{transform:translateY(1px)}
 
 /* ---------- profile hero ---------- */
 .profile-hero{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;padding:20px;background:linear-gradient(135deg,var(--surface),var(--surface-2));border:1px solid var(--line-soft);border-radius:var(--radius-lg);box-shadow:var(--shadow-card)}
@@ -324,6 +328,23 @@
 .profile-hero__handle{margin:0;color:var(--accent);font-size:13px;direction:ltr}
 .profile-hero__xp{display:flex}
 .profile-hero__sub{margin:10px 4px 0;color:var(--muted);font-size:12px;font-family:var(--mono)}
+
+.milestone-banner{
+  margin:14px 0 2px;padding:14px 16px;border-radius:var(--radius-lg);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 16%,var(--surface)),var(--surface));
+  border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));
+  color:var(--ink);font-size:13.5px;line-height:1.7;box-shadow:var(--shadow-1);
+}
+[data-theme='duolingo'] .milestone-banner{background:linear-gradient(180deg,#e9f9d8,#fff);border-color:#c7e6a8}
+
+.account-card{
+  margin:16px 0 4px;padding:14px 16px;border-radius:var(--radius-lg);
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-card);
+}
+.account-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.account-row:last-child{border-bottom:none}
+.account-row span{color:var(--muted);font-size:12.5px}
+.account-row b{font-size:13.5px;font-weight:600}
 
 @media (max-width:680px){
   .profile-hero{grid-template-columns:1fr;justify-items:center;text-align:center}

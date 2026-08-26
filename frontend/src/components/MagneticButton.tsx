@@ -12,7 +12,7 @@ type MagneticButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
  * reduced-motion enabled. The transform is layered on top of the .btn
  * press/hover system defined in motion.css.
  */
-export function MagneticButton({ children, className = '', strength = 0.3, ...props }: MagneticButtonProps) {
+export function MagneticButton({ children, className = '',   strength = 0.18, ...props }: MagneticButtonProps) {
   const ref = useRef<HTMLButtonElement>(null)
   const finePointer = useMediaQuery('(pointer: fine)')
 

@@ -130,6 +130,8 @@ def build_tag_messages(group: dict[str, Any], note: str = "") -> tuple[int, list
     members = groups_service.active_members(group)
     mentions: list[str] = []
     for uid, member in members.items():
+        if member.get("is_bot"):
+            continue
         name = groups_service.display_name(member, str(uid))
         try:
             int_uid = int(uid)

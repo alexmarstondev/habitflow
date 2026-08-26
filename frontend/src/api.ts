@@ -245,6 +245,10 @@ export type ProfileResponse = {
     top?: { rank: number; name: string; xp: number }[]
   } | null
   weekly_challenge?: { key: string; title: string; description: string; progress: number; target: number; done: boolean }
+  longest_streak?: number
+  habits_count?: number
+  joined_at?: string | null
+  provider?: string
   today: { date: string; submitted: boolean; progress: number }
 }
 
