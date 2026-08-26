@@ -78,8 +78,13 @@ def moderator_ids() -> list[str]:
 def role_for(user_id: int | str | None) -> str | None:
     if user_id is None:
         return None
-    key = str(int(user_id)) if not str(user_id).startswith("test:") else ""
-    if not key:
+    raw = str(user_id)
+    if raw.startswith(("test:", "email:")):
+        # simulated and email accounts never inherit Telegram-id privileges
+        return None
+    try:
+        key = str(int(raw))
+    except ValueError:
         return None
     if key in super_admin_ids():
         return ROLE_SUPER_ADMIN

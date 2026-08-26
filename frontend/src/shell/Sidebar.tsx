@@ -1,13 +1,13 @@
 import {
   Activity, BarChart3, BookOpen, CalendarDays, Flame, Link2, Plug,
   Settings, Sparkles, Swords, Target, Timer, Trophy, User, Users,
-  LayoutDashboard, ChevronLeft, type LucideIcon,
+  LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 
 export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'goals'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
-  | 'groups' | 'calendar' | 'profile' | 'settings'
+  | 'groups' | 'calendar' | 'profile' | 'settings' | 'admin'
 
 type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
 
@@ -27,6 +27,8 @@ export const NAV_ITEMS: NavItem[] = [
   { view: 'settings', icon: Settings, label: 'تنظیمات', shortcut: 'G S' },
 ]
 
+export const ADMIN_NAV_ITEM: NavItem = { view: 'admin', icon: ShieldCheck, label: 'پنل مدیریت', shortcut: 'G M' }
+
 type SidebarProps = {
   view: View
   onNavigate: (view: View) => void
@@ -34,9 +36,11 @@ type SidebarProps = {
   onToggleCollapse: () => void
   levelEmoji?: string
   levelNumber?: number
+  isAdmin?: boolean
 }
 
-export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEmoji, levelNumber }: SidebarProps) {
+export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEmoji, levelNumber, isAdmin }: SidebarProps) {
+  const items = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
   return <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
     <div className="sidebar-brand">
       <div className="brand-mark">HF</div>
@@ -60,7 +64,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
     )}
 
     <nav className="sidebar-nav" role="navigation" aria-label="ناوبری اصلی">
-      {NAV_ITEMS.map(({ view: key, icon: Icon, label, shortcut }) => (
+      {items.map(({ view: key, icon: Icon, label, shortcut }) => (
         <button
           key={key}
           className={`side-item ${view === key ? 'active' : ''}`}

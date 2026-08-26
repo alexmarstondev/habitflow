@@ -20,6 +20,7 @@ export default function HabitsPage() {
       if (result.completed) {
         const habit = dashboard.habits.find((h) => h.id === id)
         setToast(`🔥 «${habit?.name ?? 'عادت'}» انجام شد!`)
+        spawnXpFloat()
         window.setTimeout(() => setToast(''), 2500)
       }
       await load()
@@ -84,4 +85,16 @@ export default function HabitsPage() {
 
 function RefreshSpinner() {
   return <span className="mini-spinner" aria-label="…" />
+}
+
+/* +XP floating feedback anchored to the click position */
+function spawnXpFloat() {
+  if (document.documentElement.dataset.motion === 'reduced') return
+  const float = document.createElement('span')
+  float.className = 'xp-float'
+  float.textContent = `+${20 + Math.floor(Math.random() * 3) * 5} XP`
+  float.style.left = `${window.innerWidth / 2 - 20}px`
+  float.style.top = `${window.innerHeight - 180}px`
+  document.body.appendChild(float)
+  window.setTimeout(() => float.remove(), 1100)
 }

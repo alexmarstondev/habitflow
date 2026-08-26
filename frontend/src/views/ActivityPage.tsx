@@ -5,6 +5,7 @@ const RANGES = [
   [365, 'یک سال'], [180, '۶ ماه'], [90, '۳ ماه'], [30, '۳۰ روز'],
 ] as const
 const WEEKDAYS_FA = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه']
+const FA_MONTHS = ['ژانویه', 'فوریه', 'مارس', 'آپریل', 'می', 'ژوئن', 'جولای', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر']
 type Metric = 'total' | 'habits' | 'focus'
 
 export default function ActivityPage() {
@@ -37,6 +38,27 @@ export default function ActivityPage() {
     return cols
   }, [days])
 
+  /* Month labels: shown on the first week column of each Gregorian month. */
+  const monthLabels = useMemo(() => {
+    if (!weeks.length) return []
+    const labels = weeks.map((week, index) => {
+      for (const cell of week) {
+        if (cell) {
+          const date = new Date(cell.date + 'T00:00:00')
+          if (date.getDate() <= 7) {
+            const previous = index > 0 ? labels[index - 1] : null
+            if (!previous || previous.label !== FA_MONTHS[date.getMonth()]) {
+              return { label: FA_MONTHS[date.getMonth()] }
+            }
+          }
+          break
+        }
+      }
+      return { label: '' }
+    })
+    return labels
+  }, [weeks])
+
   function levelOf(row: ActivityRow | null): number {
     if (!row) return -1
     if (metric === 'total') return row.level
@@ -61,18 +83,31 @@ export default function ActivityPage() {
     {!days && <div className="skeleton-view"><div className="skel skel-card tall" /></div>}
 
     {days && <>
-      <div className="heatmap-scroll"><div className="contribution-grid" dir="ltr">
-          {weeks.map((week, wi) => <div className="cg-col" key={wi}>
+      <div className="heatmap-scroll">
+        <div className="cg-months" dir="ltr" aria-hidden="true">
+          {monthLabels.map((entry, index) => (
+            <span key={index} className="cg-month">{entry.label}</span>
+          ))}
+        </div>
+        <div className="contribution-grid" dir="ltr" role="grid" aria-label="نقشه فعالیت روزانه">
+          {weeks.map((week, wi) => <div className="cg-col" key={wi} role="row">
             {week.map((row, di) => {
               const lvl = levelOf(row)
               const tip = row ? `${row.date} · ${metric === 'focus' ? `فوکوس: ${row.focus_minutes} دقیقه` : metric === 'habits' ? `عادت: ${row.completed}/${row.total_habits}` : `امتیاز: ${row.score}`} · XP: ${row.xp}` : ''
               return <span key={di}
+                tabIndex={0}
+                role="gridcell"
+                aria-label={tip || 'روز خالی'}
+                data-tip={tip}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && row) { /* focusable cells expose tooltip to screen readers */ }
+                }}
                 className={`heat-cell l${lvl}${row?.perfect && metric === 'total' ? ' perfect' : ''}`}
-                title={tip}
               >{row?.perfect && metric === 'total' ? '★' : ''}</span>
             })}
           </div>)}
-        </div></div>
+        </div>
+      </div>
 
       <div className="heat-legend">
         <small>کمتر</small>

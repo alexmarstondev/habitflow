@@ -9,6 +9,24 @@ type Props = {
   unread: number
 }
 
+/* Deterministic-per-day greeting rotation so the page feels alive without
+   being random on every refresh. */
+const GREETING_POOL = [
+  { text: 'امروز یک فرصت تازه برای جلو رفتنه', emoji: '🌅' },
+  { text: 'استریک‌ات منتظرته؛ نشکنش', emoji: '🔥' },
+  { text: 'قدم‌های کوچک، مسیرهای بزرگ', emoji: '🚶' },
+  { text: 'هر روز یک درصد بهتر', emoji: '📈' },
+  { text: 'قهرمان‌ها همین‌جا شروع می‌کنند', emoji: '🏆' },
+  { text: 'پیشرفت یعنی ادامه دادن، نه کامل بودن', emoji: '💪' },
+  { text: 'امروز روزِ رکورد زدنه', emoji: '⚡' },
+]
+
+function dailyGreeting(hour: number): { timeGreeting: string; pool: { text: string; emoji: string } } {
+  const timeGreeting = hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
+  const dayIndex = Math.floor(Date.now() / 86_400_000)
+  return { timeGreeting, pool: GREETING_POOL[dayIndex % GREETING_POOL.length] }
+}
+
 export default function Dashboard({ onNavigate, data, loading }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [error, setError] = useState('')
@@ -26,19 +44,28 @@ export default function Dashboard({ onNavigate, data, loading }: Props) {
   const pending = profile.today.progress
 
   const hour = new Date().getHours()
-  const greeting = hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
+  const { timeGreeting, pool } = dailyGreeting(hour)
   const jalali = data?.jalali_today?.replaceAll('-', ' / ') ?? ''
 
   return <div className="dash-view">
-    <header className="dash-greeting">
-      <div>
-        <span className="section-label">PERSONAL GROWTH OS</span>
-        <h1>{greeting} {firstName} 👋</h1>
-        <p className="dash-date">{jalali && <>امروز <b>{jalali}</b> · </>}بیا ببینیم امروز چطور پیش می‌ره.</p>
+    <header className="dash-hero">
+      <div className="dash-greeting">
+        <div>
+          <span className="section-label">PERSONAL GROWTH OS</span>
+          <h1>{timeGreeting} {firstName} 👋</h1>
+          <p className="dash-date">
+            {jalali && <>امروز <b>{jalali}</b> · </>}
+            <span className="hero-motto">{pool.emoji} {pool.text}</span>
+          </p>
+        </div>
+        <button className="btn cta-depth hero-cta" onClick={() => onNavigate('focus')}>
+          🚀 شروع Focus
+        </button>
       </div>
-      <button className="quick-action" onClick={() => onNavigate('focus')}>
-        ⏱️ شروع فوکوس
-      </button>
+
+      <div className={`daily-status-pill ${pending >= 100 ? 'complete' : ''}`}>
+        <span>{pending >= 100 ? '🎉 امروز رو کامل کردی!' : pending > 0 ? `🔥 ${pending}% امروز انجام شده` : "🌱 هنوز شروع نکردی — یکی از عادت‌ها رو بزن"}</span>
+      </div>
     </header>
 
     <section className="stat-strip">

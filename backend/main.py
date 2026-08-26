@@ -534,18 +534,6 @@ data = load_data()
 
 from .migrations import run_migrations as _run_migrations
 
-_applied_migrations = _run_migrations(data)
-data = normalize_data(data)
-if _applied_migrations:
-    # save_data snapshots a timestamped backup before rewriting, giving every
-    # schema upgrade a rollback path on the persistent volume.
-    logger.info("[DATA] Applied schema migrations: %s", ", ".join(_applied_migrations))
-    save_data(data)
-if not data_file_was_present:
-    save_data(data)
-else:
-    DATA_INITIALIZED_MARKER.touch(exist_ok=True)
-
 
 def ensure_store_metadata() -> dict[str, str]:
     if DATA_METADATA_FILE.exists():
@@ -572,6 +560,19 @@ def ensure_store_metadata() -> dict[str, str]:
         os.fsync(file.fileno())
     os.replace(temporary_metadata, DATA_METADATA_FILE)
     return metadata
+
+
+_applied_migrations = _run_migrations(data)
+data = normalize_data(data)
+if _applied_migrations:
+    # save_data snapshots a timestamped backup before rewriting, giving every
+    # schema upgrade a rollback path on the persistent volume.
+    logger.info("[DATA] Applied schema migrations: %s", ", ".join(_applied_migrations))
+    save_data(data)
+if not data_file_was_present:
+    save_data(data)
+else:
+    DATA_INITIALIZED_MARKER.touch(exist_ok=True)
 
 
 store_metadata = ensure_store_metadata()

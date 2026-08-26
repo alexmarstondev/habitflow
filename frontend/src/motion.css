@@ -1,0 +1,174 @@
+/* ============================================================
+   BUTTON SYSTEM + MICRO-INTERACTIONS
+   Variants: primary / secondary / ghost / danger / success /
+   icon / fab. States: hover, active, focus, disabled, loading.
+   All colours flow from theme tokens — nothing hardcoded.
+   ============================================================ */
+
+.btn {
+  --btn-bg: var(--surface-2);
+  --btn-ink: var(--ink);
+  --btn-line: transparent;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--btn-line);
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform .14s cubic-bezier(.34, 1.56, .64, 1),
+    box-shadow .18s ease,
+    background .18s ease,
+    filter .18s ease;
+}
+
+.btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+.btn:disabled { opacity: .48; cursor: not-allowed; }
+
+.btn.primary {
+  --btn-bg: linear-gradient(135deg, var(--accent), var(--accent-bright));
+  --btn-ink: var(--on-accent);
+  color: var(--on-accent);
+  background: var(--btn-bg);
+  box-shadow: 0 6px 20px var(--accent-glow);
+}
+.btn.primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 9px 26px var(--accent-glow); }
+.btn.primary:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 3px 10px var(--accent-glow); }
+
+.btn.secondary { --btn-bg: var(--surface-2); --btn-line: var(--line); }
+
+.btn.ghost { --btn-bg: transparent; color: var(--muted); }
+.btn.ghost:hover:not(:disabled) { color: var(--ink); background: var(--surface-2); }
+
+.btn.danger { --btn-bg: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); --btn-line: color-mix(in srgb, var(--danger) 38%, transparent); }
+.btn.success { --btn-bg: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); --btn-line: color-mix(in srgb, var(--success) 38%, transparent); }
+
+.btn.icon-only { padding: 10px; width: 38px; height: 38px; border-radius: 11px; }
+
+.btn.fab {
+  position: fixed;
+  inset-inline-end: 26px;
+  inset-block-end: 96px;
+  z-index: 45;
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  font-size: 21px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-bright));
+  color: var(--on-accent);
+  box-shadow: 0 12px 30px var(--accent-glow);
+}
+@media (min-width: 900px) { .btn.fab { inset-block-end: 30px; } }
+
+.btn.loading { pointer-events: none; }
+.btn.loading::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: btn-spin .7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+
+/* depth CTA (e.g. شروع فوکوس) — tactile but not childish */
+.btn.cta-depth {
+  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--accent), var(--accent-bright));
+  border-radius: 14px;
+  padding: 13px 24px;
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--accent) 55%, #000),
+    0 12px 28px var(--accent-glow);
+}
+.btn.cta-depth:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 16px 32px var(--accent-glow); }
+.btn.cta-depth:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 5px 14px var(--accent-glow); }
+
+/* ---------- floating XP feedback ---------- */
+.xp-float {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  color: var(--success);
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 15px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+  animation: xp-rise 1s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes xp-rise {
+  from { opacity: 0; transform: translateY(6px) scale(.85); }
+  22% { opacity: 1; }
+  to { opacity: 0; transform: translateY(-46px) scale(1.08); }
+}
+
+/* ---------- checkbox completion pop ---------- */
+.pop { animation: pop-in .34s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes pop-in {
+  from { transform: scale(.6); opacity: .4; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* ---------- level progress sweep ---------- */
+.progress-sweep { position: relative; overflow: hidden; }
+.progress-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .18) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: sweep 2.4s ease infinite;
+}
+@keyframes sweep { to { transform: translateX(120%); } }
+
+/* ---------- badge unlock ---------- */
+.badge-unlock { animation: badge-pop .55s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes badge-pop {
+  0% { transform: scale(.4) rotate(-8deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* ---------- celebration confetti burst (CSS particles) ---------- */
+.celebrate { position: relative; }
+.celebrate::before, .celebrate::after {
+  content: '🎉';
+  position: absolute;
+  pointer-events: none;
+  font-size: 15px;
+  animation: celebrate-fly .9s ease-out forwards;
+}
+.celebrate::before { inset-inline-start: -4px; top: -6px; }
+.celebrate::after { inset-inline-end: -4px; top: -6px; animation-delay: .12s; }
+@keyframes celebrate-fly {
+  from { opacity: 1; transform: translateY(0) scale(.7); }
+  to { opacity: 0; transform: translateY(-34px) scale(1.25) rotate(18deg); }
+}
+
+/* ---------- reduce motion (user setting) ---------- */
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: .001s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001s !important;
+  }
+}

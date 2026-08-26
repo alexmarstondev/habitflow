@@ -1,0 +1,167 @@
+/* ============================================================
+   HABITFLOW THEME ENGINE
+   Every theme defines a FULL token set. Legacy variable names
+   (--red*, used across App.css/os.css) are mapped onto accent
+   tokens so no component ever hardcodes a colour again.
+   ============================================================ */
+
+[data-theme],
+:root {
+  /* semantic tokens every theme must provide */
+  --bg: #0b0b0d;
+  --surface: #141416;
+  --surface-2: #1b1b1f;
+  --elevated: #202024;
+  --line: #2a292d;
+  --line-soft: #201f23;
+  --ink: #f1eee8;
+  --muted: #858187;
+
+  --accent: #9f3139;
+  --accent-bright: #c1494c;
+  --accent-soft: #5c252b;
+  --accent-glow: rgba(193, 73, 76, .32);
+
+  --success: #3ec46d;
+  --warning: #e8b13f;
+  --danger: #e5534b;
+  --info: #58a6ff;
+
+  --heat-0: #201f23;
+  --heat-1: #33262a;
+  --heat-2: #5c272f;
+  --heat-3: #8c333c;
+  --heat-4: #c1494c;
+  --heat-perfect: #f1eee8;
+
+  --chart-1: #c1494c;
+  --chart-2: #58a6ff;
+  --chart-3: #3ec46d;
+
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, .35);
+  --on-accent: #fff;
+}
+
+/* ---------- 🌑 Midnight (default, refined red/black) ---------- */
+[data-theme="midnight"] {
+  --bg: #0b0b0d; --surface: #141416; --surface-2: #1b1b1f; --elevated: #212126;
+  --line: #2a292d; --line-soft: #1f1e22; --ink: #f1eee8; --muted: #8d8891;
+  --accent: #9f3139; --accent-bright: #c1494c; --accent-soft: #472126;
+  --accent-glow: rgba(193, 73, 76, .30);
+}
+
+/* ---------- 🌌 Nord ---------- */
+[data-theme="nord"] {
+  --bg: #242933; --surface: #2e3440; --surface-2: #353c4a; --elevated: #3b4252;
+  --line: #434c5e; --line-soft: #3b4252; --ink: #eceff4; --muted: #9aa5b6;
+  --accent: #5e81ac; --accent-bright: #88c0d0; --accent-soft: #3b4a61;
+  --accent-glow: rgba(136, 192, 208, .28);
+  --success: #a3be8c; --warning: #ebcb8b; --danger: #bf616a; --info: #81a1c1;
+  --heat-0: #333a47; --heat-1: #3f4c60; --heat-2: #4f6a86; --heat-3: #6d93b4;
+  --heat-4: #88c0d0; --heat-perfect: #ebcb8b;
+  --chart-1: #88c0d0; --chart-2: #81a1c1; --chart-3: #a3be8c;
+  --shadow-card: 0 10px 30px rgba(15, 20, 30, .45);
+}
+
+/* ---------- 🟣 Cyberpunk ---------- */
+[data-theme="cyberpunk"] {
+  --bg: #0d0716; --surface: #150d22; --surface-2: #1d1330; --elevated: #241740;
+  --line: #35204f; --line-soft: #2a1940; --ink: #f2ecff; --muted: #9a8ab8;
+  --accent: #b026ff; --accent-bright: #d36bff; --accent-soft: #3d1a5c;
+  --accent-glow: rgba(211, 107, 255, .32);
+  --success: #00ffb2; --warning: #ffd23e; --danger: #ff3860; --info: #00e5ff;
+  --heat-0: #221537; --heat-1: #35205a; --heat-2: #54268c; --heat-3: #8530c8;
+  --heat-4: #d36bff; --heat-perfect: #00e5ff;
+  --chart-1: #d36bff; --chart-2: #00e5ff; --chart-3: #00ffb2;
+}
+
+/* ---------- 💚 Matrix / Terminal ---------- */
+[data-theme="matrix"] {
+  --bg: #050a06; --surface: #0a120c; --surface-2: #0f1b12; --elevated: #14231a;
+  --line: #1d3323; --line-soft: #16281c; --ink: #c9ffd4; --muted: #5f8f6d;
+  --accent: #147a3d; --accent-bright: #2ee56f; --accent-soft: #10331d;
+  --accent-glow: rgba(46, 229, 111, .26);
+  --success: #2ee56f; --warning: #b8d84a; --danger: #ff5555; --info: #39c6b0;
+  --mono-overrides: 1;
+  --heat-0: #10241a; --heat-1: #123c22; --heat-2: #16632f; --heat-3: #1f9446;
+  --heat-4: #2ee56f; --heat-perfect: #c9ffd4;
+  --chart-1: #2ee56f; --chart-2: #39c6b0; --chart-3: #b8d84a;
+  --shadow-card: 0 10px 30px rgba(0, 12, 3, .5);
+}
+
+/* ---------- 🔵 Ocean ---------- */
+[data-theme="ocean"] {
+  --bg: #06121f; --surface: #0a1a2c; --surface-2: #0e2338; --elevated: #122b44;
+  --line: #17364f; --line-soft: #12293f; --ink: #e2f0fa; --muted: #7593ab;
+  --accent: #1f6feb; --accent-bright: #4da3ff; --accent-soft: #123156;
+  --accent-glow: rgba(77, 163, 255, .30);
+  --success: #2bd576; --warning: #ffc65c; --danger: #ff6b5e; --info: #4dd0e1;
+  --heat-0: #0f2136; --heat-1: #14304f; --heat-2: #1b4673; --heat-3: #2a67a8;
+  --heat-4: #4da3ff; --heat-perfect: #a7f3d0;
+  --chart-1: #4da3ff; --chart-2: #4dd0e1; --chart-3: #2bd576;
+}
+
+/* ---------- 🟠 Sunset ---------- */
+[data-theme="sunset"] {
+  --bg: #160d09; --surface: #201310; --surface-2: #291a15; --elevated: #32211a;
+  --line: #3f2b21; --line-soft: #31211766; --ink: #fdf0e4; --muted: #ad8d79;
+  --accent: #d95d1e; --accent-bright: #ff8a3d; --accent-soft: #4d2a15;
+  --accent-glow: rgba(255, 138, 61, .30);
+  --success: #7bc96f; --warning: #ffc65c; --danger: #ef5350; --info: #f48fb1;
+  --heat-0: #2b1c14; --heat-1: #43271a; --heat-2: #6e3a1e; --heat-3: #a3541f;
+  --heat-4: #ff8a3d; --heat-perfect: #ffe08a;
+  --chart-1: #ff8a3d; --chart-2: #ffc65c; --chart-3: #7bc96f;
+}
+
+/* ---------- 🌸 Sakura (light) ---------- */
+[data-theme="sakura"] {
+  --bg: #fdf7f8; --surface: #ffffff; --surface-2: #faf0f3; --elevated: #ffffff;
+  --line: #ecd7de; --line-soft: #f3e4ea; --ink: #40313c; --muted: #9b8490;
+  --accent: #d4547a; --accent-bright: #e87a9c; --accent-soft: #fadde7;
+  --accent-glow: rgba(232, 122, 156, .25);
+  --success: #4caf7d; --warning: #dfa32e; --danger: #d45454; --info: #5b9bd5;
+  --heat-0: #f3e4ea; --heat-1: #f5ccd9; --heat-2: #efa3ba; --heat-3: #e87a9c;
+  --heat-4: #d4547a; --heat-perfect: #40313c;
+  --chart-1: #e87a9c; --chart-2: #5b9bd5; --chart-3: #4caf7d;
+  --on-accent: #fff;
+  --shadow-card: 0 8px 26px rgba(150, 90, 110, .14);
+}
+
+/* ---------- ☀️ Light ---------- */
+[data-theme="light"] {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #eff1f4; --elevated: #ffffff;
+  --line: #dde1e6; --line-soft: #e8eaee; --ink: #1c2430; --muted: #6b7684;
+  --accent: #c2373c; --accent-bright: #d64545; --accent-soft: #fbe3e3;
+  --accent-glow: rgba(214, 69, 69, .22);
+  --success: #1f9d55; --warning: #b97a0a; --danger: #d64545; --info: #2069c2;
+  --heat-0: #e8eaee; --heat-1: #f3d3d4; --heat-2: #eda7a8; --heat-3: #e27070;
+  --heat-4: #d64545; --heat-perfect: #1c2430;
+  --chart-1: #d64545; --chart-2: #2069c2; --chart-3: #1f9d55;
+  --shadow-card: 0 8px 24px rgba(30, 40, 60, .10);
+}
+
+/* ---------- 🟨 Duolingo-inspired ---------- */
+[data-theme="duolingo"] {
+  --bg: #f7f9f4; --surface: #ffffff; --surface-2: #eef5e8; --elevated: #ffffff;
+  --line: #dbe5cf; --line-soft: #e7efe0; --ink: #2c3a1f; --muted: #7d8f6a;
+  --accent: #58a700; --accent-bright: #7ac70c; --accent-soft: #ddf4c7;
+  --accent-glow: rgba(122, 199, 12, .30);
+  --success: #58cc02; --warning: #ffc800; --danger: #ea2b2b; --info: #1cb0f6;
+  --heat-0: #e7efe0; --heat-1: #d2ecb2; --heat-2: #aade74; --heat-3: #7ac70c;
+  --heat-4: #58a700; --heat-perfect: #ffc800;
+  --chart-1: #7ac70c; --chart-2: #1cb0f6; --chart-3: #ffc800;
+  --on-accent: #fff;
+  --shadow-card: 0 6px 0 rgba(140, 190, 80, .35);
+}
+
+/* ---------- 🧑‍💻 VS Code-inspired Dark ---------- */
+[data-theme="vscode"] {
+  --bg: #181818; --surface: #1f1f1f; --surface-2: #252526; --elevated: #2d2d30;
+  --line: #3c3c3c; --line-soft: #2b2b2b; --ink: #e8e8e8; --muted: #9da0a4;
+  --accent: #0e639c; --accent-bright: #3794ff; --accent-soft: #173f5e;
+  --accent-glow: rgba(55, 148, 255, .28);
+  --success: #89d185; --warning: #cca700; --danger: #f48771; --info: #3794ff;
+  --heat-0: #262626; --heat-1: #1e3a52; --heat-2: #235579; --heat-3: #2b74a8;
+  --heat-4: #3794ff; --heat-perfect: #ffd700;
+  --chart-1: #3794ff; --chart-2: #b180d7; --chart-3: #89d185;
+}

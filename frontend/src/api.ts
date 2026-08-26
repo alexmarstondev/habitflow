@@ -432,3 +432,217 @@ export type OverviewResponse = {
 }
 
 export const getOverview = () => request<OverviewResponse>('/api/overview')
+
+// ============================================================
+// EMAIL AUTH
+// ============================================================
+
+export function registerEmail(payload: { email: string; password: string; display_name?: string }) {
+  return request<{ authenticated: boolean; user: { id: string; name: string } }>('/api/auth/register', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+
+export function loginEmail(payload: { email: string; password: string }) {
+  return request<{ authenticated: boolean; user: { id: string; name: string } }>('/api/auth/email-login', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+
+// ============================================================
+// ACCOUNT LINKING (Telegram ⇄ Email)
+// ============================================================
+
+export type LinkStatus = {
+  telegram: { connected: boolean; username?: string | null; account_id: string }
+  email: { connected: boolean; email?: string | null }
+}
+
+export const getLinkStatus = () => request<LinkStatus>('/api/account/links/status')
+
+export const attachEmail = (payload: { email: string; password: string }) =>
+  request<{ ok: boolean; email: string }>('/api/account/links/email', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+
+export const createLinkCode = () =>
+  request<{ code: string; expires_in_seconds: number }>('/api/account/links/code', { method: 'POST' })
+
+export type MergePreviewResponse = {
+  preview: true
+  target: string
+  source: string
+  will_move: { habits: number; day_records: number; focus_sessions: number; goals: number; achievements: number }
+  xp: { target: number; source: number; combined: number }
+}
+
+export const mergeLinkPreview = (code: string) =>
+  request<MergePreviewResponse>('/api/account/links/merge', {
+    method: 'POST', body: JSON.stringify({ code, confirm: false }),
+  })
+
+export const mergeLinkConfirm = (code: string) =>
+  request<{ ok: boolean; merged_from: string; xp_total: number }>('/api/account/links/merge', {
+    method: 'POST', body: JSON.stringify({ code, confirm: true }),
+  })
+
+// ============================================================
+// ADMIN CONTROL CENTER
+// ============================================================
+
+export type AdminSession = { role: 'super_admin' | 'admin' | 'moderator'; uid: string }
+
+export const getAdminSession = () => request<AdminSession>('/api/admin/session')
+
+export type AdminOverview = {
+  total_users: number
+  active_today: number
+  telegram_users: number
+  email_users: number
+  connected_telegram_users: number
+  groups_total: number
+  groups_active: number
+  bot_status: { configured: boolean; started: boolean | null; last_error: string | null }
+  failed_report_destinations: number
+  pending_reports: number
+}
+
+export const getAdminOverview = () => request<AdminOverview>('/api/admin/overview')
+
+export type GroupFeatureState = {
+  override: boolean | null
+  enabled: boolean
+  inherited: boolean
+}
+
+export type AdminGroup = {
+  id: string
+  title: string
+  type: string
+  active: boolean
+  chat_id: string
+  member_count: number
+  known_members: number
+  participants_today: number
+  missed_today: number
+  timezone?: string
+  deadline?: string
+  welcome_enabled: boolean
+  auto_delete_seconds: number
+  champion?: string | null
+  last_activity?: string | null
+  last_summary_date?: string | null
+  features: Record<string, GroupFeatureState>
+}
+
+export const getAdminGroups = () => request<{ groups: AdminGroup[] }>('/api/admin/groups')
+
+export type GroupSettingsPatchPayload = {
+  deadline?: string
+  timezone?: string
+  summary_hour?: string
+  reminder_minutes_before?: number[]
+  welcome_enabled?: boolean
+  welcome_text?: string
+  welcome_auto_delete?: boolean
+  delete_after_seconds?: number
+  features?: Record<string, boolean | null>
+}
+
+export const updateAdminGroup = (chatId: string, payload: GroupSettingsPatchPayload) =>
+  request<{ ok: boolean; changed: string[] }>(`/api/admin/groups/${encodeURIComponent(chatId)}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  })
+
+export type AdminSettings = {
+  global_features: Record<string, boolean>
+  report_destinations_count: number
+}
+
+export const getAdminSettings = () => request<AdminSettings>('/api/admin/settings')
+
+export const updateAdminSettings = (features: Record<string, boolean>) =>
+  request<{ ok: boolean; changed: string[] }>('/api/admin/settings', {
+    method: 'PATCH', body: JSON.stringify({ features }),
+  })
+
+export type AdminUserRow = {
+  id: string
+  name: string
+  username: string
+  email?: string | null
+  kind: 'telegram' | 'email'
+  level: number
+  xp: number
+  streak: number
+  created_at?: string
+}
+
+export const getAdminUsers = (q = '') =>
+  request<{ users: AdminUserRow[]; total: number }>(
+    `/api/admin/users?q=${encodeURIComponent(q)}`)
+
+export type AdminReportView = {
+  id: string
+  kind: string
+  title: string
+  created_at?: string
+  done_at?: string | null
+  destinations: Record<string, { status: string; attempts: number; error: string; sent_at: string | null }>
+  sent_count: number
+  failed_destinations: string[]
+  resend_allowed: boolean
+}
+
+export const getAdminReports = () =>
+  request<{ reports: AdminReportView[]; destinations_configured: number }>('/api/admin/reports')
+
+export const retryAdminReport = (id: string) =>
+  request<{ ok: boolean; requeued_destinations: number }>(
+    `/api/admin/reports/${encodeURIComponent(id)}/retry`, { method: 'POST' })
+
+export const sendTestAdminReport = () =>
+  request<{ queued: boolean; report: AdminReportView }>('/api/admin/reports/test', { method: 'POST' })
+
+export type AnnouncementStateView = {
+  id: string
+  completed_at?: string | null
+  sent_users: number
+  sent_groups: number
+  pending_users: number
+  pending_groups: number
+}
+
+export const getAdminAnnouncements = () =>
+  request<{ announcements: AnnouncementStateView[] }>('/api/admin/announcements')
+
+export type AuditEntry = {
+  id: string
+  action: string
+  actor: string
+  target: string
+  summary: string
+  at: string
+}
+
+export const getAuditLog = (limit = 100) =>
+  request<{ entries: AuditEntry[] }>(`/api/admin/audit-log?limit=${limit}`)
+
+export type AdminHealth = {
+  bot: { configured: boolean; started: boolean | null; stopped: boolean | null; last_error: string | null }
+  scheduler: { engine: string; active: boolean | null }
+  persistence: {
+    status: string
+    data_exists: boolean
+    data_size: number
+    users_count: number
+    habits_count: number
+    last_save: string | null
+    last_backup: string | null
+    integrity: string
+  }
+  last_backup: string | null
+  last_failed_delivery: { report_id: string; destination: string; error: string } | null
+}
+
+export const getAdminHealth = () => request<AdminHealth>('/api/admin/health')

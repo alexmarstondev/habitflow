@@ -1,12 +1,14 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Bell, Check, Command, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
+import { Bell, Check, Command, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
-  createHabit, getDashboard, getSession, logout,
+  createHabit, getAdminSession, getDashboard, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar, MOBILE_NAV, type View } from './shell/Sidebar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
+import Onboarding from './shell/Onboarding'
 import { getTelegramWebApp } from './lib/telegram'
+import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -25,6 +27,7 @@ const GroupsView = lazy(() => import('./views/Groups').then((m) => ({ default: m
 const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
+const AdminPage = lazy(() => import('./views/AdminPage'))
 
 function ViewSkeleton() {
   return <div className="skeleton-view" aria-busy="true">
@@ -42,9 +45,14 @@ function App() {
   const [addOpen, setAddOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false)
+  const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
   const [unread, setUnread] = useState(0)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
+  const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
+    localStorage.getItem('hf_onboarded') === '1')
+  const [isAdmin, setIsAdmin] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem('hf_sidebar_collapsed') === '1',
   )
@@ -73,6 +81,13 @@ function App() {
     )
   }, [])
   useEffect(() => { if (!telegramStatus.includes('connect')) refreshUnread() }, [view, refreshUnread, telegramStatus])
+
+  // ---- admin visibility ----
+  useEffect(() => {
+    if (!telegramStatus.includes('connect')) {
+      void getAdminSession().then(() => setIsAdmin(true)).catch(() => setIsAdmin(false))
+    }
+  }, [telegramStatus])
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
@@ -117,6 +132,11 @@ function App() {
     })
   }
 
+  function pickTheme(id: ThemeId) {
+    applyTheme(id)
+    setThemeState(id)
+  }
+
   async function changeHabit(id: string) {
     if (!dashboard) return
     try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
@@ -134,21 +154,19 @@ function App() {
     if (pending) await changeHabit(pending.id)
   }
 
-  // ---- auth gates (unchanged semantics) ----
+  function finishOnboarding(goal: string | null) {
+    if (goal) localStorage.setItem('hf_goal', goal)
+    localStorage.setItem('hf_onboarded', '1')
+    setOnboardingDone(true)
+  }
+
+  // ---- auth gates ----
   if (telegramStatus === 'connecting') return <main className="loading-screen"><div className="loading-seal"><Zap size={22} /></div><span>در حال اتصال…</span><div className="loading-bar" /></main>
-  if (telegramStatus === 'outside') {
+  if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
     if (browserAuth === 'checking') return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال بررسی نشست</span><div className="loading-bar" /></main>
-    if (browserAuth === 'unauthenticated') return import.meta.env.DEV
+    return import.meta.env.DEV
       ? <DevLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
-      : <main className="auth-screen" dir="rtl">
-          <div className="auth-orbit"><Zap size={28} /></div>
-          <span className="section-label">PERSONAL GROWTH OS</span>
-          <h1>HabitFlow</h1>
-          <p>برای همگام‌سازی با حساب تلگرام، از دکمه Mini App داخل ربات وارد شوید.</p>
-          <a className="test-login-form" style={{ textDecoration: 'none' }} href="https://t.me/Streak_counteralbot" target="_blank" rel="noreferrer">
-            <button type="button">باز کردن ربات در تلگرام</button>
-          </a>
-        </main>
+      : <LazyLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
     // authenticated session falls through to the full OS shell
   }
   if (error && telegramStatus === 'inside' && !dashboard) return <main className="auth-screen" dir="rtl">
@@ -176,12 +194,13 @@ function App() {
       case 'calendar': return <CalendarPage />
       case 'profile': return <ProfileView />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} />
+      case 'admin': return <AdminPage />
     }
   }
 
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
     <Sidebar view={view} onNavigate={setView} collapsed={sidebarCollapsed}
-      onToggleCollapse={toggleSidebar} />
+      onToggleCollapse={toggleSidebar} isAdmin={isAdmin} />
 
     <div className="os-main">
       <header className="topbar os-topbar">
@@ -189,6 +208,33 @@ function App() {
           <Search size={15} /> <span>جستجوی سریع…</span> <kbd>Ctrl K</kbd>
         </button>
         <div className="top-actions">
+          <div className="theme-menu-wrap">
+            <button className="icon-btn" aria-label="ظاهر و تم" title="ظاهر و تم"
+              onClick={() => setThemeMenuOpen((open) => !open)}>
+              <Palette size={17} />
+            </button>
+            {themeMenuOpen && <>
+              <button className="menu-backdrop" aria-label="بستن" onClick={() => setThemeMenuOpen(false)} />
+              <div className="quick-theme-menu" role="menu">
+                <b>🎨 تم</b>
+                <div className="quick-theme-grid">
+                  {THEMES.map((meta) => (
+                    <button key={meta.id} role="menuitemradio" aria-checked={theme === meta.id}
+                      className={theme === meta.id ? 'active' : ''} title={`${meta.label} — ${meta.hint}`}
+                      onClick={() => pickTheme(meta.id)}>
+                      <span style={{ background: `linear-gradient(135deg, ${meta.swatch.accent}, ${meta.swatch.surface})` }} />
+                      {meta.emoji} {meta.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="reduce-motion-row">
+                  کاهش انیمیشن‌ها
+                  <input type="checkbox" checked={getReduceMotion()}
+                    onChange={(e) => applyReduceMotion(e.target.checked)} />
+                </label>
+              </div>
+            </>}
+          </div>
           <button className="icon-btn" aria-label="اعلان‌ها" onClick={() => { setNotifOpen((o) => !o); refreshUnread() }}>
             <Bell size={17} />
             {unread > 0 && <i className="badge-dot">{unread}</i>}
@@ -208,6 +254,8 @@ function App() {
       </main>
     </div>
 
+    {!onboardingDone && <Onboarding onDone={finishOnboarding} />}
+
     <nav className="bottom-nav mobile-only">
       {MOBILE_NAV.map(({ view: key, icon: Icon, label }) => (
         <button key={key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
@@ -217,12 +265,22 @@ function App() {
     </nav>
 
     <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)}
-      onNavigate={setView} onAddHabit={() => setAddOpen(true)}
+      onNavigate={(v) => { if (!v.startsWith('admin') || isAdmin) setView(v) }} onAddHabit={() => setAddOpen(true)}
       onStartFocus={() => setView('focus')}
       onToggleFirstPendingHabit={() => void toggleFirstPendingHabit()} />
 
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}
   </div>
+}
+
+const LoginView = lazy(() => import('./views/LoginView'))
+
+function LazyLogin({ onDone }: { onDone: () => void }) {
+  return <Suspense fallback={
+    <main className="loading-screen"><div className="loading-seal"><Zap size={22} /></div><span>HabitFlow…</span><div className="loading-bar" /></main>
+  }>
+    <LoginView onDone={onDone} />
+  </Suspense>
 }
 
 function DevLogin({ onDone }: { onDone: () => void }) {
