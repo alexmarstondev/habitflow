@@ -14,13 +14,16 @@ export default function ActivityPage() {
   const [metric, setMetric] = useState<Metric>('total')
   const [days, setDays] = useState<ActivityRow[] | null>(null)
   const [summary, setSummary] = useState<ActivitySummary | null>(null)
+  const [errored, setErrored] = useState(false)
+  const [nonce, setNonce] = useState(0)
 
   useEffect(() => {
     setDays(null)
+    setErrored(false)
     getActivity(rangeDays)
-      .then((data) => { setDays(data.days); setSummary(data.summary) })
-      .catch(() => setDays([]))
-  }, [rangeDays])
+      .then((data) => { setDays(data.days ?? []); setSummary(data.summary ?? null) })
+      .catch((err) => { console.error('Failed to load activity', err); setDays([]); setErrored(true) })
+  }, [rangeDays, nonce])
 
   function rowMetric(row: ActivityRow): number {
     if (metric === 'habits') return row.total_habits ? Math.round(row.completed / row.total_habits * 100) : 0
@@ -42,21 +45,24 @@ export default function ActivityPage() {
   /* Month labels: shown on the first week column of each Gregorian month. */
   const monthLabels = useMemo(() => {
     if (!weeks.length) return []
-    const labels = weeks.map((week, index) => {
+    const labels: { label: string }[] = []
+    for (let index = 0; index < weeks.length; index++) {
+      const week = weeks[index]
+      let entry: { label: string } = { label: '' }
       for (const cell of week) {
         if (cell) {
           const date = new Date(cell.date + 'T00:00:00')
           if (date.getDate() <= 7) {
             const previous = index > 0 ? labels[index - 1] : null
             if (!previous || previous.label !== FA_MONTHS[date.getMonth()]) {
-              return { label: FA_MONTHS[date.getMonth()] }
+              entry = { label: FA_MONTHS[date.getMonth()] }
             }
           }
           break
         }
       }
-      return { label: '' }
-    })
+      labels.push(entry)
+    }
     return labels
   }, [weeks])
 
@@ -83,10 +89,14 @@ export default function ActivityPage() {
 
     {!days && <div className="skeleton-view"><div className="skel skel-card tall" /></div>}
 
-    {days && (days.length === 0 ? <div className="empty-illustrated">
+    {days && (days.length === 0 ? (errored ? <div className="error-state">
+      <Illustration kind="growth" size={130} />
+      <p>بارگذاری فعالیت با خطا مواجه شد. اتصال اینترنت رو بررسی کن.</p>
+      <button className="btn3d btn3d--ghost" onClick={() => setNonce((n) => n + 1)}>تلاش دوباره</button>
+    </div> : <div className="empty-illustrated">
       <Illustration kind="growth" size={150} />
       <p>هنوز فعالیتی ثبت نشده. اولین عادتت رو انجام بده تا نقشه اینجا زنده بشه.</p>
-    </div> : <>
+    </div>) : <>
       <div className="heatmap-scroll">
         <div className="cg-months" dir="ltr" aria-hidden="true">
           {monthLabels.map((entry, index) => (

@@ -18,6 +18,7 @@ const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام ن
 const Dashboard = lazy(() => import('./views/Dashboard'))
 const HabitsToday = lazy(() => import('./views/Habits'))
 const ActivityPage = lazy(() => import('./views/ActivityPage'))
+const LeaderboardPage = lazy(() => import('./views/Leaderboard').then((m) => ({ default: m.LeaderboardPage })))
 const AnalyticsPage = lazy(() => import('./views/AnalyticsPage'))
 const GoalsPage = lazy(() => import('./views/GoalsPage'))
 const FocusPage = lazy(() => import('./views/FocusPage'))
@@ -210,6 +211,7 @@ function App() {
       case 'dashboard': return <Dashboard onNavigate={(v) => setView(v)} data={dashboard} loading={loading} unread={unread} />
       case 'habits': return <HabitsToday />
       case 'activity': return <ActivityPage />
+      case 'leaderboard': return <LeaderboardPage />
       case 'analytics': return <AnalyticsPage />
       case 'goals': return <GoalsPage />
       case 'focus': return <FocusPage />

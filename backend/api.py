@@ -229,7 +229,9 @@ def authenticated_user_id(
             telegram_user_id,
             username=str(tuser.get("username") or ""),
             first_name=str(tuser.get("first_name") or ""),
+            last_name=str(tuser.get("last_name") or ""),
             full_name=" ".join(p for p in (tuser.get("first_name"), tuser.get("last_name")) if p).strip(),
+            photo_url=str(tuser.get("photo_url") or ""),
         )
     except Exception:
         logger.debug("Identity caching skipped", exc_info=True)
@@ -627,6 +629,62 @@ def get_activity(days: int = Query(default=365, ge=30, le=365), user_id: Optiona
         "summary": activity_summary(rows, today),
         "today": rows[-1] if rows else None,
     }
+
+
+@app.get("/api/leaderboard")
+def get_leaderboard(
+    period: str = Query(default="all"),
+    limit: int = Query(default=50, ge=1, le=200),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Global XP leaderboard across all users (period-aware)."""
+    require_authenticated_user(user_id, authorization, session_token)
+    from .domain import levels as _levels
+
+    today = date.fromisoformat(habitflow.today_key())
+    if period == "today":
+        start = today
+    elif period == "week":
+        start = today - timedelta(days=6)
+    elif period == "month":
+        start = today - timedelta(days=29)
+    else:
+        start = None
+
+    rows: list[dict[str, Any]] = []
+    for uid, user in habitflow.data.get("users", {}).items():
+        if not isinstance(user, dict):
+            continue
+        if start is not None:
+            xp = sum(
+                int(user.get("xp_by_date", {}).get((start + timedelta(days=i)).isoformat(), 0) or 0)
+                for i in range((today - start).days + 1)
+            )
+        else:
+            xp = int(user.get("xp_total", 0))
+        if xp <= 0 and period != "all":
+            continue
+        name = " ".join(p for p in (user.get("first_name"), user.get("last_name")) if p).strip()
+        name = name or user.get("display_name") or user.get("username") or f"کاربر {uid}"
+        profile = _levels.level_progress(int(user.get("xp_total", 0)))
+        rows.append({
+            "user_id": str(uid),
+            "name": name,
+            "username": user.get("username") or None,
+            "photo_url": user.get("photo_url") or None,
+            "level": profile["level"],
+            "title": profile["title"],
+            "emoji": profile["emoji"],
+            "xp": xp,
+            "total_xp": int(user.get("xp_total", 0)),
+            "streak": int((user.get("checkin") or {}).get("current", 0)),
+        })
+
+    rows.sort(key=lambda r: -r["xp"])
+    ranked = [{**r, "rank": i + 1} for i, r in enumerate(rows[:limit])]
+    return {"period": period, "leaderboard": ranked}
 
 
 class FocusCompletePayload(BaseModel):

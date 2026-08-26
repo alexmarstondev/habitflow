@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Flame, Medal, Snowflake, Star } from 'lucide-react'
 import { getAnalytics, getMe, type AnalyticsResponse, type LevelInfo } from '../api'
+import { Avatar } from '../components/Avatar'
+import { getTelegramWebApp } from '../lib/telegram'
 
 function ProgressLine({ value }: { value: number }) {
   return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
@@ -72,22 +74,27 @@ export function ProfileView() {
   const { level, checkin_streak, perfect_days, achievements } = profile
   const weekly = profile.weekly_challenge
   const season = profile.season
+  const tgUser = getTelegramWebApp()?.initDataUnsafe?.user
+  const displayName =
+    profile.display_name ||
+    [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ') ||
+    'کاربر HabitFlow'
+  const handle = profile.username || (tgUser?.username ? `@${tgUser.username}` : '') || ''
 
   return <div className="profile-view">
-    <div className="page-title"><div><span className="section-label">OPERATOR PROFILE</span><h1>پروفایل <em>من</em></h1></div></div>
-
-    <section className="level-card">
-      <XPRing level={level} />
-      <div className="level-meta">
-        <span className="section-label">EXPERIENCE</span>
-        <b>⚡ {level.xp_total.toLocaleString()} XP</b>
-        <ProgressLine value={level.progress} />
-        <p>تا سطح بعدی: {level.xp_for_next} XP → {level.next_emoji} {level.next_title}</p>
-        {(profile.username || profile.display_name) && (
-          <small className="identity-line">👤 {profile.display_name}{profile.username ? ` · @${profile.username}` : ''}</small>
-        )}
+    <section className="profile-hero">
+      <div className="profile-hero__avatar">
+        <Avatar photoUrl={profile.photo_url} name={displayName} size={104} ring />
       </div>
+      <div className="profile-hero__id">
+        <span className="section-label">OPERATOR PROFILE</span>
+        <h1 className="profile-hero__name">{displayName}</h1>
+        {handle && <p className="profile-hero__handle">@{handle}</p>}
+      </div>
+      <div className="profile-hero__xp"><XPRing level={level} /></div>
     </section>
+    <ProgressLine value={level.progress} />
+    <p className="profile-hero__sub">⚡ {level.xp_total.toLocaleString()} XP · تا سطح بعدی {level.xp_for_next} XP ({level.next_emoji} {level.next_title})</p>
 
     <div className="stat-tiles">
       <div className="stat-tile"><Flame size={17} /><b>{checkin_streak.current}</b><small>استریک چک‌این</small><span>رکورد: {checkin_streak.best}</span></div>

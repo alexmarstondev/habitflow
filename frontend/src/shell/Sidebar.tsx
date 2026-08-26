@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, BookOpen, CalendarDays, Flame, Link2, Plug,
+  Activity, BarChart3, BookOpen, CalendarDays, Flame, Link2, Medal, Plug,
   Settings, Sparkles, Swords, Target, Timer, Trophy, User, Users,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
@@ -7,7 +7,7 @@ import {
 export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'goals'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
-  | 'groups' | 'calendar' | 'profile' | 'settings' | 'admin'
+  | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
 
 type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
 
@@ -15,6 +15,7 @@ export const NAV_ITEMS: NavItem[] = [
   { view: 'dashboard', icon: LayoutDashboard, label: 'داشبورد', shortcut: 'G D' },
   { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
   { view: 'activity', icon: Activity, label: 'فعالیت', shortcut: 'G A' },
+  { view: 'leaderboard', icon: Medal, label: 'لیدربرد', shortcut: 'G L' },
   { view: 'analytics', icon: BarChart3, label: 'تحلیل', shortcut: 'G N' },
   { view: 'goals', icon: Target, label: 'اهداف', shortcut: 'G G' },
   { view: 'focus', icon: Timer, label: 'Focus Mode', shortcut: 'G F' },
@@ -91,8 +92,8 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'dashboard', icon: LayoutDashboard, label: 'خانه' },
   { view: 'habits', icon: Flame, label: 'عادت‌ها' },
-  { view: 'focus', icon: Timer, label: 'فوکوس' },
   { view: 'activity', icon: Activity, label: 'فعالیت' },
+  { view: 'leaderboard', icon: Medal, label: 'لیدربرد' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]
 

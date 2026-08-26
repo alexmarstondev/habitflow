@@ -228,6 +228,9 @@ export type ProfileResponse = {
   user_id: string
   display_name: string
   username?: string
+  first_name?: string
+  last_name?: string
+  photo_url?: string | null
   level: LevelInfo
   checkin_streak: { current: number; best: number; total: number }
   perfect_days: { current: number; best: number; total: number }
@@ -246,6 +249,23 @@ export type ProfileResponse = {
 }
 
 export const getMe = () => request<ProfileResponse>('/api/me')
+
+export type GlobalLeaderboardRow = {
+  user_id: string
+  name: string
+  username?: string | null
+  photo_url?: string | null
+  level: number
+  title: string
+  emoji: string
+  xp: number
+  total_xp: number
+  streak: number
+  rank: number
+}
+export type LeaderboardResponse = { period: string; leaderboard: GlobalLeaderboardRow[] }
+export const getLeaderboard = (period = 'all', limit = 50) =>
+  request<LeaderboardResponse>(`/api/leaderboard?period=${period}&limit=${limit}`)
 
 export type AuthDiag = {
   telegram_webapp_detected: boolean

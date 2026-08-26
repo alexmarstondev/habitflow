@@ -85,10 +85,17 @@ def synchronized(function):
 # ============================================================
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-WEBAPP_URL = os.getenv(
-    "WEBAPP_URL",
-    "https://habitflow-production-ec72.up.railway.app",
-).strip()
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
+if not WEBAPP_URL:
+    # On Railway the public domain is injected as an env var. Use it so the
+    # Mini App menu button / inline buttons always point at the live deployment
+    # instead of a stale hardcoded URL.
+    _railway_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    if _railway_domain:
+        WEBAPP_URL = f"https://{_railway_domain}"
+if not WEBAPP_URL:
+    WEBAPP_URL = "https://habitflow-production-ec72.up.railway.app"
+WEBAPP_URL = WEBAPP_URL.strip()
 
 # Admin identities & report destinations resolve from env ONLY:
 #   roles      → services/admin_auth.py  (SUPER_ADMIN_IDS, ADMIN_ID, ADMIN_CHAT_ID, …)
@@ -703,7 +710,7 @@ def record_user_display_name(user_id: int, display_name: str) -> None:
         save_data(data)
 
 
-def record_telegram_identity(user_id: int, username: str = "", first_name: str = "", full_name: str = "") -> None:
+def record_telegram_identity(user_id: int, username: str = "", first_name: str = "", last_name: str = "", full_name: str = "", photo_url: str = "") -> None:
     """Cache Telegram identity fields (display only — IDs remain the key)."""
     user = get_user(user_id)
     changed = False
@@ -713,8 +720,14 @@ def record_telegram_identity(user_id: int, username: str = "", first_name: str =
     if first_name and user.get("first_name") != first_name:
         user["first_name"] = first_name
         changed = True
+    if last_name and user.get("last_name") != last_name:
+        user["last_name"] = last_name
+        changed = True
     if full_name and user.get("display_name") != full_name:
         user["display_name"] = full_name
+        changed = True
+    if photo_url and user.get("photo_url") != photo_url:
+        user["photo_url"] = photo_url
         changed = True
     if changed:
         save_data(data)
@@ -983,6 +996,9 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
         "user_id": uid,
         "display_name": user.get("display_name", ""),
         "username": user.get("username") or None,
+        "first_name": user.get("first_name") or "",
+        "last_name": user.get("last_name") or "",
+        "photo_url": user.get("photo_url") or None,
         "level": profile,
         "checkin_streak": checkin,
         "perfect_days": perfect,
