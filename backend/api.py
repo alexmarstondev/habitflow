@@ -705,7 +705,6 @@ def create_goal_endpoint(payload: GoalPayload, user_id: Optional[int] = Query(de
         target_date=payload.target_date,
         habit_ids=[str(h)[:64] for h in payload.habit_ids],
         progress_source=payload.progress_source,
-        save=lambda: habitflow.save_data(habitflow.data),
     )
     habitflow.save_data(habitflow.data)
     return goal
