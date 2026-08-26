@@ -90,17 +90,10 @@ WEBAPP_URL = os.getenv(
     "https://habitflow-production-ec72.up.railway.app",
 ).strip()
 
-ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
-try:
-    ADMIN_ID = int(ADMIN_ID_RAW) if ADMIN_ID_RAW else None
-except ValueError:
-    ADMIN_ID = None
-
-ADMIN_REPORT_CHAT_ID_RAW = os.getenv("ADMIN_REPORT_CHAT_ID", "7151518943").strip()
-try:
-    ADMIN_REPORT_CHAT_ID = int(ADMIN_REPORT_CHAT_ID_RAW) if ADMIN_REPORT_CHAT_ID_RAW else None
-except ValueError:
-    ADMIN_REPORT_CHAT_ID = None
+# Admin identities & report destinations resolve from env ONLY:
+#   roles      → services/admin_auth.py  (SUPER_ADMIN_IDS, ADMIN_ID, ADMIN_CHAT_ID, …)
+#   reports    → services/admin_reports.py (ADMIN_REPORT_DESTINATIONS + legacy fallbacks)
+# Nothing sensitive is defaulted or hardcoded here anymore.
 
 REMINDER_HOUR = int(os.getenv("REMINDER_HOUR", "20"))
 REMINDER_MINUTE = int(os.getenv("REMINDER_MINUTE", "0"))
