@@ -21,8 +21,21 @@ Set these Railway variables:
 BOT_TOKEN=<secret>
 WEBAPP_URL=https://<railway-domain>
 VITE_TELEGRAM_BOT_USERNAME=<bot-username-without-@>
-ADMIN_REPORT_CHAT_ID=7151518943
-ADMIN_ID=<legacy optional Telegram user id>
+
+# --- Admin access (roles resolve from env ONLY; never hardcode ids) ---
+SUPER_ADMIN_IDS=1538326285
+# legacy single-id variables are also honoured as super admins:
+ADMIN_ID=
+ADMIN_CHAT_ID=
+# additional (non-super) admins / moderators:
+ADMIN_SECONDARY_IDS=
+MODERATOR_IDS=
+
+# --- Admin reports: every report is delivered to ALL destinations ---
+ADMIN_REPORT_DESTINATIONS=1538326285,7151518943
+# legacy single destination still works as a fallback:
+ADMIN_REPORT_CHAT_ID=
+
 DEBUG=false
 HABITFLOW_DATA_DIR=/data
 REMINDER_HOUR=20
@@ -33,6 +46,14 @@ USER_TIMEZONE=Asia/Tehran
 ```
 
 `CORS_ORIGINS` is only needed when a separate development origin calls the API. Production uses the same origin.
+
+## Admin Control Center & email auth
+
+- The web Admin Control Center appears in the sidebar only for users whose Telegram id resolves to a role via `SUPER_ADMIN_IDS` / `ADMIN_SECONDARY_IDS` / `MODERATOR_IDS`. Roles: **super_admin** (everything incl. global feature switches + test reports), **admin** (group + settings management, retries), **moderator** (read-only overview).
+- Per-group feature toggles (check-in, summary, leaderboard, XP, penalties, welcome…) override global switches; clearing an override inherits again. Every change lands in the Audit Log.
+- Admin reports are multi-destination: each destination keeps its own delivery state (`sent/failed/pending/exhausted`, attempts, error). One failing destination never blocks others; FloodWait is honoured; resends target only non-delivered destinations so no duplicates are produced.
+- Email authentication is independent of Telegram: `/api/auth/register` + `/api/auth/email-login` with PBKDF2-SHA256 hashing, per-IP sliding-window rate limiting, and duplicate-account prevention. Telegram users can attach an email+password to their existing account (Settings → اتصال حساب‌ها), and email users can link their Telegram account through a short-lived code generated inside the authenticated MiniApp (`/api/account/links/code` → merge preview → confirm). Merges are audited and leave a recoverable tombstone instead of deleting anything.
+- On startup the bot registers a persistent WebApp menu button (“🚀 باز کردن HabitFlow”) via `setChatMenuButton` plus the command list — no manual BotFather step required for the menu entry.
 
 Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments. The app also keeps `habitflow_data.backup.json` on that volume before replacing the main file.
 Keep the service at one replica. Multiple replicas would cause Telegram polling conflicts.
@@ -54,8 +75,9 @@ Seasons rotate automatically every 30 days; top finishers receive permanent badg
 Engineering notes:
 
 - A single minute-tick job (`backend/services/scheduler_engine.py`) drives reminders/summaries for all groups. Summaries are idempotent through `groups.<id>.days.<date>.summary_sent_at`; XP awards are idempotent through per-event `context_key`s; announcement delivery persists per-destination state with a rate budget and overlap guard.
-- Schema migrations (`backend/migrations.py`, currently v4) run at startup before handlers load. They are additive-only; the persistence layer snapshots a timestamped backup before persisting a migrated file.
+- Schema migrations (`backend/migrations.py`, currently v7) run at startup before handlers load. They are additive-only; the persistence layer snapshots a timestamped backup before persisting a migrated file.
 - `/api/auth/test-login` is hard-gated behind `DEBUG=true` and returns 403 in production. Telegram Mini App initData is validated with the correct `HMAC_SHA256(key="WebAppData", data=bot_token)` derivation; `/api/auth/diag` reports connectivity booleans only.
+- The frontend ships a 10-theme engine (Midnight, Nord, Cyberpunk, Matrix, Ocean, Sunset, Sakura, Light, Duolingo-inspired, VS Code-inspired). Selection and Reduce Motion persist in `localStorage`; every colour flows from CSS custom properties.
 
 ## Local verification
 
@@ -72,7 +94,7 @@ Run the local API with `python backend/api_server.py`, then open the frontend wi
 ## BotFather
 
 1. Use `/setdomain` and register the Railway HTTPS domain.
-2. Configure the Mini App menu button with `/setmenubutton` if the persistent menu entry is desired.
+2. The persistent WebApp menu button and bot commands are configured automatically at startup via `setChatMenuButton` / `set_my_commands`; the manual `/setmenubutton` step is only a fallback.
 
 ## Production verification
 
