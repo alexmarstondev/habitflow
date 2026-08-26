@@ -555,6 +555,13 @@ export type GroupSettingsPatchPayload = {
   welcome_auto_delete?: boolean
   delete_after_seconds?: number
   features?: Record<string, boolean | null>
+  moderation?: Record<string, unknown>
+  goodbye_enabled?: boolean
+  goodbye_text?: string
+  goodbye_auto_delete?: boolean
+  goodbye_delete_after_seconds?: number
+  tag_mention_new_member?: boolean
+  tag_delete_after_seconds?: number
 }
 
 export const updateAdminGroup = (chatId: string, payload: GroupSettingsPatchPayload) =>
@@ -570,6 +577,16 @@ export type GroupDetail = {
   leaderboard: Record<string, { rank: number; name: string; xp_gained: number; streak: number }[]>
   recent_days: { date: string; submitted: number; champion?: string | null }[]
   welcome: { enabled: boolean; auto_delete: boolean; delete_after_seconds: number; custom_text?: string | null }
+  moderation: {
+    enabled: boolean; action: string; threshold: number; window: number
+    spam: boolean; flood: boolean; link_filter: boolean; mention_spam: boolean
+    caps_spam: boolean; repeated: boolean; cleanup: boolean; auto_warn: boolean
+  }
+  goodbye: { enabled: boolean; auto_delete: boolean; delete_after_seconds: number; text?: string | null }
+  tag: {
+    mention_new_member: boolean; delete_after_seconds: number; cooldown_seconds: number
+    last_tag_at: string | null; feature_enabled: boolean | null
+  }
 }
 
 export const getAdminGroupDetail = (chatId: string) =>
@@ -577,6 +594,44 @@ export const getAdminGroupDetail = (chatId: string) =>
 
 export const queueTestWelcome = (chatId: string) =>
   request<{ queued: boolean }>(`/api/admin/groups/${encodeURIComponent(chatId)}/test-welcome`, { method: 'POST' })
+
+export const tagEveryone = (chatId: string, message: string) =>
+  request<{ queued: boolean; estimated_members: number; messages: number }>(
+    `/api/admin/groups/${encodeURIComponent(chatId)}/tag-everyone`,
+    { method: 'POST', body: JSON.stringify({ message }) },
+  )
+
+export type AdminBot = {
+  bot_started: boolean
+  username: string | null
+  connected_groups: number
+  active_users_today: number
+  messages_processed: number
+  commands_processed: number
+  errors: number
+  uptime_seconds: number | null
+  today_completions: number
+  today_group_submissions: number
+}
+
+export const getAdminBot = () => request<AdminBot>('/api/admin/bot')
+
+export type AdminAnalytics = {
+  today_active_users: number
+  new_users: number
+  completions_today: number
+  xp_today: number
+  active_groups: number
+  total_groups: number
+  top_groups: { id: string; title: string; submissions_today: number }[]
+  top_users: { uid: string; name: string; xp: number }[]
+  moderation_events: number
+  welcome_messages: number
+  tag_operations: number
+  season_standings: { name?: string; xp?: number; id?: string }[]
+}
+
+export const getAdminAnalytics = () => request<AdminAnalytics>('/api/admin/analytics')
 
 export type AdminSettings = {
   global_features: Record<string, boolean>

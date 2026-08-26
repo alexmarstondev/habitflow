@@ -1,55 +1,69 @@
 export type ThemeId =
-  | 'midnight' | 'nord' | 'cyberpunk' | 'matrix' | 'ocean'
-  | 'sunset' | 'sakura' | 'light' | 'duolingo' | 'vscode'
+  | 'midnight' | 'dracula' | 'onedark' | 'github-dark' | 'monokai'
+  | 'nord' | 'tokyo-night' | 'catppuccin' | 'solarized' | 'light'
+  | 'github-light' | 'duolingo' | 'vscode'
 
 export type ThemeMeta = {
   id: ThemeId
   label: string
   emoji: string
   hint: string
+  kind: 'dark' | 'light'
   swatch: { bg: string; surface: string; accent: string; ink: string }
 }
 
 export const THEMES: ThemeMeta[] = [
   {
-    id: 'midnight', emoji: '🌑', label: 'Midnight', hint: 'تاریک حرفه‌ای و عمیق',
-    swatch: { bg: '#0b0b0d', surface: '#1b1b1f', accent: '#c1494c', ink: '#f1eee8' },
+    id: 'midnight', emoji: '🌑', label: 'Midnight', hint: 'تاریک حرفه‌ای و عمیق', kind: 'dark',
+    swatch: { bg: '#0b0b0d', surface: '#161618', accent: '#c1494c', ink: '#f1eee8' },
   },
   {
-    id: 'nord', emoji: '🌌', label: 'Nord', hint: 'فضای سرد و آرام قطبی',
-    swatch: { bg: '#242933', surface: '#353c4a', accent: '#88c0d0', ink: '#eceff4' },
+    id: 'dracula', emoji: '🧛', label: 'Dracula', hint: 'بنفش تاریک و دلنشین', kind: 'dark',
+    swatch: { bg: '#1e1f29', surface: '#282a36', accent: '#bd93f9', ink: '#f8f8f2' },
   },
   {
-    id: 'cyberpunk', emoji: '🟣', label: 'Cyberpunk', hint: 'نئون کنترل‌شده روی تیره',
-    swatch: { bg: '#0d0716', surface: '#1d1330', accent: '#d36bff', ink: '#f2ecff' },
+    id: 'onedark', emoji: '🔷', label: 'One Dark', hint: 'الهام از editor محبوب', kind: 'dark',
+    swatch: { bg: '#14161b', surface: '#1c1f26', accent: '#61afef', ink: '#e6e6e6' },
   },
   {
-    id: 'matrix', emoji: '💚', label: 'Matrix', hint: 'ترمینال و حال‌وهوای developer',
-    swatch: { bg: '#050a06', surface: '#0f1b12', accent: '#2ee56f', ink: '#c9ffd4' },
+    id: 'github-dark', emoji: '🐙', label: 'GitHub Dark', hint: 'دقیقاً مثل GitHub', kind: 'dark',
+    swatch: { bg: '#0d1117', surface: '#161b22', accent: '#2f81f7', ink: '#e6edf3' },
   },
   {
-    id: 'ocean', emoji: '🔵', label: 'Ocean', hint: 'آبی عمیق و مدرن',
-    swatch: { bg: '#06121f', surface: '#0e2338', accent: '#4da3ff', ink: '#e2f0fa' },
+    id: 'monokai', emoji: '🔧', label: 'Monokai', hint: 'پررنگ و developer-friendly', kind: 'dark',
+    swatch: { bg: '#1e1f1c', surface: '#272822', accent: '#f92672', ink: '#f8f8f2' },
   },
   {
-    id: 'sunset', emoji: '🟠', label: 'Sunset', hint: 'گرم و انرژی‌بخش',
-    swatch: { bg: '#160d09', surface: '#291a15', accent: '#ff8a3d', ink: '#fdf0e4' },
+    id: 'nord', emoji: '🌌', label: 'Nord', hint: 'فضای سرد و آرام قطبی', kind: 'dark',
+    swatch: { bg: '#1b1f2a', surface: '#242933', accent: '#88c0d0', ink: '#eceff4' },
   },
   {
-    id: 'sakura', emoji: '🌸', label: 'Sakura', hint: 'روشن، نرم و متفاوت',
-    swatch: { bg: '#fdf7f8', surface: '#faf0f3', accent: '#e87a9c', ink: '#40313c' },
+    id: 'tokyo-night', emoji: '🌃', label: 'Tokyo Night', hint: 'شبِ ایندیگویی توکیو', kind: 'dark',
+    swatch: { bg: '#16161e', surface: '#1a1b26', accent: '#7aa2f7', ink: '#c0caf5' },
   },
   {
-    id: 'light', emoji: '☀️', label: 'Light', hint: 'روشن و کاملاً حرفه‌ای',
-    swatch: { bg: '#f6f7f9', surface: '#ffffff', accent: '#d64545', ink: '#1c2430' },
+    id: 'catppuccin', emoji: '🍮', label: 'Catppuccin', hint: 'موکا نرم و شیک', kind: 'dark',
+    swatch: { bg: '#1e1e2e', surface: '#24273a', accent: '#cba6f7', ink: '#cad3f5' },
   },
   {
-    id: 'duolingo', emoji: '🟨', label: 'Duolingo', hint: 'زنده، انگیزشالی، حرفه‌ای',
-    swatch: { bg: '#f7f9f4', surface: '#eef5e8', accent: '#7ac70c', ink: '#2c3a1f' },
+    id: 'solarized', emoji: '🌞', label: 'Solarized', hint: 'روشن ملایم و خستگی‌ناپذیر', kind: 'light',
+    swatch: { bg: '#fdf6e3', surface: '#eee8d5', accent: '#cb4b16', ink: '#073642' },
   },
   {
-    id: 'vscode', emoji: '🧑‍💻', label: 'VS Code', hint: 'الهام از editorهای حرفه‌ای',
-    swatch: { bg: '#181818', surface: '#252526', accent: '#3794ff', ink: '#e8e8e8' },
+    id: 'light', emoji: '☀️', label: 'Light', hint: 'روشن و کاملاً حرفه‌ای', kind: 'light',
+    swatch: { bg: '#f4f5f7', surface: '#ffffff', accent: '#d23b50', ink: '#1b1d23' },
+  },
+  {
+    id: 'github-light', emoji: '📄', label: 'GitHub Light', hint: 'تمیز مثل GitHub', kind: 'light',
+    swatch: { bg: '#ffffff', surface: '#f6f8fa', accent: '#0969da', ink: '#1f2328' },
+  },
+  {
+    id: 'duolingo', emoji: '🟨', label: 'Duolingo', hint: 'زنده، انگیزشی، حرفه‌ای', kind: 'light',
+    swatch: { bg: '#f7fbf4', surface: '#ffffff', accent: '#58cc02', ink: '#23314d' },
+  },
+  {
+    id: 'vscode', emoji: '🧑‍💻', label: 'VS Code', hint: 'الهام از ادیتور حرفه‌ای', kind: 'dark',
+    swatch: { bg: '#1e1e1e', surface: '#252526', accent: '#0e639c', ink: '#cccccc' },
   },
 ]
 

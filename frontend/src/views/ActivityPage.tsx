@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getActivity, type ActivityRow, type ActivitySummary } from '../api'
+import Illustration from '../components/Illustration'
 
 const RANGES = [
   [365, 'یک سال'], [180, '۶ ماه'], [90, '۳ ماه'], [30, '۳۰ روز'],
@@ -82,7 +83,10 @@ export default function ActivityPage() {
 
     {!days && <div className="skeleton-view"><div className="skel skel-card tall" /></div>}
 
-    {days && <>
+    {days && (days.length === 0 ? <div className="empty-illustrated">
+      <Illustration kind="growth" size={150} />
+      <p>هنوز فعالیتی ثبت نشده. اولین عادتت رو انجام بده تا نقشه اینجا زنده بشه.</p>
+    </div> : <>
       <div className="heatmap-scroll">
         <div className="cg-months" dir="ltr" aria-hidden="true">
           {monthLabels.map((entry, index) => (
@@ -93,7 +97,13 @@ export default function ActivityPage() {
           {weeks.map((week, wi) => <div className="cg-col" key={wi} role="row">
             {week.map((row, di) => {
               const lvl = levelOf(row)
-              const tip = row ? `${row.date} · ${metric === 'focus' ? `فوکوس: ${row.focus_minutes} دقیقه` : metric === 'habits' ? `عادت: ${row.completed}/${row.total_habits}` : `امتیاز: ${row.score}`} · XP: ${row.xp}` : ''
+              const tip = row
+                ? metric === 'focus'
+                  ? `${row.date} · فوکوس: ${row.focus_minutes} دقیقه · +${row.xp} XP`
+                  : metric === 'habits'
+                    ? `${row.date} · ${row.completed}/${row.total_habits} عادت انجام‌شده · +${row.xp} XP`
+                    : `${row.date} · امتیاز ${row.score} · ${row.completed} عادت · +${row.xp} XP${row.perfect ? ' · ★ عالی' : ''}`
+                : ''
               return <span key={di}
                 tabIndex={0}
                 role="gridcell"
@@ -124,6 +134,6 @@ export default function ActivityPage() {
         {summary.best_day && <div className="stat-chip"><b>⭐</b><div><small>بهترین روز</small><b>{summary.best_day.date}</b></div></div>}
         {summary.best_weekday != null && <div className="stat-chip"><b>📈</b><div><small>پرکاربردترین روز هفته</small><b>{WEEKDAYS_FA[summary.best_weekday]}</b></div></div>}
       </section>}
-    </>}
+    </>)}
   </div>
 }

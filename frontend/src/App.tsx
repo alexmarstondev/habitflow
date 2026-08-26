@@ -10,6 +10,7 @@ import Onboarding from './shell/Onboarding'
 import { getTelegramWebApp } from './lib/telegram'
 import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
 import './App.css'
+import { MagneticButton } from './components/MagneticButton'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
 const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات HabitFlow باز کنید.'
@@ -289,6 +290,10 @@ function App() {
       ))}
     </nav>
 
+    <button className="btn fab mobile-only" aria-label="افزودن عادت" onClick={() => setAddOpen(true)}>
+      <Plus size={22} />
+    </button>
+
     <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)}
       onNavigate={(v) => { if (!v.startsWith('admin') || isAdmin) setView(v) }} onAddHabit={() => setAddOpen(true)}
       onStartFocus={() => setView('focus')}
@@ -339,7 +344,7 @@ function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (
     <p>یک عادت کوچک انتخاب کن؛ استمرار بقیه‌اش با خودت است.</p>
     <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
       onKeyDown={(e) => { if (e.key === 'Enter') void submit() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
-    <button disabled={busy || !name.trim()} onClick={() => void submit()}>{busy ? 'در حال ذخیره…' : 'افزودن'} <Check size={16} /></button>
+    <MagneticButton className="btn primary" disabled={busy || !name.trim()} onClick={() => void submit()}>{busy ? 'در حال ذخیره…' : 'افزودن'} <Check size={16} /></MagneticButton>
   </div></div>
 }
 

@@ -278,3 +278,21 @@
   .notif-panel{inset-inline-end:12px}
   .skel-row{grid-template-columns:1fr}
 }
+
+/* ---------- illustrated empty states ---------- */
+.empty-illustrated{display:grid;justify-items:center;gap:14px;padding:54px 24px;text-align:center;color:var(--muted)}
+.empty-illustrated svg{filter:drop-shadow(0 8px 22px var(--accent-glow))}
+.empty-illustrated p{max-width:360px;margin:0;font-size:13px;line-height:2}
+
+/* ---------- accessibility: visible focus ---------- */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+  border-radius:9px;
+}
+.side-item:focus-visible,
+.palette-item:focus-visible,
+.range-tabs button:focus-visible{
+  outline:2px solid var(--accent-bright);
+  outline-offset:-2px;
+}

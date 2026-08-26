@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
+import { MagneticButton } from '../components/MagneticButton'
 import {
-  Activity as ActivityIcon, Bot, FileText, Gauge, Globe,
-  Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Users,
+  Activity as ActivityIcon, BarChart3, Bot, FileText, Gauge, Globe,
+  Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Terminal, Users,
 } from 'lucide-react'
 import {
-  getAdminAnnouncements, getAdminGroupDetail, getAdminGroups, getAdminHealth,
-  getAdminOverview, getAdminReports, getAdminSession, getAdminSettings,
-  getAdminUsers, getAuditLog, queueTestWelcome, retryAdminReport,
-  sendTestAdminReport, updateAdminGroup, updateAdminSettings,
-  type AdminGroup, type AdminOverview, type AdminReportView, type AdminSession,
-  type AdminSettings, type AdminUserRow, type AnnouncementStateView,
-  type AuditEntry, type AdminHealth, type GroupDetail,
+  getAdminAnalytics, getAdminAnnouncements, getAdminBot, getAdminGroupDetail,
+  getAdminGroups, getAdminHealth, getAdminOverview, getAdminReports,
+  getAdminSession, getAdminSettings, getAdminUsers, getAuditLog, queueTestWelcome,
+  retryAdminReport, sendTestAdminReport, tagEveryone, updateAdminGroup,
+  updateAdminSettings,
+  type AdminAnalytics, type AdminBot, type AdminGroup, type AdminOverview,
+  type AdminReportView, type AdminSession, type AdminSettings, type AdminUserRow,
+  type AnnouncementStateView, type AuditEntry, type AdminHealth, type GroupDetail,
 } from '../api'
 
 const TABS = [
@@ -18,6 +20,9 @@ const TABS = [
   { key: 'groups', label: '👥 Groups', icon: Users },
   { key: 'users', label: '👤 Users', icon: Users },
   { key: 'features', label: '🤖 Bot Features', icon: Bot },
+  { key: 'bot', label: '🦾 Bot Live', icon: Bot },
+  { key: 'commands', label: '⌨️ Commands', icon: Terminal },
+  { key: 'analytics', label: '📊 Analytics', icon: BarChart3 },
   { key: 'reports', label: '📨 Reports', icon: FileText },
   { key: 'announcements', label: '📢 Announcements', icon: Megaphone },
   { key: 'audit', label: '📜 Audit Log', icon: ScrollText },
@@ -45,6 +50,10 @@ const FEATURE_LABELS: Record<string, string> = {
   bot_enabled: 'Enable Bot Globally',
   announcements: 'Enable Announcements Globally',
   gamification: 'Gamification Globally',
+  moderation: 'Moderation',
+  goodbye: 'Goodbye Message',
+  tag_everyone: 'Tag Everyone',
+  tag_mention_new_member: 'Tag New Members',
 }
 
 const GLOBAL_FEATURE_KEYS = ['bot_enabled', 'announcements', 'gamification', 'welcome'] as const
@@ -86,6 +95,9 @@ export default function AdminPage() {
     {tab === 'groups' && <GroupsTab />}
     {tab === 'users' && <UsersTab />}
     {tab === 'features' && <FeaturesTab role={session.role} />}
+    {tab === 'bot' && <BotTab />}
+    {tab === 'commands' && <CommandsTab />}
+    {tab === 'analytics' && <AnalyticsTab />}
     {tab === 'reports' && <ReportsTab role={session.role} />}
     {tab === 'announcements' && <AnnouncementsTab />}
     {tab === 'audit' && <AuditTab />}
@@ -170,6 +182,7 @@ function GroupsTab() {
 
 const GROUP_TABS = [
   { key: 'features', label: '⚙️ Features' },
+  { key: 'permissions', label: '🔐 Permissions' },
   { key: 'schedule', label: '⏰ Schedule' },
   { key: 'welcome', label: '👋 Welcome' },
   { key: 'members', label: '👥 Members' },
@@ -179,6 +192,7 @@ const GROUP_TABS = [
 function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => void }) {
   const [tab, setTab] = useState<typeof GROUP_TABS[number]['key']>('features')
   const [detail, setDetail] = useState<GroupDetail | null>(null)
+  const [tagOpen, setTagOpen] = useState(false)
 
   useEffect(() => {
     getAdminGroupDetail(group.id).then(setDetail).catch(() => setDetail(null))
@@ -190,7 +204,10 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
         <h2>{group.title || 'بدون عنوان'}</h2>
         <small dir="ltr">{group.chat_id} · {group.timezone} · deadline {group.deadline}</small>
       </div>
-      <i className={`chip-on ${group.active ? '' : 'off'}`}>{group.active ? 'فعال' : 'غیرفعال'}</i>
+      <div className="admin-group-head-actions">
+        <button className="btn accent" onClick={() => setTagOpen(true)}>📣 Tag Everyone</button>
+        <i className={`chip-on ${group.active ? '' : 'off'}`}>{group.active ? 'فعال' : 'غیرفعال'}</i>
+      </div>
     </header>
 
     <div className="admin-kpis">
@@ -208,10 +225,14 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
     </nav>
 
     {tab === 'features' && <FeaturesPane group={group} busyGuard={onSaved} />}
+    {tab === 'permissions' && <PermissionsPane group={group} detail={detail} onSaved={onSaved} />}
     {tab === 'schedule' && <SchedulePane group={group} onSaved={onSaved} />}
     {tab === 'welcome' && <WelcomePane group={group} detail={detail} onSaved={onSaved} />}
     {tab === 'members' && <MembersPane detail={detail} />}
     {tab === 'leaderboard' && <GroupLeaderboardPane detail={detail} recentDays={detail?.recent_days ?? []} />}
+
+    {tagOpen && <TagEveryoneModal chatId={group.chat_id} estimated={group.member_count}
+      cooldownSeconds={detail?.tag.cooldown_seconds ?? 300} onClose={() => setTagOpen(false)} onDone={onSaved} />}
   </section>
 }
 
@@ -664,4 +685,252 @@ function HealthTab() {
       ))}
     </ul>
   </section>
+}
+
+/* ---------------- Group Permissions (Moderation / Goodbye / Tag) ---------------- */
+
+type ModToggleKey = 'spam' | 'flood' | 'link_filter' | 'mention_spam' | 'caps_spam' | 'repeated' | 'cleanup' | 'auto_warn'
+
+const MOD_TOGGLES: [ModToggleKey, string][] = [
+  ['link_filter', 'فیلتر لینک'],
+  ['caps_spam', 'اسپم حروف بزرگ'],
+  ['mention_spam', 'منشن اسپم'],
+  ['repeated', 'پیام تکراری'],
+  ['flood', 'فلاد (پیام پشت سر هم)'],
+  ['cleanup', 'پاکسازی خودکار'],
+  ['auto_warn', 'اخطار خودکار'],
+]
+
+function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail: GroupDetail | null; onSaved: () => void }) {
+  const [m, setM] = useState(detail?.moderation)
+  const [g, setG] = useState(detail?.goodbye)
+  const [tag, setTag] = useState(detail?.tag)
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (detail) { setM(detail.moderation); setG(detail.goodbye); setTag(detail.tag) }
+  }, [detail])
+
+  if (!detail || !m || !g || !tag) return <ViewSkeleton />
+
+  function flash(kind: 'ok' | 'err', text: string) {
+    setToast({ kind, text }); window.setTimeout(() => setToast(null), 3000)
+  }
+
+  async function save() {
+    setBusy(true)
+    try {
+      await updateAdminGroup(group.id, {
+        moderation: m as unknown as Record<string, unknown>,
+        goodbye_enabled: g!.enabled,
+        goodbye_text: g!.text ?? '',
+        goodbye_auto_delete: g!.auto_delete,
+        goodbye_delete_after_seconds: g!.delete_after_seconds,
+        tag_mention_new_member: tag!.mention_new_member,
+        tag_delete_after_seconds: tag!.delete_after_seconds,
+      })
+      flash('ok', 'تنظیمات دسترسی ذخیره شد ✅')
+      onSaved()
+    } catch (e) {
+      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
+    } finally { setBusy(false) }
+  }
+
+  return <>
+    <section className="settings-card">
+      <b>🛡️ Moderation</b>
+      <label className="feature-toggle"><span>فعال‌سازی نظارت خودکار</span>
+        <input type="checkbox" checked={m.enabled} onChange={(e) => setM({ ...m, enabled: e.target.checked })} disabled={busy} /><i /></label>
+      {m.enabled && <>
+        <div className="admin-schedule-row">
+          <label className="field"><span>عملکرد</span>
+            <select value={m.action} onChange={(e) => setM({ ...m, action: e.target.value })}>
+              <option value="warn">اخطار</option><option value="delete">حذف</option><option value="mute">ساکت کردن</option>
+            </select></label>
+          <label className="field"><span>آستانه (پیام)</span>
+            <input type="number" min={1} value={m.threshold} onChange={(e) => setM({ ...m, threshold: Number(e.target.value) })} dir="ltr" /></label>
+          <label className="field"><span>پنجره (ثانیه)</span>
+            <input type="number" min={1} value={m.window} onChange={(e) => setM({ ...m, window: Number(e.target.value) })} dir="ltr" /></label>
+        </div>
+        <div className="admin-feature-grid">
+          {MOD_TOGGLES.map(([key, label]) => (
+            <label key={key} className="feature-toggle"><span>{label}</span>
+              <input type="checkbox" checked={m[key]} onChange={(e) => setM({ ...m, [key]: e.target.checked })} disabled={busy} /><i /></label>
+          ))}
+        </div>
+      </>}
+    </section>
+
+    <section className="settings-card">
+      <b>👋 Goodbye</b>
+      <label className="feature-toggle"><span>فعال‌سازی پیام خداحافظی</span>
+        <input type="checkbox" checked={g.enabled} onChange={(e) => setG({ ...g, enabled: e.target.checked })} disabled={busy} /><i /></label>
+      {g.enabled && <>
+        <textarea className="welcome-editor" rows={3} maxLength={3500} value={g.text ?? ''}
+          onChange={(e) => setG({ ...g, text: e.target.value })} placeholder="متن خداحافظی — متغیرهای {name} و {first} پشتیبانی می‌شوند" />
+        <label className="feature-toggle"><span>حذف خودکار پیام</span>
+          <input type="checkbox" checked={g.auto_delete} onChange={(e) => setG({ ...g, auto_delete: e.target.checked })} disabled={busy} /><i /></label>
+        {g.auto_delete && <label className="field"><span>حذف بعد از (ثانیه)</span>
+          <input type="number" min={10} value={g.delete_after_seconds} onChange={(e) => setG({ ...g, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>}
+      </>}
+    </section>
+
+    <section className="settings-card">
+      <b>📣 Tag Everyone</b>
+      <label className="feature-toggle"><span>منشن خودکار عضو جدید در خوش‌آمدگویی</span>
+        <input type="checkbox" checked={tag.mention_new_member} onChange={(e) => setTag({ ...tag, mention_new_member: e.target.checked })} disabled={busy} /><i /></label>
+      <label className="field"><span>حذف خودکار منشن‌ها (ثانیه)</span>
+        <input type="number" min={10} value={tag.delete_after_seconds} onChange={(e) => setTag({ ...tag, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>
+    </section>
+
+    <div className="onboard-row">
+      <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره تنظیمات</button>
+    </div>
+    {toast && <div className={`inline-toast ${toast.kind}`}>{toast.text}</div>}
+  </>
+}
+
+function TagEveryoneModal({ chatId, estimated, cooldownSeconds, onClose, onDone }: {
+  chatId: string; estimated: number; cooldownSeconds: number; onClose: () => void; onDone: () => void
+}) {
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{ queued: boolean; estimated_members: number; messages: number } | null>(null)
+  const [err, setErr] = useState('')
+
+  async function send() {
+    setBusy(true); setErr('')
+    try {
+      const r = await tagEveryone(chatId, message)
+      setResult(r); onDone()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
+    } finally { setBusy(false) }
+  }
+
+  return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-mark"><Megaphone size={18} /></div>
+    <span className="section-label">TAG EVERYONE</span>
+    <h2>منشن همه اعضا</h2>
+    <p>پیام به <b dir="ltr">{estimated}</b> عضو شناخته‌شده ارسال می‌شود. فاصله مجاز بین ارسال‌ها: <b dir="ltr">{cooldownSeconds}s</b>.</p>
+    <textarea rows={4} maxLength={3500} value={message} onChange={(e) => setMessage(e.target.value)}
+      placeholder="پیام اختیاری برای گروه…" />
+    {result && <div className="inline-toast ok">در صف قرار گرفت ✅ · {result.estimated_members} عضو · {result.messages} پیام</div>}
+    {err && <div className="inline-toast err">{err}</div>}
+    <div className="modal-actions">
+      <button className="btn ghost" onClick={onClose}>بستن</button>
+      <MagneticButton className="btn primary" disabled={busy || !!result} onClick={() => void send()}>ارسال منشن</MagneticButton>
+    </div>
+  </div></div>
+}
+
+/* ---------------- Bot Live ---------------- */
+
+function BotTab() {
+  const [bot, setBot] = useState<AdminBot | null>(null)
+  useEffect(() => { getAdminBot().then(setBot).catch(() => setBot(null)) }, [])
+  if (!bot) return <ViewSkeleton />
+  const stats: { label: string; value: number | string; dir?: boolean; alert?: boolean }[] = [
+    { label: 'Bot Username', value: bot.username ? `@${bot.username}` : '—', dir: true },
+    { label: 'Status', value: bot.bot_started ? '✅ running' : '⛔ stopped' },
+    { label: 'Connected Groups', value: bot.connected_groups },
+    { label: 'Active Users Today', value: bot.active_users_today },
+    { label: 'Messages Processed', value: bot.messages_processed },
+    { label: 'Commands Processed', value: bot.commands_processed },
+    { label: 'Today Completions', value: bot.today_completions },
+    { label: 'Today Group Submissions', value: bot.today_group_submissions },
+    { label: 'Errors', value: bot.errors, alert: bot.errors > 0 },
+    { label: 'Uptime', value: bot.uptime_seconds != null ? `${Math.floor(bot.uptime_seconds / 3600)}h` : '—', dir: true },
+  ]
+  return <section className="admin-stat-grid">
+    {stats.map((s) => (
+      <div key={s.label} className={`stat-chip ${s.alert ? 'alert' : ''}`}>
+        <div><small>{s.label}</small><b dir={s.dir ? 'ltr' : undefined}>{s.value}</b></div>
+      </div>
+    ))}
+  </section>
+}
+
+/* ---------------- Commands ---------------- */
+
+const USER_COMMANDS: [string, string][] = [
+  ['start', 'شروع و اتصال حساب'],
+  ['menu', 'منوی اصلی'],
+  ['today', 'عادت‌های امروز'],
+  ['stats', 'آمار من'],
+  ['leaderboard', 'جدول رده‌بندی'],
+  ['report', 'گزارش روزانه'],
+  ['invite', 'دعوت دوستان'],
+  ['help', 'راهنما'],
+]
+const ADMIN_COMMANDS: [string, string][] = [
+  ['admin', 'پنل مدیریت (فقط ادمین گروه)'],
+  ['tag', 'منشن همه اعضا'],
+  ['moderation', 'تنظیم نظارت خودکار'],
+  ['welcome', 'تنظیم خوش‌آمدگویی'],
+  ['reports', 'گزارش‌های مدیریتی'],
+]
+
+function CommandsTab() {
+  return <>
+    <section className="settings-card"><b>👤 دستورات کاربر</b>
+      <ul className="cmd-list">
+        {USER_COMMANDS.map(([c, d]) => <li key={c}><code dir="ltr">/{c}</code><span>{d}</span></li>)}
+      </ul></section>
+    <section className="settings-card"><b>🛡️ دستورات ادمین (فقط ادمین گروه)</b>
+      <ul className="cmd-list">
+        {ADMIN_COMMANDS.map(([c, d]) => <li key={c}><code dir="ltr">/{c}</code><span>{d}</span></li>)}
+      </ul></section>
+  </>
+}
+
+/* ---------------- Analytics ---------------- */
+
+function AnalyticsTab() {
+  const [a, setA] = useState<AdminAnalytics | null>(null)
+  useEffect(() => { getAdminAnalytics().then(setA).catch(() => setA(null)) }, [])
+  if (!a) return <ViewSkeleton />
+  const maxGroup = Math.max(1, ...a.top_groups.map((g) => g.submissions_today))
+  const maxUser = Math.max(1, ...a.top_users.map((u) => u.xp))
+  const kpis = [
+    { label: 'Active Users Today', value: a.today_active_users },
+    { label: 'New Users', value: a.new_users },
+    { label: 'Completions Today', value: a.completions_today },
+    { label: 'XP Today', value: a.xp_today },
+    { label: 'Active Groups', value: `${a.active_groups}/${a.total_groups}` },
+    { label: 'Moderation Events', value: a.moderation_events },
+    { label: 'Welcome Messages', value: a.welcome_messages },
+    { label: 'Tag Operations', value: a.tag_operations },
+  ]
+  return <>
+    <section className="admin-stat-grid">
+      {kpis.map((k) => <div key={k.label} className="stat-chip"><div><small>{k.label}</small><b dir="ltr">{k.value}</b></div></div>)}
+    </section>
+    <section className="settings-card"><b>🏆 پرتلاش‌ترین گروه‌ها</b>
+      {a.top_groups.length === 0 ? <div className="empty-state">داده‌ای نیست.</div> :
+        <div className="bar-list">
+          {a.top_groups.map((g) => (
+            <div key={g.id} className="bar-row">
+              <span className="bar-label">{g.title || g.id}</span>
+              <div className="bar-track"><div className="bar-fill" style={{ width: `${g.submissions_today / maxGroup * 100}%` }} /></div>
+              <b dir="ltr">{g.submissions_today}</b>
+            </div>
+          ))}
+        </div>}
+    </section>
+    <section className="settings-card"><b>⭐ برترین کاربران (XP)</b>
+      {a.top_users.length === 0 ? <div className="empty-state">داده‌ای نیست.</div> :
+        <div className="bar-list">
+          {a.top_users.map((u) => (
+            <div key={u.uid} className="bar-row">
+              <span className="bar-label">{u.name}</span>
+              <div className="bar-track"><div className="bar-fill" style={{ width: `${u.xp / maxUser * 100}%`, background: 'var(--chart-2)' }} /></div>
+              <b dir="ltr">{u.xp}</b>
+            </div>
+          ))}
+        </div>}
+    </section>
+  </>
 }
