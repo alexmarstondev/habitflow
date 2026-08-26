@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Activity as ActivityIcon, Bot, FileText, Gauge, Globe,
   Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Users,
 } from 'lucide-react'
 import {
-  getAdminAnnouncements, getAdminGroups, getAdminHealth, getAdminOverview,
-  getAdminReports, getAdminSession, getAdminSettings, getAdminUsers, getAuditLog,
-  retryAdminReport, sendTestAdminReport, updateAdminGroup, updateAdminSettings,
+  getAdminAnnouncements, getAdminGroupDetail, getAdminGroups, getAdminHealth,
+  getAdminOverview, getAdminReports, getAdminSession, getAdminSettings,
+  getAdminUsers, getAuditLog, queueTestWelcome, retryAdminReport,
+  sendTestAdminReport, updateAdminGroup, updateAdminSettings,
   type AdminGroup, type AdminOverview, type AdminReportView, type AdminSession,
-  type AdminSettings, type AdminUserRow, type AnnouncementStateView, type AuditEntry,
-  type AdminHealth,
+  type AdminSettings, type AdminUserRow, type AnnouncementStateView,
+  type AuditEntry, type AdminHealth, type GroupDetail,
 } from '../api'
 
 const TABS = [
@@ -47,6 +48,10 @@ const FEATURE_LABELS: Record<string, string> = {
 }
 
 const GLOBAL_FEATURE_KEYS = ['bot_enabled', 'announcements', 'gamification', 'welcome'] as const
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
 
 export default function AdminPage() {
   const [tab, setTab] = useState<TabKey>('overview')
@@ -163,25 +168,21 @@ function GroupsTab() {
   </div>
 }
 
-function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => void }) {
-  const [deadline, setDeadline] = useState(group.deadline ?? '23:00')
-  const [timezone, setTimezone] = useState(group.timezone ?? 'Asia/Tehran')
-  const [welcomeText, setWelcomeText] = useState('')
-  const [deleteSeconds, setDeleteSeconds] = useState(group.auto_delete_seconds)
-  const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState('')
+const GROUP_TABS = [
+  { key: 'features', label: '⚙️ Features' },
+  { key: 'schedule', label: '⏰ Schedule' },
+  { key: 'welcome', label: '👋 Welcome' },
+  { key: 'members', label: '👥 Members' },
+  { key: 'leaderboard', label: '🏆 Leaderboard' },
+] as const
 
-  async function patch(payload: Parameters<typeof updateAdminGroup>[1]) {
-    setBusy(true)
-    try {
-      await updateAdminGroup(group.id, payload)
-      setToast('ذخیره شد ✅')
-      window.setTimeout(() => setToast(''), 2200)
-      onSaved()
-    } catch (e) {
-      setToast(e instanceof Error ? e.message : 'خطا')
-    } finally { setBusy(false) }
-  }
+function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => void }) {
+  const [tab, setTab] = useState<typeof GROUP_TABS[number]['key']>('features')
+  const [detail, setDetail] = useState<GroupDetail | null>(null)
+
+  useEffect(() => {
+    getAdminGroupDetail(group.id).then(setDetail).catch(() => setDetail(null))
+  }, [group.id])
 
   return <section className="admin-group-editor">
     <header className="admin-group-head">
@@ -200,6 +201,37 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
       <div><small>آخرین خلاصه</small><b dir="ltr">{group.last_summary_date ?? '—'}</b></div>
     </div>
 
+    <nav className="range-tabs group-tabs">
+      {GROUP_TABS.map(({ key, label }) => (
+        <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
+      ))}
+    </nav>
+
+    {tab === 'features' && <FeaturesPane group={group} busyGuard={onSaved} />}
+    {tab === 'schedule' && <SchedulePane group={group} onSaved={onSaved} />}
+    {tab === 'welcome' && <WelcomePane group={group} detail={detail} onSaved={onSaved} />}
+    {tab === 'members' && <MembersPane detail={detail} />}
+    {tab === 'leaderboard' && <GroupLeaderboardPane detail={detail} recentDays={detail?.recent_days ?? []} />}
+  </section>
+}
+
+function FeaturesPane({ group, busyGuard }: { group: AdminGroup; busyGuard: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+
+  async function patch(payload: Parameters<typeof updateAdminGroup>[1]) {
+    setBusy(true)
+    try {
+      await updateAdminGroup(group.id, payload)
+      setToast('ذخیره شد ✅')
+      window.setTimeout(() => setToast(''), 2200)
+      busyGuard()
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'خطا')
+    } finally { setBusy(false) }
+  }
+
+  return <>
     <div className="admin-feature-grid">
       {Object.entries(group.features).map(([key, state]) => (
         <label key={key} className={`feature-toggle ${state.inherited ? '' : 'overridden'}`}
@@ -215,7 +247,38 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
         </label>
       ))}
     </div>
+    {toast && <p className="inline-toast ok">{toast}</p>}
+  </>
+}
 
+function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => void }) {
+  const [deadline, setDeadline] = useState(group.deadline ?? '23:00')
+  const [timezone, setTimezone] = useState(group.timezone ?? 'Asia/Tehran')
+  const [deleteSeconds, setDeleteSeconds] = useState(group.auto_delete_seconds)
+  const [reminders, setReminders] = useState('60')
+  const [summaryHour, setSummaryHour] = useState('23:55')
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+
+  async function save() {
+    setBusy(true)
+    try {
+      await updateAdminGroup(group.id, {
+        deadline,
+        timezone,
+        delete_after_seconds: deleteSeconds,
+        reminder_minutes_before: reminders.split(',').map((value) => Number(value.trim())).filter((n) => n > 0),
+        summary_hour: summaryHour,
+      })
+      setToast('زمان‌بندی ذخیره شد ⏰')
+      window.setTimeout(() => setToast(''), 2200)
+      onSaved()
+    } catch (e) {
+      setToast(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
+    } finally { setBusy(false) }
+  }
+
+  return <>
     <div className="admin-schedule-row">
       <label className="field">
         <span>ساعت Deadline</span>
@@ -228,30 +291,155 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
         </select>
       </label>
       <label className="field">
+        <span>ساعت Daily Summary</span>
+        <input type="time" value={summaryHour} onChange={(e) => setSummaryHour(e.target.value)} dir="ltr" />
+      </label>
+      <label className="field">
+        <span>Reminder (دقیقه قبل، با کاما)</span>
+        <input value={reminders} onChange={(e) => setReminders(e.target.value)} dir="ltr" placeholder="60, 120" />
+      </label>
+      <label className="field">
         <span>حذف خودکار Welcome (ثانیه)</span>
         <input type="number" min={10} max={86400} value={deleteSeconds}
           onChange={(e) => setDeleteSeconds(Number(e.target.value))} dir="ltr" />
       </label>
-      <button className="btn primary" disabled={busy}
-        onClick={() => void patch({ deadline, timezone, delete_after_seconds: deleteSeconds })}>
-        ذخیره زمان‌بندی
+      <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره زمان‌بندی</button>
+    </div>
+    {toast && <p className="inline-toast ok">{toast}</p>}
+  </>
+}
+
+function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: GroupDetail | null; onSaved: () => void }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const custom = detail?.welcome.custom_text
+  // The stored text is server-escaped; mirror that for the live preview so
+  // what you see is exactly what the group will receive.
+  const previewText = escapeHtml(text.trim()) || custom || '👋 به Ascend خوش اومدی، <b>دوست عزیز</b>! …'
+
+  function flash(kind: 'ok' | 'err', message: string) {
+    setToast({ kind, text: message })
+    window.setTimeout(() => setToast(null), 3000)
+  }
+
+  async function saveWelcome() {
+    setBusy(true)
+    try {
+      await updateAdminGroup(group.id, { welcome_text: text })
+      flash('ok', 'متن خوش‌آمد ذخیره شد ✅')
+      onSaved()
+    } catch (e) {
+      flash('err', e instanceof Error ? e.message : 'خطا')
+    } finally { setBusy(false) }
+  }
+
+  async function sendTest() {
+    setBusy(true)
+    try {
+      await queueTestWelcome(group.id)
+      flash('ok', 'پیام تست در صف ارسال به گروه قرار گرفت 📤 (تا یک دقیقه)')
+    } catch (e) {
+      flash('err', e instanceof Error ? e.message : 'خطا')
+    } finally { setBusy(false) }
+  }
+
+  async function toggleWelcome(enabled: boolean) {
+    setBusy(true)
+    try {
+      await updateAdminGroup(group.id, { welcome_enabled: enabled })
+      flash('ok', enabled ? 'خوش‌آمد روشن شد ✅' : 'خوش‌آمد خاموش شد ⛔')
+      onSaved()
+    } catch (e) {
+      flash('err', e instanceof Error ? e.message : 'خطا')
+    } finally { setBusy(false) }
+  }
+
+  return <>
+    <div className="welcome-toolbar">
+      <button className={`btn ${group.welcome_enabled ? 'success' : 'ghost'}`} disabled={busy}
+        onClick={() => void toggleWelcome(!group.welcome_enabled)}>
+        {group.welcome_enabled ? '✅ فعال' : '⛔ غیرفعال'} — تغییر
+      </button>
+      <button className="btn secondary" disabled={busy} onClick={() => void sendTest()}>
+        📤 Test Welcome
       </button>
     </div>
 
-    <details className="admin-welcome-editor">
-      <summary>👋 متن Welcome Message (اختیاری)</summary>
-      <textarea value={welcomeText} maxLength={3500}
-        onChange={(e) => setWelcomeText(e.target.value)}
-        placeholder={group.welcome_enabled ? 'متن سفارشی… (خالی = پیش‌فرض Ascend)' : 'خوش‌آمد غیرفعال است'}
-        rows={4} />
-      <button className="btn secondary" disabled={busy || !welcomeText.trim()}
-        onClick={() => void patch({ welcome_text: welcomeText })}>
-        ذخیره متن
-      </button>
-    </details>
+    <textarea className="welcome-editor" rows={5} maxLength={3500} value={text}
+      onChange={(e) => setText(e.target.value)}
+      placeholder={custom ? custom.replace(/<[^>]+>/g, '') : 'متن سفارشی… (خالی = پیش‌فرض Ascend) — HTML مجاز است'} />
 
-    {toast && <p className="inline-toast ok">{toast}</p>}
-  </section>
+    <div className="welcome-preview">
+      <small>PREVIEW</small>
+      <div dir="rtl" dangerouslySetInnerHTML={{ __html: previewText }} />
+    </div>
+
+    <div className="onboard-row">
+      <button className="btn primary" disabled={busy || !text.trim()} onClick={() => void saveWelcome()}>ذخیره متن</button>
+    </div>
+    {toast && <div className={`inline-toast ${toast.kind}`}>{toast.text}</div>}
+  </>
+}
+
+function MembersPane({ detail }: { detail: GroupDetail | null }) {
+  if (!detail) return <ViewSkeleton />
+  if (!detail.members.length) return <div className="empty-state">هنوز عضوی ثبت نشده.</div>
+  return <table className="admin-table">
+    <thead><tr><th>عضو</th><th>وضعیت</th><th>منبع</th><th>miss</th><th>XP</th><th>🔥</th></tr></thead>
+    <tbody>
+      {detail.members.map((member) => (
+        <tr key={member.uid}>
+          <td><b>{member.name}</b> <small dir="ltr">{member.uid}</small></td>
+          <td><i className={`chip-on ${member.status === 'active' ? '' : 'off'}`}>{member.status}</i></td>
+          <td><code className="source-chip">{member.source}</code></td>
+          <td dir="ltr">{member.miss_streak}/{member.total_misses}</td>
+          <td dir="ltr">{member.xp}</td>
+          <td dir="ltr">{member.streak}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+}
+
+function GroupLeaderboardPane({ detail, recentDays }: { detail: GroupDetail | null; recentDays: GroupDetail['recent_days'] }) {
+  const [period, setPeriod] = useState<'today' | 'week' | 'all'>('today')
+  if (!detail) return <ViewSkeleton />
+  const rows = detail.leaderboard[period] ?? []
+  return <>
+    <div className="range-tabs">
+      {(['today', 'week', 'all'] as const).map((key) => (
+        <button key={key} className={period === key ? 'active' : ''}
+          onClick={() => setPeriod(key)}>
+          {key === 'today' ? 'امروز' : key === 'week' ? 'هفته' : 'کلی'}
+        </button>
+      ))}
+    </div>
+    <table className="admin-table">
+      <thead><tr><th>#</th><th>عضو</th><th>XP دوره</th><th>🔥</th></tr></thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.rank}>
+            <td dir="ltr">{row.rank <= 3 ? ['🥇', '🥈', '🥉'][row.rank - 1] : row.rank}</td>
+            <td><b>{row.name}</b></td>
+            <td dir="ltr">{row.xp_gained}</td>
+            <td dir="ltr">{row.streak}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {recentDays.length > 0 && <>
+      <b className="recent-days-title">📅 گزارش‌های اخیر گروه</b>
+      <ul className="audit-list">
+        {recentDays.map((day) => (
+          <li key={day.date}>
+            <code dir="ltr">{day.date}</code>
+            <span>تحویل‌دهنده: {day.submitted}{day.champion ? ` · 🏆 ${day.champion}` : ''}</span>
+          </li>
+        ))}
+      </ul>
+    </>}
+  </>
 }
 
 /* ---------------- Users ---------------- */
@@ -456,7 +644,7 @@ function HealthTab() {
     getAdminHealth().then(setHealth).catch(() => undefined)
   }, [])
   if (!health) return <ViewSkeleton />
-  const rows = useMemo(() => [
+  const rows: [string, string][] = [
     ['Bot status', health.bot.started ? '✅ running' : health.bot.configured ? '⛔ stopped' : '❓ not configured'],
     ['Scheduler', health.scheduler.active ? '✅ minute-tick active' : '⛔ inactive'],
     ['Persistence', health.persistence.status === 'ok' ? '✅ ok' : `⚠️ ${health.persistence.integrity}`],
@@ -467,7 +655,7 @@ function HealthTab() {
     ['Last failed delivery', health.last_failed_delivery
       ? `${health.last_failed_delivery.destination} — ${health.last_failed_delivery.error}`
       : '—'],
-  ], [health])
+  ]
   return <section className="settings-card wide">
     <b><ShieldCheck size={14} /> System Health</b>
     <ul className="settings-list">

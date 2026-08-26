@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play, Square, Timer as TimerIcon } from 'lucide-react'
 import { completeFocus, getFocusHistory, type FocusSession } from '../api'
+import Illustration from '../components/Illustration'
 
 const PRESETS = [25, 50, 90]
 type Phase = 'idle' | 'running' | 'paused'
@@ -116,7 +117,10 @@ export default function FocusPage() {
 
     <div className="section-head"><div><span className="section-label">SESSION HISTORY</span><h2>تاریخچه فوکوس</h2></div></div>
     <div className="focus-history">
-      {history.length === 0 && <div className="empty-state">هنوز جلسه‌ای ثبت نشده. اولین Deep Work را شروع کن 🧠</div>}
+      {history.length === 0 && <div className="empty-state illustrated calm">
+        <Illustration kind="focus" />
+        <p>هنوز جلسه‌ای ثبت نشده. اولین Deep Work را شروع کن 🧠</p>
+      </div>}
       {history.map((s) => (
         <div key={s.id} className="focus-row">
           <b>{s.minutes} دقیقه</b>

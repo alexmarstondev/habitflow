@@ -92,6 +92,15 @@
 .hero-cta{font-size:14px}
 .daily-status-pill{justify-self:start;padding:9px 17px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,var(--surface)),var(--surface));border:1px solid var(--accent-soft);border-radius:99px;font-size:12.5px;font-weight:600}
 .daily-status-pill.complete{border-color:var(--success);background:linear-gradient(135deg,color-mix(in srgb,var(--success) 16%,var(--surface)),var(--surface))}
+.nextup-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:11px}
+.nextup-card{display:flex;align-items:center;gap:12px;padding:14px 17px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:15px;text-align:right;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}
+.nextup-card:hover{transform:translateY(-2px);border-color:var(--accent-bright);box-shadow:0 8px 22px var(--accent-glow)}
+.nextup-card:active{transform:translateY(0) scale(.99)}
+.nextup-check,.nextup-emoji{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;color:var(--on-accent);background:linear-gradient(135deg,var(--accent),var(--accent-bright));border-radius:12px}
+.nextup-card.goal .nextup-emoji{background:color-mix(in srgb,var(--info) 16%,transparent);color:var(--info)}
+.nextup-copy{display:grid;gap:2px;line-height:1.4}
+.nextup-copy small{color:var(--muted);font-family:var(--mono);font-size:8.5px;letter-spacing:1px}
+.nextup-copy b{font-size:13.5px}
 
 /* ---------- Contribution graph upgrades ---------- */
 .cg-months{display:flex;gap:3.5px;width:max-content;padding:0 10px;margin-bottom:3px}
@@ -166,3 +175,29 @@
 .link-email-form{grid-template-columns:1fr 1fr auto}
 @media (max-width:640px){.link-email-form{grid-template-columns:1fr}}
 .motion-row{margin-top:12px}
+
+/* ---------- smooth theme switching ---------- */
+html.theme-switching body,
+html.theme-switching .os-shell,
+html.theme-switching .sidebar,
+html.theme-switching .os-topbar,
+html.theme-switching .settings-card,
+html.theme-switching .stat-chip,
+html.theme-switching .daily-progress-panel{
+  transition:background .28s ease,color .28s ease,border-color .28s ease;
+}
+
+/* ---------- illustrated empty states ---------- */
+.empty-state.illustrated{display:grid;justify-items:center;gap:8px;padding:34px 22px;text-align:center}
+.empty-state.illustrated.calm p{margin:0}
+.empty-state.illustrated b{color:var(--ink)}
+
+/* ---------- group editor tabs / panes ---------- */
+.group-tabs{margin-bottom:14px}
+.welcome-toolbar{display:flex;gap:9px;flex-wrap:wrap}
+.welcome-editor{width:100%;padding:12px 14px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:12px;font:inherit;font-size:12.5px;resize:vertical}
+.welcome-editor:focus{outline:none;border-color:var(--accent-bright)}
+.welcome-preview{padding:13px 16px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));border:1px dashed var(--line);border-radius:12px;font-size:12.5px;line-height:2}
+.welcome-preview small{display:block;margin-bottom:5px;color:var(--muted);font-family:var(--mono);font-size:8.5px;letter-spacing:1px}
+.recent-days-title{display:block;margin:16px 0 6px;font-size:12px;color:var(--muted)}
+.source-chip{color:var(--muted);font-size:9.5px;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:99px;padding:2px 7px}

@@ -460,6 +460,14 @@ export type LinkStatus = {
 
 export const getLinkStatus = () => request<LinkStatus>('/api/account/links/status')
 
+export const completeOnboarding = (goal: string | null) =>
+  request<{ ok: boolean }>('/api/onboarding/complete', {
+    method: 'POST', body: JSON.stringify({ goal: goal ?? '' }),
+  })
+
+export const getOnboardingStatus = () =>
+  request<{ done: boolean; goal?: string | null }>('/api/onboarding/status')
+
 export const attachEmail = (payload: { email: string; password: string }) =>
   request<{ ok: boolean; email: string }>('/api/account/links/email', {
     method: 'POST', body: JSON.stringify(payload),
@@ -553,6 +561,22 @@ export const updateAdminGroup = (chatId: string, payload: GroupSettingsPatchPayl
   request<{ ok: boolean; changed: string[] }>(`/api/admin/groups/${encodeURIComponent(chatId)}`, {
     method: 'PATCH', body: JSON.stringify(payload),
   })
+
+export type GroupDetail = {
+  members: {
+    uid: string; name: string; status: string; source: string
+    miss_streak: number; total_misses: number; xp: number; streak: number
+  }[]
+  leaderboard: Record<string, { rank: number; name: string; xp_gained: number; streak: number }[]>
+  recent_days: { date: string; submitted: number; champion?: string | null }[]
+  welcome: { enabled: boolean; auto_delete: boolean; delete_after_seconds: number; custom_text?: string | null }
+}
+
+export const getAdminGroupDetail = (chatId: string) =>
+  request<GroupDetail>(`/api/admin/groups/${encodeURIComponent(chatId)}/detail`)
+
+export const queueTestWelcome = (chatId: string) =>
+  request<{ queued: boolean }>(`/api/admin/groups/${encodeURIComponent(chatId)}/test-welcome`, { method: 'POST' })
 
 export type AdminSettings = {
   global_features: Record<string, boolean>

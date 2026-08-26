@@ -62,7 +62,11 @@ export function getStoredTheme(): ThemeId {
 }
 
 export function applyTheme(theme: ThemeId): void {
-  document.documentElement.dataset.theme = theme
+  // brief transition class so colours cross-fade instead of snapping
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  window.setTimeout(() => root.classList.remove('theme-switching'), 320)
+  root.dataset.theme = theme
   localStorage.setItem(THEME_KEY, theme)
 }
 

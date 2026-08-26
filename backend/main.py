@@ -814,7 +814,9 @@ def sync_user_gamification_state() -> None:
     Called by the nightly engine and after meaningful actions. Cheap at the
     current scale; each user's streaks are derived from immutable records.
     """
-    for uid in list(data.get("users", {}).keys()):
+    for uid, row in list(data.get("users", {}).items()):
+        if not isinstance(row, dict) or isinstance(row.get("merged_into"), str):
+            continue   # merged tombstones are no longer players
         try:
             evaluate_user_gamification(uid)
         except Exception:
@@ -1392,19 +1394,31 @@ def build_daily_report(
     return "\n".join(lines)
 
 
-def users_with_activity(day_key: str) -> list[tuple[int, dict, dict]]:
+def numeric_uid(user_key: Any) -> Optional[int]:
+    """Telegram numeric id of a user key, or None for email/test accounts."""
+    try:
+        return int(user_key)
+    except (TypeError, ValueError):
+        return None
+
+
+def users_with_activity(day_key: str) -> list[tuple[str, dict, dict]]:
+    """Users owing activity for ``day_key``. Keys stay strings so email
+    accounts are reported too; Telegram-only flows must skip non-numeric ids."""
     result = []
     for user_id, user in data.get("users", {}).items():
+        if not isinstance(user, dict) or isinstance(user.get("merged_into"), str):
+            continue   # merged tombstones are history, never active users
         day = user.get("days", {}).get(day_key)
         if not isinstance(day, dict) and any(
             habit.get("active", True) for habit in user.get("habits", [])
         ):
-            day = get_day(int(user_id), day_key)
+            day = get_day(str(user_id), day_key)
         if not isinstance(day, dict):
             continue
-        stats = get_day_statistics(int(user_id), day_key)
+        stats = get_day_statistics(str(user_id), day_key)
         if stats["total_items"] or day.get("submitted"):
-            result.append((int(user_id), user, day))
+            result.append((str(user_id), user, day))
     return result
 
 
@@ -1486,10 +1500,12 @@ def mark_day_finalized(day_key: Optional[str] = None) -> bool:
 async def send_daily_reminders(context: ContextTypes.DEFAULT_TYPE) -> None:
     day_key = today_key()
     for user_id, user, day in users_with_activity(day_key):
+        if numeric_uid(user_id) is None:
+            continue   # email accounts have no Telegram chat to remind
         if not mark_reminder_sent(user_id, day_key):
             continue
         await context.bot.send_message(
-            chat_id=user_id,
+            chat_id=numeric_uid(user_id),
             text=(
                 "⏰ گزارش امروزت رو هنوز ثبت نکردی.\n\n"
                 "چند دقیقه وقت بذار و گزارش امروزت رو ثبت کن.\n\n"

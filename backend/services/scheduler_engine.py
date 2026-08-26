@@ -257,5 +257,26 @@ async def engine_tick(app: Any) -> None:
             )
         except Exception:
             logger.exception("Admin report pass failed")
+
+        # Group outbox: messages queued by the web admin panel (e.g. a test
+        # welcome). Drained here because only the bot process owns the
+        # Telegram connection.
+        try:
+            outbox = data.pop("group_outbox", [])
+            if outbox:
+                for item in outbox:
+                    if not isinstance(item, dict):
+                        continue
+                    try:
+                        await app.bot.send_message(
+                            chat_id=int(item.get("chat_id", 0)),
+                            text=str(item.get("text", "")),
+                            parse_mode="HTML",
+                        )
+                    except Exception:
+                        logger.exception("Outbox send to %s failed", item.get("chat_id"))
+                logger.info("[GROUP] Outbox drained: %s message(s)", len(outbox))
+        except Exception:
+            logger.exception("Group outbox pass failed")
     except Exception:
         logger.exception("Scheduler tick failed")

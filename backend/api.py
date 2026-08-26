@@ -1179,6 +1179,40 @@ def link_merge_endpoint(payload: LinkCodePayload, user_id: Optional[int] = Query
     return {"ok": True, "merged_from": source_uid, "xp_total": int(merged.get("xp_total", 0))}
 
 
+class OnboardingCompletePayload(BaseModel):
+    goal: str = Field(default="", max_length=32)
+
+
+@app.post("/api/onboarding/complete")
+def onboarding_complete(payload: OnboardingCompletePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Persist onboarding completion so it follows the user across devices."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    state = user.setdefault("onboarding", {})
+    if not isinstance(state, dict):
+        state = {}
+        user["onboarding"] = state
+    already = bool(state.get("done"))
+    state["done"] = True
+    if payload.goal:
+        state["goal"] = payload.goal.strip()[:32]
+    state["completed_at"] = datetime.now().isoformat()
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "already_done": already}
+
+
+@app.get("/api/onboarding/status")
+def onboarding_status(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    state = user.get("onboarding") or {}
+    # Users who already completed the BOT tutorial are not shown web onboarding.
+    done = (isinstance(state, dict) and bool(state.get("done"))) \
+        or bool(user.get("tutorial_completed"))
+    return {"done": done,
+            "goal": state.get("goal") if isinstance(state, dict) else None}
+
+
 @app.get("/api/habits")
 def get_habits(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, list[dict]]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
@@ -1455,7 +1489,8 @@ class GroupSettingsPatch(BaseModel):
 
 
 @app.patch("/api/admin/groups/{chat_id}")
-def admin_update_group(chat_id: str, payload: GroupSettingsPatch, principal: dict = Depends(admin_dep("moderator"))) -> dict[str, Any]:
+def admin_update_group(chat_id: str, payload: GroupSettingsPatch, principal: dict = Depends(admin_full)) -> dict[str, Any]:
+    """Group settings require the ADMIN role — moderators are read-only."""
     from .services.admin_auth import GROUP_FEATURE_KEYS, audit_feature_change, audit_log, set_group_feature
     from .services.group_extras import ensure_group_extras
     from .services.groups import get_group, parse_hhmm
@@ -1516,6 +1551,94 @@ def admin_update_group(chat_id: str, payload: GroupSettingsPatch, principal: dic
         audit_log(habitflow.data, "group.settings", actor, target=chat_id,
                   summary=f"Updated: {', '.join(changed)} ({group.get('title')})")
     return {"ok": True, "changed": changed}
+
+
+@app.get("/api/admin/groups/{chat_id}/detail")
+def admin_group_detail(chat_id: str, principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    """Members, leaderboard and recent day records for one group."""
+    from .services.group_extras import ensure_group_extras
+    from .services.groups import (
+        active_members, display_name, get_group, leaderboard,
+    )
+
+    group = get_group(habitflow.data, chat_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="گروه پیدا نشد.")
+    ensure_group_extras(group)
+
+    members = []
+    for uid, member in (group.get("members") or {}).items():
+        if not isinstance(member, dict):
+            continue
+        user = habitflow.data.get("users", {}).get(uid) or {}
+        members.append({
+            "uid": str(uid)[:4] + "…",
+            "name": display_name(member, str(uid)),
+            "status": member.get("status", "active"),
+            "source": member.get("source", "join"),
+            "miss_streak": int(member.get("miss_streak", 0)),
+            "total_misses": int(member.get("total_misses", 0)),
+            "xp": int(user.get("xp_total", 0)),
+            "streak": int(user.get("checkin_streak_current", 0)),
+        })
+    members.sort(key=lambda row: -row["xp"])
+
+    periods = {}
+    for period in ("today", "week", "all"):
+        rows = leaderboard(habitflow.data, group, period, today_key=habitflow.today_key())[:10]
+        periods[period] = [
+            {"rank": row["rank"], "name": row["name"], "xp_gained": row["xp_gained"],
+             "streak": row["checkin_streak"]}
+            for row in rows
+        ]
+
+    recent_days = []
+    for day_key in sorted((group.get("days") or {}).keys(), reverse=True)[:14]:
+        day = group["days"][day_key]
+        if not isinstance(day, dict):
+            continue
+        subs = day.get("submissions") or {}
+        champion_uid = day.get("champion_uid")
+        champion_member = (group.get("members") or {}).get(champion_uid or "", {}) if champion_uid else {}
+        recent_days.append({
+            "date": day_key,
+            "submitted": len(subs),
+            "champion": display_name(champion_member, str(champion_uid)) if champion_member else None,
+        })
+
+    return {
+        "members": members,
+        "leaderboard": periods,
+        "recent_days": recent_days,
+        "welcome": {
+            "enabled": bool((group.get("welcome") or {}).get("enabled", True)),
+            "auto_delete": bool((group.get("welcome") or {}).get("auto_delete", True)),
+            "delete_after_seconds": int((group.get("welcome") or {}).get("delete_after_seconds", 600)),
+            "custom_text": (group.get("welcome") or {}).get("text"),
+        },
+    }
+
+
+@app.post("/api/admin/groups/{chat_id}/test-welcome")
+def admin_test_welcome(chat_id: str, principal: dict = Depends(admin_full)) -> dict[str, Any]:
+    """Queue a preview welcome message into the group (delivered by the bot's
+    engine tick — the API process never touches Telegram directly)."""
+    from .services.admin_auth import audit_log
+    from .services.group_extras import ensure_group_extras, welcome_text
+    from .services.groups import get_group
+
+    group = get_group(habitflow.data, chat_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="گروه پیدا نشد.")
+    ensure_group_extras(group)
+
+    text = (group["welcome"] or {}).get("text") or welcome_text("Admin Preview")
+    outbox: list[Any] = habitflow.data.setdefault("group_outbox", [])
+    outbox.append({"chat_id": chat_id, "text": text})
+    audit_log(habitflow.data, "group.test_welcome", str(principal["uid"]),
+              target=chat_id, summary=f"Test welcome queued for {group.get('title')}")
+    habitflow.save_data(habitflow.data)
+    return {"queued": True}
 
 
 @app.get("/api/admin/settings")

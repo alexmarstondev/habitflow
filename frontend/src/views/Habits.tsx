@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Check, Flame, Plus } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { createHabit, getDashboard, toggleHabit, type DashboardResponse } from '../api'
+import Illustration from '../components/Illustration'
 
 export default function HabitsPage() {
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
@@ -48,8 +49,9 @@ export default function HabitsPage() {
     </div>}
 
     {!dashboard && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
-    {dashboard && dashboard.habits.length === 0 && <div className="empty-state">
-      <Flame size={24} /><b>هنوز عادتی نساخته‌ای</b>
+    {dashboard && dashboard.habits.length === 0 && <div className="empty-state illustrated">
+      <Illustration kind="growth" />
+      <b>هنوز عادتی نساخته‌ای</b>
       <p>اولین عادتت را اضافه کن؛ زنجیره از همین امروز شروع می‌شود.</p>
     </div>}
 

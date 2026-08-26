@@ -101,8 +101,18 @@ def pending_destinations(data: dict[str, Any], announcement_id: str) -> tuple[li
         attempts = int(entry.get("attempts") or 0)
         return status != "sent" and attempts < MAX_ATTEMPTS
 
+    # Only Telegram-reachable private accounts can receive user broadcasts:
+    # never email/test namespaces, never negative group-shaped ids, and
+    # never merged tombstones.
+    def _dm_capable(uid: Any) -> bool:
+        key = str(uid)
+        if not key or key.startswith(("-", "email:", "test:")):
+            return False
+        row = data.get("users", {}).get(uid)
+        return not (isinstance(row, dict) and isinstance(row.get("merged_into"), str))
+
     users = [uid for uid in data.get("users", {}).keys()
-             if not str(uid).startswith("test:") and needs(state["users"], uid)]
+             if _dm_capable(uid) and needs(state["users"], uid)]
     groups = [gid for gid, group in data.get("groups", {}).items()
               if isinstance(group, dict) and group.get("active")
               and needs(state["groups"], gid)]

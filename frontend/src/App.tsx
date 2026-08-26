@@ -52,6 +52,7 @@ function App() {
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
     localStorage.getItem('hf_onboarded') === '1')
+  const [onboardingResolved, setOnboardingResolved] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem('hf_sidebar_collapsed') === '1',
@@ -88,6 +89,28 @@ function App() {
       void getAdminSession().then(() => setIsAdmin(true)).catch(() => setIsAdmin(false))
     }
   }, [telegramStatus])
+
+  // ---- onboarding gate: trust the server when reachable, else local flag ----
+  useEffect(() => {
+    if (telegramStatus === 'connecting') return
+    if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
+      setOnboardingResolved(true)   // login screen shows first
+      return
+    }
+    let cancelled = false
+    void import('./api').then(({ getOnboardingStatus }) =>
+      getOnboardingStatus()
+        .then((status) => {
+          if (!cancelled && status.done) {
+            localStorage.setItem('hf_onboarded', '1')
+            setOnboardingDone(true)
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => { if (!cancelled) setOnboardingResolved(true) }),
+    )
+    return () => { cancelled = true }
+  }, [telegramStatus, browserAuth])
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
@@ -158,6 +181,8 @@ function App() {
     if (goal) localStorage.setItem('hf_goal', goal)
     localStorage.setItem('hf_onboarded', '1')
     setOnboardingDone(true)
+    void import('./api').then(({ completeOnboarding }) =>
+      completeOnboarding(goal).catch(() => undefined))
   }
 
   // ---- auth gates ----
@@ -254,7 +279,7 @@ function App() {
       </main>
     </div>
 
-    {!onboardingDone && <Onboarding onDone={finishOnboarding} />}
+    {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
       {MOBILE_NAV.map(({ view: key, icon: Icon, label }) => (

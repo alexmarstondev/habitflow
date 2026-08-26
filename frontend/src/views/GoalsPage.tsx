@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Target, Trash2 } from 'lucide-react'
 import { createGoal, deleteGoal, getGoals, updateGoal, type Goal } from '../api'
+import Illustration from '../components/Illustration'
 
 const CATEGORIES: [string, string][] = [
   ['learning', '📚 یادگیری'], ['coding', '💻 کدنویسی'], ['health', '🏋️ سلامت'],
@@ -36,8 +37,8 @@ export default function GoalsPage() {
     </header>
 
     {!goals && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
-    {goals && goals.length === 0 && <div className="empty-state">
-      <Target size={26} />
+    {goals && goals.length === 0 && <div className="empty-state illustrated">
+      <Illustration kind="goal" />
       <b>هنوز هدفی تعریف نکردی</b>
       <p>یک هدف بلندمدت بساز — مثل «۱۰۰ ساعت کدنویسی» یا «۵۰ چالش امنیتی» — و پیشرفتش را اینجا ببین.</p>
     </div>}

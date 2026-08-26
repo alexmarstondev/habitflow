@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Flame, Star, TrendingUp, Trophy } from 'lucide-react'
-import { getOverview, type OverviewResponse } from '../api'
+import { useCallback, useEffect, useState } from 'react'
+import { Check, Flame, Star, Target, TrendingUp, Trophy } from 'lucide-react'
+import { getDashboard, getGoals, getOverview, toggleHabit,
+  type DashboardResponse, type Goal, type OverviewResponse } from '../api'
 
 type Props = {
-  onNavigate: (view: 'habits' | 'activity' | 'focus' | 'connections') => void
+  onNavigate: (view: 'habits' | 'activity' | 'focus' | 'connections' | 'goals') => void
   data: { today: string; jalali_today?: string } | null
   loading: boolean
   unread: number
@@ -30,10 +31,40 @@ function dailyGreeting(hour: number): { timeGreeting: string; pool: { text: stri
 export default function Dashboard({ onNavigate, data, loading }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [error, setError] = useState('')
+  const [todayBoard, setTodayBoard] = useState<DashboardResponse | null>(null)
+  const [goal, setGoal] = useState<Goal | null>(null)
+  const [completing, setCompleting] = useState(false)
+  const [celebrate, setCelebrate] = useState(false)
+
+  const loadExtras = useCallback(() => {
+    getDashboard().then(setTodayBoard).catch(() => undefined)
+    getGoals().then((rows) =>
+      setGoal(rows.goals.find((g) => !g.done) ?? null)).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
-  }, [])
+    loadExtras()
+  }, [loadExtras])
+
+  const nextHabit = todayBoard?.habits.find((h) => !h.completed) ?? null
+
+  async function completeNext() {
+    if (!nextHabit || completing || !todayBoard) return
+    setCompleting(true)
+    try {
+      await toggleHabit(nextHabit.id, todayBoard.today)
+      if (document.documentElement.dataset.motion !== 'reduced') {
+        setCelebrate(true)
+        window.setTimeout(() => setCelebrate(false), 950)
+      }
+      const [board, fresh] = await Promise.all([
+        getDashboard(), getOverview().catch(() => overview),
+      ])
+      setTodayBoard(board)
+      if (fresh) setOverview(fresh)
+    } catch { /* non-fatal */ } finally { setCompleting(false) }
+  }
 
   if (error) return <div className="empty-state">{error}</div>
   if (loading || !overview) return <ViewSkel />
@@ -66,6 +97,28 @@ export default function Dashboard({ onNavigate, data, loading }: Props) {
       <div className={`daily-status-pill ${pending >= 100 ? 'complete' : ''}`}>
         <span>{pending >= 100 ? '🎉 امروز رو کامل کردی!' : pending > 0 ? `🔥 ${pending}% امروز انجام شده` : "🌱 هنوز شروع نکردی — یکی از عادت‌ها رو بزن"}</span>
       </div>
+
+      {(nextHabit || goal) && <div className="nextup-strip">
+        {nextHabit && (
+          <button className={`nextup-card ${celebrate ? 'celebrate pop' : ''}`}
+            onClick={() => void completeNext()} disabled={completing}>
+            <span className="nextup-check">{completing ? '…' : <Check size={15} strokeWidth={3} />}</span>
+            <span className="nextup-copy">
+              <small>NEXT UP</small>
+              <b>{nextHabit.name}</b>
+            </span>
+          </button>
+        )}
+        {goal && (
+          <button className="nextup-card goal" onClick={() => onNavigate('goals')}>
+            <span className="nextup-emoji"><Target size={15} /></span>
+            <span className="nextup-copy">
+              <small>CURRENT GOAL</small>
+              <b>{goal.title} · {goal.progress_pct}%</b>
+            </span>
+          </button>
+        )}
+      </div>}
     </header>
 
     <section className="stat-strip">
