@@ -1,5 +1,4 @@
-import { type CSSProperties } from 'react'
-import { getTelegramWebApp } from '../lib/telegram'
+import { useState, type CSSProperties } from 'react'
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -21,9 +20,10 @@ export function Avatar({
   className?: string
   ring?: boolean
 }) {
-  const tg = getTelegramWebApp()
-  const tgPhoto = tg?.initDataUnsafe?.user?.photo_url
-  const src = photoUrl || tgPhoto || null
+  const [failed, setFailed] = useState(false)
+  // IMPORTANT: never fall back to the current Telegram user's photo.
+  // Each avatar must use ITS OWN photo or a deterministic initials fallback.
+  const src = photoUrl && !failed ? photoUrl : null
   const style = {
     width: size,
     height: size,
@@ -40,6 +40,7 @@ export function Avatar({
         height={size}
         style={style}
         loading="lazy"
+        onError={() => setFailed(true)}
       />
     )
   }

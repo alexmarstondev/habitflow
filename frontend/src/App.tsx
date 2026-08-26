@@ -15,6 +15,20 @@ import { MagneticButton } from './components/MagneticButton'
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
 const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات HabitFlow باز کنید.'
 
+// Lightweight URL <-> view sync so direct links and refreshes land on the
+// right screen (the backend SPA fallback always serves index.html).
+const VIEW_BY_PATH: Record<string, View> = {
+  '': 'dashboard', dashboard: 'dashboard', habits: 'habits', activity: 'activity',
+  leaderboard: 'leaderboard', analytics: 'analytics', goals: 'goals', focus: 'focus',
+  challenges: 'challenges', achievements: 'achievements', connections: 'connections',
+  groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
+}
+function viewFromPath(): View {
+  const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
+  return VIEW_BY_PATH[p] ?? 'dashboard'
+}
+function pathForView(view: View): string { return view === 'dashboard' ? '/' : '/' + view }
+
 const Dashboard = lazy(() => import('./views/Dashboard'))
 const HabitsToday = lazy(() => import('./views/Habits'))
 const ActivityPage = lazy(() => import('./views/ActivityPage'))
@@ -40,7 +54,7 @@ function ViewSkeleton() {
 }
 
 function App() {
-  const [view, setView] = useState<View>('dashboard')
+  const [view, setView] = useState<View>(() => viewFromPath())
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -66,12 +80,15 @@ function App() {
     const checkTelegram = () => {
       const webApp = getTelegramWebApp()
       if (!webApp) {
+        // Script hasn't loaded yet (or Telegram is unavailable). Give it a
+        // bounded window, then treat the app as a standalone browser.
         attempts += 1
-        if (attempts >= 40) { setTelegramStatus('outside'); setBrowserAuth('checking') }
+        if (attempts >= 40) setTelegramStatus('outside')
         return
       }
       try { webApp.ready?.(); webApp.expand?.() } catch { /* non-fatal */ }
-      setTelegramStatus(webApp.initData ? 'inside' : (attempts >= 50 ? 'outside' : 'connecting'))
+      // WebApp is present: we are "inside" Telegram only when it carries initData.
+      setTelegramStatus(webApp.initData ? 'inside' : 'outside')
     }
     checkTelegram()
     const timer = window.setInterval(checkTelegram, 120)
@@ -134,9 +151,16 @@ function App() {
   useEffect(() => {
     if (telegramStatus === 'inside' && !dashboard) { void load(); return }
     if (telegramStatus === 'outside' && browserAuth === 'checking' && !dashboard) {
+      let cancelled = false
+      // Never hang forever on a slow/unreachable session check.
+      const timeout = window.setTimeout(() => {
+        if (!cancelled) setBrowserAuth('unauthenticated')
+      }, 6000)
       void getSession()
-        .then(() => { setBrowserAuth('authenticated'); void load() })
-        .catch(() => setBrowserAuth('unauthenticated'))
+        .then(() => { if (!cancelled) { setBrowserAuth('authenticated'); void load() } })
+        .catch(() => { if (!cancelled) setBrowserAuth('unauthenticated') })
+        .finally(() => window.clearTimeout(timeout))
+      return () => { cancelled = true; window.clearTimeout(timeout) }
     }
   }, [telegramStatus, browserAuth, dashboard, load])
 
@@ -149,6 +173,12 @@ function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // Keep the URL in sync with the active view (replaceState, no history spam).
+  useEffect(() => {
+    const path = pathForView(view)
+    if (window.location.pathname !== path) window.history.replaceState(null, '', path)
+  }, [view])
 
   function toggleSidebar() {
     setSidebarCollapsed((c) => {
@@ -188,9 +218,9 @@ function App() {
   }
 
   // ---- auth gates ----
-  if (telegramStatus === 'connecting') return <main className="loading-screen"><div className="loading-seal"><Zap size={22} /></div><span>در حال اتصال…</span><div className="loading-bar" /></main>
+  if (telegramStatus === 'connecting') return <main className="loading-screen"><div className="loading-brand"><span className="brand-mark">HF</span><b>HabitFlow</b></div><span>در حال آماده‌سازی…</span><div className="loading-bar" /></main>
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
-    if (browserAuth === 'checking') return <main className="loading-screen"><div className="loading-seal"><Command size={22} /></div><span>در حال بررسی نشست</span><div className="loading-bar" /></main>
+    if (browserAuth === 'checking') return <main className="loading-screen"><div className="loading-brand"><span className="brand-mark">HF</span><b>HabitFlow</b></div><span>در حال بررسی نشست</span><div className="loading-bar" /></main>
     return import.meta.env.DEV
       ? <DevLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
       : <LazyLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
