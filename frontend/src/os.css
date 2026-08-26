@@ -347,8 +347,8 @@
 .account-row b{font-size:13.5px;font-weight:600}
 
 /* ---- shell entrance + page transition (coherent motion) ---- */
-.os-shell{animation:shellIn .5s var(--ease-standard) both}
-@keyframes shellIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.os-shell{animation:shellFade .45s var(--ease-standard) both}
+@keyframes shellFade{from{opacity:0}to{opacity:1}}
 [data-motion="reduced"] .os-shell,[data-motion="reduced"] .page-view{animation:none}
 
 @media (max-width:680px){

@@ -45,14 +45,15 @@
   --chart-3: #e6a23c;
 
   /* --- depth / shape --- */
-  --shadow-card: 0 10px 30px -18px rgba(0, 0, 0, 0.7);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
-  --shadow-3: 0 18px 50px -20px rgba(0, 0, 0, 0.7);
+  --shadow-card: 0 22px 48px -28px rgba(0, 0, 0, 0.6), 0 3px 10px -4px rgba(0, 0, 0, 0.35);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 16px 34px -18px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 32px 70px -32px rgba(0, 0, 0, 0.6);
+  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --ring: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
-  --radius: 14px;
-  --radius-lg: 22px;
-  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-sm: 11px;
   --radius-pill: 999px;
 
   /* --- type --- */
@@ -299,25 +300,27 @@
 
 /* ----------------------------- Duolingo (playful, energetic, tactile) ------ */
 [data-theme='duolingo'] {
-  --bg: #f4fbf1;
+  --bg: #eaf7e1;
   --surface: #ffffff;
-  --surface-2: #edf6e6;
+  --surface-2: #f1f9ea;
   --elevated: #ffffff;
-  --line: #d5e8cd;
-  --line-soft: #ebf4e4;
-  --ink: #243a2c;
-  --muted: #6e8a66;
+  --line: #d3e8c8;
+  --line-soft: #e9f4e1;
+  --ink: #2b3a25;
+  --muted: #6f8a63;
   --accent: #58cc02;
-  --accent-bright: #7ed92f;
-  --accent-soft: #e5f8d7;
-  --accent-glow: rgba(88, 204, 2, 0.32);
+  --accent-bright: #6fd400;
+  --accent-soft: #e4f8d4;
+  --accent-glow: rgba(88, 204, 2, 0.35);
+  --on-accent: #ffffff;
   --success: #58cc02; --warning: #ffb020; --danger: #ff4b4b; --info: #1cb0f6;
-  --heat-0: #eef7e6; --heat-1: #cdeeb0; --heat-2: #a6e06a; --heat-3: #7bd13a; --heat-4: #58cc02;
+  --heat-0: #e9f4e1; --heat-1: #cdeeb0; --heat-2: #a6e06a; --heat-3: #7bd13a; --heat-4: #58cc02;
   --heat-perfect: #ffc800;
   --chart-1: #58cc02; --chart-2: #1cb0f6; --chart-3: #ffb020;
-  --shadow-card: 0 14px 30px -18px rgba(40, 90, 20, 0.28);
-  --radius: 14px;
-  --radius-lg: 22px;
+  --shadow-card: 0 18px 36px -22px rgba(40, 90, 20, 0.3);
+  --radius: 18px;
+  --radius-lg: 26px;
+  --radius-sm: 13px;
 }
 
 /* ----------------------------- VS Code (dark) ----------------------------- */
@@ -340,21 +343,37 @@
 }
 
 /* ----------------------------- Duolingo tactile overrides ------------------- */
+[data-theme='duolingo'] .os-shell {
+  background:
+    radial-gradient(ellipse at 88% -8%, rgba(124, 217, 47, 0.18), transparent 38%),
+    radial-gradient(ellipse at -10% 12%, rgba(28, 176, 246, 0.12), transparent 40%),
+    var(--bg);
+}
 [data-theme='duolingo'] .btn3d,
 [data-theme='duolingo'] .btn.primary {
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
-  border-bottom: 3px solid color-mix(in srgb, var(--accent) 55%, #1d3b00);
-  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 45%, #1d3b00), 0 12px 20px -10px var(--accent-glow);
+  border-bottom: 4px solid color-mix(in srgb, var(--accent) 55%, #1d3b00);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 45%, #1d3b00), 0 14px 22px -10px var(--accent-glow);
+  font-weight: 800;
 }
 [data-theme='duolingo'] .btn3d:hover,
-[data-theme='duolingo'] .btn.primary:hover { transform: translateY(-1px); }
+[data-theme='duolingo'] .btn.primary:hover { transform: translateY(-2px); }
 [data-theme='duolingo'] .btn3d:active,
 [data-theme='duolingo'] .btn.primary:active {
-  transform: translateY(3px);
+  transform: translateY(4px);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 45%, #1d3b00), 0 4px 10px -8px var(--accent-glow);
 }
 [data-theme='duolingo'] .card,
 [data-theme='duolingo'] .surface,
-[data-theme='duolingo'] .settings-card { border-radius: 18px; }
-[data-theme='duolingo'] .heat-cell { border-radius: 4px; }
+[data-theme='duolingo'] .settings-card,
+[data-theme='duolingo'] .nextup-card,
+[data-theme='duolingo'] .stat-tile { border-radius: 20px; }
+[data-theme='duolingo'] .heat-cell { border-radius: 6px; }
+[data-theme='duolingo'] .bottom-nav {
+  border-top: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: color-mix(in srgb, #ffffff 92%, transparent);
+  box-shadow: 0 -8px 24px -16px var(--accent-glow);
+}
+[data-theme='duolingo'] .bottom-nav button.active svg { color: var(--accent); }
+[data-theme='duolingo'] .bottom-nav button.active:before { background: var(--accent); }

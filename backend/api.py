@@ -14,8 +14,12 @@ from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
 
 import jdatetime
+import urllib.error
+import urllib.request
+from urllib.request import urlopen
 from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 try:
@@ -238,6 +242,86 @@ def authenticated_user_id(
     return telegram_user_id
 
 
+# ---------------------------------------------------------------------------
+# Telegram avatar proxy
+# ---------------------------------------------------------------------------
+# Telegram's initData `photo_url` is a *temporary, token-bearing* CDN link that
+# expires within ~1h and leaks the bot token to every client that receives it
+# (e.g. the leaderboard). Instead of serving that URL, we resolve a fresh,
+# stable file URL server-side via the Bot API and redirect to it. The bot token
+# never reaches the browser, and avatars keep working after the original link
+# expires. Results are cached in-process with a TTL + failure back-off.
+_AVATAR_CACHE: dict[int, tuple[float, str]] = {}      # uid -> (resolved_at, url)
+_AVATAR_FAIL_UNTIL: dict[int, float] = {}             # uid -> retry_after_ts
+_AVATAR_TTL = 3600
+_AVATAR_FAIL_TTL = 600
+
+
+def _resolve_telegram_avatar_url(uid: int) -> Optional[str]:
+    token = os.getenv("BOT_TOKEN", "").strip()
+    if not token:
+        return None
+    now = time()
+    cached = _AVATAR_CACHE.get(uid)
+    if cached and now - cached[0] < _AVATAR_TTL:
+        return cached[1]
+    if _AVATAR_FAIL_UNTIL.get(uid, 0) > now:
+        return None
+    base = f"https://api.telegram.org/bot{token}"
+    try:
+        with urlopen(f"{base}/getUserProfilePhotos?user_id={uid}&limit=1", timeout=4) as resp:
+            photos = json.loads(resp.read().decode()).get("result", {}).get("photos", [])
+        if not photos:
+            _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
+            return None
+        file_id = photos[0][-1]["file_id"]  # largest available size
+        with urlopen(f"{base}/getFile?file_id={file_id}", timeout=4) as resp:
+            file_path = json.loads(resp.read().decode()).get("result", {}).get("file_path")
+        if not file_path:
+            _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
+            return None
+        url = f"https://api.telegram.org/file/bot{token}/{file_path}"
+        _AVATAR_CACHE[uid] = (now, url)
+        return url
+    except Exception:
+        logger.debug("Telegram avatar resolution failed for uid=%s", uid, exc_info=True)
+        _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
+        return None
+
+
+def _avatar_proxy_url(user: dict[str, Any], uid: Any) -> Optional[str]:
+    """Return a browser-loadable avatar URL for a user, or None.
+
+    In production (BOT_TOKEN configured) we serve the secure, re-resolving
+    /api/avatar/{user_id} route so the bot token never reaches the browser and
+    photos never expire. In local/dev without a bot token we fall back to the
+    stored (temporary) Telegram URL so avatars still render during development.
+    """
+    raw = user.get("photo_url")
+    if not raw:
+        return None
+    if not os.getenv("BOT_TOKEN", "").strip():
+        return raw
+    try:
+        return f"/api/avatar/{int(uid)}"
+    except (TypeError, ValueError):
+        return raw
+
+
+@app.get("/api/avatar/{user_id}")
+def avatar_proxy(
+    user_id: int,
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> RedirectResponse:
+    """Resolve and redirect to a user's current Telegram profile photo."""
+    require_authenticated_user(None, authorization, session_token)
+    url = _resolve_telegram_avatar_url(user_id)
+    if not url:
+        raise HTTPException(status_code=404, detail="avatar unavailable")
+    return RedirectResponse(url)
+
+
 @app.post("/api/auth/diag")
 async def auth_diagnostics(request: Request) -> dict[str, Any]:
     """Safe connectivity diagnostics â€” booleans only, never echoes secrets.
@@ -437,7 +521,9 @@ def persistence_status() -> dict[str, Any]:
 @app.get("/api/me")
 def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    return habitflow.build_profile_view(user_id)
+    view = habitflow.build_profile_view(user_id)
+    view["photo_url"] = _avatar_proxy_url(habitflow.get_user(user_id), user_id)
+    return view
 
 
 @app.get("/api/achievements")
@@ -673,7 +759,7 @@ def get_leaderboard(
             "user_id": str(uid),
             "name": name,
             "username": user.get("username") or None,
-            "photo_url": user.get("photo_url") or None,
+            "photo_url": _avatar_proxy_url(user, uid),
             "level": profile["level"],
             "title": profile["title"],
             "emoji": profile["emoji"],

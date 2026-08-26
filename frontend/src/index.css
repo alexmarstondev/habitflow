@@ -41,6 +41,11 @@ h3 { font-size: 16px; letter-spacing: -0.01em; }
 p { margin: 0 0 10px; }
 a { color: var(--accent-bright); text-decoration: none; }
 
+::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--ink); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; border-radius: 4px; }
+
 /* numeric / technical text renders with tabular mono */
 .num, .stat b, .mono, .lb-xp, .lb-streak, .xp-emoji {
   font-family: var(--font-num);
