@@ -2219,13 +2219,28 @@ async def _send_group_welcome(context: ContextTypes.DEFAULT_TYPE, group: dict, m
     if not should_welcome(group) or not feature_enabled(data, group, "welcome"):
         return
 
+    welcome_cfg = group.get("welcome") or {}
+    auto_delete_on = bool(welcome_cfg.get("auto_delete", True)) and \
+        feature_enabled(data, group, "welcome_auto_delete")
+
+    text = welcome_text(getattr(member_user, "first_name", None))
+    from .services.group_extras import tag_config
+
+    if (group.get("tag") or {}).get("mention_new_member"):
+        try:
+            mention = (f'<a href="tg://user?id={int(member_user.id)}">'
+                       f'{html.escape(getattr(member_user, "first_name", "") or "عضو")}</a>')
+            text = f"{mention}\n\n{text}"
+        except (TypeError, ValueError):
+            pass
+
     keyboard = InlineKeyboardMarkup([[
         InlineKeyboardButton("🚀 ورود به HabitFlow", url=BOT_URL),
     ]])
     try:
         sent = await context.bot.send_message(
             chat_id=int(chat_id),
-            text=welcome_text(getattr(member_user, "first_name", None)),
+            text=text,
             parse_mode=ParseMode.HTML,
             reply_markup=keyboard,
         )
@@ -2234,9 +2249,6 @@ async def _send_group_welcome(context: ContextTypes.DEFAULT_TYPE, group: dict, m
                        getattr(member_user, "id", "?"), chat_id, type(error).__name__)
         return
 
-    welcome_cfg = group.get("welcome") or {}
-    auto_delete_on = bool(welcome_cfg.get("auto_delete", True)) and \
-        feature_enabled(data, group, "welcome_auto_delete")
     if auto_delete_on:
         seconds = max(10, int(welcome_cfg.get("delete_after_seconds", 60)))
         delete_at = (datetime.now() + timedelta(seconds=seconds)).isoformat()
@@ -2343,37 +2355,23 @@ async def group_presence_touch(update: Update, context: ContextTypes.DEFAULT_TYP
 
     group = data.get("groups", {}).get(str(chat.id))
 
-    # ---- conservative anti-spam --------------------------------------
-    import time as _time
+    record_bot_stat("messages_processed")
 
-    from .services.group_extras import spam_enabled
+    # ---- moderation engine (gated; every rule defaults OFF) ----------
+    from .services.group_extras import goodbye_config, moderation_config, moderation_enabled, tag_config
 
-    if group is not None and spam_enabled(group):
-        flooded = _flood_guard_instance().register(chat.id, user.id)
-        if flooded:
-            import time as time_mod
+    if group is not None and moderation_enabled(group):
+        cfg = moderation_config(group)
+        reason = _moderation_should_act(group, message, user, cfg)
+        if reason is not None:
+            await _moderation_take_action(
+                context, chat, message, user, group, cfg,
+                cfg.get("action", "delete"),
+            )
+            return   # do not count moderated chatter as presence
 
-            now_ts = time_mod.time()
-            cooldown_key = int(chat.id) * 0 + user.id
-            last_notice = _delete_fail_cooldown.get(cooldown_key, 0)
-            try:
-                await context.bot.delete_message(chat_id=chat.id, message_id=message.message_id)
-            except TelegramError as error:
-                # No delete permission (or already gone): back off for 10 min.
-                _delete_fail_cooldown[cooldown_key] = now_ts + 600
-                logger.info("Anti-spam delete skipped in %s: %s", chat.id, type(error).__name__)
-            if now_ts - last_notice > 60:
-                _delete_fail_cooldown[cooldown_key] = max(
-                    _delete_fail_cooldown.get(cooldown_key, 0), now_ts)
-                try:
-                    await context.bot.send_message(
-                        chat_id=chat.id,
-                        text=f"⚠️ {html.escape(user.first_name or '')} لطفاً از ارسال پیام پشت‌سرهم خودداری کن.",
-                        parse_mode=ParseMode.HTML,
-                    )
-                except TelegramError:
-                    pass
-            return   # do not count flooded chatter as presence
+    if group is None:
+        return
 
     if group is None:
         return
@@ -2413,6 +2411,27 @@ async def group_member_changed(update: Update, context: ContextTypes.DEFAULT_TYP
     if new_status == "left" and old_status in ("member", "administrator", "restricted"):
         remove_member_from_group(group, target.id)
         save_data(data)
+        # Goodbye message (OFF by default; respects auto-delete window).
+        from .services.group_extras import goodbye_config
+
+        cfg = goodbye_config(group)
+        if bool(cfg.get("enabled", False)):
+            name = html.escape(getattr(target, "first_name", "") or "یکی از اعضا")
+            body = (cfg.get("text") or "👋 {name} از گروه رفت.").replace("{name}", name)
+            try:
+                sent = await context.bot.send_message(
+                    chat_id=chat.id, text=body, parse_mode=ParseMode.HTML)
+                if bool(cfg.get("auto_delete", True)):
+                    from datetime import timedelta
+
+                    from .services.group_extras import record_pending_deletion
+
+                    delete_at = (datetime.now() + timedelta(
+                        seconds=max(10, int(cfg.get("delete_after_seconds", 600))))).isoformat()
+                    if record_pending_deletion(data, chat.id, sent.message_id, delete_at):
+                        save_data(data)
+            except TelegramError:
+                logger.exception("Goodbye send failed in %s", chat.id)
     elif new_status in ("member", "administrator") and old_status in ("left", "kicked"):
         # fresh arrival (or re-join): presence bookkeeping + welcome
         touch_presence(group, target.id, username=target.username or "",
@@ -3791,6 +3810,8 @@ async def error_handler(
         exc_info=context.error,
     )
 
+    record_bot_stat("errors")
+
     if isinstance(update, Update):
 
         try:
@@ -3826,21 +3847,163 @@ async def configure_bot_ui(application: Application) -> None:
                 web_app=WebAppInfo(url=WEBAPP_URL),
             ),
         )
+        # User-facing commands (visible to everyone, in private + groups).
+        from telegram import BotCommand, BotCommandScopeDefault
+
         await application.bot.set_my_commands([
-            ("start", "شروع / منوی اصلی"),
-            ("today", "عادت‌های امروز"),
-            ("report", "گزارش امروز"),
-            ("stats", "پروفایل و آمار"),
-            ("checkin", "چک‌این گروهی"),
-            ("leaderboard", "جدول امتیازات گروه"),
-            ("season", "وضعیت فصل"),
-            ("group", "تنظیمات گروه (ادمین)"),
-            ("rules", "قوانین گروه"),
-            ("cancel", "لغو عملیات"),
-        ])
-        logger.info("[BOT] Persistent WebApp menu button and command list configured")
+            BotCommand("start", "شروع / منوی اصلی"),
+            BotCommand("today", "عادت‌های امروز"),
+            BotCommand("report", "گزارش امروز"),
+            BotCommand("stats", "پروفایل و آمار"),
+            BotCommand("checkin", "چک‌این گروهی"),
+            BotCommand("leaderboard", "جدول امتیازات گروه"),
+            BotCommand("season", "وضعیت فصل"),
+            BotCommand("group", "تنظیمات گروه"),
+            BotCommand("rules", "قوانین گروه"),
+            BotCommand("cancel", "لغو عملیات"),
+        ], scope=BotCommandScopeDefault())
+        # Admin-only commands: shown to group administrators (not regular users).
+        from telegram import BotCommandScopeAllChatAdministrators
+
+        await application.bot.set_my_commands([
+            BotCommand("admin", "مرکز مدیریت وب"),
+            BotCommand("tag", "تگ کردن همه اعضا"),
+            BotCommand("moderation", "تنظیمات مدیریت گروه"),
+            BotCommand("welcome", "پیام خوش‌آمدگویی"),
+            BotCommand("reports", "گزارش‌های مدیریت"),
+        ], scope=BotCommandScopeAllChatAdministrators())
+        logger.info("[BOT] Persistent WebApp menu button and scoped command lists configured")
     except TelegramError:
         logger.exception("Could not configure the bot menu UI")
+
+
+# ---------------------------------------------------------------------------
+# Bot runtime statistics (real, in-memory; surfaced via /api/admin/bot)
+# ---------------------------------------------------------------------------
+
+BOT_STATS: dict[str, Any] = {
+    "messages_processed": 0,
+    "commands_processed": 0,
+    "errors": 0,
+    "started_at": None,
+    "username": None,
+}
+
+
+def record_bot_stat(kind: str, amount: int = 1) -> None:
+    if kind in BOT_STATS:
+        BOT_STATS[kind] = int(BOT_STATS.get(kind, 0)) + amount
+
+
+def get_bot_stats() -> dict[str, Any]:
+    uptime: int | None = None
+    if BOT_STATS["started_at"] is not None:
+        try:
+            uptime = int((datetime.now() - BOT_STATS["started_at"]).total_seconds())
+        except Exception:
+            uptime = None
+    return {
+        "started": BOT_STATS["started_at"] is not None,
+        "username": BOT_STATS["username"],
+        "messages_processed": BOT_STATS["messages_processed"],
+        "commands_processed": BOT_STATS["commands_processed"],
+        "errors": BOT_STATS["errors"],
+        "uptime_seconds": uptime,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Moderation engine (real, gated by per-group config; everything default OFF)
+# ---------------------------------------------------------------------------
+
+import re as _re
+
+_LINK_RE = _re.compile(r"(https?://|t\.me/|www\.)", _re.IGNORECASE)
+_MENTION_RE = _re.compile(r"@\w{3,}|tg://user", _re.IGNORECASE)
+
+_LAST_MSG_HASH: dict[tuple[int, int], str] = {}
+_WARN_COOLDOWN: dict[tuple[int, int], float] = {}
+
+
+def _caps_ratio(text: str) -> float:
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < 12:
+        return 0.0
+    upper = sum(1 for c in letters if c.isupper())
+    return upper / len(letters)
+
+
+def _moderation_should_act(group: dict, message: Any, user: Any,
+                           cfg: dict[str, Any]) -> str | None:
+    """Return a reason string when a message violates an enabled rule."""
+    text = getattr(message, "text", None) or getattr(message, "caption", None) or ""
+
+    if (cfg.get("flood") or cfg.get("spam")) and _flood_guard_instance().register(
+            message.chat_id, user.id):
+        return "flood"
+    if cfg.get("link_filter") and _LINK_RE.search(text):
+        return "link"
+    if cfg.get("caps_spam") and _caps_ratio(text) > 0.7:
+        return "caps"
+    if cfg.get("mention_spam"):
+        mention_count = len(_MENTION_RE.findall(text))
+        if mention_count >= max(2, int(cfg.get("threshold", 5)) // 2):
+            return "mention"
+    if cfg.get("repeated"):
+        key = (int(message.chat_id), int(user.id))
+        h = html.escape(text)[:200]
+        if _LAST_MSG_HASH.get(key) == h:
+            return "repeated"
+        _LAST_MSG_HASH[key] = h
+    if cfg.get("cleanup") and getattr(message, "forward_origin", None) is not None:
+        return "cleanup"
+    return None
+
+
+async def _moderation_take_action(context: ContextTypes.DEFAULT_TYPE, chat: Any,
+                                  message: Any, user: Any, group: dict,
+                                  cfg: dict[str, Any], action: str) -> None:
+    """Delete (and optionally warn / mute) a violating message."""
+    import time as _time
+
+    now_ts = _time.time()
+    warn = bool(cfg.get("auto_warn"))
+    try:
+        await context.bot.delete_message(chat_id=chat.id, message_id=message.message_id)
+    except TelegramError:
+        return  # no delete rights — back off silently (never crash)
+
+    from .services.admin_auth import audit_log
+    audit_log(data, "moderation.action", str(user.id),
+              target=str(chat.id), summary=f"removed {action} message")
+
+    if action == "mute":
+        try:
+            member = await context.bot.get_chat_member(chat.id, context.bot.id)
+            if getattr(member, "can_restrict_members", False):
+                await context.bot.restrict_chat_member(
+                    chat.id, user.id,
+                    permissions=_chat_permissions_no_messages(),
+                    until_date=int(now_ts) + 3600,
+                )
+        except TelegramError:
+            pass
+
+    if warn and now_ts - _WARN_COOLDOWN.get((int(chat.id), int(user.id)), 0) > 300:
+        _WARN_COOLDOWN[(int(chat.id), int(user.id))] = now_ts
+        try:
+            await context.bot.send_message(
+                chat_id=chat.id,
+                text=f"⚠️ {html.escape(user.first_name or '')} پیامت طبق قوانین گروه حذف شد.",
+                parse_mode=ParseMode.HTML,
+            )
+        except TelegramError:
+            pass
+
+
+def _chat_permissions_no_messages() -> Any:
+    from telegram import ChatPermissions
+    return ChatPermissions(can_send_messages=False)
 
 
 async def post_init(
@@ -3856,6 +4019,9 @@ async def post_init(
             me.username,
             me.id,
         )
+
+        BOT_STATS["started_at"] = datetime.now()
+        BOT_STATS["username"] = me.username
 
         logger.info(
             "HabitFlow is ready."
@@ -3881,6 +4047,145 @@ async def post_init(
 # ============================================================
 # MAIN
 # ============================================================
+
+async def _is_group_admin(context: ContextTypes.DEFAULT_TYPE, chat_id: int, user_id: int) -> bool:
+    try:
+        member = await context.bot.get_chat_member(chat_id, user_id)
+        return member.status in ("administrator", "creator")
+    except TelegramError:
+        return False
+
+
+@safe_handler
+async def bot_admin_panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Open the web Bot Management Center (HabitFlow admins only)."""
+    record_bot_stat("commands_processed")
+    from .services.admin_auth import role_for
+
+    user = update.effective_user
+    if user is None or role_for(user.id) is None:
+        await update.effective_message.reply_text("⛔ فقط مدیران به مرکز مدیریت دسترسی دارند.")
+        return
+    await update.effective_message.reply_text(
+        "⚙️ <b>Bot Management Center</b>\nبرای مدیریت گروه‌ها، اعضا، مدیریت، تگ و گزارش‌ها وارد پنل وب شو:",
+        parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup([[
+            InlineKeyboardButton("⚙️ باز کردن مرکز مدیریت", url=WEBAPP_URL),
+        ]]),
+    )
+
+
+@safe_handler
+async def bot_tag_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Tag everyone in the current group (admins only, rate-limited, real send)."""
+    record_bot_stat("commands_processed")
+    from .services.group_extras import queue_tag_everyone
+
+    chat = update.effective_chat
+    user = update.effective_user
+    if chat is None or chat.type not in ("group", "supergroup"):
+        await update.effective_message.reply_text("این دستور فقط در گروه کار می‌کند.")
+        return
+    if not await _is_group_admin(context, chat.id, user.id):
+        await update.effective_message.reply_text("⛔ فقط ادمین‌های گروه می‌توانند تگ کنند.")
+        return
+    group = _group_or_none(chat.id)
+    if group is None:
+        return
+    note = (update.effective_message.text or "").replace("/tag", "").strip()
+    try:
+        count, messages = queue_tag_everyone(
+            data, group, note=html.escape(note[:500]), actor=str(user.id))
+    except ValueError as error:
+        reply = {
+            "disabled": "⛔ ویژگی Tag Everyone غیرفعال است.",
+            "cooldown": "⏳ تگ کردن هنوز در دسترس نیست (cooldown فعال است).",
+        }.get(str(error), "⚠️ خطا در تگ کردن.")
+        await update.effective_message.reply_text(reply)
+        return
+    if not count:
+        await update.effective_message.reply_text("⚠️ عضو فعالی برای تگ کردن وجود ندارد.")
+        return
+    await update.effective_message.reply_text(
+        f"📢 تگ کردن {count} عضو در صف ارسال قرار گرفت (در اولین تیک ربات ارسال می‌شود).")
+    save_data(data)
+
+
+@safe_handler
+async def bot_moderation_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show the current moderation configuration for the group (admins only)."""
+    record_bot_stat("commands_processed")
+    chat = update.effective_chat
+    user = update.effective_user
+    if chat is None or chat.type not in ("group", "supergroup"):
+        await update.effective_message.reply_text("این دستور فقط در گروه کار می‌کند.")
+        return
+    if not await _is_group_admin(context, chat.id, user.id):
+        await update.effective_message.reply_text("⛔ فقط ادمین‌های گروه می‌توانند تنظیمات را ببینند.")
+        return
+    group = _group_or_none(chat.id)
+    if group is None:
+        return
+    from .services.group_extras import moderation_config
+
+    cfg = moderation_config(group)
+    on = "✅" if cfg.get("enabled") else "⚪"
+    lines = [
+        f"{on} <b>مدیریت گروه</b>",
+        f"  اسپم/فلود: {'✅' if cfg.get('spam') else '⚪'}",
+        f"  فیلتر لینک: {'✅' if cfg.get('link_filter') else '⚪'}",
+        f"  منشن‌اسپم: {'✅' if cfg.get('mention_spam') else '⚪'}",
+        f"  کپس‌اسپم: {'✅' if cfg.get('caps_spam') else '⚪'}",
+        f"  پیام تکراری: {'✅' if cfg.get('repeated') else '⚪'}",
+        f"  پاکسازی فوروارد: {'✅' if cfg.get('cleanup') else '⚪'}",
+        f"  هشدار خودکار: {'✅' if cfg.get('auto_warn') else '⚪'}",
+        f"  اکشن: {cfg.get('action','delete')}",
+    ]
+    await update.effective_message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
+
+
+@safe_handler
+async def bot_welcome_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show the group welcome configuration (admins only)."""
+    record_bot_stat("commands_processed")
+    chat = update.effective_chat
+    user = update.effective_user
+    if chat is None or chat.type not in ("group", "supergroup"):
+        await update.effective_message.reply_text("این دستور فقط در گروه کار می‌کند.")
+        return
+    if not await _is_group_admin(context, chat.id, user.id):
+        await update.effective_message.reply_text("⛔ فقط ادمین‌های گروه می‌توانند تنظیمات را ببینند.")
+        return
+    group = _group_or_none(chat.id)
+    if group is None:
+        return
+    welcome = group.get("welcome") or {}
+    goodbye = group.get("goodbye") or {}
+    text = (
+        f"👋 <b>خوش‌آمدگویی</b>: {'✅' if welcome.get('enabled') else '⚪'}\n"
+        f"🚪 <b>خداحافظی</b>: {'✅' if goodbye.get('enabled') else '⚪'}\n"
+        "تنظیمات دقیق‌تر را از مرکز مدیریت وب تغییر بده."
+    )
+    await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML)
+
+
+@safe_handler
+async def bot_reports_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Point admins to the web report center."""
+    record_bot_stat("commands_processed")
+    from .services.admin_auth import role_for
+
+    user = update.effective_user
+    if user is None or role_for(user.id) is None:
+        await update.effective_message.reply_text("⛔ فقط مدیران به گزارش‌ها دسترسی دارند.")
+        return
+    await update.effective_message.reply_text(
+        "📊 گزارش‌های مدیریت را از مرکز مدیریت وب ببین.",
+        reply_markup=InlineKeyboardMarkup([[
+            InlineKeyboardButton("📊 باز کردن گزارش‌ها", url=WEBAPP_URL),
+        ]]),
+    )
+
 
 def create_application() -> Application:
     if not BOT_TOKEN:
@@ -4038,6 +4343,13 @@ def create_application() -> Application:
     application.add_handler(
         CommandHandler("cancel", cancel_command)
     )
+
+    # Admin-only web management commands (also exposed via BotCommand scopes).
+    application.add_handler(CommandHandler("admin", bot_admin_panel_command))
+    application.add_handler(CommandHandler("tag", bot_tag_command))
+    application.add_handler(CommandHandler("moderation", bot_moderation_command))
+    application.add_handler(CommandHandler("welcome", bot_welcome_command))
+    application.add_handler(CommandHandler("reports", bot_reports_command))
 
     # --------------------------------------------------------
     # GROUP LIFECYCLE

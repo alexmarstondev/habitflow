@@ -33,7 +33,11 @@ FLOOD_MAX_MESSAGES = 8
 # ---------------------------------------------------------------------------
 
 def ensure_group_extras(group: dict[str, Any]) -> None:
-    """Backfill welcome/rules/spam settings. Idempotent, additive only."""
+    """Backfill welcome/rules/spam/moderation/goodbye/tag settings.
+
+    Idempotent and additive only. Every moderation/spam control defaults to
+    OFF so the bot never punishes users unless an admin explicitly opts in.
+    """
     welcome = group.get("welcome")
     if not isinstance(welcome, dict):
         group["welcome"] = {
@@ -54,6 +58,126 @@ def ensure_group_extras(group: dict[str, Any]) -> None:
         group["spam"] = {"enabled": True}
     else:
         spam.setdefault("enabled", True)
+
+    # --- Moderation / anti-spam (master switch OFF; sub-features OFF) -----
+    moderation = group.get("moderation")
+    if not isinstance(moderation, dict):
+        moderation = {}
+        group["moderation"] = moderation
+    moderation.setdefault("enabled", False)
+    moderation.setdefault("action", "delete")  # delete | warn | mute
+    moderation.setdefault("threshold", 5)      # messages in window before action
+    moderation.setdefault("window", 10)        # seconds
+    for sub in ("spam", "flood", "link_filter", "mention_spam",
+                "caps_spam", "repeated", "cleanup", "auto_warn"):
+        moderation.setdefault(sub, False)
+
+    # --- Goodbye messages (OFF) -------------------------------------------
+    goodbye = group.get("goodbye")
+    if not isinstance(goodbye, dict):
+        goodbye = {}
+        group["goodbye"] = goodbye
+    goodbye.setdefault("enabled", False)
+    goodbye.setdefault("auto_delete", True)
+    goodbye.setdefault("delete_after_seconds", DEFAULT_DELETE_AFTER_SECONDS)
+    if not goodbye.get("text"):
+        goodbye["text"] = (
+            "👋 <b>{name}</b> از گروه رفت. امیدواریم به بهترین نسخه خودت برسی!\n"
+            "هر وقت خواستی دوباره برگرد و با ما ادامه بده. 🌱"
+        )
+
+    # --- Tag / mention everyone (OFF; cooldown-guarded) -------------------
+    tag = group.get("tag")
+    if not isinstance(tag, dict):
+        tag = {}
+        group["tag"] = tag
+    tag.setdefault("mention_new_member", False)
+    tag.setdefault("delete_after_seconds", DEFAULT_DELETE_AFTER_SECONDS)
+    tag.setdefault("cooldown_seconds", 3600)
+    tag.setdefault("last_tag_at", None)
+
+
+def moderation_config(group: dict[str, Any]) -> dict[str, Any]:
+    ensure_group_extras(group)
+    return group.get("moderation", {})
+
+
+def moderation_enabled(group: dict[str, Any]) -> bool:
+    return bool((group.get("moderation") or {}).get("enabled", False))
+
+
+def goodbye_config(group: dict[str, Any]) -> dict[str, Any]:
+    ensure_group_extras(group)
+    return group.get("goodbye", {})
+
+
+def tag_config(group: dict[str, Any]) -> dict[str, Any]:
+    ensure_group_extras(group)
+    return group.get("tag", {})
+
+
+# ---------------------------------------------------------------------------
+# Tag / mention everyone (real send via the engine outbox; rate-limited)
+# ---------------------------------------------------------------------------
+
+TAG_CHUNK = 40
+
+
+def build_tag_messages(group: dict[str, Any], note: str = "") -> tuple[int, list[str]]:
+    """Return (member_count, list_of_message_texts) for a Tag Everyone blast."""
+    from . import groups as groups_service
+
+    members = groups_service.active_members(group)
+    mentions: list[str] = []
+    for uid, member in members.items():
+        name = groups_service.display_name(member, str(uid))
+        try:
+            int_uid = int(uid)
+        except (TypeError, ValueError):
+            continue
+        mentions.append(f'<a href="tg://user?id={int_uid}">{html.escape(name)}</a>')
+    if not mentions:
+        return (0, [])
+
+    header = "📢 <b>Tag Everyone</b>"
+    if note:
+        header += f"\n\n{note}"
+    batches = [mentions[i:i + TAG_CHUNK] for i in range(0, len(mentions), TAG_CHUNK)]
+    texts: list[str] = []
+    for index, batch in enumerate(batches):
+        suffix = f"\n\n({index + 1}/{len(batches)})" if len(batches) > 1 else ""
+        texts.append(f"{header}\n\n" + " ".join(batch) + suffix)
+    return (len(mentions), texts)
+
+
+def queue_tag_everyone(data: dict[str, Any], group: dict[str, Any],
+                        note: str = "", actor: str | None = None) -> tuple[int, int]:
+    """Queue a Tag Everyone blast. Raises ValueError('disabled' | 'cooldown')."""
+    from .admin_auth import audit_log, feature_enabled
+
+    if not feature_enabled(data, group, "tag_everyone"):
+        raise ValueError("disabled")
+    tag = group.setdefault("tag", {})
+    cooldown = int(tag.get("cooldown_seconds", 3600))
+    last = tag.get("last_tag_at")
+    now = datetime.now()
+    if last:
+        try:
+            last_dt = datetime.fromisoformat(str(last))
+        except ValueError:
+            last_dt = None
+        if last_dt is not None and now - last_dt < timedelta(seconds=cooldown):
+            raise ValueError("cooldown")
+    count, texts = build_tag_messages(group, note)
+    if not count:
+        return (0, 0)
+    outbox: list[dict[str, Any]] = data.setdefault("group_outbox", [])
+    for text in texts:
+        outbox.append({"chat_id": str(group.get("id")), "text": text})
+    tag["last_tag_at"] = now.isoformat()
+    audit_log(data, "group.tag_everyone", str(actor), target=str(group.get("id")),
+              summary=f"Tagged {count} members")
+    return (count, len(texts))
 
 
 def should_welcome(group: dict[str, Any]) -> bool:

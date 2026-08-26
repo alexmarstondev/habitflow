@@ -129,6 +129,10 @@ GLOBAL_FEATURE_DEFAULTS: dict[str, bool] = {
     "welcome_auto_delete": True,
     "reminders": True,
     "group_announcements": True,
+    # Bot Management Center permissions — default OFF; admin opts in per group.
+    "goodbye": False,
+    "tag_everyone": False,
+    "moderation": False,
 }
 
 
@@ -165,6 +169,10 @@ GROUP_FEATURE_KEYS = (
     "welcome_auto_delete",
     "reminders",
     "group_announcements",
+    # --- bot management center permissions (default OFF unless enabled) ---
+    "goodbye",
+    "tag_everyone",
+    "moderation",
 )
 
 _GROUP_ALIASES = {

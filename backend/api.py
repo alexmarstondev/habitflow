@@ -1485,6 +1485,14 @@ class GroupSettingsPatch(BaseModel):
     welcome_auto_delete: bool | None = None
     delete_after_seconds: int | None = Field(default=None, ge=10, le=86400)
     features: dict[str, bool | None] | None = None
+    # --- Bot Management Center: moderation / goodbye / tag ----
+    moderation: dict[str, Any] | None = None
+    goodbye_enabled: bool | None = None
+    goodbye_text: str | None = Field(default=None, max_length=2000)
+    goodbye_auto_delete: bool | None = None
+    goodbye_delete_after_seconds: int | None = Field(default=None, ge=10, le=86400)
+    tag_mention_new_member: bool | None = None
+    tag_delete_after_seconds: int | None = Field(default=None, ge=10, le=86400)
 
 
 @app.patch("/api/admin/groups/{chat_id}")
@@ -1544,6 +1552,47 @@ def admin_update_group(chat_id: str, payload: GroupSettingsPatch, principal: dic
                                          before, value if value is not None else "inherit",
                                          target=chat_id)
                     changed.append(f"feature:{key}")
+
+    # ---- Moderation configuration (sub-toggles default OFF) -------------
+    if payload.moderation is not None:
+        mod = group.setdefault("moderation", {})
+        for key, value in payload.moderation.items():
+            if key in ("enabled", "auto_warn", "spam", "flood", "link_filter",
+                       "mention_spam", "caps_spam", "repeated", "cleanup"):
+                mod[key] = bool(value)
+                changed.append(f"moderation.{key}")
+            elif key in ("action",):
+                if value in ("delete", "warn", "mute"):
+                    mod[key] = value
+                    changed.append("moderation.action")
+            elif key in ("threshold", "window"):
+                try:
+                    mod[key] = max(1, int(value))
+                    changed.append(f"moderation.{key}")
+                except (TypeError, ValueError):
+                    pass
+
+    # ---- Goodbye configuration ------------------------------------------
+    if payload.goodbye_enabled is not None:
+        group.setdefault("goodbye", {})["enabled"] = bool(payload.goodbye_enabled)
+        changed.append("goodbye_enabled")
+    if payload.goodbye_text is not None:
+        group.setdefault("goodbye", {})["text"] = html.escape(payload.goodbye_text.strip())
+        changed.append("goodbye_text")
+    if payload.goodbye_auto_delete is not None:
+        group.setdefault("goodbye", {})["auto_delete"] = bool(payload.goodbye_auto_delete)
+        changed.append("goodbye_auto_delete")
+    if payload.goodbye_delete_after_seconds is not None:
+        group.setdefault("goodbye", {})["delete_after_seconds"] = int(payload.goodbye_delete_after_seconds)
+        changed.append("goodbye_delete_after_seconds")
+
+    # ---- Tag / mention everyone configuration ---------------------------
+    if payload.tag_mention_new_member is not None:
+        group.setdefault("tag", {})["mention_new_member"] = bool(payload.tag_mention_new_member)
+        changed.append("tag_mention_new_member")
+    if payload.tag_delete_after_seconds is not None:
+        group.setdefault("tag", {})["delete_after_seconds"] = int(payload.tag_delete_after_seconds)
+        changed.append("tag_delete_after_seconds")
 
     if changed:
         habitflow.save_data(habitflow.data)
@@ -1605,6 +1654,11 @@ def admin_group_detail(chat_id: str, principal: dict = Depends(admin_any)) -> di
             "champion": display_name(champion_member, str(champion_uid)) if champion_member else None,
         })
 
+    from .services.group_extras import goodbye_config, moderation_config, tag_config
+
+    moderation = moderation_config(group)
+    tag = tag_config(group)
+    goodbye = goodbye_config(group)
     return {
         "members": members,
         "leaderboard": periods,
@@ -1614,6 +1668,33 @@ def admin_group_detail(chat_id: str, principal: dict = Depends(admin_any)) -> di
             "auto_delete": bool((group.get("welcome") or {}).get("auto_delete", True)),
             "delete_after_seconds": int((group.get("welcome") or {}).get("delete_after_seconds", 600)),
             "custom_text": (group.get("welcome") or {}).get("text"),
+        },
+        "moderation": {
+            "enabled": bool(moderation.get("enabled", False)),
+            "action": moderation.get("action", "delete"),
+            "threshold": int(moderation.get("threshold", 5)),
+            "window": int(moderation.get("window", 10)),
+            "spam": bool(moderation.get("spam", False)),
+            "flood": bool(moderation.get("flood", False)),
+            "link_filter": bool(moderation.get("link_filter", False)),
+            "mention_spam": bool(moderation.get("mention_spam", False)),
+            "caps_spam": bool(moderation.get("caps_spam", False)),
+            "repeated": bool(moderation.get("repeated", False)),
+            "cleanup": bool(moderation.get("cleanup", False)),
+            "auto_warn": bool(moderation.get("auto_warn", False)),
+        },
+        "goodbye": {
+            "enabled": bool(goodbye.get("enabled", False)),
+            "auto_delete": bool(goodbye.get("auto_delete", True)),
+            "delete_after_seconds": int(goodbye.get("delete_after_seconds", 600)),
+            "text": goodbye.get("text"),
+        },
+        "tag": {
+            "mention_new_member": bool(tag.get("mention_new_member", False)),
+            "delete_after_seconds": int(tag.get("delete_after_seconds", 600)),
+            "cooldown_seconds": int(tag.get("cooldown_seconds", 3600)),
+            "last_tag_at": tag.get("last_tag_at"),
+            "feature_enabled": (group.get("features") or {}).get("tag_everyone", False),
         },
     }
 
@@ -1638,6 +1719,157 @@ def admin_test_welcome(chat_id: str, principal: dict = Depends(admin_full)) -> d
               target=chat_id, summary=f"Test welcome queued for {group.get('title')}")
     habitflow.save_data(habitflow.data)
     return {"queued": True}
+
+
+@app.post("/api/admin/groups/{chat_id}/tag-everyone")
+def admin_tag_everyone(chat_id: str, payload: dict[str, Any] | None = None,
+                       principal: dict = Depends(admin_full)) -> dict[str, Any]:
+    """Mention every active member of a group (delivered by the bot engine tick).
+
+    Authorized admins only. Rate-limited per group (cooldown in tag config) and
+    respects the ``tag_everyone`` feature flag — the bot never tags unless an
+    admin explicitly enabled it.
+    """
+    from .services.group_extras import queue_tag_everyone
+    from .services.groups import get_group
+
+    group = get_group(habitflow.data, chat_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="گروه پیدا نشد.")
+    note = html.escape(((payload or {}).get("message") or "").strip()[:500])
+    try:
+        count, messages = queue_tag_everyone(
+            habitflow.data, group, note=note, actor=str(principal["uid"]))
+    except ValueError as error:
+        if str(error) == "disabled":
+            raise HTTPException(status_code=403, detail="ویژگی Tag Everyone غیرفعال است.")
+        if str(error) == "cooldown":
+            raise HTTPException(status_code=429,
+                                detail="تگ کردن هنوز در دسترس نیست (cooldown فعال است).")
+        raise HTTPException(status_code=400, detail="عضو فعالی برای تگ کردن وجود ندارد.")
+    habitflow.save_data(habitflow.data)
+    return {"queued": True, "estimated_members": count, "messages": messages}
+
+
+@app.get("/api/admin/bot")
+def admin_bot_status(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    """Live bot management overview (real metrics, not mock data)."""
+    from . import main as habitflow_main
+
+    groups = habitflow.data.get("groups", {})
+    connected = [g for g in groups.values()
+                 if isinstance(g, dict) and g.get("active")]
+    today_key = habitflow.today_key()
+    active_today = 0
+    completions_today = 0
+    for user in habitflow.data.get("users", {}).values():
+        if not isinstance(user, dict) or user.get("merged_into"):
+            continue
+        day = (user.get("days") or {}).get(today_key)
+        if isinstance(day, dict) and (day.get("submitted") or day.get("completed")):
+            active_today += 1
+        if isinstance(day, dict):
+            completions_today += int(day.get("completed", 0))
+    stats = habitflow_main.get_bot_stats()
+    return {
+        "bot_started": stats["started"],
+        "username": stats["username"],
+        "connected_groups": len(connected),
+        "active_users_today": active_today,
+        "messages_processed": stats["messages_processed"],
+        "commands_processed": stats["commands_processed"],
+        "errors": stats["errors"],
+        "uptime_seconds": stats["uptime_seconds"],
+        "today_completions": completions_today,
+        "today_group_submissions": sum(
+            len((g.get("days") or {}).get(today_key, {}).get("submissions", {}))
+            for g in connected
+        ),
+    }
+
+
+@app.get("/api/admin/analytics")
+def admin_analytics(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    """Aggregated admin analytics from real stored data."""
+    from datetime import datetime, timedelta
+
+    from .services.activity import aggregate_days, activity_summary
+    from .services.groups import leaderboard
+    from .services.progression import season_standings
+
+    today_key = habitflow.today_key()
+    users = habitflow.data.get("users", {})
+    groups = habitflow.data.get("groups", {})
+
+    new_users = 0
+    xp_today = 0
+    completions_today = 0
+    for user in users.values():
+        if not isinstance(user, dict) or user.get("merged_into"):
+            continue
+        created = str(user.get("created_at", ""))
+        if created[:10] == today_key:
+            new_users += 1
+        day = (user.get("days") or {}).get(today_key)
+        if isinstance(day, dict):
+            completions_today += int(day.get("completed", 0))
+            xp_today += int(day.get("xp", 0))
+
+    # top groups by today's submissions
+    group_activity = []
+    for gid, g in groups.items():
+        if not isinstance(g, dict) or not g.get("active"):
+            continue
+        subs = (g.get("days") or {}).get(today_key, {}).get("submissions", {})
+        group_activity.append({"id": str(gid), "title": g.get("title", ""),
+                                "submissions_today": len(subs)})
+    group_activity.sort(key=lambda r: -r["submissions_today"])
+    top_groups = group_activity[:8]
+
+    # top users by XP
+    top_users = sorted(
+        ((str(uid), u) for uid, u in users.items()
+         if isinstance(u, dict) and not u.get("merged_into")),
+        key=lambda kv: -int(kv[1].get("xp_total", 0)),
+    )[:8]
+    top_users = [{"uid": uid[:4] + "…", "name": str(u.get("display_name", ""))[:24] or "—",
+                  "xp": int(u.get("xp_total", 0))} for uid, u in top_users]
+
+    active_groups = sum(1 for g in groups.values()
+                        if isinstance(g, dict) and g.get("active"))
+    season = season_standings(habitflow.data.get("seasons", {}).get("current"), 8) \
+        if habitflow.data.get("seasons", {}).get("current") else []
+    moderation_events = sum(
+        1 for e in habitflow.data.get("audit_log", [])
+        if isinstance(e, dict) and e.get("action") == "moderation.action"
+    )
+    welcome_msgs = sum(
+        1 for e in habitflow.data.get("audit_log", [])
+        if isinstance(e, dict) and e.get("action") in ("group.welcome", "group.test_welcome")
+    )
+    tag_ops = sum(
+        1 for e in habitflow.data.get("audit_log", [])
+        if isinstance(e, dict) and e.get("action") == "group.tag_everyone"
+    )
+
+    return {
+        "today_active_users": sum(
+            1 for u in users.values()
+            if isinstance(u, dict) and not u.get("merged_into")
+            and (u.get("days") or {}).get(today_key, {}).get("submitted")
+        ),
+        "new_users": new_users,
+        "completions_today": completions_today,
+        "xp_today": xp_today,
+        "active_groups": active_groups,
+        "total_groups": len(groups),
+        "top_groups": top_groups,
+        "top_users": top_users,
+        "moderation_events": moderation_events,
+        "welcome_messages": welcome_msgs,
+        "tag_operations": tag_ops,
+        "season_standings": season,
+    }
 
 
 @app.get("/api/admin/settings")

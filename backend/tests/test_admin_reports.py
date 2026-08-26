@@ -187,8 +187,10 @@ class MenuRecordingBot:
     async def set_chat_menu_button(self, menu_button=None):
         self.menu_button = menu_button
 
-    async def set_my_commands(self, commands):
+    async def set_my_commands(self, commands, scope=None):
         self.commands = commands
+        self.command_calls = getattr(self, "command_calls", [])
+        self.command_calls.append((scope, commands))
 
 
 class MenuApp:
@@ -206,8 +208,13 @@ def test_configure_bot_ui_sets_webapp_menu_button(monkeypatch):
     assert bot.menu_button is not None
     assert getattr(bot.menu_button, "type") == "web_app"
     assert "HabitFlow" in bot.menu_button.text
-    assert bot.commands and any(
-        (cmd.command if hasattr(cmd, "command") else cmd[0]) == "start" for cmd in bot.commands)
+    # user-scope commands must include /start; admin-scope must include /admin
+    user_cmds = next(c for s, c in bot.command_calls
+                      if getattr(s, "type", "") == "default")
+    admin_cmds = next(c for s, c in bot.command_calls
+                      if getattr(s, "type", "") == "all_chat_administrators")
+    assert any((cmd.command if hasattr(cmd, "command") else cmd[0]) == "start" for cmd in user_cmds)
+    assert any((cmd.command if hasattr(cmd, "command") else cmd[0]) == "admin" for cmd in admin_cmds)
 
 
 def test_start_keyboard_contains_dashboard_cta(monkeypatch):
