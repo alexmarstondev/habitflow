@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta
 import hashlib
 import hmac
+import html
 import json
 import os
 import logging
@@ -10,6 +11,7 @@ from pathlib import Path
 from typing import Any, Optional
 from time import time
 from urllib.parse import parse_qsl
+from zoneinfo import ZoneInfo
 
 import jdatetime
 from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
@@ -64,6 +66,45 @@ class TestLoginPayload(BaseModel):
     identifier: str
 
 
+class EmailRegisterPayload(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+    display_name: str = Field(default="", max_length=80)
+
+
+class EmailLoginPayload(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class LinkEmailPayload(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class LinkCodePayload(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+    confirm: bool = False
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",", 1)[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _auth_limiter_guard(request: Request, bucket: str) -> None:
+    from .services.accounts import auth_limiter
+
+    key = f"{bucket}:{_client_ip(request)}"
+    if not auth_limiter.allow(key):
+        raise HTTPException(
+            status_code=429,
+            detail="ØªÙ„Ø§Ø´â€ŒÙ‡Ø§ÛŒ Ø²ÛŒØ§Ø¯. Ù„Ø·ÙØ§Ù‹ Ú†Ù†Ø¯ Ø¯Ù‚ÛŒÙ‚Ù‡ Ø¨Ø¹Ø¯ Ø¯ÙˆØ¨Ø§Ø±Ù‡ Ø§Ù…ØªØ­Ø§Ù† Ú©Ù†.",
+        )
+
+
 SESSION_COOKIE = "habitflow_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 
@@ -99,7 +140,13 @@ def _user_from_session(token: Optional[str]) -> Optional[int | str]:
         return None
     try:
         user_id = record["user_id"]
-        if isinstance(user_id, int) or isinstance(user_id, str) and user_id.startswith("test:"):
+        if isinstance(user_id, int):
+            return user_id
+        if not isinstance(user_id, str):
+            return None
+        # test:* are DEBUG-only simulated accounts; email:* are real accounts.
+        if user_id.startswith("test:") or user_id.startswith("email:") \
+                or habitflow.data.get("users", {}).get(user_id) is not None:
             return user_id
         return None
     except (KeyError, TypeError, ValueError):
@@ -129,7 +176,7 @@ def _secure_cookie_for_request(request: Request) -> bool:
 def _test_user_key(identifier: str) -> str:
     normalized = identifier.strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", normalized):
-        raise HTTPException(status_code=400, detail="شناسه آزمایشی فقط می‌تواند شامل حروف، عدد، نقطه، خط تیره و زیرخط باشد.")
+        raise HTTPException(status_code=400, detail="Ø´Ù†Ø§Ø³Ù‡ Ø¢Ø²Ù…Ø§ÛŒØ´ÛŒ ÙÙ‚Ø· Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ø´Ø§Ù…Ù„ Ø­Ø±ÙˆÙØŒ Ø¹Ø¯Ø¯ØŒ Ù†Ù‚Ø·Ù‡ØŒ Ø®Ø· ØªÛŒØ±Ù‡ Ùˆ Ø²ÛŒØ±Ø®Ø· Ø¨Ø§Ø´Ø¯.")
     return f"test:{normalized.lower()}"
 
 
@@ -191,7 +238,7 @@ def authenticated_user_id(
 
 @app.post("/api/auth/diag")
 async def auth_diagnostics(request: Request) -> dict[str, Any]:
-    """Safe connectivity diagnostics — booleans only, never echoes secrets.
+    """Safe connectivity diagnostics â€” booleans only, never echoes secrets.
 
     The client posts {has_webapp, has_init_data, init_data?}. We validate the
     initData if provided and report ONLY structural flags.
@@ -247,7 +294,7 @@ def parse_date(value: str) -> date:
     except ValueError as error:
         raise HTTPException(
             status_code=400,
-            detail="تاریخ باید با فرمت YYYY-MM-DD باشد.",
+            detail="ØªØ§Ø±ÛŒØ® Ø¨Ø§ÛŒØ¯ Ø¨Ø§ ÙØ±Ù…Øª YYYY-MM-DD Ø¨Ø§Ø´Ø¯.",
         ) from error
 
 
@@ -261,7 +308,7 @@ def jalali_month_dates(year: int, month: int) -> list[date]:
     except (ValueError, TypeError) as error:
         raise HTTPException(
             status_code=400,
-            detail="سال یا ماه شمسی نامعتبر است.",
+            detail="Ø³Ø§Ù„ ÛŒØ§ Ù…Ø§Ù‡ Ø´Ù…Ø³ÛŒ Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.",
         ) from error
 
     days = []
@@ -362,7 +409,7 @@ def month_payload(user_id: int, year: int, month: int) -> dict[str, Any]:
 
 def require_user(user_id: int) -> dict:
     if user_id <= 0:
-        raise HTTPException(status_code=400, detail="شناسه کاربر نامعتبر است.")
+        raise HTTPException(status_code=400, detail="Ø´Ù†Ø§Ø³Ù‡ Ú©Ø§Ø±Ø¨Ø± Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.")
     return habitflow.get_user(user_id)
 
 
@@ -496,7 +543,7 @@ def _user_group_or_403(chat_id: str, user_id: Any) -> dict[str, Any]:
 
 @app.get("/api/groups")
 def get_my_groups(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
-    """Groups the authenticated user belongs to — participation data only."""
+    """Groups the authenticated user belongs to â€” participation data only."""
     user_id = require_authenticated_user(user_id, authorization, session_token)
     uid = str(user_id)
     result = []
@@ -519,7 +566,7 @@ def get_my_groups(user_id: Optional[int] = Query(default=None), authorization: O
             sub = subs.get(other_uid)
             rows.append({
                 "name": (other_member.get("username") and f"@{other_member['username']}") or other_member.get("first_name", ""),
-                "uid": str(other_uid)[:4] + "…",
+                "uid": str(other_uid)[:4] + "â€¦",
                 "submitted": bool(sub),
                 "early": bool(sub and sub.get("early")),
                 "at": (sub or {}).get("at"),
@@ -732,7 +779,7 @@ def connect_provider_endpoint(provider: str, payload: ConnectPayload, user_id: O
 
     username = payload.username.strip().lstrip("@")
     if not username.replace("-", "").replace("_", "").isalnum():
-        raise HTTPException(status_code=422, detail="شناسه نامعتبر است.")
+        raise HTTPException(status_code=422, detail="Ø´Ù†Ø§Ø³Ù‡ Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.")
 
     user = habitflow.get_user(user_id)
 
@@ -940,7 +987,7 @@ def test_login(payload: TestLoginPayload, request: Request, response: Response) 
     if not debug_mode:
         raise HTTPException(status_code=403, detail="Test login is disabled on this server.")
     if not isinstance(payload.identifier, str) or not 1 <= len(payload.identifier.strip()) <= 64:
-        raise HTTPException(status_code=400, detail="شناسه آزمایشی باید بین 1 تا 64 کاراکتر باشد.")
+        raise HTTPException(status_code=400, detail="Ø´Ù†Ø§Ø³Ù‡ Ø¢Ø²Ù…Ø§ÛŒØ´ÛŒ Ø¨Ø§ÛŒØ¯ Ø¨ÛŒÙ† 1 ØªØ§ 64 Ú©Ø§Ø±Ø§Ú©ØªØ± Ø¨Ø§Ø´Ø¯.")
     user_id = _test_user_key(payload.identifier)
     user = habitflow.get_user(user_id)  # type: ignore[arg-type]
     token = _create_browser_session(user_id)
@@ -982,6 +1029,156 @@ def logout(response: Response, session_token: Optional[str] = Cookie(default=Non
     return {"authenticated": False}
 
 
+# ============================================================
+# EMAIL AUTHENTICATION (independent of Telegram)
+# ============================================================
+
+@app.post("/api/auth/register")
+def email_register(payload: EmailRegisterPayload, request: Request, response: Response) -> dict[str, Any]:
+    _auth_limiter_guard(request, "register")
+    from .services import accounts as acct
+    from .services.admin_auth import audit_log
+
+    email = payload.email.strip()
+    if not acct.valid_email(email):
+        raise HTTPException(status_code=422, detail="Ø§ÛŒÙ…ÛŒÙ„ Ù…Ø¹ØªØ¨Ø± Ù†ÛŒØ³Øª.")
+    password_error = acct.validate_password(payload.password)
+    if password_error:
+        raise HTTPException(status_code=422, detail=password_error)
+    if acct.find_user_by_email(habitflow.data, email) is not None:
+        # Safe error: never reveal which emails exist beyond this generic one.
+        raise HTTPException(status_code=409, detail="Ø§ÛŒÙ† Ø§ÛŒÙ…ÛŒÙ„ Ù‚Ø¨Ù„Ø§Ù‹ Ø«Ø¨Øª Ø´Ø¯Ù‡ Ø§Ø³Øª. ÙˆØ§Ø±Ø¯ Ø´ÙˆÛŒØ¯ ÛŒØ§ Ø§ÛŒÙ…ÛŒÙ„ Ø¯ÛŒÚ¯Ø±ÛŒ Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ù†ÛŒØ¯.")
+
+    user = acct.create_email_account(
+        habitflow.data, email, payload.password,
+        display_name=payload.display_name.strip(),
+    )
+    audit_log(habitflow.data, "account.register", None,
+              target=acct.email_key(email), summary="Email account created")
+    habitflow.save_data(habitflow.data)
+    account_key = acct.email_key(email)
+    token = _create_browser_session(account_key)
+    _set_session_cookie(response, request, token)
+    return {"authenticated": True, "user": {"id": account_key, "name": user.get("display_name", "")}}
+
+
+@app.post("/api/auth/email-login")
+def email_login(payload: EmailLoginPayload, request: Request, response: Response) -> dict[str, Any]:
+    _auth_limiter_guard(request, "login")
+    from .services import accounts as acct
+
+    user = acct.authenticate_email(habitflow.data, payload.email, payload.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Ø§ÛŒÙ…ÛŒÙ„ ÛŒØ§ Ø±Ù…Ø² Ø¹Ø¨ÙˆØ± Ø§Ø´ØªØ¨Ø§Ù‡ Ø§Ø³Øª.")
+    uid = acct.find_user_by_email(habitflow.data, payload.email)[0]
+    token = _create_browser_session(uid)
+    _set_session_cookie(response, request, token)
+    return {"authenticated": True, "user": {"id": uid, "name": user.get("display_name", "")}}
+
+
+def _set_session_cookie(response: Response, request: Request, token: str) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=_secure_cookie_for_request(request),
+        path="/",
+        samesite="lax",
+    )
+
+
+# ============================================================
+# ACCOUNT LINKING (Telegram â‡„ Email)
+# ============================================================
+
+@app.get("/api/account/links/status")
+def account_links_status(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    creds = user.get("email_auth") or {}
+    is_telegram = not str(uid).startswith(("email:", "test:"))
+    return {
+        "telegram": {
+            "connected": is_telegram or bool(creds.get("telegram_linked")),
+            "username": user.get("username"),
+            "account_id": str(uid),
+        },
+        "email": {
+            "connected": bool(creds.get("email")),
+            "email": creds.get("email"),
+        },
+    }
+
+
+@app.post("/api/account/links/email")
+def link_set_email(payload: LinkEmailPayload, request: Request, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Attach an email+password to the CURRENT account (e.g. a Telegram user
+    who wants website login without Telegram)."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    _auth_limiter_guard(request, "link")
+    from .services import accounts as acct
+    from .services.admin_auth import audit_log
+
+    email = payload.email.strip()
+    if not acct.valid_email(email):
+        raise HTTPException(status_code=422, detail="Ø§ÛŒÙ…ÛŒÙ„ Ù…Ø¹ØªØ¨Ø± Ù†ÛŒØ³Øª.")
+    password_error = acct.validate_password(payload.password)
+    if password_error:
+        raise HTTPException(status_code=422, detail=password_error)
+
+    existing = acct.find_user_by_email(habitflow.data, email)
+    if existing is not None and str(existing[0]) == str(uid):
+        pass  # re-attaching own email = password update
+    elif existing is not None:
+        raise HTTPException(status_code=409, detail="Ø§ÛŒÙ† Ø§ÛŒÙ…ÛŒÙ„ Ø¨Ù‡ Ø­Ø³Ø§Ø¨ Ø¯ÛŒÚ¯Ø±ÛŒ Ù…ØªØµÙ„ Ø§Ø³Øª.")
+
+    if not acct.attach_email_credentials(habitflow.data, str(uid), email, payload.password):
+        raise HTTPException(status_code=400, detail="Ø§ØªØµØ§Ù„ Ø§ÛŒÙ…ÛŒÙ„ Ù†Ø§Ù…ÙˆÙÙ‚ Ø¨ÙˆØ¯.")
+    audit_log(habitflow.data, "account.link_email", str(uid), target=str(uid),
+              summary="Email credentials attached to account")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "email": acct.normalize_email(email)}
+
+
+@app.post("/api/account/links/code")
+def create_link_code_endpoint(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Generate a short-lived code INSIDE the authenticated MiniApp."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    if str(uid).startswith(("email:", "test:")):
+        raise HTTPException(status_code=400, detail="Ø§ÛŒÙ† Ú©Ø¯ ÙÙ‚Ø· Ø§Ø² Ø¯Ø§Ø®Ù„ ØªÙ„Ú¯Ø±Ø§Ù… Ù‚Ø§Ø¨Ù„ Ø³Ø§Ø®Øª Ø§Ø³Øª.")
+    from .services.accounts import create_link_code
+
+    code = create_link_code(habitflow.data, str(uid))
+    habitflow.save_data(habitflow.data)
+    return {"code": code, "expires_in_seconds": 900}
+
+
+@app.post("/api/account/links/merge")
+def link_merge_endpoint(payload: LinkCodePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Preview (confirm=false) then perform (confirm=true) a merge of the
+    Telegram account identified by `code` into the current account."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    current_uid = str(uid)
+    from .services import accounts as acct
+    from .services.admin_auth import audit_log
+
+    preview = acct.peek_link_code(habitflow.data, payload.code)
+    if preview is None:
+        raise HTTPException(status_code=400, detail="Ú©Ø¯ Ù†Ø§Ù…Ø¹ØªØ¨Ø± ÛŒØ§ Ù…Ù†Ù‚Ø¶ÛŒ Ø§Ø³Øª.")
+    source_uid = preview["source_uid"]
+    if source_uid == current_uid:
+        raise HTTPException(status_code=400, detail="Ø§ÛŒÙ† Ú©Ø¯ Ù…Ø±Ø¨ÙˆØ· Ø¨Ù‡ Ù‡Ù…ÛŒÙ† Ø­Ø³Ø§Ø¨Øª Ø§Ø³Øª.")
+    if not payload.confirm:
+        return {"preview": True, **acct.merge_preview(habitflow.data, current_uid, source_uid)}
+
+    merged = acct.merge_accounts(habitflow.data, current_uid, source_uid)
+    audit_log(habitflow.data, "account.merge", current_uid, target=current_uid,
+              summary=f"Merged {source_uid} into {current_uid}")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "merged_from": source_uid, "xp_total": int(merged.get("xp_total", 0))}
+
+
 @app.get("/api/habits")
 def get_habits(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, list[dict]]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
@@ -993,7 +1190,7 @@ def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=N
     user_id = require_authenticated_user(user_id, authorization, session_token)
     name = payload.name.strip()
     if not name:
-        raise HTTPException(status_code=422, detail="نام عادت نمی‌تواند خالی باشد.")
+        raise HTTPException(status_code=422, detail="Ù†Ø§Ù… Ø¹Ø§Ø¯Øª Ù†Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ø®Ø§Ù„ÛŒ Ø¨Ø§Ø´Ø¯.")
     return habitflow.add_habit(user_id, name)
 
 
@@ -1054,7 +1251,7 @@ def get_stats(
 ) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
     if (year is None) != (month is None):
-        raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
+        raise HTTPException(status_code=400, detail="Ø³Ø§Ù„ Ùˆ Ù…Ø§Ù‡ Ø¨Ø§ÛŒØ¯ Ø¨Ø§ Ù‡Ù… Ø§Ø±Ø³Ø§Ù„ Ø´ÙˆÙ†Ø¯.")
     if year is None or month is None:
         return habitflow.get_day_statistics(user_id)
 
@@ -1082,7 +1279,7 @@ def get_notes(
     user_id = require_authenticated_user(user_id, authorization, session_token)
     user = habitflow.get_user(user_id)
     if (year is None) != (month is None):
-        raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
+        raise HTTPException(status_code=400, detail="Ø³Ø§Ù„ Ùˆ Ù…Ø§Ù‡ Ø¨Ø§ÛŒØ¯ Ø¨Ø§ Ù‡Ù… Ø§Ø±Ø³Ø§Ù„ Ø´ÙˆÙ†Ø¯.")
     if year is not None and month is not None:
         dates = jalali_month_dates(year, month)
         notes = {
@@ -1098,9 +1295,9 @@ def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), ta
     user_id = require_authenticated_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date)
     if parsed_date.isoformat() != habitflow.today_key():
-        raise HTTPException(status_code=409, detail="رکوردهای روزهای گذشته فقط خواندنی هستند.")
+        raise HTTPException(status_code=409, detail="Ø±Ú©ÙˆØ±Ø¯Ù‡Ø§ÛŒ Ø±ÙˆØ²Ù‡Ø§ÛŒ Ú¯Ø°Ø´ØªÙ‡ ÙÙ‚Ø· Ø®ÙˆØ§Ù†Ø¯Ù†ÛŒ Ù‡Ø³ØªÙ†Ø¯.")
     if habitflow.find_habit(user_id, habit_id) is None:
-        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+        raise HTTPException(status_code=404, detail="Ø¹Ø§Ø¯Øª Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
     is_completed = habitflow.toggle_habit(user_id, habit_id)
     return {"habit_id": habit_id, "date": parsed_date.isoformat(), "completed": is_completed}
 
@@ -1110,11 +1307,375 @@ def save_note(payload: NotePayload, user_id: Optional[int] = Query(default=None)
     user_id = require_authenticated_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date) if target_date else date.fromisoformat(habitflow.today_key())
     if parsed_date.isoformat() != habitflow.today_key():
-        raise HTTPException(status_code=409, detail="رکوردهای روزهای گذشته فقط خواندنی هستند.")
+        raise HTTPException(status_code=409, detail="Ø±Ú©ÙˆØ±Ø¯Ù‡Ø§ÛŒ Ø±ÙˆØ²Ù‡Ø§ÛŒ Ú¯Ø°Ø´ØªÙ‡ ÙÙ‚Ø· Ø®ÙˆØ§Ù†Ø¯Ù†ÛŒ Ù‡Ø³ØªÙ†Ø¯.")
     day = habitflow.get_day(user_id, parsed_date.isoformat())
     day["note"] = payload.note.strip()
     habitflow.save_data(habitflow.data)
     return {"date": parsed_date.isoformat(), "note": day["note"]}
+
+
+# ============================================================
+# ADMIN CONTROL CENTER API
+# ============================================================
+
+from fastapi import Depends  # noqa: E402
+
+
+def require_admin(
+    minimum_role: str,
+    user_id: Any,
+) -> str:
+    """Authorize an already-authenticated user id; returns the role."""
+    from .services.admin_auth import ROLE_RANK, role_for
+
+    role = role_for(user_id)
+    if role is None or ROLE_RANK[role] < ROLE_RANK[minimum_role]:
+        raise HTTPException(status_code=403, detail="Ø¯Ø³ØªØ±Ø³ÛŒ Ù…Ø¯ÛŒØ±ÛŒØªÛŒ Ù„Ø§Ø²Ù… Ø±Ø§ Ù†Ø¯Ø§Ø±ÛŒØ¯.")
+    return role
+
+
+def admin_dep(minimum_role: str):
+    def dependency(
+        user_id: Optional[int] = Query(default=None),
+        authorization: Optional[str] = Header(default=None),
+        session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+    ) -> dict[str, Any]:
+        uid = require_authenticated_user(user_id, authorization, session_token)
+        return {"uid": uid, "role": require_admin(minimum_role, uid)}
+    return dependency
+
+
+admin_any = admin_dep("moderator")
+admin_full = admin_dep("admin")
+super_admin_dep = admin_dep("super_admin")
+
+
+@app.get("/api/admin/session")
+def admin_whoami(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    return {"role": principal["role"], "uid": str(principal["uid"])}
+
+
+@app.get("/api/admin/overview")
+def admin_overview(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    users = habitflow.data.get("users", {})
+    today = date.fromisoformat(habitflow.today_key())
+    active_today = sum(
+        1 for row in users.values()
+        if isinstance(row, dict) and isinstance(row.get("days", {}).get(today.isoformat()), dict)
+        and row["days"][today.isoformat()].get("completed_habits")
+    )
+    telegram_users = sum(1 for key in users if not str(key).startswith(("email:", "test:")))
+    email_users = sum(1 for key in users if str(key).startswith("email:"))
+    groups = habitflow.data.get("groups", {})
+    active_groups = [g for g in groups.values() if isinstance(g, dict) and g.get("active")]
+    from .services.admin_reports import ensure_report_store
+
+    queue = ensure_report_store(habitflow.data)
+    pending_reports = sum(
+        1 for report in queue
+        if any(isinstance(s, dict) and s.get("status") in ("pending", "failed")
+               for s in report.get("destinations", {}).values())
+    )
+    failed_jobs = sum(1 for r in queue
+                      for s in r.get("destinations", {}).values()
+                      if isinstance(s, dict) and s.get("status") == "exhausted")
+    status = runtime_status(bool(habitflow.BOT_TOKEN))
+    return {
+        "total_users": len(users),
+        "active_today": active_today,
+        "telegram_users": telegram_users,
+        "email_users": email_users,
+        "connected_telegram_users": telegram_users,
+        "groups_total": len(groups),
+        "groups_active": len(active_groups),
+        "bot_status": {
+            "configured": bool(habitflow.BOT_TOKEN),
+            "started": status.get("bot_started"),
+            "last_error": status.get("bot_last_error"),
+        },
+        "failed_report_destinations": failed_jobs,
+        "pending_reports": pending_reports,
+    }
+
+
+@app.get("/api/admin/groups")
+def admin_groups(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    from .services.admin_auth import effective_features
+    from .services.groups import active_members, expected_members, now_in_group, local_today
+
+    result = []
+    today_iso = habitflow.today_key()
+    for group in habitflow.data.get("groups", {}).values():
+        if not isinstance(group, dict):
+            continue
+        now_local = now_in_group(group)
+        day_key = local_today(group, now_local).isoformat()
+        day = (group.get("days") or {}).get(day_key) or {}
+        subs = day.get("submissions", {})
+        members = active_members(group)
+        expected = expected_members(habitflow.data, group)
+        completed = len(subs)
+        missed = max(len(expected) - completed, 0)
+        champion_uid = day.get("champion_uid")
+        member = (group.get("members") or {}).get(champion_uid or "", {}) if champion_uid else {}
+        welcome_cfg = group.get("welcome") or {}
+        last_summary_day = max((group.get("days") or {}).keys(), default=None)
+        result.append({
+            "id": group["id"],
+            "title": group.get("title", ""),
+            "type": group.get("type", ""),
+            "active": bool(group.get("active")),
+            "chat_id": group["id"],
+            "member_count": len(members),
+            "known_members": len(expected),
+            "participants_today": completed,
+            "missed_today": missed,
+            "timezone": group.get("timezone"),
+            "deadline": group.get("deadline"),
+            "welcome_enabled": bool(welcome_cfg.get("enabled", True)),
+            "auto_delete_seconds": int(welcome_cfg.get("delete_after_seconds", 600)),
+            "champion": member.get("first_name") or member.get("username") or None,
+            "last_activity": subs and max(s.get("at", "") for s in subs.values() if isinstance(s, dict)) or None,
+            "last_summary_date": last_summary_day,
+            "features": effective_features(habitflow.data, group),
+        })
+    return {"groups": result}
+
+
+class GroupSettingsPatch(BaseModel):
+    deadline: str | None = Field(default=None, max_length=5)
+    timezone: str | None = Field(default=None, max_length=64)
+    summary_hour: str | None = Field(default=None, max_length=5)
+    reminder_minutes_before: list[int] | None = Field(default=None, max_length=8)
+    welcome_enabled: bool | None = None
+    welcome_text: str | None = Field(default=None, max_length=3500)
+    welcome_auto_delete: bool | None = None
+    delete_after_seconds: int | None = Field(default=None, ge=10, le=86400)
+    features: dict[str, bool | None] | None = None
+
+
+@app.patch("/api/admin/groups/{chat_id}")
+def admin_update_group(chat_id: str, payload: GroupSettingsPatch, principal: dict = Depends(admin_dep("moderator"))) -> dict[str, Any]:
+    from .services.admin_auth import GROUP_FEATURE_KEYS, audit_feature_change, audit_log, set_group_feature
+    from .services.group_extras import ensure_group_extras
+    from .services.groups import get_group, parse_hhmm
+
+    group = get_group(habitflow.data, chat_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="Ú¯Ø±ÙˆÙ‡ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
+    ensure_group_extras(group)
+
+    actor = str(principal["uid"])
+    changed = []
+
+    if payload.deadline:
+        old = group.get("deadline")
+        group["deadline"] = parse_hhmm(payload.deadline, str(group.get("deadline", "23:00")))
+        if old != group["deadline"]:
+            audit_log(habitflow.data, "group.deadline", actor, target=chat_id,
+                      summary=f"{group.get('title')}: {old} â†’ {group['deadline']}")
+            changed.append("deadline")
+    if payload.timezone:
+        try:
+            ZoneInfo(payload.timezone)
+        except Exception as zone_error:
+            raise HTTPException(status_code=422, detail="Ù…Ù†Ø·Ù‚Ù‡ Ø²Ù…Ø§Ù†ÛŒ Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.") from zone_error
+        group["timezone"] = payload.timezone
+        changed.append("timezone")
+    if payload.summary_hour:
+        group["summary_time"] = parse_hhmm(payload.summary_hour, "23:55")
+        changed.append("summary_hour")
+    if payload.reminder_minutes_before is not None:
+        minutes = sorted({int(m) for m in payload.reminder_minutes_before if m > 0})
+        group["reminder_minutes_before"] = minutes[:8]
+        changed.append("reminders")
+    if payload.welcome_enabled is not None:
+        group.setdefault("welcome", {})["enabled"] = bool(payload.welcome_enabled)
+        changed.append("welcome_enabled")
+    if payload.welcome_auto_delete is not None:
+        group.setdefault("welcome", {})["auto_delete"] = bool(payload.welcome_auto_delete)
+        changed.append("welcome_auto_delete")
+    if payload.delete_after_seconds is not None:
+        group.setdefault("welcome", {})["delete_after_seconds"] = int(payload.delete_after_seconds)
+        changed.append("delete_after_seconds")
+    if payload.welcome_text is not None:
+        group.setdefault("welcome", {})["text"] = html.escape(payload.welcome_text.strip())
+        changed.append("welcome_text")
+    if payload.features:
+        for key, value in payload.features.items():
+            if key in GROUP_FEATURE_KEYS:
+                before = (group.get("features") or {}).get(key, "inherit")
+                if set_group_feature(habitflow.data, group, key, value):
+                    audit_feature_change(habitflow.data, actor, "group", key,
+                                         before, value if value is not None else "inherit",
+                                         target=chat_id)
+                    changed.append(f"feature:{key}")
+
+    if changed:
+        habitflow.save_data(habitflow.data)
+        audit_log(habitflow.data, "group.settings", actor, target=chat_id,
+                  summary=f"Updated: {', '.join(changed)} ({group.get('title')})")
+    return {"ok": True, "changed": changed}
+
+
+@app.get("/api/admin/settings")
+def admin_get_settings(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    from .services.admin_auth import GLOBAL_FEATURE_DEFAULTS, ensure_bot_settings
+    from .services.admin_reports import report_destinations
+
+    settings = ensure_bot_settings(habitflow.data)
+    return {
+        "global_features": {key: settings.get(key, default) for key, default in GLOBAL_FEATURE_DEFAULTS.items()},
+        "report_destinations_count": len(report_destinations()),
+    }
+
+
+class GlobalSettingsPatch(BaseModel):
+    features: dict[str, bool]
+
+
+@app.patch("/api/admin/settings")
+def admin_update_settings(payload: GlobalSettingsPatch, principal: dict = Depends(admin_full)) -> dict[str, Any]:
+    from .services.admin_auth import GLOBAL_FEATURE_DEFAULTS, audit_feature_change, set_global_feature
+
+    actor = str(principal["uid"])
+    changed = []
+    for key, value in payload.features.items():
+        if key in GLOBAL_FEATURE_DEFAULTS and set_global_feature(habitflow.data, key, value):
+            audit_feature_change(habitflow.data, actor, "global", key,
+                                 habitflow.data["bot_settings"].get(key), value)
+            changed.append(key)
+    if changed:
+        habitflow.save_data(habitflow.data)
+    return {"ok": True, "changed": changed}
+
+
+@app.get("/api/admin/users")
+def admin_users(limit: int = Query(default=100, ge=1, le=500), q: str = Query(default="", max_length=80), principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    query = q.strip().lower()
+    rows = []
+    for uid_key, user in habitflow.data.get("users", {}).items():
+        if not isinstance(user, dict) or isinstance(user.get("merged_into"), str):
+            continue
+        creds = user.get("email_auth") or {}
+        name = user.get("display_name", "")
+        handle = user.get("username", "")
+        if query and query not in name.lower() and query not in handle.lower() \
+                and query not in str(creds.get("email", "")).lower():
+            continue
+        rows.append({
+            "id": str(uid_key),
+            "name": name,
+            "username": handle,
+            "email": creds.get("email"),
+            "kind": "telegram" if not str(uid_key).startswith(("email:", "test:")) else "email",
+            "level": int((user.get("stats") or {}).get("level_seen", 1)),
+            "xp": int(user.get("xp_total", 0)),
+            "streak": int(user.get("checkin_streak_current", 0)),
+            "created_at": user.get("created_at"),
+        })
+    rows.sort(key=lambda row: -row["xp"])
+    return {"users": rows[:limit], "total": len(rows)}
+
+
+@app.get("/api/admin/reports")
+def admin_reports_list(limit: int = Query(default=30, ge=1, le=100), principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    from .services.admin_reports import ensure_report_store, report_destinations, serialize_report
+
+    store = ensure_report_store(habitflow.data)
+    return {"reports": [serialize_report(r) for r in reversed(store[-limit:])],
+            "destinations_configured": len(report_destinations())}
+
+
+@app.post("/api/admin/reports/test")
+def admin_send_test_report(principal: dict = Depends(super_admin_dep)) -> dict[str, Any]:
+    from .services.admin_reports import create_report
+    from .services.admin_auth import audit_log
+
+    now_local = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    report = create_report(
+        habitflow.data, "test",
+        title="ðŸ§ª Ú¯Ø²Ø§Ø±Ø´ ØªØ³Øª HabitFlow",
+        text=f"Ø§ÛŒÙ† ÛŒÚ© Ú¯Ø²Ø§Ø±Ø´ Ø¢Ø²Ù…Ø§ÛŒØ´ÛŒ Ø§Ø³Øª.\nðŸ•’ {now_local}\nâœ… Ø§Ú¯Ø± Ø§ÛŒÙ† Ù¾ÛŒØ§Ù… Ø±Ø§ Ø¯Ø± Ù‡Ù…Ù‡ Ù…Ù‚ØµØ¯Ù‡Ø§ÛŒ Ù…Ø¯ÛŒØ±ÛŒØªÛŒ Ù…ÛŒâ€ŒØ¨ÛŒÙ†ÛŒØ¯ØŒ Ù…Ø³ÛŒØ± Ú¯Ø²Ø§Ø±Ø´ Ø³Ø§Ù„Ù… Ø§Ø³Øª.",
+    )
+    audit_log(habitflow.data, "report.test", str(principal["uid"]), summary="Test report queued")
+    habitflow.save_data(habitflow.data)
+    from .services.admin_reports import serialize_report
+
+    return {"queued": True, "report": serialize_report(report)}
+
+
+@app.post("/api/admin/reports/{report_id}/retry")
+def admin_retry_report(report_id: str, principal: dict = Depends(admin_full)) -> dict[str, Any]:
+    from .services.admin_reports import ensure_report_store, reset_for_resend
+
+    for report in ensure_report_store(habitflow.data):
+        if report.get("id") == report_id:
+            requeued = reset_for_resend(report)
+            if requeued == 0:
+                raise HTTPException(status_code=409, detail="Ø§ÛŒÙ† Ú¯Ø²Ø§Ø±Ø´ Ø¨Ø±Ø§ÛŒ Ø§Ø±Ø³Ø§Ù„ Ù…Ø¬Ø¯Ø¯ Ù…Ø¬Ø§Ø² Ù†ÛŒØ³Øª.")
+            habitflow.save_data(habitflow.data)
+            return {"ok": True, "requeued_destinations": requeued}
+    raise HTTPException(status_code=404, detail="Ú¯Ø²Ø§Ø±Ø´ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
+
+
+@app.get("/api/admin/announcements")
+def admin_announcements(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    from .services.announcements import ANNOUNCEMENTS, pending_destinations
+
+    registry = habitflow.data.get("announcements", {})
+    items = []
+    for ann_id, definition in ANNOUNCEMENTS.items():
+        state = registry.get(ann_id) or {}
+        users_pending, groups_pending = pending_destinations(habitflow.data, ann_id)
+        sent_users = sum(1 for e in (state.get("users") or {}).values()
+                         if isinstance(e, dict) and e.get("status") == "sent")
+        sent_groups = sum(1 for e in (state.get("groups") or {}).values()
+                          if isinstance(e, dict) and e.get("status") == "sent")
+        items.append({
+            "id": ann_id,
+            "completed_at": state.get("completed_at"),
+            "sent_users": sent_users,
+            "sent_groups": sent_groups,
+            "pending_users": len(users_pending),
+            "pending_groups": len(groups_pending),
+        })
+    return {"announcements": items}
+
+
+@app.get("/api/admin/audit-log")
+def admin_audit(limit: int = Query(default=100, ge=1, le=500), principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    from .services.admin_auth import recent_audit
+
+    return {"entries": recent_audit(habitflow.data, limit)}
+
+
+@app.get("/api/admin/health")
+def admin_health(principal: dict = Depends(admin_any)) -> dict[str, Any]:
+    persistence = habitflow.persistence_status()
+    status = runtime_status(bool(habitflow.BOT_TOKEN))
+    store = habitflow.data.get("admin_report_queue", [])
+    last_failed = None
+    for report in reversed(store[-20:]):
+        for chat_id, s in report.get("destinations", {}).items():
+            if isinstance(s, dict) and s.get("status") in ("failed", "exhausted"):
+                last_failed = {"report_id": report.get("id"), "destination": chat_id,
+                               "error": s.get("error")}
+                break
+        if last_failed:
+            break
+    return {
+        "bot": {
+            "configured": bool(habitflow.BOT_TOKEN),
+            "started": status.get("bot_started"),
+            "stopped": status.get("bot_stopped"),
+            "last_error": status.get("bot_last_error"),
+        },
+        "scheduler": {"engine": "minute-tick", "active": status.get("bot_started")},
+        "persistence": persistence,
+        "last_backup": persistence.get("last_backup"),
+        "last_failed_delivery": last_failed,
+    }
 
 
 @app.get("/{path:path}")

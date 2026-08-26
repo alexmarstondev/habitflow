@@ -31,7 +31,7 @@ def _v2_payload() -> dict:
 def test_migration_upgrades_version_and_adds_fields():
     payload = _v2_payload()
     applied = run_migrations(payload)
-    assert applied == ["v2->v3", "v3->v4", "v4->v5", "v5->v6"]
+    assert applied == ["v2->v3", "v3->v4", "v4->v5", "v5->v6", "v6->v7"]
     assert payload["version"] == LATEST_VERSION
 
     user = payload["users"]["111"]
@@ -49,6 +49,12 @@ def test_migration_upgrades_version_and_adds_fields():
     assert user["goals"] == {}
     assert user["connections"] == {}
     assert user["notifications"] == []
+    # v7 additions
+    assert payload["bot_settings"]["bot_enabled"] is True
+    assert isinstance(payload["audit_log"], list)
+    assert isinstance(payload["admin_report_queue"], list)
+    assert user["email_auth"] == {}
+    assert user["onboarding"]["done"] is False
 
 
 def test_migration_preserves_existing_data():
@@ -69,7 +75,7 @@ def test_migration_is_idempotent():
     payload = _v2_payload()
     first = run_migrations(payload)
     second = run_migrations(payload)
-    assert first == ["v2->v3", "v3->v4", "v4->v5", "v5->v6"]
+    assert first == ["v2->v3", "v3->v4", "v4->v5", "v5->v6", "v6->v7"]
     assert second == []
     assert payload["version"] == LATEST_VERSION
 

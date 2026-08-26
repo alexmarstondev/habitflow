@@ -26,6 +26,12 @@ logger = logging.getLogger("HabitFlow.scheduler")
 CATCHUP_DAYS = 3
 
 
+def _feature(data: dict[str, Any], group: dict[str, Any], key: str) -> bool:
+    from .admin_auth import feature_enabled
+
+    return feature_enabled(data, group, key)
+
+
 def _award(data: dict[str, Any], uid: str, amount: int, reason: str,
            context_key: str | None = None, chat_id: str | None = None,
            day_key: str | None = None) -> bool:
@@ -51,8 +57,13 @@ def _award(data: dict[str, Any], uid: str, amount: int, reason: str,
 
 def process_group_day(data: dict[str, Any], group: dict[str, Any],
                       now_utc: datetime | None = None) -> dict[str, Any]:
-    """Run every due flow for a single group. Returns what fired (for tests)."""
+    """Run every due flow for a single group. Returns what fired (for tests).
+
+    Every flow is gated behind its group/global feature flag; flags are real
+    switches — a disabled feature produces no messages and no XP effects.
+    """
     from ..domain.xp import UserXPAccessor
+    from .admin_auth import feature_enabled
 
     fired: dict[str, Any] = {"reminders": [], "summary": False}
     now_local = groups_service.now_in_group(group, now_utc)
@@ -61,7 +72,7 @@ def process_group_day(data: dict[str, Any], group: dict[str, Any],
     minutes_left = groups_service.minutes_until_deadline(group, now_local)
 
     # ---- reminders ---------------------------------------------------
-    if minutes_left > 0:
+    if minutes_left > 0 and feature_enabled(data, group, "reminders"):
         for minutes_before in sorted(group.get("reminder_minutes_before", [])):
             if minutes_left <= minutes_before and minutes_before not in day["reminders_sent"]:
                 day["reminders_sent"].append(minutes_before)
@@ -78,22 +89,26 @@ def process_group_day(data: dict[str, Any], group: dict[str, Any],
                 })
 
     # ---- nightly summary --------------------------------------------
-    if minutes_left <= 0 and not day.get("summary_sent_at"):
+    if minutes_left <= 0 and not day.get("summary_sent_at") \
+            and feature_enabled(data, group, "daily_summary"):
         day["summary_sent_at"] = now_local.isoformat()
 
         # progression pre-steps: season rotation + weekly challenge claims
         try:
             from .progression import ensure_current_season, claim_weekly_if_done
 
-            ensure_current_season(data, now_local.date())
+            if feature_enabled(data, group, "season"):
+                ensure_current_season(data, now_local.date())
             for uid in day["submissions"].keys():
-                if uid in data.get("users", {}):
+                if uid in data.get("users", {}) and feature_enabled(data, group, "weekly_challenge"):
                     claim_weekly_if_done(data, uid, now_local.date())
         except Exception:
             logger.exception("Progression pre-step failed during summary")
 
         # champion (before rendering so the banner is included)
-        champion_uid = groups_service.pick_champion(data, group, day_key)
+        champion_uid = None
+        if feature_enabled(data, group, "xp"):
+            champion_uid = groups_service.pick_champion(data, group, day_key)
         day["champion_uid"] = champion_uid
         if champion_uid:
             newly_awarded = _award(
@@ -107,7 +122,13 @@ def process_group_day(data: dict[str, Any], group: dict[str, Any],
                 stats["champion_wins"] = int(stats.get("champion_wins", 0)) + 1
 
         # miss consequences (penalties are context-keyed => idempotent)
-        outcomes = groups_service.apply_miss_consequences(data, group, day_key)
+        outcomes = []
+        if feature_enabled(data, group, "miss_penalty") or feature_enabled(data, group, "streak_freeze"):
+            outcomes = groups_service.apply_miss_consequences(
+                data, group, day_key,
+                penalties=feature_enabled(data, group, "miss_penalty"),
+                freezes=feature_enabled(data, group, "streak_freeze"),
+            )
 
         text, _ = groups_service.build_summary_text(data, group, day_key)
         if outcomes:
@@ -135,6 +156,8 @@ def catchup_past_days(data: dict[str, Any]) -> list[dict[str, Any]]:
     now_utc = datetime.now(tz=ZoneInfo("UTC"))
     for group in data.get("groups", {}).values():
         if not isinstance(group, dict) or not group.get("active"):
+            continue
+        if not _feature(data, group, "bot_enabled") or not _feature(data, group, "daily_summary"):
             continue
         now_local = groups_service.now_in_group(group, now_utc)
         for offset in range(CATCHUP_DAYS, 0, -1):
@@ -175,6 +198,8 @@ async def engine_tick(app: Any) -> None:
         for group in list(data.get("groups", {}).values()):
             if not isinstance(group, dict) or not group.get("active"):
                 continue
+            if not feature_enabled(data, group, "bot_enabled"):
+                continue
             try:
                 fired = process_group_day(data, group)
             except Exception:
@@ -193,12 +218,14 @@ async def engine_tick(app: Any) -> None:
         try:
             from datetime import datetime as _dt
             from zoneinfo import ZoneInfo as _ZI
+            from .admin_auth import global_enabled
             from .progression import ensure_current_season
 
-            before = data.get("seasons", {}).get("current")
-            ensure_current_season(data, _dt.now(_ZI("Asia/Tehran")).date())
-            if data.get("seasons", {}).get("current") is not before:
-                dirty = True
+            if global_enabled(data, "season"):
+                before = data.get("seasons", {}).get("current")
+                ensure_current_season(data, _dt.now(_ZI("Asia/Tehran")).date())
+                if data.get("seasons", {}).get("current") is not before:
+                    dirty = True
         except Exception:
             logger.exception("Season rotation tick failed")
 
@@ -219,5 +246,16 @@ async def engine_tick(app: Any) -> None:
             await process_announcements(app)
         except Exception:
             logger.exception("Announcement pass failed")
+
+        # Admin reports: drain pending multi-destination deliveries.
+        try:
+            from .admin_reports import process_reports
+
+            await process_reports(
+                app, habitflow.data,
+                save=lambda: habitflow.save_data(habitflow.data),
+            )
+        except Exception:
+            logger.exception("Admin report pass failed")
     except Exception:
         logger.exception("Scheduler tick failed")

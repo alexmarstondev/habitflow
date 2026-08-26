@@ -139,6 +139,15 @@ async def process_announcements(app: Any, data: dict[str, Any] | None = None) ->
     global _pass_running
     if _pass_running:
         return 0
+
+    if data is None:
+        from .. import main as habitflow
+        from .admin_auth import global_enabled
+
+        data = habitflow.data
+        if not global_enabled(data, "announcements"):
+            return 0
+
     _pass_running = True
     try:
         return await _process_inner(app, data)

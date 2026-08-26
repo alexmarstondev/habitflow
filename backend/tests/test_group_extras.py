@@ -172,7 +172,7 @@ def test_existing_users_get_tutorial_completed_true_via_migration():
                "groups": {"-1": {"id": "-1"}},
                "announcements": {}, "seasons": {}}
     run_migrations(payload)
-    assert payload["version"] == 6
+    assert payload["version"] >= 6
     assert payload["users"]["old"]["tutorial_completed"] is True
     assert payload["groups"]["-1"]["welcome"]["enabled"] is True
     assert isinstance(payload["pending_deletions"], list)

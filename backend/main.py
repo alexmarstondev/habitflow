@@ -336,11 +336,25 @@ def normalize_data(raw: Any) -> dict:
     raw.setdefault("version", 2)
     raw.setdefault("users", {})
     raw.setdefault("admin_reports", {})
+    raw.setdefault("admin_report_queue", [])
+    raw.setdefault("audit_log", [])
+    raw.setdefault("link_codes", {})
 
     if not isinstance(raw["users"], dict):
         raw["users"] = {}
     if not isinstance(raw["admin_reports"], dict):
         raw["admin_reports"] = {}
+    if not isinstance(raw["admin_report_queue"], list):
+        raw["admin_report_queue"] = []
+    if not isinstance(raw["audit_log"], list):
+        raw["audit_log"] = []
+    if not isinstance(raw["link_codes"], dict):
+        raw["link_codes"] = {}
+
+    # global bot settings (v7): additive defaults only
+    from .services.admin_auth import ensure_bot_settings as _ensure_bot_settings
+
+    _ensure_bot_settings(raw)
 
     for user_id, user in list(raw["users"].items()):
 
@@ -1501,12 +1515,15 @@ async def finalize_day(context: ContextTypes.DEFAULT_TYPE) -> None:
         "report": report,
     }
     save_data(data)
-    if ADMIN_REPORT_CHAT_ID is not None:
-        await context.bot.send_message(
-            chat_id=ADMIN_REPORT_CHAT_ID,
-            text=report,
-            parse_mode=ParseMode.HTML,
-        )
+    # Multi-destination delivery: queued, retried and tracked per destination.
+    from .services.admin_reports import create_report
+
+    create_report(
+        data, "daily_finalization",
+        title=f"گزارش نهایی HabitFlow — {day_key}",
+        text=report,
+    )
+    save_data(data)
 
 
 async def group_engine_tick(context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2187,7 +2204,9 @@ async def _send_group_welcome(context: ContextTypes.DEFAULT_TYPE, group: dict, m
         return
     _recent_welcome[cache_key] = now_ts
 
-    if not should_welcome(group):
+    from .services.admin_auth import feature_enabled
+
+    if not should_welcome(group) or not feature_enabled(data, group, "welcome"):
         return
 
     keyboard = InlineKeyboardMarkup([[
@@ -2206,7 +2225,9 @@ async def _send_group_welcome(context: ContextTypes.DEFAULT_TYPE, group: dict, m
         return
 
     welcome_cfg = group.get("welcome") or {}
-    if welcome_cfg.get("auto_delete", True):
+    auto_delete_on = bool(welcome_cfg.get("auto_delete", True)) and \
+        feature_enabled(data, group, "welcome_auto_delete")
+    if auto_delete_on:
         seconds = max(10, int(welcome_cfg.get("delete_after_seconds", 60)))
         delete_at = (datetime.now() + timedelta(seconds=seconds)).isoformat()
         if record_pending_deletion(data, chat_id, sent.message_id, delete_at):
@@ -2485,29 +2506,34 @@ async def perform_checkin(user: Any, group: dict, source: str = "command") -> tu
         return "✅ لیست امروزت رو قبلاً تحویل دادی. فردا منتظرتیم!", result
 
     day_key = now_local.date().isoformat()
-    xp_parts = []
+    from .services.admin_auth import feature_enabled
 
-    applied, _ = award_xp(
-        uid, GAMIFICATION_XP["checkin_base"], reason="daily check-in",
-        context_key=f"chk:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
-    )
-    if applied:
-        xp_parts.append(f"+{GAMIFICATION_XP['checkin_base']} تحویل لیست")
+    xp_on = feature_enabled(data, group, "xp")
+    streak_on = feature_enabled(data, group, "streak")
+    xp_parts = [] if xp_on else None
 
-    if result["early"]:
-        applied_e, _ = award_xp(
-            uid, GAMIFICATION_XP["checkin_early_bonus"], reason="early check-in",
-            context_key=f"chke:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
+    if xp_on:
+        applied, _ = award_xp(
+            uid, GAMIFICATION_XP["checkin_base"], reason="daily check-in",
+            context_key=f"chk:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
         )
-        if applied_e:
-            xp_parts.append(f"+{GAMIFICATION_XP['checkin_early_bonus']} زودهنگام ⚡")
-    if result["first"]:
-        applied_f, _ = award_xp(
-            uid, GAMIFICATION_XP["first_of_day_bonus"], reason="first of the day",
-            context_key=f"chkf:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
-        )
-        if applied_f:
-            xp_parts.append(f"+{GAMIFICATION_XP['first_of_day_bonus']} اولِ روز 🥇")
+        if applied:
+            xp_parts.append(f"+{GAMIFICATION_XP['checkin_base']} تحویل لیست")
+
+        if result["early"]:
+            applied_e, _ = award_xp(
+                uid, GAMIFICATION_XP["checkin_early_bonus"], reason="early check-in",
+                context_key=f"chke:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
+            )
+            if applied_e:
+                xp_parts.append(f"+{GAMIFICATION_XP['checkin_early_bonus']} زودهنگام ⚡")
+        if result["first"]:
+            applied_f, _ = award_xp(
+                uid, GAMIFICATION_XP["first_of_day_bonus"], reason="first of the day",
+                context_key=f"chkf:{group['id']}:{day_key}:{uid}", chat_id=group["id"],
+            )
+            if applied_f:
+                xp_parts.append(f"+{GAMIFICATION_XP['first_of_day_bonus']} اولِ روز 🥇")
 
     # comeback detection + personal day sync
     from .domain.streaks import gap_days_since_last
@@ -2525,11 +2551,11 @@ async def perform_checkin(user: Any, group: dict, source: str = "command") -> tu
         personal_day["submitted_at"] = datetime.now().isoformat()
     save_data(data)
 
-    sync_result = evaluate_user_gamification(uid)
+    sync_result = evaluate_user_gamification(uid) if (xp_on or streak_on) else {}
     total = int(get_user(uid).get("xp_total", 0))
     profile = sync_result.get("profile", {})
-    level_line = f"Lv.{profile.get('level')} {profile.get('emoji', '')}"
-    streak_now = int(get_user(uid).get("checkin_streak_current", 0))
+    level_line = f"Lv.{profile.get('level')} {profile.get('emoji', '')}" if profile else ""
+    streak_now = int(get_user(uid).get("checkin_streak_current", 0)) if streak_on else 0
 
     newly = sync_result.get("unlocked", [])
     achievement_lines = "".join(
@@ -2537,34 +2563,38 @@ async def perform_checkin(user: Any, group: dict, source: str = "command") -> tu
         for a in newly
     )
     if gap_days is not None and gap_days >= GAMIFICATION_XP["comeback_gap_days"]:
-        applied_c, _ = award_xp(
-            uid, GAMIFICATION_XP["comeback_bonus"], reason="comeback",
-            context_key=f"comeback:{uid}:{day_key}", chat_id=group["id"],
-        )
+        applied_c = False
+        if xp_on:
+            applied_c, _ = award_xp(
+                uid, GAMIFICATION_XP["comeback_bonus"], reason="comeback",
+                context_key=f"comeback:{uid}:{day_key}", chat_id=group["id"],
+            )
+        comeback_line = f"\n🪃 بازگشت قهرمانانه! +{GAMIFICATION_XP['comeback_bonus']} XP"
         if applied_c:
-            comeback_line = f"\n🪃 بازگشت قهرمانانه! +{GAMIFICATION_XP['comeback_bonus']} XP"
             xp_parts.append("+30 بازگشت")
 
     hours_left = max(0, round(result["minutes_left"] / 60))
     timing = f"⚡ {hours_left} ساعت قبل از ددلاین" if result["early"] else f"⏳ {hours_left} ساعت مانده"
     first_line = "\n🥇 اولین نفر امروز!" if result["first"] else ""
 
-    from .services.groups import leaderboard
-    rank_rows = leaderboard(data, group, "today", today_key=day_key)
-    my_rank = next((r["rank"] for r in rank_rows if r["uid"] == uid), None)
-    rank_line = f"\n🏆 رتبه فعلی گروه: #{my_rank}" if my_rank else ""
+    rank_line = ""
+    if feature_enabled(data, group, "leaderboard"):
+        from .services.groups import leaderboard
+        rank_rows = leaderboard(data, group, "today", today_key=day_key)
+        my_rank = next((r["rank"] for r in rank_rows if r["uid"] == uid), None)
+        rank_line = f"\n🏆 رتبه فعلی گروه: #{my_rank}" if my_rank else ""
 
-    xp_today = int(get_user(uid).get("xp_by_date", {}).get(day_key, 0))
+    xp_today = int(get_user(uid).get("xp_by_date", {}).get(day_key, 0)) if xp_on else 0
 
     message = (
         f"🎉 <b>آفرین {getattr(user, 'first_name', '')}!</b>\n\n"
         f"لیست امروزت تحویل شد. ✅\n\n"
-        f"🔥 استریک فعلی: {streak_now} روز\n"
-        f"⚡ XP امروز: {('+' + str(xp_today)) if xp_today else 'ثبت شده'}\n"
-        f"{rank_line}\n"
+        + (f"🔥 استریک فعلی: {streak_now} روز\n" if streak_on else "")
+        + (f"⚡ XP امروز: {('+' + str(xp_today)) if xp_today else 'ثبت شده'}\n" if xp_on else "")
+        + f"{rank_line}\n"
         f"{timing}{first_line}\n"
-        f"{level_line} · Σ {total} XP"
-        f"{achievement_lines}{comeback_line}\n\n"
+        + (f"{level_line} · Σ {total} XP" if level_line else "")
+        + f"{achievement_lines}{comeback_line}\n\n"
         f"🔥 زنجیره‌ات رو نشکن!"
     )
     return message, result
@@ -2596,6 +2626,14 @@ async def checkin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if group is None or not group.get("active"):
         await update.effective_message.reply_text(
             "This group hasn't activated HabitFlow yet."
+        )
+        return
+
+    from .services.admin_auth import feature_enabled, global_enabled
+
+    if not feature_enabled(data, group, "checkin") or not global_enabled(data, "bot_enabled"):
+        await update.effective_message.reply_text(
+            "🔒 Check-in برای این گروه غیرفعال شده است."
         )
         return
 
@@ -3024,22 +3062,23 @@ async def start(
     )
 
     text = (
-        f"🌱 <b>سلام {user.first_name}!</b>\n"
+        f"👋 <b>سلام {user.first_name}!</b>\n"
         f"{level_line}\n"
-        "به HabitFlow خوش اومدی.\n\n"
-        "اینجا می‌تونی:\n"
-        "🔁 عادت‌های دائمی بسازی\n"
-        "📋 برای هر روز چک‌لیست جدا داشته باشی\n"
-        "📝 توضیحات روز ثبت کنی\n"
-        "📊 گزارش کامل بگیری\n"
-        "📨 گزارش نهایی روزت رو ثبت کنی\n\n"
-        "🏆 در گروه‌ها: چک‌این روزانه، XP، لول و لیدربورد!\n\n"
+        "به HabitFlow خوش اومدی؛ جایی برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. 🔥\n\n"
         "از دکمه‌های زیر شروع کن 👇"
     )
 
+    keyboard = []
+    if WEBAPP_URL:
+        keyboard.append([InlineKeyboardButton(
+            "🚀 باز کردن داشبورد HabitFlow",
+            web_app=WebAppInfo(url=WEBAPP_URL),
+        )])
+    menu = main_menu_keyboard()
+    keyboard.extend(menu.inline_keyboard)
     await update.effective_message.reply_text(
         text,
-        reply_markup=main_menu_keyboard(),
+        reply_markup=InlineKeyboardMarkup(keyboard),
         parse_mode=ParseMode.HTML,
     )
 
@@ -3557,40 +3596,21 @@ async def submit_report(
     save_data(data)
 
     # --------------------------------------------------------
-    # SEND TO ADMIN
+    # SEND TO ALL ADMIN REPORT DESTINATIONS (queued + tracked)
     # --------------------------------------------------------
 
-    if ADMIN_REPORT_CHAT_ID is not None:
+    from .services.admin_reports import create_report, report_destinations
 
-        try:
-            await context.bot.send_message(
-                chat_id=ADMIN_REPORT_CHAT_ID,
-                text=(
-                    "📨 <b>گزارش جدید HabitFlow</b>\n\n"
-                    + report
-                ),
-                parse_mode=ParseMode.HTML,
-            )
-
-            await query.answer(
-                "📨 گزارش برای ادمین ارسال و ثبت شد."
-            )
-
-        except TelegramError:
-            logger.exception(
-                "Could not send report to admin."
-            )
-
-            await query.answer(
-                "⚠️ گزارش ذخیره شد، اما ارسال برای ادمین ناموفق بود.",
-                show_alert=True,
-            )
-
-    else:
-
-        await query.answer(
-            "📌 گزارش با موفقیت ثبت شد."
+    if report_destinations():
+        create_report(
+            data, "user_submission",
+            title=f"گزارش روزانه {user.full_name}",
+            text=report,
         )
+        save_data(data)
+        await query.answer("📨 گزارش ثبت شد و برای مدیران ارسال می‌شود.")
+    else:
+        await query.answer("📌 گزارش با موفقیت ثبت شد.")
 
     await show_daily_report(update, context)
 
@@ -3778,6 +3798,41 @@ async def error_handler(
 # BOT INITIALIZATION
 # ============================================================
 
+async def configure_bot_ui(application: Application) -> None:
+    """One-time Bot API surface setup: persistent menu button + commands.
+
+    The menu button makes HabitFlow reachable from EVERY chat with the bot —
+    users never need to hunt for an old message to open the dashboard.
+    """
+    if not WEBAPP_URL:
+        logger.warning("[BOT] WEBAPP_URL missing; persistent WebApp menu button skipped.")
+        return
+    try:
+        from telegram import MenuButtonWebApp
+
+        await application.bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="🚀 باز کردن HabitFlow",
+                web_app=WebAppInfo(url=WEBAPP_URL),
+            ),
+        )
+        await application.bot.set_my_commands([
+            ("start", "شروع / منوی اصلی"),
+            ("today", "عادت‌های امروز"),
+            ("report", "گزارش امروز"),
+            ("stats", "پروفایل و آمار"),
+            ("checkin", "چک‌این گروهی"),
+            ("leaderboard", "جدول امتیازات گروه"),
+            ("season", "وضعیت فصل"),
+            ("group", "تنظیمات گروه (ادمین)"),
+            ("rules", "قوانین گروه"),
+            ("cancel", "لغو عملیات"),
+        ])
+        logger.info("[BOT] Persistent WebApp menu button and command list configured")
+    except TelegramError:
+        logger.exception("Could not configure the bot menu UI")
+
+
 async def post_init(
     application: Application,
 ) -> None:
@@ -3795,6 +3850,8 @@ async def post_init(
         logger.info(
             "HabitFlow is ready."
         )
+
+        await configure_bot_ui(application)
 
     except InvalidToken:
 

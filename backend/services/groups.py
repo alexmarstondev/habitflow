@@ -434,11 +434,15 @@ def apply_miss_consequences(
     group: dict[str, Any],
     day_key: str,
     save: Any = None,
+    penalties: bool = True,
+    freezes: bool = True,
 ) -> list[dict[str, Any]]:
     """Update miss counters for members who missed ``day_key``.
 
-    Streak freezes are consumed first: an eligible member with a live streak
-    and a stored freeze gets the day protected instead of penalised. Idempotent
+    Streak freezes are consumed first (when ``freezes`` is on): an eligible
+    member with a live streak and a stored freeze gets the day protected
+    instead of penalised. XP penalties apply only when ``penalties`` is on —
+    miss counters always advance so AFK tracking stays truthful. Idempotent
     through the member's ``last_missed_day`` marker.
     """
     from ..domain.xp import UserXPAccessor  # local import to avoid cycles
@@ -458,7 +462,7 @@ def apply_miss_consequences(
 
         user = data.get("users", {}).get(uid)
         # Streak Freeze: protect a live streak before any penalty applies.
-        if isinstance(user, dict) and progression.freeze_protects_streak(user) \
+        if freezes and isinstance(user, dict) and progression.freeze_protects_streak(user) \
                 and progression.consume_freeze(user, day_key):
             frozen_list.append(uid)
             day_record["frozen"] = frozen_list
@@ -480,7 +484,7 @@ def apply_miss_consequences(
         if streak >= rules.MISS_RULES["afk_after"]:
             member["status"] = "afk"
             outcome["afk"] = True
-        elif streak >= rules.MISS_RULES["penalize_after"]:
+        elif penalties and streak >= rules.MISS_RULES["penalize_after"]:
             accessor = UserXPAccessor(
                 data["users"][uid],
                 save=save,

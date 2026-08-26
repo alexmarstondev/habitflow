@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-LATEST_VERSION = 6
+LATEST_VERSION = 7
 
 
 def _ensure_user_economy(user: dict[str, Any]) -> None:
@@ -137,11 +137,48 @@ def migrate_v5_to_v6(payload: dict[str, Any]) -> None:
     payload["version"] = 6
 
 
+def migrate_v6_to_v7(payload: dict[str, Any]) -> None:
+    """Admin control center + email accounts. Additive only.
+
+    - global bot settings container
+    - audit log container
+    - multi-destination admin report queue
+    - per-user email_auth / onboarding containers
+    - link codes
+    """
+    from .services.admin_auth import ensure_bot_settings
+
+    ensure_bot_settings(payload)
+
+    if not isinstance(payload.get("audit_log"), list):
+        payload["audit_log"] = []
+    if not isinstance(payload.get("admin_report_queue"), list):
+        payload["admin_report_queue"] = []
+    if not isinstance(payload.get("link_codes"), dict):
+        payload["link_codes"] = {}
+
+    users = payload.get("users")
+    if isinstance(users, dict):
+        for user in users.values():
+            if isinstance(user, dict):
+                ensure_latest_user_shape(user)
+
+    payload["version"] = 7
+
+
+def ensure_latest_user_shape(user: dict[str, Any]) -> None:
+    """Backfill every additive per-user container introduced up to v7."""
+    user.setdefault("email_auth", {})
+    user.setdefault("onboarding", {"done": False})
+    user.setdefault("preferences", {"theme": "midnight", "reduce_motion": False})
+
+
 MIGRATIONS: dict[int, Any] = {
     2: migrate_v2_to_v3,
     3: migrate_v3_to_v4,
     4: migrate_v4_to_v5,
     5: migrate_v5_to_v6,
+    6: migrate_v6_to_v7,
 }
 
 
