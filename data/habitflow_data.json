@@ -1,27 +1,171 @@
 {
-  "version": 2,
+  "version": 7,
   "users": {
     "8175115730": {
       "habits": [],
       "days": {},
       "created_at": "2026-08-25T11:11:13.056596",
       "display_name": "میم'",
-      "streaks": {}
+      "streaks": {},
+      "xp_total": 0,
+      "xp_events": [],
+      "xp_by_date": {},
+      "xp_keys": [],
+      "stats": {
+        "perfect_days": 0,
+        "total_checkins": 0,
+        "champion_wins": 0,
+        "early_count": 0,
+        "late_saves": 0,
+        "best_habit_streak": 0,
+        "habits_completed_total": 0,
+        "miss_streak": 0,
+        "total_misses": 0,
+        "xp_earned_total": 0,
+        "xp_lost_total": 0,
+        "last_freeze_level": 0
+      },
+      "achievements": {},
+      "checkin_streak_current": 0,
+      "checkin_streak_best": 0,
+      "streak_freezes": 0,
+      "freeze_history": [],
+      "badges": [],
+      "season_xp": {},
+      "tutorial_completed": true,
+      "focus_sessions": [],
+      "goals": {},
+      "connections": {},
+      "notifications": [],
+      "external_activity": {},
+      "email_auth": {},
+      "onboarding": {
+        "done": false
+      },
+      "preferences": {
+        "theme": "midnight",
+        "reduce_motion": false
+      }
     },
     "5017856862": {
       "habits": [],
       "days": {},
       "created_at": "2026-08-25T11:11:14.402590",
       "display_name": "Tabassom",
-      "streaks": {}
+      "streaks": {},
+      "xp_total": 0,
+      "xp_events": [],
+      "xp_by_date": {},
+      "xp_keys": [],
+      "stats": {
+        "perfect_days": 0,
+        "total_checkins": 0,
+        "champion_wins": 0,
+        "early_count": 0,
+        "late_saves": 0,
+        "best_habit_streak": 0,
+        "habits_completed_total": 0,
+        "miss_streak": 0,
+        "total_misses": 0,
+        "xp_earned_total": 0,
+        "xp_lost_total": 0,
+        "last_freeze_level": 0
+      },
+      "achievements": {},
+      "checkin_streak_current": 0,
+      "checkin_streak_best": 0,
+      "streak_freezes": 0,
+      "freeze_history": [],
+      "badges": [],
+      "season_xp": {},
+      "tutorial_completed": true,
+      "focus_sessions": [],
+      "goals": {},
+      "connections": {},
+      "notifications": [],
+      "external_activity": {},
+      "email_auth": {},
+      "onboarding": {
+        "done": false
+      },
+      "preferences": {
+        "theme": "midnight",
+        "reduce_motion": false
+      }
     },
     "1538326285": {
       "habits": [],
       "days": {},
       "created_at": "2026-08-25T11:11:17.669677",
       "display_name": "Deleted Account",
-      "streaks": {}
+      "streaks": {},
+      "xp_total": 0,
+      "xp_events": [],
+      "xp_by_date": {},
+      "xp_keys": [],
+      "stats": {
+        "perfect_days": 0,
+        "total_checkins": 0,
+        "champion_wins": 0,
+        "early_count": 0,
+        "late_saves": 0,
+        "best_habit_streak": 0,
+        "habits_completed_total": 0,
+        "miss_streak": 0,
+        "total_misses": 0,
+        "xp_earned_total": 0,
+        "xp_lost_total": 0,
+        "last_freeze_level": 0
+      },
+      "achievements": {},
+      "checkin_streak_current": 0,
+      "checkin_streak_best": 0,
+      "streak_freezes": 0,
+      "freeze_history": [],
+      "badges": [],
+      "season_xp": {},
+      "tutorial_completed": true,
+      "focus_sessions": [],
+      "goals": {},
+      "connections": {},
+      "notifications": [],
+      "external_activity": {},
+      "email_auth": {},
+      "onboarding": {
+        "done": false
+      },
+      "preferences": {
+        "theme": "midnight",
+        "reduce_motion": false
+      }
     }
   },
-  "admin_reports": {}
+  "admin_reports": {},
+  "groups": {},
+  "seasons": {},
+  "announcements": {},
+  "pending_deletions": [],
+  "bot_settings": {
+    "bot_enabled": true,
+    "announcements": true,
+    "gamification": true,
+    "welcome": true,
+    "tracking": true,
+    "auto_participation": true,
+    "checkin": true,
+    "daily_summary": true,
+    "leaderboard": true,
+    "weekly_challenge": true,
+    "xp": true,
+    "streak": true,
+    "miss_penalty": true,
+    "streak_freeze": true,
+    "season": true,
+    "welcome_auto_delete": true,
+    "reminders": true,
+    "group_announcements": true
+  },
+  "audit_log": [],
+  "admin_report_queue": [],
+  "link_codes": {}
 }

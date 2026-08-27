@@ -1,4 +1,4 @@
-import logoUrl from '../assets/brand/habitflow-logo.svg'
+import logoUrl from '../assets/brand/habitflow-logo.png'
 
 /**
  * HabitFlow brand mark.
