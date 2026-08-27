@@ -34,6 +34,28 @@ export type Habit = {
   streak?: { current: number; best: number }
 }
 
+export type HabitSchedule = {
+  type: 'daily' | 'weekdays' | 'times_per_week' | 'times_per_month' | 'interval'
+  days_of_week?: number[]
+  target_count?: number
+  interval_days?: number
+}
+
+export type HabitPeriod = {
+  completed: number
+  target: number
+  due_today?: boolean
+  done_today?: boolean
+  window_start?: string
+  window_end?: string
+}
+
+export type HabitWithSchedule = Habit & {
+  schedule: HabitSchedule
+  schedule_label: string
+  period?: HabitPeriod | null
+}
+
 export type Day = {
   date: string
   day: number
@@ -174,9 +196,27 @@ export function logout() {
   return request<{ authenticated: false }>('/api/auth/logout', { method: 'POST' })
 }
 
-export function createHabit(name: string) {
-  return request<Habit>('/api/habits', { method: 'POST', body: JSON.stringify({ name }) })
+export function createHabit(name: string, schedule?: HabitSchedule) {
+  return request<Habit>('/api/habits', {
+    method: 'POST',
+    body: JSON.stringify({ name, schedule: schedule ?? null }),
+  })
 }
+
+export const getHabits = () =>
+  request<{ habits: HabitWithSchedule[] }>('/api/habits')
+
+export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule }) =>
+  request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule } }>(
+    `/api/habits/${encodeURIComponent(habitId)}`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+  )
+
+export const archiveHabit = (habitId: string, archived: boolean) =>
+  request<{ ok: boolean; archived: boolean }>(
+    `/api/habits/${encodeURIComponent(habitId)}/archive`,
+    { method: 'POST', body: JSON.stringify({ archived }) },
+  )
 
 export function getDashboard(date?: string) {
   const query = date ? `?date=${encodeURIComponent(date)}` : ''
@@ -221,7 +261,17 @@ export type LevelInfo = {
 
 export type AchievementView = {
   key: string; title: string; emoji: string; description: string
+  category?: string
+  xp?: number
   unlocked: boolean; unlocked_at?: string | null
+  progress?: { current: number; target: number; percent: number } | null
+}
+
+export type AchievementsResponse = {
+  achievements: AchievementView[]
+  categories: Record<string, string>
+  unlocked_count: number
+  total_xp_available: number
 }
 
 export type ProfileResponse = {
@@ -288,7 +338,37 @@ export const postAuthDiag = (hasWebapp: boolean, initData: string) =>
   })
 
 export const getAchievements = () =>
-  request<{ achievements: AchievementView[] }>('/api/achievements')
+  request<AchievementsResponse>('/api/achievements')
+
+// ============================================================
+// CHALLENGES (unified official + group view)
+// ============================================================
+
+export type ChallengeItem = {
+  id: string
+  source: 'official' | 'group'
+  title: string
+  description: string
+  duration_days?: number
+  start_date?: string | null
+  end_date?: string | null
+  goal?: string
+  progress?: number
+  target?: number | null
+  xp_reward?: number
+  status: 'active' | 'completed' | 'ended'
+  claimed?: boolean
+  rank?: number | null
+  top?: { rank: number; name: string; xp: number }[]
+  deadline?: string | null
+  timezone?: string | null
+  member_count?: number
+  submitted_today?: number
+  my_submitted?: boolean
+}
+
+export const getChallenges = () =>
+  request<{ official: ChallengeItem[]; groups: ChallengeItem[] }>('/api/challenges')
 
 export type AnalyticsDay = {
   date: string; completed: number; total: number
@@ -483,6 +563,46 @@ export type LinkStatus = {
 }
 
 export const getLinkStatus = () => request<LinkStatus>('/api/account/links/status')
+
+// ============================================================
+// TELEGRAM DESKTOP LINKING (secure code flow)
+// ============================================================
+
+export type TelegramLinkStart = {
+  request_id: string
+  code: string
+  deep_link_template: string
+  expires_in_seconds: number
+  bot_username: string | null
+  deep_link: string | null
+}
+
+export type TelegramLinkStatus = {
+  status: 'pending' | 'linked' | 'expired' | 'conflict'
+  expires_at?: string
+  telegram_username?: string | null
+}
+
+export type TelegramConnection = {
+  connected: boolean
+  mode: 'native' | 'linked' | 'none'
+  username?: string | null
+  account_id: string
+  linked_telegram_id?: string | null
+  bot_username?: string | null
+}
+
+export const startTelegramLink = () =>
+  request<TelegramLinkStart>('/api/telegram/link/start', { method: 'POST' })
+
+export const getTelegramLinkStatus = (requestId: string) =>
+  request<TelegramLinkStatus>(`/api/telegram/link/status?request_id=${encodeURIComponent(requestId)}`)
+
+export const unlinkTelegram = () =>
+  request<{ ok: boolean }>('/api/telegram/unlink', { method: 'POST' })
+
+export const getTelegramConnection = () =>
+  request<TelegramConnection>('/api/telegram/connection')
 
 export const completeOnboarding = (goal: string | null) =>
   request<{ ok: boolean }>('/api/onboarding/complete', {

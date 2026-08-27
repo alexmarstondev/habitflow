@@ -3,6 +3,7 @@ import {
   Settings, Sparkles, Swords, Target, Timer, Trophy, User, Users,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
+import { BrandMark } from '../components/Brand'
 
 export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'goals'
@@ -44,11 +45,11 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
   const items = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
   return <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
     <div className="sidebar-brand">
-      <div className="brand-mark">HF</div>
+      <BrandMark size={collapsed ? 30 : 34} />
       {!collapsed && (
         <div className="brand-copy">
           <b>HABIT<b className="accent">FLOW</b></b>
-          <small>Personal Growth OS</small>
+          <small>Growth OS</small>
         </div>
       )}
       <button className="collapse-btn" onClick={onToggleCollapse}

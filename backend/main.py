@@ -407,6 +407,12 @@ def normalize_data(raw: Any) -> dict:
                 datetime.now().isoformat(),
             )
 
+            # v8: structured schedules (backward compatible — missing/invalid
+            # schedules degrade to "daily", matching legacy behaviour).
+            from .domain.schedules import normalize_schedule as _norm_schedule
+
+            habit["schedule"] = _norm_schedule(habit.get("schedule"))
+
             valid_habits.append(habit)
 
         user["habits"] = valid_habits
@@ -734,33 +740,25 @@ def record_telegram_identity(user_id: int, username: str = "", first_name: str =
 
 
 def habit_streaks(user_id: int, habit_id: str) -> dict[str, int]:
-    """Calculate one habit's current and best streak from immutable day records."""
-    habit_id = str(habit_id)
-    user = get_user(user_id)
-    completed_dates = []
-    for day_key, day in user.get("days", {}).items():
-        if habit_id in {str(item) for item in day.get("completed_habits", [])}:
-            try:
-                completed_dates.append(date.fromisoformat(day_key))
-            except ValueError:
-                continue
-    completed_dates = sorted(set(completed_dates))
-    best = 0
-    run = 0
-    previous = None
-    for completed_date in completed_dates:
-        run = run + 1 if previous and completed_date == previous + timedelta(days=1) else 1
-        best = max(best, run)
-        previous = completed_date
+    """Schedule-aware streak for one habit.
 
-    completed = set(completed_dates)
-    current = 0
-    cursor = date.fromisoformat(today_key())
-    while cursor in completed:
-        current += 1
-        cursor -= timedelta(days=1)
-    stored_best = get_user(user_id).get("streaks", {}).get(habit_id, {}).get("best", 0)
-    return {"current": current, "best": max(best, int(stored_best or 0))}
+    Delegates to ``domain.habit_streaks`` so weekday/interval habits skip
+    unscheduled days and times-per-week/month habits count successful periods.
+    Legacy daily behaviour is preserved exactly for daily habits.
+    """
+    from .domain import habit_streaks as hs_domain
+
+    user = get_user(user_id)
+    habit = find_habit(user_id, str(habit_id))
+    if habit is None:
+        return {"current": 0, "best": 0}
+    today = date.fromisoformat(today_key())
+    result = hs_domain.habit_streak_summary(habit, user.get("days", {}), today)
+    stored_best = user.get("streaks", {}).get(str(habit_id), {}).get("best", 0)
+    return {
+        "current": int(result["current"]),
+        "best": max(int(result["best"]), int(stored_best or 0)),
+    }
 
 
 def user_habit_streaks(user_id: int) -> list[dict[str, Any]]:
@@ -880,8 +878,9 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
         definition = ach.BY_KEY[key]
         unlocked.append({"key": key, "title": definition["title"], "emoji": definition["emoji"]})
         accessor = UserXPAccessor(user)
+        # per-achievement XP (backend-authoritative); idempotent context key
         accessor.award(
-            ACHIEVEMENT_XP,
+            ach.xp_reward(key),
             reason=f"achievement:{key}",
             context_key=f"ach:{key}:{uid}",
         )
@@ -1025,8 +1024,22 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
 # HABIT LOGIC
 # ============================================================
 
+HABIT_COMPLETION_XP = 10   # per scheduled completion (schedule-aware)
+
+
 @synchronized
-def add_habit(user_id: int, name: str) -> dict:
+def add_habit(
+    user_id: int,
+    name: str,
+    schedule: Optional[dict] = None,
+) -> dict:
+    """Create a habit with an explicit structured schedule.
+
+    ``schedule`` is normalized through ``domain.schedules``; passing nothing
+    keeps the legacy every-day behaviour so old callers stay compatible.
+    """
+    from .domain.schedules import normalize_schedule as _normalize_schedule
+
     user = get_user(user_id)
 
     habit = {
@@ -1034,6 +1047,7 @@ def add_habit(user_id: int, name: str) -> dict:
         "name": name.strip(),
         "active": True,
         "created_at": datetime.now().isoformat(),
+        "schedule": _normalize_schedule(schedule),
     }
 
     user["habits"].append(habit)
@@ -1045,6 +1059,49 @@ def add_habit(user_id: int, name: str) -> dict:
     save_data(data)
 
     return habit
+
+
+@synchronized
+def update_habit(
+    user_id: int,
+    habit_id: str,
+    *,
+    name: Optional[str] = None,
+    schedule: Optional[dict] = None,
+) -> Optional[dict]:
+    """Edit a habit's name and/or schedule (full CRUD support)."""
+    from .domain.schedules import normalize_schedule as _normalize_schedule
+
+    habit = find_habit(user_id, habit_id)
+    if habit is None:
+        return None
+    if isinstance(name, str) and name.strip():
+        habit["name"] = name.strip()[:80]
+    if schedule is not None:
+        habit["schedule"] = _normalize_schedule(schedule)
+    # keep today's snapshot label fresh
+    today = get_today(user_id)
+    for entry in today.setdefault("habit_snapshot", []):
+        if str(entry.get("id")) == str(habit_id):
+            entry["name"] = habit["name"]
+    save_data(data)
+    return habit
+
+
+@synchronized
+def archive_habit(user_id: int, habit_id: str, archived: bool = True) -> bool:
+    """Archive (pause) or restore a habit without destroying history."""
+    habit = find_habit(user_id, habit_id)
+    if habit is None:
+        return False
+    habit["active"] = not archived
+    if archived:
+        habit["archived_at"] = datetime.now().isoformat()
+    else:
+        habit.pop("archived_at", None)
+        habit.pop("deleted_at", None)
+    save_data(data)
+    return True
 
 
 def find_habit(
@@ -1101,6 +1158,24 @@ def toggle_habit(
     try:
         stats = user.setdefault("stats", {})
         stats["habits_completed_total"] = habits_completed_total(user_id)
+
+        # ---- schedule-aware habit XP (backend-authoritative) ----
+        # Only scheduled completions earn XP; flexible-count habits earn XP
+        # only until their weekly/monthly target is met. The context key
+        # makes every award idempotent per (habit, day).
+        from .domain.schedules import xp_allowed_for_completion
+
+        habit = find_habit(user_id, habit_id)
+        if habit is not None and xp_allowed_for_completion(
+            habit, user.get("days", {}), date.fromisoformat(today_key()),
+        ):
+            award_xp(
+                user_id,
+                HABIT_COMPLETION_XP,
+                reason=f"habit:{habit.get('name', '')[:40]}",
+                context_key=f"habitxp:{user_id}:{habit_id}:{today_key()}",
+            )
+
         snapshot = today.get("habit_snapshot", [])
         if snapshot and all(str(h.get("id")) in completed for h in snapshot):
             award_xp(
@@ -3088,6 +3163,27 @@ async def start(
 
     user_record = get_user(user.id)
 
+    # ---- Desktop account-linking deep link (link_<code>) ----
+    # The website generated a single-use code; confirming here binds this
+    # Telegram identity to that web account. Never trusts client-side ids.
+    args = list(context.args or [])
+    if args and str(args[0]).startswith("link_"):
+        from .services import telegram_linking as tlink
+
+        status, _info = tlink.complete_link(
+            data, str(args[0]), user.id,
+            telegram_username=user.username or "",
+        )
+        save_data(data)
+        messages = {
+            "linked": "✅ تلگرام با موفقیت به حساب HabitFlow ات در مرورگر وصل شد!\nحالا می‌توانی با همان حساب در نسخهٔ کامل وب هم وارد شوی.",
+            "already": "ℹ️ این حساب از قبل به همین تلگرام متصل بود.",
+            "conflict": "⚠️ این تلگرام قبلاً به یک حساب دیگر HabitFlow متصل شده است. ابتدا آن اتصال را از تنظیمات وب جدا کن.",
+            "invalid": "❌ کد اتصال نامعتبر یا منقضی شده است. از سایت یک کد جدید بگیر.",
+        }
+        await update.effective_message.reply_text(messages.get(status, messages["invalid"]))
+        return
+
     # First-time onboarding: shown once, until the user taps 🚀 شروع.
     # Existing users migrated with tutorial_completed=True never see it.
     if not user_record.get("tutorial_completed"):
@@ -3123,6 +3219,12 @@ async def start(
             "🚀 باز کردن داشبورد HabitFlow",
             web_app=WebAppInfo(url=WEBAPP_URL),
         )])
+    # Desktop-friendly alternative: the full website stays reachable without
+    # the Mini App window (Mini App remains supported, not mandatory).
+    keyboard.append([InlineKeyboardButton(
+        "🌐 ورود با مرورگر (نسخهٔ کامل وب)",
+        url=f"{WEBAPP_URL}/login" if WEBAPP_URL else "https://habitflow.app",
+    )])
     menu = main_menu_keyboard()
     keyboard.extend(menu.inline_keyboard)
     await update.effective_message.reply_text(

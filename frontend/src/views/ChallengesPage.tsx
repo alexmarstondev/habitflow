@@ -1,60 +1,117 @@
 import { useEffect, useState } from 'react'
-import { Swords, Trophy } from 'lucide-react'
-import { getMe, type ProfileResponse } from '../api'
+import { CalendarDays, Crown, Globe, Swords, Trophy, Users } from 'lucide-react'
+import { getChallenges, type ChallengeItem } from '../api'
 
 export default function ChallengesPage() {
-  const [profile, setProfile] = useState<ProfileResponse | null>(null)
+  const [data, setData] = useState<Awaited<ReturnType<typeof getChallenges>> | null>(null)
 
-  useEffect(() => { getMe().then(setProfile).catch(() => undefined) }, [])
+  useEffect(() => { getChallenges().then(setData).catch(() => undefined) }, [])
 
-  if (!profile) return <div className="skeleton-view"><div className="skel skel-card" /></div>
-  const weekly = profile.weekly_challenge
-  const season = profile.season
+  if (!data) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+
+  const official = data.official
+  const groups = data.groups
+
+  // featured = the first active official challenge (weekly), else season
+  const featured = official.find((c) => c.status === 'active' && c.id.startsWith('weekly:'))
+    ?? official.find((c) => c.status === 'active')
+  const restOfficial = featured ? official.filter((c) => c.id !== featured.id) : official
+  const activeGroups = groups.filter((g) => g.status === 'active')
+  const endedGroups = groups.filter((g) => g.status !== 'active')
 
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">COMPETE & WIN</span><h1>چالش‌ها <em>و رقابت</em></h1></div>
     </header>
+    <p className="page-sub">چالش‌های رسمی HabitFlow و رقابت گروه‌های واقعی خودت — همه از یک منبع مشخص.</p>
 
-    {weekly && <section className={`challenge-card big glass ${weekly.done ? 'done' : ''}`}>
-      <div className="challenge-head">
-        <span className="section-label">⚔️ WEEKLY CHALLENGE</span>
-        {weekly.done && <i className="challenge-done">تکمیل شد 🎉</i>}
+    {/* ---- Featured challenge ---- */}
+    {featured && <ChallengeCard challenge={featured} featured />}
+
+    {!featured && restOfficial.length === 0 && activeGroups.length === 0 && (
+      <div className="empty-state">
+        <Swords size={26} />
+        <b>چالش فعالی وجود ندارد</b>
+        <p>چالش هفته به‌صورت خودکار هر شنبه شروع می‌شود؛ یا ربات را به یک گروه اضافه کن تا چالش گروهی بسازی.</p>
       </div>
-      <h3>{weekly.title}</h3>
-      <p>{weekly.description}</p>
-      <div className="goal-progress-line big"><i style={{ width: `${Math.min(100, weekly.progress / weekly.target * 100)}%` }} /></div>
-      <div className="challenge-meta">
-        <span>{weekly.progress} / {weekly.target}</span>
-        <span className="reward">Reward: ⭐ +100 XP</span>
+    )}
+
+    {/* ---- Official challenges ---- */}
+    {restOfficial.length > 0 && <>
+      <div className="section-head"><div><span className="section-label">OFFICIAL</span><h2><Globe size={14} /> چالش‌های رسمی HabitFlow</h2></div></div>
+      <div className="challenge-grid">
+        {restOfficial.map((c) => <ChallengeCard key={c.id} challenge={c} />)}
       </div>
-    </section>}
+    </>}
 
-    {season && <section className="season-card big">
-      <div className="season-head">
-        <span className="section-label">🏆 SEASON {season.number}</span>
-        {season.rank != null && <b className="season-rank">رتبه #{season.rank}</b>}
+    {/* ---- Group challenges ---- */}
+    {activeGroups.length > 0 && <>
+      <div className="section-head"><div><span className="section-label">GROUP BATTLES</span><h2><Users size={14} /> چالش گروهی</h2></div></div>
+      <div className="challenge-grid">
+        {activeGroups.map((c) => <ChallengeCard key={c.id} challenge={c} />)}
       </div>
-      <b>{season.title}</b>
-      <p>{season.xp.toLocaleString()} XP این سیزن{season.ends_at ? ` · پایان: ${season.ends_at}` : ''}</p>
-      {season.top?.length ? (
-        <ol className="season-top-listed">
-          {season.top.map((row) => (
-            <li key={row.rank}>
-              <span>{['🥇', '🥈', '🥉'][row.rank - 1] ?? `#${row.rank}`}</span>
-              {row.name}
-              <i>{row.xp.toLocaleString()} XP</i>
-            </li>
-          ))}
-        </ol>
-      ) : <small>هنوز کسی امتیاز نگرفته — اولین نفر باش!</small>}
-      <small className="season-note">پایان هر Season فقط رتبه‌بندی را ریست می‌کند؛ XP lifetime و Badgeها برای همیشه می‌مانند.</small>
-    </section>}
+    </>}
 
-    {!weekly && !season && <div className="empty-state"><Swords size={24} /><b>چالش فعالی وجود ندارد</b></div>}
-
-    <div className="section-head"><div><span className="section-label">GROUP BATTLES</span><h2>رقابت گروهی</h2></div></div>
-    <p className="page-sub">لیدربورد روزانه/هفتگی/ماهانه گروه‌هایت در صفحه «گروه‌ها» در دسترس است.</p>
-    <Trophy className="decor" />
+    {endedGroups.length > 0 && <>
+      <div className="section-head"><div><span className="section-label">ENDED</span><h2>پایان‌یافته</h2></div></div>
+      <div className="challenge-grid muted">
+        {endedGroups.map((c) => <ChallengeCard key={c.id} challenge={c} />)}
+      </div>
+    </>}
   </div>
+}
+
+function ChallengeCard({ challenge: c, featured = false }: { challenge: ChallengeItem; featured?: boolean }) {
+  const pct = c.target
+    ? Math.min(100, Math.round((c.progress ?? 0) / c.target * 100))
+    : null
+  return <section className={`challenge-card big ${featured ? 'featured glass' : ''} ${c.status === 'completed' ? 'done' : ''}`}>
+    <div className="challenge-head">
+      <span className="challenge-source">{c.source === 'official' ? '⚔️ رسمی' : '👥 گروهی'}</span>
+      {c.status === 'completed' && <i className="challenge-done">تکمیل شد 🎉</i>}
+      {c.status === 'ended' && <i className="chip-off">پایان‌یافته</i>}
+      {featured && c.status !== 'completed' && <i className="chip-on">چالش این هفته</i>}
+    </div>
+    <h3>{c.title}</h3>
+    <p>{c.description}</p>
+
+    {pct != null && (
+      <div className="goal-progress-line big" aria-label={`${pct}%`}>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+    )}
+
+    <div className="challenge-meta">
+      {c.target != null && <span>{c.progress ?? 0} / {c.target}</span>}
+      {c.duration_days != null && (
+        <span><CalendarDays size={12} /> {c.duration_days} روزه</span>
+      )}
+      {(c.start_date || c.end_date) && (
+        <span>{c.start_date ?? ''}{c.end_date ? ` → ${c.end_date}` : ''}</span>
+      )}
+      {c.deadline && <span>⏰ ددلاین {c.deadline}</span>}
+      {c.member_count != null && <span><Users size={12} /> {c.member_count} عضو</span>}
+      {c.my_submitted != null && (c.my_submitted
+        ? <span className="ok">✓ امروز تحویل دادی</span>
+        : <span>امروز هنوز تحویل ندادی</span>)}
+      {!!c.xp_reward && <span className="reward">پاداش: ⭐ +{c.xp_reward} XP</span>}
+      {c.rank != null && <span><Crown size={12} /> رتبه #{c.rank}</span>}
+    </div>
+
+    {c.top && c.top.length > 0 && (
+      <ol className="season-top-listed">
+        {c.top.slice(0, 5).map((row) => (
+          <li key={row.rank}>
+            <span>{['🥇', '🥈', '🥉'][row.rank - 1] ?? `#${row.rank}`}</span>
+            {row.name}
+            <i>{row.xp.toLocaleString('fa-IR')} XP</i>
+          </li>
+        ))}
+      </ol>
+    )}
+
+    {c.source === 'official' && !featured && c.id.startsWith('season:') && (
+      <small className="season-note"><Trophy size={11} /> پایان فصل فقط رتبه‌بندی را ریست می‌کند؛ XP lifetime و نشان‌ها می‌مانند.</small>
+    )}
+  </section>
 }

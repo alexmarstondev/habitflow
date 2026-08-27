@@ -2,11 +2,12 @@ import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from
 import { Bell, Check, Command, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
-  toggleHabit, type ApiError, type DashboardResponse,
+  toggleHabit, type ApiError, type DashboardResponse, type HabitSchedule,
 } from './api'
 import { Sidebar, MOBILE_NAV, type View } from './shell/Sidebar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
+import { ScheduleEditor } from './views/Habits'
 import { getTelegramWebApp } from './lib/telegram'
 import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
 import './App.css'
@@ -197,8 +198,8 @@ function App() {
     try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
   }
 
-  async function addHabit(name: string) {
-    await createHabit(name)
+  async function addHabit(name: string, schedule?: HabitSchedule) {
+    await createHabit(name, schedule)
     setAddOpen(false)
     await load()
   }
@@ -365,17 +366,19 @@ function DevLogin({ onDone }: { onDone: () => void }) {
   </main>
 }
 
-function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (name: string) => Promise<void> }) {
+function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (name: string, schedule?: HabitSchedule) => Promise<void> }) {
   const [name, setName] = useState('')
+  const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
   const [busy, setBusy] = useState(false)
-  async function submit() { if (!name.trim() || busy) return; setBusy(true); try { await onSubmit(name.trim()) } finally { setBusy(false) } }
-  return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={(e) => e.stopPropagation()}>
+  async function submit() { if (!name.trim() || busy) return; setBusy(true); try { await onSubmit(name.trim(), schedule) } finally { setBusy(false) } }
+  return <div className="modal-backdrop" onClick={onClose}><div className="modal wide" onClick={(e) => e.stopPropagation()}>
     <div className="modal-mark"><Plus size={18} /></div>
     <span className="section-label">NEW HABIT</span>
     <h2>عادت جدید</h2>
     <p>یک عادت کوچک انتخاب کن؛ استمرار بقیه‌اش با خودت است.</p>
     <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
       onKeyDown={(e) => { if (e.key === 'Enter') void submit() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
+    <ScheduleEditor value={schedule} onChange={setSchedule} />
     <MagneticButton className="btn primary" disabled={busy || !name.trim()} onClick={() => void submit()}>{busy ? 'در حال ذخیره…' : 'افزودن'} <Check size={16} /></MagneticButton>
   </div></div>
 }

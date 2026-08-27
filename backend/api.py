@@ -54,6 +54,16 @@ class NotePayload(BaseModel):
 
 class HabitPayload(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    schedule: dict[str, Any] | None = None
+
+
+class HabitUpdatePayload(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    schedule: dict[str, Any] | None = None
+
+
+class HabitArchivePayload(BaseModel):
+    archived: bool = True
 
 
 class TelegramLoginPayload(BaseModel):
@@ -528,11 +538,146 @@ def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional
 
 @app.get("/api/achievements")
 def get_achievements(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Achievement vault with server-computed progress (backend authoritative).
+
+    Progress for locked achievements is derived from the SAME evaluation
+    context the unlock engine uses — the frontend never guesses rewards.
+    """
     user_id = require_authenticated_user(user_id, authorization, session_token)
     from .domain import achievements as ach
 
     user = habitflow.get_user(user_id)
-    return {"achievements": ach.public_view(user)}
+    today = date.fromisoformat(habitflow.today_key())
+    checkin = habitflow_streaks_checkin(user, today)
+    perfect = habitflow_streaks_perfect(user, today)
+    stats = user.get("stats", {})
+    context = ach.build_context(
+        total_xp=int(user.get("xp_total", 0)),
+        user_stats=stats,
+        habit_best_streak=int(stats.get("best_habit_streak", 0)),
+        checkin=checkin,
+        perfect=perfect,
+        habits_completed_total=habitflow.habits_completed_total(str(user_id)),
+    )
+    return {
+        "achievements": ach.public_view_with_context(user, context),
+        "categories": ach.CATEGORY_LABELS,
+        "unlocked_count": len(user.get("achievements", {})),
+        "total_xp_available": sum(int(a.get("xp", 25)) for a in ach.ACHIEVEMENTS),
+    }
+
+
+def habitflow_streaks_checkin(user: dict[str, Any], today: date) -> dict[str, int]:
+    from .domain import streaks as streaks_domain
+
+    return streaks_domain.checkin_summary(user.get("days", {}), today)
+
+
+def habitflow_streaks_perfect(user: dict[str, Any], today: date) -> dict[str, int]:
+    from .domain import streaks as streaks_domain
+
+    return streaks_domain.perfect_summary(user.get("days", {}), today)
+
+
+# ============================================================
+# CHALLENGES (unified view of every real challenge source)
+# ============================================================
+
+@app.get("/api/challenges")
+def get_challenges(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Single source of truth for the Challenges page.
+
+    Sources are explicit and labelled:
+      - official: HabitFlow weekly challenge (deterministic pool) + season
+      - group: real accountability groups the user belongs to
+    No external/fake providers are claimed.
+    """
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    uid = str(user_id)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    today = date.fromisoformat(habitflow.today_key())
+
+    from .services.progression import (
+        WEEKLY_XP_REWARD,
+        current_season,
+        ensure_current_season,
+        season_standings,
+        season_xp_for,
+        weekly_progress,
+    )
+
+    ensure_current_season(habitflow.data, today)
+
+    official: list[dict[str, Any]] = []
+    weekly = weekly_progress(user, today)
+    week_start = weekly.get("window_start") or None
+    official.append({
+        "id": f"weekly:{weekly['week']}",
+        "source": "official",
+        "title": weekly["title"],
+        "description": weekly["description"],
+        "duration_days": 7,
+        "start_date": None,
+        "end_date": None,
+        "goal": weekly["description"],
+        "progress": weekly["progress"],
+        "target": weekly["target"],
+        "xp_reward": WEEKLY_XP_REWARD,
+        "status": "completed" if weekly["done"] else "active",
+        "claimed": weekly["claimed"],
+    })
+
+    season = current_season(habitflow.data)
+    if isinstance(season, dict):
+        _rows_all, rows_top = season_standings(habitflow.data, limit=10)
+        my_row = next((r for r in rows_top if r["uid"] == uid), None)
+        official.append({
+            "id": f"season:{season['id']}",
+            "source": "official",
+            "title": season.get("title", ""),
+            "description": "فصل رقابت سراسری — XP این فصل جدا از lifetime جمع می‌شود و در پایان نشان‌های ویژه می‌گیرد.",
+            "duration_days": 30,
+            "start_date": season.get("start_date"),
+            "end_date": season.get("end_date"),
+            "goal": "بالاترین XP فصل",
+            "progress": season_xp_for(user, season["id"]),
+            "target": None,
+            "xp_reward": 0,
+            "status": "active",
+            "rank": my_row["rank"] if my_row else None,
+            "top": [{"rank": r["rank"], "name": r["name"], "xp": r["xp"]} for r in rows_top[:5]],
+        })
+
+    # group challenges: only REAL groups the user is an active member of
+    groups_out: list[dict[str, Any]] = []
+    from .services.groups import active_members, get_group
+
+    for gid, group in habitflow.data.get("groups", {}).items():
+        if not isinstance(group, dict):
+            continue
+        member = (group.get("members") or {}).get(uid)
+        if not isinstance(member, dict) or member.get("status") != "active":
+            continue
+        day = (group.get("days") or {}).get(today.isoformat()) or {}
+        subs = day.get("submissions", {})
+        members = active_members(group)
+        submitted_today = uid in subs
+        streak = int(member.get("miss_streak", 0))
+        groups_out.append({
+            "id": str(gid),
+            "source": "group",
+            "title": group.get("title", "") or "Accountability Group",
+            "description": "چک‌این روزانه قبل از ددلاین گروه",
+            "deadline": group.get("deadline"),
+            "timezone": group.get("timezone"),
+            "member_count": len(members),
+            "submitted_today": len(subs),
+            "my_submitted": submitted_today,
+            "status": "active" if group.get("active") else "ended",
+        })
+        _ = streak
+
+    return {"official": official, "groups": groups_out}
 
 
 @app.get("/api/xp/history")
@@ -1284,6 +1429,81 @@ def link_set_email(payload: LinkEmailPayload, request: Request, user_id: Optiona
     return {"ok": True, "email": acct.normalize_email(email)}
 
 
+# ============================================================
+# TELEGRAM DESKTOP LINKING (secure code flow)
+# ============================================================
+
+class TelegramLinkStartPayload(BaseModel):
+    pass
+
+
+@app.post("/api/telegram/link/start")
+def telegram_link_start(request: Request, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Create a short-lived single-use code; the user opens it in Telegram."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    _auth_limiter_guard(request, "tglink")
+    from .services import telegram_linking as tlink
+
+    result = tlink.start_link_request(habitflow.data, str(uid))
+    habitflow.save_data(habitflow.data)
+    bot_username = os.getenv("BOT_USERNAME", "").strip().lstrip("@")
+    if not bot_username:
+        # best-effort: derive from the running bot's cached stats
+        bot_username = (habitflow.get_bot_stats().get("username") or "")
+    return {
+        **result,
+        "bot_username": bot_username or None,
+        "deep_link": (
+            f"https://t.me/{bot_username}?start={result['code']}"
+            if bot_username else None
+        ),
+    }
+
+
+@app.get("/api/telegram/link/status")
+def telegram_link_status(request_id: str = Query(min_length=8, max_length=64), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Poll the link request — only the owning account may read it."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    from .services import telegram_linking as tlink
+
+    status = tlink.link_status(habitflow.data, str(uid), request_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="Link request not found.")
+    return status
+
+
+@app.post("/api/telegram/unlink")
+def telegram_unlink(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Remove the Telegram binding (reconnect later via a fresh code)."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    from .services import telegram_linking as tlink
+
+    changed = tlink.unlink_telegram(habitflow.data, str(uid))
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "changed": changed}
+
+
+@app.get("/api/telegram/connection")
+def telegram_connection_status(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Honest Telegram connection state for the Connections page."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    uid_str = str(uid)
+    is_native_telegram = not uid_str.startswith(("email:", "test:"))
+    creds = user.get("email_auth") or {}
+    linked_id = creds.get("telegram_linked_id")
+    connected = is_native_telegram or bool(creds.get("telegram_linked"))
+    return {
+        "connected": connected,
+        "mode": "native" if is_native_telegram else ("linked" if connected else "none"),
+        "username": user.get("username"),
+        "account_id": uid_str,
+        "linked_telegram_id": str(linked_id) if linked_id else None,
+        "bot_username": os.getenv("BOT_USERNAME", "").strip().lstrip("@")
+                        or habitflow.get_bot_stats().get("username"),
+    }
+
+
 @app.post("/api/account/links/code")
 def create_link_code_endpoint(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     """Generate a short-lived code INSIDE the authenticated MiniApp."""
@@ -1359,16 +1579,70 @@ def onboarding_status(user_id: Optional[int] = Query(default=None), authorizatio
 @app.get("/api/habits")
 def get_habits(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, list[dict]]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    return {"habits": habitflow.get_active_habits(user_id)}
+    from .domain.schedules import describe_schedule, period_progress, schedule_of
+
+    user = habitflow.get_user(user_id)
+    today = date.fromisoformat(habitflow.today_key())
+    rows = []
+    for habit in habitflow.get_active_habits(user_id):
+        row = {
+            "id": str(habit["id"]),
+            "name": habit.get("name", ""),
+            "schedule": schedule_of(habit),
+            "schedule_label": describe_schedule(schedule_of(habit)),
+        }
+        try:
+            row["period"] = period_progress(habit, user.get("days", {}), today)
+        except Exception:
+            row["period"] = None
+        rows.append(row)
+    return {"habits": rows}
 
 
 @app.post("/api/habits")
 def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .domain.schedules import normalize_schedule
+
     name = payload.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="Ù†Ø§Ù… Ø¹Ø§Ø¯Øª Ù†Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ø®Ø§Ù„ÛŒ Ø¨Ø§Ø´Ø¯.")
-    return habitflow.add_habit(user_id, name)
+    schedule = normalize_schedule(payload.schedule)
+    # weekday habits must select at least one day (validated server-side)
+    if schedule["type"] == "weekdays" and not schedule.get("days_of_week"):
+        raise HTTPException(status_code=422, detail="حداقل یک روز هفته را انتخاب کن.")
+    return habitflow.add_habit(user_id, name, schedule)
+
+
+@app.patch("/api/habits/{habit_id}")
+def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Edit a habit's name and/or schedule."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .domain.schedules import normalize_schedule
+
+    if habitflow.find_habit(user_id, habit_id) is None:
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+    schedule = normalize_schedule(payload.schedule) if payload.schedule is not None else None
+    if schedule is not None and schedule["type"] == "weekdays" and not schedule.get("days_of_week"):
+        raise HTTPException(status_code=422, detail="حداقل یک روز هفته را انتخاب کن.")
+    updated = habitflow.update_habit(
+        user_id, habit_id,
+        name=payload.name if payload.name else None,
+        schedule=schedule,
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+    return {"ok": True, "habit": {"id": str(updated["id"]), "name": updated["name"],
+                                  "schedule": updated.get("schedule")}}
+
+
+@app.post("/api/habits/{habit_id}/archive")
+def archive_habit_endpoint(habit_id: str, payload: HabitArchivePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Archive (pause) or restore a habit — history is preserved either way."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    if not habitflow.archive_habit(user_id, habit_id, bool(payload.archived)):
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+    return {"ok": True, "archived": bool(payload.archived)}
 
 
 @app.get("/api/month/{year}/{month}")

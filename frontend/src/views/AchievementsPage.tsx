@@ -1,38 +1,51 @@
-import { useEffect, useState } from 'react'
-import { Trophy } from 'lucide-react'
-import { getMe, type AchievementView, type ProfileResponse } from '../api'
-
-const CATEGORY_OF: Record<string, string> = {
-  first_step: 'activity', on_fire: 'streak', unstoppable: 'streak',
-  consistent: 'activity', checkin_7: 'streak', perfectionist: 'activity',
-  night_owl: 'challenges', early_bird: 'challenges', champion: 'challenges',
-  champion_5: 'challenges', level_5: 'xp', level_10: 'xp', comeback: 'activity',
-}
-const CATEGORIES: [string, string][] = [
-  ['all', 'همه'], ['streak', '🔥 استریک'], ['xp', '⭐ XP'], ['challenges', '⚔️ چالش'], ['activity', '📅 فعالیت'],
-]
+import { useEffect, useMemo, useState } from 'react'
+import { Lock, Trophy, Zap } from 'lucide-react'
+import { getAchievements, type AchievementView } from '../api'
 
 export default function AchievementsPage() {
-  const [profile, setProfile] = useState<ProfileResponse | null>(null)
+  const [data, setData] = useState<Awaited<ReturnType<typeof getAchievements>> | null>(null)
   const [filter, setFilter] = useState('all')
 
-  useEffect(() => { getMe().then(setProfile).catch(() => undefined) }, [])
+  useEffect(() => { getAchievements().then(setData).catch(() => undefined) }, [])
 
-  if (!profile) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+  const items = useMemo(() => {
+    if (!data) return []
+    return data.achievements.filter((a) =>
+      filter === 'all' || (a.category ?? 'consistency') === filter)
+  }, [data, filter])
 
-  const items = profile.achievements.filter((a) =>
-    filter === 'all' || CATEGORY_OF[a.key] === filter || a.unlocked,
-  )
-  const unlockedCount = profile.achievements.filter((a) => a.unlocked).length
+  if (!data) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+
+  const unlockedCount = data.unlocked_count
+  const total = data.achievements.length
+  const pct = total ? Math.round(unlockedCount / total * 100) : 0
 
   return <div className="page-view">
     <header className="page-header">
-      <div><span className="section-label">ACHIEVEMENT VAULT · {unlockedCount}/{profile.achievements.length}</span><h1>دستاوردها</h1></div>
+      <div><span className="section-label">ACHIEVEMENT VAULT · {unlockedCount}/{total}</span><h1>دستاوردها</h1></div>
       <Trophy className="decor" />
     </header>
 
+    {/* summary first */}
+    <section className="ach-summary glass">
+      <div className="ach-summary-ring" role="img" aria-label={`${pct}%`}>
+        <svg viewBox="0 0 84 84" width={84} height={84}>
+          <circle cx="42" cy="42" r="36" className="ring-bg" />
+          <circle cx="42" cy="42" r="36" className="ring-fg"
+            strokeDasharray={2 * Math.PI * 36}
+            strokeDashoffset={2 * Math.PI * 36 * (1 - pct / 100)} />
+        </svg>
+        <b>{pct}%</b>
+      </div>
+      <div>
+        <b>{unlockedCount} از {total} دستاورد باز شده</b>
+        <p><Zap size={12} /> مجموع پاداش قابل کسب: {data.total_xp_available.toLocaleString('fa-IR')} XP — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
+      </div>
+    </section>
+
     <div className="range-tabs">
-      {CATEGORIES.map(([key, label]) => (
+      <button key="all" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>همه</button>
+      {Object.entries(data.categories).filter(([key]) => key !== 'all').map(([key, label]) => (
         <button key={key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>{label}</button>
       ))}
     </div>
@@ -41,25 +54,31 @@ export default function AchievementsPage() {
       {items.map((a) => <AchievementCard key={a.key} a={a} />)}
     </div>
 
-    {profile.badges && profile.badges.length > 0 && <>
-      <div className="section-head"><div><span className="section-label">SPECIAL BADGES</span><h2>نشان‌های ویژه</h2></div></div>
-      <div className="badge-strip">
-        {profile.badges.map((badge, i) => <span key={i} className="badge-chip">{badge.title}</span>)}
-      </div>
-    </>}
+    {items.length === 0 && (
+      <div className="empty-state"><Trophy size={26} /><b>در این دسته هنوز دستاوردی نیست</b></div>
+    )}
   </div>
 }
 
 function AchievementCard({ a }: { a: AchievementView }) {
+  const progress = a.progress
   return <div className={`achievement-card premium ${a.unlocked ? 'unlocked' : ''}`}>
     <span className="ach-emoji">{a.emoji}</span>
     <b>{a.title}</b>
     <small>{a.description}</small>
+
+    {!a.unlocked && progress && progress.target > 1 && (
+      <div className="ach-progress-track" aria-label={`پیشرفت ${progress.percent}%`}>
+        <i style={{ width: `${progress.percent}%` }} />
+        <small>{progress.current}/{progress.target}</small>
+      </div>
+    )}
+
     <div className="ach-foot">
+      <span className="ach-xp-chip">⚡ +{a.xp ?? 25} XP</span>
       {a.unlocked
         ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString('fa-IR') : ''}</time>
-        : <i className="locked-tag">قفل</i>}
-      {!a.unlocked && <div className="ach-progress"><i /></div>}
+        : <i className="locked-tag"><Lock size={10} /> قفل</i>}
     </div>
   </div>
 }

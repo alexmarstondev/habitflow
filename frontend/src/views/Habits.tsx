@@ -1,16 +1,113 @@
 import { useEffect, useState } from 'react'
-import { Check, Plus } from 'lucide-react'
-import { createHabit, getDashboard, toggleHabit, type DashboardResponse } from '../api'
+import { Archive, ArchiveRestore, Check, Pencil, Plus, X } from 'lucide-react'
+import {
+  archiveHabit, createHabit, getDashboard, getHabits, toggleHabit, updateHabit,
+  type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
+} from '../api'
 import Illustration from '../components/Illustration'
+
+const WEEKDAY_LABELS = ['د', 'س', 'چ', 'پ', 'ج', 'ش', 'ی'] // Mon..Sun (index = JS getDay()-aligned below)
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] // Mon Tue Wed Thu Fri Sat Sun
+
+type ScheduleType = HabitSchedule['type']
+
+const SCHEDULE_OPTIONS: { value: ScheduleType; label: string; hint: string }[] = [
+  { value: 'daily', label: 'هر روز', hint: 'هر روزِ هفته' },
+  { value: 'weekdays', label: 'روزهای مشخص', hint: 'مثلاً شنبه، دوشنبه، چهارشنبه' },
+  { value: 'times_per_week', label: 'X بار در هفته', hint: 'مثلاً ۳ جلسه باشگاه در هفته' },
+  { value: 'times_per_month', label: 'X بار در ماه', hint: 'مثلاً ۸ بار در ماه' },
+  { value: 'interval', label: 'فاصلهٔ دلخواه', hint: 'مثلاً هر ۲ روز' },
+]
+
+function defaultSchedule(type: ScheduleType): HabitSchedule {
+  switch (type) {
+    case 'weekdays': return { type, days_of_week: [] }
+    case 'times_per_week': return { type, target_count: 3 }
+    case 'times_per_month': return { type, target_count: 8 }
+    case 'interval': return { type, interval_days: 2 }
+    default: return { type: 'daily' }
+  }
+}
+
+/** Compact dynamic schedule editor — only relevant controls are revealed. */
+export function ScheduleEditor({ value, onChange }: {
+  value: HabitSchedule
+  onChange: (next: HabitSchedule) => void
+}) {
+  const selectedDays = new Set(value.days_of_week ?? [])
+  function toggleDay(day: number) {
+    const next = new Set(selectedDays)
+    if (next.has(day)) next.delete(day)
+    else next.add(day)
+    onChange({ ...value, days_of_week: WEEKDAY_ORDER.filter((d) => next.has(d)) })
+  }
+  return <div className="schedule-editor">
+    <span className="section-label">چند وقت یک‌بار؟</span>
+    <div className="schedule-options" role="radiogroup" aria-label="تناوب عادت">
+      {SCHEDULE_OPTIONS.map((opt) => (
+        <button key={opt.value} type="button" role="radio" aria-checked={value.type === opt.value}
+          className={value.type === opt.value ? 'active' : ''}
+          title={opt.hint}
+          onClick={() => onChange(defaultSchedule(opt.value))}>
+          {opt.label}
+        </button>
+      ))}
+    </div>
+
+    {value.type === 'weekdays' && (
+      <div className="weekday-picker" role="group" aria-label="روزهای هفته">
+        {WEEKDAY_ORDER.map((day) => (
+          <button key={day} type="button"
+            className={selectedDays.has(day) ? 'active' : ''}
+            aria-pressed={selectedDays.has(day)}
+            onClick={() => toggleDay(day)}>
+            {WEEKDAY_LABELS[WEEKDAY_ORDER.indexOf(day)]}
+          </button>
+        ))}
+      </div>
+    )}
+
+    {value.type === 'times_per_week' && (
+      <label className="schedule-count">
+        <input type="number" min={1} max={7} value={value.target_count ?? 3}
+          onChange={(e) => onChange({ ...value, target_count: Math.max(1, Math.min(7, Number(e.target.value) || 1)) })} />
+        بار در هفته
+      </label>
+    )}
+    {value.type === 'times_per_month' && (
+      <label className="schedule-count">
+        <input type="number" min={1} max={31} value={value.target_count ?? 8}
+          onChange={(e) => onChange({ ...value, target_count: Math.max(1, Math.min(31, Number(e.target.value) || 1)) })} />
+        بار در ماه
+      </label>
+    )}
+    {value.type === 'interval' && (
+      <label className="schedule-count">
+        هر
+        <input type="number" min={2} max={30} value={value.interval_days ?? 2}
+          onChange={(e) => onChange({ ...value, interval_days: Math.max(2, Math.min(30, Number(e.target.value) || 2)) })} />
+        روز یک‌بار
+      </label>
+    )}
+  </div>
+}
 
 export default function HabitsPage() {
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
+  const [habits, setHabits] = useState<HabitWithSchedule[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [name, setName] = useState('')
+  const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editSchedule, setEditSchedule] = useState<HabitSchedule>({ type: 'daily' })
   const [toast, setToast] = useState('')
 
-  function load() { getDashboard().then(setDashboard).catch(() => undefined) }
+  function load() {
+    getDashboard().then(setDashboard).catch(() => undefined)
+    getHabits().then((r) => setHabits(r.habits)).catch(() => undefined)
+  }
   useEffect(() => { load() }, [])
 
   async function toggle(id: string) {
@@ -30,8 +127,30 @@ export default function HabitsPage() {
 
   async function add() {
     if (!name.trim()) return
-    await createHabit(name.trim())
-    setName(''); setAddOpen(false); load()
+    await createHabit(name.trim(), schedule)
+    setName(''); setSchedule({ type: 'daily' }); setAddOpen(false); load()
+  }
+
+  function startEdit(habit: HabitWithSchedule) {
+    setEditingId(habit.id)
+    setEditName(habit.name)
+    setEditSchedule(habit.schedule)
+  }
+
+  async function saveEdit() {
+    if (!editingId) return
+    await updateHabit(editingId, { name: editName.trim(), schedule: editSchedule })
+    setEditingId(null)
+    load()
+  }
+
+  async function toggleArchive(habit: HabitWithSchedule) {
+    setBusy(`arch:${habit.id}`)
+    try {
+      // The list endpoint returns active habits; archiving from here pauses.
+      await archiveHabit(habit.id, true)
+      load()
+    } finally { setBusy(null) }
   }
 
   const stats = dashboard?.stats
@@ -49,34 +168,66 @@ export default function HabitsPage() {
     </div>}
 
     {!dashboard && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
-    {dashboard && dashboard.habits.length === 0 && <div className="empty-state illustrated">
+    {dashboard && habits.length === 0 && <div className="empty-state illustrated">
       <Illustration kind="growth" />
       <b>هنوز عادتی نساخته‌ای</b>
-      <p>اولین عادتت را اضافه کن؛ زنجیره از همین امروز شروع می‌شود.</p>
+      <p>اولین عادتت را اضافه کن؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی.</p>
     </div>}
 
     <div className="habit-list modern">
-      {dashboard?.habits.map((habit, index) => (
-        <button key={habit.id} className={`habit-row premium ${habit.completed ? 'done' : ''}`}
-          disabled={!isToday || busy === habit.id}
-          onClick={() => void toggle(habit.id)}>
-          <span className="habit-number">{String(index + 1).padStart(2, '0')}</span>
-          <span className="habit-copy"><b>{habit.name}</b>
-            <small>{habit.completed ? '✓ انجام شد' : 'در انتظار اجرا'}
-              {habit.streak ? ` · 🔥 ${habit.streak.current}/${habit.streak.best}` : ''}</small>
-          </span>
-          <span className="habit-check">{busy === habit.id
-            ? <RefreshSpinner />
-            : habit.completed && <Check size={16} strokeWidth={3} />}</span>
-        </button>
-      ))}
+      {habits.map((habit, index) => {
+        const dashHabit = dashboard?.habits.find((h) => h.id === habit.id)
+        const completed = Boolean(dashHabit?.completed)
+        const periodLabel = habit.period && habit.period.target > 1
+          ? `${Math.min(habit.period.completed, habit.period.target)}/${habit.period.target} این دوره`
+          : null
+        return editingId === habit.id ? (
+          <div key={habit.id} className="habit-row editing">
+            <input value={editName} maxLength={80} onChange={(e) => setEditName(e.target.value)} autoFocus />
+            <ScheduleEditor value={editSchedule} onChange={setEditSchedule} />
+            <div className="habit-edit-actions">
+              <button className="btn primary small" onClick={() => void saveEdit()}><Check size={14} /> ذخیره</button>
+              <button className="btn small" onClick={() => setEditingId(null)}><X size={14} /> انصراف</button>
+            </div>
+          </div>
+        ) : (
+          <div key={habit.id} className={`habit-row-wrap ${completed ? 'done' : ''}`}>
+            <button className={`habit-row premium ${completed ? 'done' : ''}`}
+              disabled={!isToday || busy === habit.id}
+              onClick={() => void toggle(habit.id)}>
+              <span className="habit-number">{String(index + 1).padStart(2, '0')}</span>
+              <span className="habit-copy">
+                <b>{habit.name}</b>
+                <small>
+                  {completed ? '✓ انجام شد' : habit.schedule.type !== 'daily' ? habit.schedule_label : 'در انتظار اجرا'}
+                  {' · '}
+                  {periodLabel ?? `🔥 ${dashHabit?.streak ? `${dashHabit.streak.current}/${dashHabit.streak.best}` : '0/0'}`}
+                </small>
+              </span>
+              <span className="habit-check">{busy === habit.id
+                ? <RefreshSpinner />
+                : completed && <Check size={16} strokeWidth={3} />}</span>
+            </button>
+            <div className="habit-row-tools">
+              <button aria-label="ویرایش" title="ویرایش" onClick={() => startEdit(habit)}>
+                <Pencil size={13} />
+              </button>
+              <button aria-label="آرشیو" title="آرشیو (توقف موقت)" onClick={() => void toggleArchive(habit)}
+                disabled={busy === `arch:${habit.id}`}>
+                <Archive size={13} />
+              </button>
+            </div>
+          </div>
+        )
+      })}
     </div>
 
     {addOpen && <div className="modal-backdrop" onClick={() => setAddOpen(false)}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal wide" onClick={(e) => e.stopPropagation()}>
         <span className="section-label">NEW HABIT</span><h2>عادت جدید</h2>
         <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') void add() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
+        <ScheduleEditor value={schedule} onChange={setSchedule} />
         <button onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن</button>
       </div>
     </div>}
@@ -94,9 +245,11 @@ function spawnXpFloat() {
   if (document.documentElement.dataset.motion === 'reduced') return
   const float = document.createElement('span')
   float.className = 'xp-float'
-  float.textContent = `+${20 + Math.floor(Math.random() * 3) * 5} XP`
+  float.textContent = '+XP'
   float.style.left = `${window.innerWidth / 2 - 20}px`
   float.style.top = `${window.innerHeight - 180}px`
   document.body.appendChild(float)
   window.setTimeout(() => float.remove(), 1100)
 }
+
+export { ArchiveRestore }
