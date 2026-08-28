@@ -16,9 +16,9 @@ type Props = {
   unread: number
 }
 
-/* Deterministic-per-day greeting rotation so the page feels alive without
-   being random on every refresh. */
-const GREETING_POOL = [
+/* A small rotating set of Farsi "mottos" so the home screen feels alive
+   without changing on every refresh (deterministic per calendar day). */
+const MOTTOS = [
   { text: 'امروز یک فرصت تازه برای جلو رفتنه', emoji: '🌅' },
   { text: 'استریک‌ات منتظرته؛ نشکنش', emoji: '🔥' },
   { text: 'قدم‌های کوچک، مسیرهای بزرگ', emoji: '🚶' },
@@ -26,119 +26,106 @@ const GREETING_POOL = [
   { text: 'امروز روزِ رکورد زدنه', emoji: '⚡' },
 ]
 
-function dailyGreeting(hour: number): { timeGreeting: string; pool: { text: string; emoji: string } } {
-  const timeGreeting =
-    hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
-  const dayIndex = Math.floor(Date.now() / 86_400_000)
-  return { timeGreeting, pool: GREETING_POOL[dayIndex % GREETING_POOL.length] }
+function timeGreeting(hour: number): string {
+  return hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
 }
+function dayMotto(): { text: string; emoji: string } {
+  return MOTTOS[Math.floor(Date.now() / 86_400_000) % MOTTOS.length]
+}
+const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
 
 export default function Dashboard({ onNavigate, data, loading, unread }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
-  const [todayBoard, setTodayBoard] = useState<DashboardResponse | null>(data)
+  const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [goal, setGoal] = useState<Goal | null>(null)
   const [error, setError] = useState('')
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
 
-  useEffect(() => { if (data) setTodayBoard(data) }, [data])
+  useEffect(() => { if (data) setBoard(data) }, [data])
 
   useEffect(() => {
-    getOverview()
-      .then(setOverview)
-      .catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
-    getGoals()
-      .then((rows) => setGoal(rows.goals.find((g) => !g.done) ?? null))
-      .catch(() => undefined)
+    getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
+    getGoals().then((r) => setGoal(r.goals.find((g) => !g.done) ?? null)).catch(() => undefined)
   }, [])
 
-  const nextHabit = todayBoard?.habits.find((h) => !h.completed) ?? null
+  const nextHabit = board?.habits.find((h) => !h.completed) ?? null
 
   async function completeNext() {
-    if (!nextHabit || completing || !todayBoard) return
+    if (!nextHabit || completing || !board) return
     setCompleting(true)
     try {
-      await toggleHabit(nextHabit.id, todayBoard.today)
+      await toggleHabit(nextHabit.id, board.today)
       if (document.documentElement.dataset.motion !== 'reduced') {
         setCelebrate(true)
         window.setTimeout(() => setCelebrate(false), 950)
       }
-      const [board, fresh] = await Promise.all([
-        getDashboard(),
-        getOverview().catch(() => overview),
-      ])
-      setTodayBoard(board)
-      if (fresh) setOverview(fresh)
+      const [fresh, ov] = await Promise.all([getDashboard(), getOverview().catch(() => overview)])
+      setBoard(fresh)
+      if (ov) setOverview(ov)
     } catch { /* non-fatal */ } finally { setCompleting(false) }
   }
 
   if (error) return <div className="empty-state">{error}</div>
-  if (loading || !overview || !todayBoard) return <ViewSkel />
+  if (loading || !overview || !board) return <DashSkeleton />
 
   const { profile, week_activity: week, focus, group_rank: groupRank } = overview
   const level: LevelInfo = profile.level
-  const stats = todayBoard.stats
+  const stats = board.stats
   const firstName = profile.display_name.trim().split(/\s+/)[0] || ''
   const pending = stats.progress
   const submitted = profile.today.submitted
   const streak = profile.checkin_streak.current
-
   const hour = new Date().getHours()
-  const { timeGreeting, pool } = dailyGreeting(hour)
-  const jalali = todayBoard.jalali_today?.replaceAll('-', ' / ') ?? ''
+  const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
+  const motto = dayMotto()
 
   return (
     <div className="dash-view">
       <div className="stagger">
-        <header className="hd-hero">
-          <div className="hd-greet">
+        <header className="dash-hero">
+          <div className="dash-greet">
             <span className="eyebrow">PERSONAL GROWTH OS</span>
-            <h1>{firstName ? `${timeGreeting} ${firstName}` : 'خوش آمدی 👋'}</h1>
-            <p className="hd-sub">
+            <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی 👋'}</h1>
+            <p className="dash-sub">
               {jalali && <>امروز <b>{jalali}</b> · </>}
-              <span className="hd-motto">{pool.emoji} {pool.text}</span>
+              <span className="dash-motto">{motto.emoji} {motto.text}</span>
             </p>
           </div>
 
-          <div className="hd-level card">
-            <div className="hd-level-badge">
-              <span className="hd-level-emoji">{level.emoji}</span>
-              <div>
-                <small>سطح</small>
-                <b>{level.level}</b>
-              </div>
+          <div className="dash-level card hover-lift">
+            <div className="dl-badge">
+              <span className="dl-emoji">{level.emoji}</span>
+              <div><small>سطح</small><b className="font-num">{level.level}</b></div>
             </div>
-            <div className="hd-xp">
-              <div className="hd-xp-top">
+            <div className="dl-xp">
+              <div className="dl-xp-top">
                 <span>{level.title}</span>
-                <span className="hd-xp-num font-num">
-                  {level.xp_into_level} / {level.xp_for_next} XP
-                </span>
+                <span className="dl-xp-num font-num">{level.xp_into_level} / {level.xp_for_next}</span>
               </div>
-              <div className="hd-xp-bar" role="progressbar"
-                aria-valuenow={Math.round(level.progress)} aria-valuemin={0} aria-valuemax={100}>
+              <div className="dl-xp-bar" role="progressbar" aria-valuenow={Math.round(level.progress)} aria-valuemin={0} aria-valuemax={100}>
                 <i style={{ width: `${Math.max(0, Math.min(100, level.progress))}%` }} />
               </div>
-              <small className="hd-xp-sub">
-                {Math.round(level.progress)}٪ تا سطح {level.level + 1} · {level.next_title} {level.next_emoji}
-              </small>
+              <small className="dl-xp-sub">{Math.round(level.progress)}٪ تا سطح {level.level + 1} · {level.next_emoji} {level.next_title}</small>
             </div>
           </div>
         </header>
 
         {unread > 0 && (
-          <button className="hd-unread" onClick={() => onNavigate('dashboard')}>
+          <button className="dash-unread hover-lift" onClick={() => onNavigate('dashboard')}>
             🔔 {unread} پیام جدید داری
           </button>
         )}
 
-        <section className="card hd-today">
-          <ProgressRing pct={pending} done={submitted} />
-          <div className="hd-today-meta">
-            <span className="section-label">TODAY'S PROGRESS</span>
+        <section className="dash-today card hover-lift">
+          <div className="dt-ring">
+            <ProgressRing pct={pending} done={submitted} />
+          </div>
+          <div className="dt-body">
+            <span className="section-label">TODAY&apos;S PROGRESS</span>
             <h2>پیشرفت امروز</h2>
             <p>{submitted ? 'لیست امروز تحویل شد ✅' : 'هنوز تحویل نشده — فرصت هست!'}</p>
-            <div className="hd-today-stats">
+            <div className="dt-stats">
               <div><small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b></div>
               <div><small>چک‌لیست</small><b className="font-num">{stats.completed_checklist}/{stats.total_checklist}</b></div>
               <div><small>استریک</small><b className="font-num">{streak} روز</b></div>
@@ -146,17 +133,14 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
             </div>
           </div>
           {nextHabit && (
-            <button className={`hd-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing}>
-              <span className="hd-next-check">{completing ? '…' : <Check size={15} strokeWidth={3} />}</span>
-              <span className="hd-next-copy">
-                <small>گام بعدی</small>
-                <b>{nextHabit.name}</b>
-              </span>
+            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing}>
+              <span className="dt-next-check">{completing ? '…' : <Check size={15} strokeWidth={3} />}</span>
+              <span className="dt-next-copy"><small>گام بعدی</small><b>{nextHabit.name}</b></span>
             </button>
           )}
         </section>
 
-        <section className="hd-quick" aria-label="دسترسی سریع">
+        <section className="dash-quick" aria-label="دسترسی سریع">
           <QuickCard icon={Flame} label="عادت‌ها" hint="روزتو بساز" onClick={() => onNavigate('habits')} />
           <QuickCard icon={Timer} label="تمرکز" hint="Focus Mode" onClick={() => onNavigate('focus')} />
           <QuickCard icon={BarChart3} label="پیشرفت" hint="گزارش ماه" onClick={() => onNavigate('progress')} />
@@ -164,30 +148,27 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
         </section>
 
         {goal && (
-          <button className="card hd-goal" onClick={() => onNavigate('goals')}>
-            <span className="hd-goal-ico"><Target size={16} /></span>
-            <span className="hd-goal-copy">
-              <small>هدف فعال</small>
-              <b>{goal.title}</b>
-            </span>
-            <span className="hd-goal-pct font-num">{goal.progress_pct}٪</span>
+          <button className="dash-goal card hover-lift" onClick={() => onNavigate('goals')}>
+            <span className="dg-ico"><Target size={16} /></span>
+            <span className="dg-copy"><small>هدف فعال</small><b>{goal.title}</b></span>
+            <span className="dg-pct font-num">{goal.progress_pct}٪</span>
           </button>
         )}
 
-        <section className="card hd-week">
-          <div className="hd-week-head">
+        <section className="dash-week card">
+          <div className="dw-head">
             <span className="section-label">THIS WEEK</span>
-            <button className="hd-link" onClick={() => onNavigate('activity')}>نمایش کامل ←</button>
+            <button className="dash-link" onClick={() => onNavigate('activity')}>نمایش کامل ←</button>
           </div>
           <div className="week-bars">
             {week.map((row: ActivityRow) => (
               <div key={row.date} className={`week-bar l${row.level}`} title={`${row.date} · ${row.score}%`}>
                 <i style={{ height: `${Math.max(row.score, 4)}%` }} />
-                <small>{['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش'][new Date(row.date + 'T00:00:00').getDay()]}</small>
+                <small>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</small>
               </div>
             ))}
           </div>
-          <div className="hd-week-foot">
+          <div className="dw-foot">
             <span><Clock size={13} /> {focus.week_minutes} دقیقه فوکوس این هفته</span>
             {groupRank != null && <span><Flame size={13} /> رتبه گروه #{groupRank}</span>}
           </div>
@@ -204,10 +185,10 @@ function QuickCard({ icon: Icon, label, hint, onClick }: {
   onClick: () => void
 }) {
   return (
-    <button className="hd-quick-card" onClick={onClick}>
-      <span className="hd-quick-ico"><Icon size={18} strokeWidth={2} /></span>
-      <span className="hd-quick-label">{label}</span>
-      <span className="hd-quick-hint">{hint}</span>
+    <button className="dquick hover-lift" onClick={onClick}>
+      <span className="dq-ico"><Icon size={18} strokeWidth={2} /></span>
+      <span className="dq-label">{label}</span>
+      <span className="dq-hint">{hint}</span>
     </button>
   )
 }
@@ -217,11 +198,10 @@ function ProgressRing({ pct, done }: { pct: number; done: boolean }) {
   const circ = 2 * Math.PI * radius
   const value = Math.max(0, Math.min(100, pct))
   return (
-    <div className="dp-ring-wrap">
+    <div className="dp-ring">
       <svg viewBox="0 0 150 150" width={148} height={148} role="img" aria-label={`${value}%`}>
         <circle cx={75} cy={75} r={radius} className="ring-bg" />
-        <circle cx={75} cy={75} r={radius} className="ring-fg" strokeDasharray={circ}
-          strokeDashoffset={circ * (1 - value / 100)} />
+        <circle cx={75} cy={75} r={radius} className="ring-fg" strokeDasharray={circ} strokeDashoffset={circ * (1 - value / 100)} />
       </svg>
       <div className="dp-ring-center">
         <b className="font-num">{value}%</b>
@@ -231,7 +211,7 @@ function ProgressRing({ pct, done }: { pct: number; done: boolean }) {
   )
 }
 
-function ViewSkel() {
+function DashSkeleton() {
   return (
     <div className="skeleton-view" aria-busy="true">
       <div className="skel skel-title" />

@@ -7,9 +7,10 @@ import {
 import { THEMES, applyReduceMotion, applyTheme, getReduceMotion, getStoredTheme, type ThemeId } from '../lib/theme'
 import './Profile.css'
 
-export default function SettingsPage({ collapsed, onCollapseChange }: {
+export default function SettingsPage({ collapsed, onCollapseChange, section }: {
   collapsed: boolean
   onCollapseChange: (value: boolean) => void
+  section?: 'appearance' | 'security' | 'preferences'
 }) {
   const [me, setMe] = useState<{ display_name: string; username?: string; user_id: string } | null>(null)
   const [theme, setTheme] = useState<ThemeId>(() => getStoredTheme())
@@ -54,13 +55,15 @@ export default function SettingsPage({ collapsed, onCollapseChange }: {
     }
   }
 
+  const show = (s: 'appearance' | 'security' | 'preferences') => !section || section === s
+
   return <div className="page-view">
-    <header className="page-header">
+    {!section && <header className="page-header">
       <div><span className="section-label">SYSTEM</span><h1>تنظیمات</h1></div>
-    </header>
+    </header>}
 
     {/* ---------- Appearance / Theme Gallery ---------- */}
-    <section className="settings-card wide">
+    {show('appearance') && <section className="settings-card wide">
       <b>🎨 تم و ظاهر</b>
       <p className="settings-p">هر تم یک پالت کامل دارد؛ انتخاب تو ذخیره می‌شود.</p>
       <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
@@ -93,10 +96,10 @@ export default function SettingsPage({ collapsed, onCollapseChange }: {
         <input type="checkbox" checked={reducedMotion}
           onChange={(e) => toggleMotion(e.target.checked)} />
       </label>
-    </section>
+    </section>}
 
     {/* ---------- Account ---------- */}
-    <section className="settings-card">
+    {!section && <section className="settings-card">
       <b>👤 حساب</b>
       {me ? (
         <ul className="settings-list">
@@ -105,10 +108,10 @@ export default function SettingsPage({ collapsed, onCollapseChange }: {
           <li><span>شناسه داخلی</span><b dir="ltr">{me.user_id}</b></li>
         </ul>
       ) : <small>در حال بارگذاری…</small>}
-    </section>
+    </section>}
 
     {/* ---------- Connections: Telegram link / email ---------- */}
-    <section className="settings-card wide">
+    {show('security') && <section className="settings-card wide">
       <b>🔗 اتصال حساب‌ها</b>
       {linkStatus && <>
         <div className={`link-account-row ${linkStatus.telegram.connected ? 'connected' : ''}`}>
@@ -139,28 +142,28 @@ export default function SettingsPage({ collapsed, onCollapseChange }: {
       </>}
 
       {linkToast && <div className={`inline-toast ${linkToast.kind}`}>{linkToast.text}</div>}
-    </section>
+    </section>}
 
-    <section className="settings-card">
+    {show('preferences') && <section className="settings-card">
       <b>🖥 رابط کاربری</b>
       <label className="toggle-row">
         <span>Sidebar جمع‌شده (دسکتاپ)</span>
         <input type="checkbox" checked={collapsed} onChange={(e) => onCollapseChange(e.target.checked)} />
       </label>
       <small className="settings-hint">Ctrl+K برای Command Center · Ctrl+B برای Sidebar</small>
-    </section>
+    </section>}
 
-    <section className="settings-card">
+    {show('security') && <section className="settings-card">
       <b>🔐 امنیت و اتصال‌ها</b>
       <p className="settings-p">
         احراز هویت تلگرام با امضای HMAC انجام می‌شود؛ رمزها با PBKDF2-SHA256 هش می‌شوند.
         سرویس‌های خارجی (GitHub و…) از صفحه Connections با API رسمی متصل می‌شوند.
       </p>
-    </section>
+    </section>}
 
-    <section className="settings-card">
+    {!section && <section className="settings-card">
       <b>ℹ️ درباره</b>
       <p className="settings-p">HabitFlow — Personal Growth OS<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
-    </section>
+    </section>}
   </div>
 }

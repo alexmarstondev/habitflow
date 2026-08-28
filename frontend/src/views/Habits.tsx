@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Archive, ArchiveRestore, Check, Pencil, Plus, X } from 'lucide-react'
+import { Archive, Check, Pencil, Plus, X } from 'lucide-react'
 import {
   archiveHabit, createHabit, getDashboard, getHabits, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
@@ -7,8 +7,8 @@ import {
 import Illustration from '../components/Illustration'
 import './Habits.css'
 
-const WEEKDAY_LABELS = ['د', 'س', 'چ', 'پ', 'ج', 'ش', 'ی'] // Mon..Sun (index = JS getDay()-aligned below)
-const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] // Mon Tue Wed Thu Fri Sat Sun
+const WEEKDAY_LABELS = ['د', 'س', 'چ', 'پ', 'ج', 'ش', 'ی']
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
 
 type ScheduleType = HabitSchedule['type']
 
@@ -30,7 +30,7 @@ function defaultSchedule(type: ScheduleType): HabitSchedule {
   }
 }
 
-/** Compact dynamic schedule editor — only relevant controls are revealed. */
+/** Compact dynamic schedule editor — only the relevant controls are revealed. */
 export function ScheduleEditor({ value, onChange }: {
   value: HabitSchedule
   onChange: (next: HabitSchedule) => void
@@ -93,7 +93,6 @@ export function ScheduleEditor({ value, onChange }: {
   </div>
 }
 
-/* --- Persian number formatting (cohesive RTL copy) --- */
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
 function toFa(value: number | string): string {
   return String(value).replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)] ?? d)
@@ -101,31 +100,20 @@ function toFa(value: number | string): string {
 
 type ScheduleInfo = { label: string; days?: number[] }
 
-/** Turn a HabitSchedule into a human label + (when known) the planned weekdays. */
 function getScheduleInfo(schedule: HabitSchedule): ScheduleInfo {
   switch (schedule.type) {
-    case 'daily':
-      return { label: 'هر روز' }
-    case 'weekdays':
-      return {
-        label: 'روزهای کاری',
-        days: schedule.days_of_week && schedule.days_of_week.length > 0
-          ? schedule.days_of_week
-          : [6, 0, 1, 2, 3, 4],
-      }
-    case 'times_per_week':
-      return {
-        label: `${toFa(schedule.target_count ?? 3)} بار در هفته`,
-        days: schedule.days_of_week && schedule.days_of_week.length > 0
-          ? schedule.days_of_week
-          : undefined,
-      }
-    case 'times_per_month':
-      return { label: schedule.target_count ? `${toFa(schedule.target_count)} بار در ماه` : 'ماهانه' }
-    case 'interval':
-      return { label: `هر ${toFa(schedule.interval_days ?? 2)} روز` }
-    default:
-      return { label: 'هر روز' }
+    case 'daily': return { label: 'هر روز' }
+    case 'weekdays': return {
+      label: 'روزهای کاری',
+      days: schedule.days_of_week && schedule.days_of_week.length > 0 ? schedule.days_of_week : [6, 0, 1, 2, 3, 4],
+    }
+    case 'times_per_week': return {
+      label: `${toFa(schedule.target_count ?? 3)} بار در هفته`,
+      days: schedule.days_of_week && schedule.days_of_week.length > 0 ? schedule.days_of_week : undefined,
+    }
+    case 'times_per_month': return { label: schedule.target_count ? `${toFa(schedule.target_count)} بار در ماه` : 'ماهانه' }
+    case 'interval': return { label: `هر ${toFa(schedule.interval_days ?? 2)} روز` }
+    default: return { label: 'هر روز' }
   }
 }
 
@@ -197,7 +185,6 @@ export default function HabitsToday() {
   async function toggleArchive(habit: HabitWithSchedule) {
     setBusy(`arch:${habit.id}`)
     try {
-      // The list endpoint returns active habits; archiving from here pauses.
       await archiveHabit(habit.id, true)
       load()
     } finally { setBusy(null) }
@@ -214,7 +201,7 @@ export default function HabitsToday() {
 
     {stats && <div className="today-progress-line">
       <i style={{ width: `${stats.progress}%` }} />
-      <span>{toFa(stats.completed_habits)}/{toFa(stats.total_habits)}</span>
+      <span className="font-num">{toFa(stats.completed_habits)}/{toFa(stats.total_habits)}</span>
     </div>}
 
     {!dashboard && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
@@ -259,29 +246,25 @@ export default function HabitsToday() {
             }}
           >
             <span className={`habit-check ${completed ? 'done' : ''}`} aria-hidden="true">
-              {busy === habit.id
-                ? <RefreshSpinner />
-                : completed && <Check size={18} strokeWidth={3} />}
+              {busy === habit.id ? <RefreshSpinner /> : completed && <Check size={18} strokeWidth={3} />}
             </span>
 
-            <div className="habit-card-body">
-              <div className="habit-card-top">
+            <div className="habit-main">
+              <div className="habit-top">
                 <h3 className="habit-name">{habit.name}</h3>
-                <span className="habit-index">{toFa(index + 1)}</span>
+                <span className="habit-index font-num">{toFa(index + 1)}</span>
               </div>
-
               <div className="habit-meta">
-                <span className="habit-schedule-label">{info.label}</span>
+                <span className="habit-sched">{info.label}</span>
                 {streak && streak.current > 0
                   ? <span className="habit-streak">🔥 {toFa(streak.current)} روز</span>
                   : <span className="habit-streak muted">بدون رشته</span>}
                 {periodLabel && <span className="habit-period">{periodLabel}</span>}
               </div>
-
               {info.days && <WeekdayChips days={info.days} />}
             </div>
 
-            <div className="habit-card-tools" onClick={(e) => e.stopPropagation()}>
+            <div className="habit-tools" onClick={(e) => e.stopPropagation()}>
               <button className="icon-ghost" aria-label="ویرایش" title="ویرایش" onClick={() => startEdit(habit)}>
                 <Pencil size={14} />
               </button>
@@ -313,7 +296,6 @@ function RefreshSpinner() {
   return <span className="mini-spinner" aria-label="…" />
 }
 
-/* +XP floating feedback anchored to the click position */
 function spawnXpFloat() {
   if (document.documentElement.dataset.motion === 'reduced') return
   const float = document.createElement('span')
@@ -324,5 +306,3 @@ function spawnXpFloat() {
   document.body.appendChild(float)
   window.setTimeout(() => float.remove(), 1100)
 }
-
-export { ArchiveRestore }

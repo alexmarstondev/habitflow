@@ -64,7 +64,7 @@ export function Heatmap({ days }: { days: { date: string; completed: number; tot
   </div></div>
 }
 
-/** Account / identity / hero content — the original Profile.tsx body. */
+/** Account / identity / hero content. */
 function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics: AnalyticsResponse | null }) {
   const { level, checkin_streak, perfect_days, achievements } = profile
   const weekly = profile.weekly_challenge
@@ -168,8 +168,8 @@ const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
   { key: 'account', label: 'حساب', icon: <User size={15} /> },
   { key: 'connections', label: 'اتصال‌ها', icon: <Link2 size={15} /> },
   { key: 'appearance', label: 'ظاهر', icon: <Palette size={15} /> },
-  { key: 'security', label: 'امنیت', icon: <ShieldCheck size={15} /> },
   { key: 'preferences', label: 'ترجیحات', icon: <SlidersHorizontal size={15} /> },
+  { key: 'security', label: 'امنیت', icon: <ShieldCheck size={15} /> },
 ]
 
 export function ProfileView() {
@@ -188,10 +188,7 @@ export function ProfileView() {
   if (error) return <div className="empty-state">{error}</div>
   if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
 
-  const settingsProps: { collapsed: boolean; onCollapseChange: (value: boolean) => void } = {
-    collapsed,
-    onCollapseChange: setCollapsed,
-  }
+  const settingsProps = { collapsed, onCollapseChange: setCollapsed }
 
   return <div className="profile-center">
     <nav className="pc-tabs stagger" role="tablist" aria-label="بخش‌های پروفایل">
@@ -205,12 +202,12 @@ export function ProfileView() {
       ))}
     </nav>
 
-    <div className="pc-panel" role="tabpanel">
+    <div className="pc-panel" role="tabpanel" key={tab}>
       {tab === 'account' && <AccountPanel profile={profile} analytics={analytics} />}
       {tab === 'connections' && <ConnectionsPage />}
-      {tab === 'appearance' && <SettingsPage {...settingsProps} />}
-      {tab === 'security' && <SettingsPage {...settingsProps} />}
-      {tab === 'preferences' && <SettingsPage {...settingsProps} />}
+      {tab === 'appearance' && <SettingsPage section="appearance" {...settingsProps} />}
+      {tab === 'preferences' && <SettingsPage section="preferences" {...settingsProps} />}
+      {tab === 'security' && <SettingsPage section="security" {...settingsProps} />}
     </div>
   </div>
 }
