@@ -57,9 +57,9 @@
   --radius-pill: 999px;
 
   /* --- type --- */
-  --font-sans: 'Vazirmatn', 'Estedad', Tahoma, system-ui, sans-serif;
-  --font-display: 'Estedad', 'Vazirmatn', Tahoma, sans-serif;
-  --font-mono: 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Vazirmatn', 'Inter', 'Estedad', Tahoma, system-ui, sans-serif;
+  --font-display: 'Estedad', 'Inter', 'Vazirmatn', Tahoma, sans-serif;
+  --font-mono: 'Geist Mono', 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
   --mono: var(--font-mono);
   --sans: var(--font-sans);
   --red: var(--accent);
@@ -350,6 +350,102 @@
 
   --heat-0: #252526; --heat-1: #2d4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #4ec9b0;
   --chart-1: #0e639c; --chart-2: #4ec9b0; --chart-3: #d7ba7d;
+}
+
+/* ----------------------------- Ocean --------------------------------------- */
+[data-theme='ocean'] {
+  --bg: #0a1628;
+  --surface: #10233f;
+  --surface-2: #162c4d;
+  --elevated: #1b3356;
+  --line: #24405f;
+  --line-soft: #132540;
+  --ink: #e2ecf7;
+  --muted: #8aa3c0;
+  --accent: #38bdf8;
+  --accent-bright: #67d0ff;
+  --accent-soft: #0f3552;
+  --accent-glow: rgba(56, 189, 248, 0.42);
+  --success: #22c6a0; --warning: #e6b04c; --danger: #fb7185; --info: #60a5fa;
+  --heat-0: #10233f; --heat-1: #1d4b6e; --heat-2: #157a9e; --heat-3: #22c6a0; --heat-4: #5eead4;
+  --chart-1: #38bdf8; --chart-2: #22c6a0; --chart-3: #a78bfa;
+}
+[data-theme='ocean'] .os-shell {
+  background:
+    radial-gradient(ellipse at 85% -5%, rgba(56, 189, 248, 0.16), transparent 40%),
+    radial-gradient(ellipse at -10% 20%, rgba(34, 198, 160, 0.1), transparent 42%), var(--bg);
+}
+
+/* ----------------------------- Forest -------------------------------------- */
+[data-theme='forest'] {
+  --bg: #0c1712;
+  --surface: #12241b;
+  --surface-2: #18301f;
+  --elevated: #1d3a27;
+  --line: #295638;
+  --line-soft: #14271d;
+  --ink: #e8f5ef;
+  --muted: #86a392;
+  --accent: #34d399;
+  --accent-bright: #5ee7b0;
+  --accent-soft: #123a2b;
+  --accent-glow: rgba(52, 211, 153, 0.4);
+  --success: #34d399; --warning: #d9b24a; --danger: #fb7185; --info: #7dd3fc;
+  --heat-0: #12241b; --heat-1: #1b4531; --heat-2: #1f6a44; --heat-3: #2f9d68; --heat-4: #4ade80;
+  --chart-1: #34d399; --chart-2: #7dd3fc; --chart-3: #d9b24a;
+}
+[data-theme='forest'] .os-shell {
+  background:
+    radial-gradient(ellipse at 85% -5%, rgba(52, 211, 153, 0.16), transparent 40%),
+    radial-gradient(ellipse at -10% 20%, rgba(125, 211, 252, 0.08), transparent 42%), var(--bg);
+}
+
+/* ----------------------------- Aurora -------------------------------------- */
+[data-theme='aurora'] {
+  --bg: #0d0a1e;
+  --surface: #171235;
+  --surface-2: #1f1940;
+  --elevated: #28204d;
+  --line: #373065;
+  --line-soft: #1c1738;
+  --ink: #e9e3ff;
+  --muted: #9a8fd4;
+  --accent: #a78bfa;
+  --accent-bright: #c4b0ff;
+  --accent-soft: #2c2350;
+  --accent-glow: rgba(167, 139, 250, 0.45);
+  --success: #6ee7b7; --warning: #f5d76e; --danger: #f472b6; --info: #67e8f9;
+  --heat-0: #171235; --heat-1: #3a2d6b; --heat-2: #5b3fa0; --heat-3: #8b6fe0; --heat-4: #c4b0ff;
+  --chart-1: #a78bfa; --chart-2: #6ee7b7; --chart-3: #f472b6;
+}
+[data-theme='aurora'] .os-shell {
+  background:
+    radial-gradient(ellipse at 90% -8%, rgba(167, 139, 250, 0.2), transparent 40%),
+    radial-gradient(ellipse at 0% 30%, rgba(244, 114, 182, 0.1), transparent 44%), var(--bg);
+}
+
+/* ----------------------------- Minimal (light, neutral) -------------------- */
+[data-theme='minimal'] {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --elevated: #ffffff;
+  --line: #e4e4e7;
+  --line-soft: #f1f1f2;
+  --ink: #111827;
+  --muted: #6b7280;
+  --accent: #111827;
+  --accent-bright: #374151;
+  --accent-soft: #ececee;
+  --accent-glow: rgba(17, 24, 39, 0.16);
+  --on-accent: #ffffff;
+  --success: #15803d; --warning: #b45309; --danger: #dc2626; --info: #2563eb;
+  --heat-0: #f1f1f2; --heat-1: #d6f5e3; --heat-2: #9be0b4; --heat-3: #54c88a; --heat-4: #16a34a;
+  --heat-perfect: #d99a00;
+  --chart-1: #111827; --chart-2: #2563eb; --chart-3: #b45309;
+  --shadow-card: 0 12px 28px -18px rgba(20, 25, 40, 0.24);
+  --shadow-2: 0 10px 26px -14px rgba(20, 25, 40, 0.2);
+  --shadow-3: 0 18px 50px -22px rgba(20, 25, 40, 0.24);
 }
 
 /* ----------------------------- Duolingo tactile overrides ------------------- */

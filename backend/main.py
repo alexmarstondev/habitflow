@@ -1064,6 +1064,8 @@ def add_habit(
     user_id: int,
     name: str,
     schedule: Optional[dict] = None,
+    icon: Optional[str] = None,
+    color: Optional[str] = None,
 ) -> dict:
     """Create a habit with an explicit structured schedule.
 
@@ -1081,6 +1083,10 @@ def add_habit(
         "created_at": datetime.now().isoformat(),
         "schedule": _normalize_schedule(schedule),
     }
+    if icon:
+        habit["icon"] = str(icon)[:64]
+    if color:
+        habit["color"] = str(color)[:16]
 
     user["habits"].append(habit)
     today = get_today(user_id)
@@ -1100,6 +1106,8 @@ def update_habit(
     *,
     name: Optional[str] = None,
     schedule: Optional[dict] = None,
+    icon: Optional[str] = None,
+    color: Optional[str] = None,
 ) -> Optional[dict]:
     """Edit a habit's name and/or schedule (full CRUD support)."""
     from .domain.schedules import normalize_schedule as _normalize_schedule
@@ -1111,6 +1119,10 @@ def update_habit(
         habit["name"] = name.strip()[:80]
     if schedule is not None:
         habit["schedule"] = _normalize_schedule(schedule)
+    if isinstance(icon, str) and icon.strip():
+        habit["icon"] = icon.strip()[:64]
+    if isinstance(color, str) and color.strip():
+        habit["color"] = color.strip()[:16]
     # keep today's snapshot label fresh
     today = get_today(user_id)
     for entry in today.setdefault("habit_snapshot", []):

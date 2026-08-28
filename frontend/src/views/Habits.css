@@ -9,7 +9,8 @@
 .habit-card:hover .habit-check{transform:scale(1.06);border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 
 .habit-main{min-width:0}
-.habit-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.habit-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.habit-glyph{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line-soft)}
 .habit-name{margin:0;font-size:15.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .habit-index{flex:none;font-size:11px;color:var(--muted);opacity:.7}
 .habit-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:7px}
@@ -27,6 +28,7 @@
 .habit-edit-name{width:100%;padding:11px 14px;font-size:14px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
 .habit-edit-name:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 .habit-edit-actions{display:flex;gap:8px;justify-content:flex-end}
+.habit-icrow{margin:10px 0 2px;padding-top:12px;border-top:1px dashed var(--line-soft)}
 
 /* progress line at the top of the page */
 .today-progress-line{position:relative;display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto 4px;height:8px}

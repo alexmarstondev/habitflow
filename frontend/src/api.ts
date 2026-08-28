@@ -32,6 +32,8 @@ export type Habit = {
   completed?: boolean
   completed_at?: string | null
   streak?: { current: number; best: number }
+  icon?: string
+  color?: string
 }
 
 export type HabitSchedule = {
@@ -237,18 +239,18 @@ export async function getGoogleAuthUrl(): Promise<string | null> {
   }
 }
 
-export function createHabit(name: string, schedule?: HabitSchedule) {
+export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string) {
   return request<Habit>('/api/habits', {
     method: 'POST',
-    body: JSON.stringify({ name, schedule: schedule ?? null }),
+    body: JSON.stringify({ name, schedule: schedule ?? null, icon: icon ?? '', color: color ?? '' }),
   })
 }
 
 export const getHabits = () =>
   request<{ habits: HabitWithSchedule[] }>('/api/habits')
 
-export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule }) =>
-  request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule } }>(
+export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string }) =>
+  request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string } }>(
     `/api/habits/${encodeURIComponent(habitId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },
   )
@@ -496,17 +498,30 @@ export type Goal = {
   start_date?: string; target_date?: string | null
   progress_source: string; habit_ids: string[]
   progress_pct: number; done: boolean; created_at?: string
+  checklist?: { text: string; done: boolean }[]
+  checklist_done?: number; checklist_total?: number
+  icon?: string; color?: string
+}
+
+export type GoalCreatePayload = Partial<Omit<Goal, 'checklist'>> & {
+  checklist?: string[]
 }
 
 export const getGoals = () => request<{ goals: Goal[] }>('/api/goals')
 
-export const createGoal = (payload: Partial<Goal>) =>
+export const createGoal = (payload: GoalCreatePayload) =>
   request<Goal>('/api/goals', { method: 'POST', body: JSON.stringify(payload) })
 
 export const updateGoal = (goalId: string, value: number) =>
   request<{ ok: boolean }>(`/api/goals/${encodeURIComponent(goalId)}`, {
     method: 'PATCH', body: JSON.stringify({ value }),
   })
+
+export const toggleGoalChecklistItem = (goalId: string, index: number) =>
+  request<{ ok: boolean; progress_pct: number; done: boolean; checklist_done: number; checklist_total: number }>(
+    `/api/goals/${encodeURIComponent(goalId)}/checklist`, {
+      method: 'PATCH', body: JSON.stringify({ index }),
+    })
 
 export const deleteGoal = (goalId: string) =>
   request<{ ok: boolean }>(`/api/goals/${encodeURIComponent(goalId)}`, { method: 'DELETE' })

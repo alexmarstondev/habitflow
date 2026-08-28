@@ -108,9 +108,19 @@ export default function CalendarPage(_: Props = {}) {
 
         {dashboard?.habits.length ? (
           <ul className="detail-habits">
-            {dashboard.habits.map((h) => <li key={h.id}>{h.completed ? '✅' : '⬜'} {h.name}</li>)}
+            {dashboard.habits.map((h) => (
+              <li key={h.id} className={h.completed ? 'is-done' : ''}>
+                <span className={`habit-check ${h.completed ? 'checked' : ''}`} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.6"
+                      strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                <span className="habit-check-name">{h.name}</span>
+              </li>
+            ))}
           </ul>
-        ) : <small>عادتی برای این روز ثبت نشده.</small>}
+        ) : <div className="empty-state inline calm">عادتی برای این روز ثبت نشده.</div>}
 
         <label className="field-label">📝 یادداشت روز</label>
         <textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)}

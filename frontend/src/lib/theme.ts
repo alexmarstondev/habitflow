@@ -2,6 +2,7 @@ export type ThemeId =
   | 'midnight' | 'dracula' | 'onedark' | 'github-dark' | 'monokai'
   | 'nord' | 'tokyo-night' | 'catppuccin' | 'solarized' | 'light'
   | 'github-light' | 'duolingo' | 'vscode'
+  | 'ocean' | 'forest' | 'aurora' | 'minimal'
 
 export type ThemeMeta = {
   id: ThemeId
@@ -64,6 +65,22 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'vscode', emoji: '🧑‍💻', label: 'VS Code', hint: 'الهام از ادیتور حرفه‌ای', kind: 'dark',
     swatch: { bg: '#1e1e1e', surface: '#252526', accent: '#0e639c', ink: '#cccccc' },
+  },
+  {
+    id: 'ocean', emoji: '🌊', label: 'Ocean', hint: 'عمق اقیانوس، آرام و آبی', kind: 'dark',
+    swatch: { bg: '#0a1628', surface: '#10233f', accent: '#38bdf8', ink: '#e2ecf7' },
+  },
+  {
+    id: 'forest', emoji: '🌲', label: 'Forest', hint: 'سبزِ جنگل، طبیعی و آرام‌بخش', kind: 'dark',
+    swatch: { bg: '#0c1712', surface: '#12241b', accent: '#34d399', ink: '#e8f5ef' },
+  },
+  {
+    id: 'aurora', emoji: '🌌', label: 'Aurora', hint: 'بنفش‌های شمالی با درخشش', kind: 'dark',
+    swatch: { bg: '#0d0a1e', surface: '#1a1330', accent: '#a78bfa', ink: '#e9e3ff' },
+  },
+  {
+    id: 'minimal', emoji: '⬛', label: 'Minimal', hint: 'حداقلی، خنثی و بی‌زرق', kind: 'light',
+    swatch: { bg: '#fafafa', surface: '#ffffff', accent: '#111827', ink: '#111827' },
   },
 ]
 

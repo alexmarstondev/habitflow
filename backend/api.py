@@ -57,11 +57,15 @@ class NotePayload(BaseModel):
 class HabitPayload(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     schedule: dict[str, Any] | None = None
+    icon: str = Field(default="", max_length=64)
+    color: str = Field(default="", max_length=16)
 
 
 class HabitUpdatePayload(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     schedule: dict[str, Any] | None = None
+    icon: str | None = Field(default=None, max_length=64)
+    color: str | None = Field(default=None, max_length=16)
 
 
 class HabitArchivePayload(BaseModel):
@@ -989,6 +993,9 @@ class GoalPayload(BaseModel):
     target_date: str | None = Field(default=None, max_length=10)
     habit_ids: list[str] = Field(default_factory=list, max_length=20)
     progress_source: str = Field(default="manual", max_length=16)
+    checklist: list[str] = Field(default_factory=list, max_length=80)
+    icon: str = Field(default="🎯", max_length=32)
+    color: str = Field(default="", max_length=16)
 
 
 @app.get("/api/goals")
@@ -1016,6 +1023,9 @@ def create_goal_endpoint(payload: GoalPayload, user_id: Optional[int] = Query(de
         target_date=payload.target_date,
         habit_ids=[str(h)[:64] for h in payload.habit_ids],
         progress_source=payload.progress_source,
+        checklist=[str(item).strip()[:120] for item in payload.checklist if str(item).strip()],
+        icon=payload.icon.strip()[:32] or "🎯",
+        color=payload.color.strip()[:16],
     )
     habitflow.save_data(habitflow.data)
     return goal
@@ -1047,6 +1057,24 @@ def delete_goal(goal_id: str, user_id: Optional[int] = Query(default=None), auth
     del goals[goal_id]
     habitflow.save_data(habitflow.data)
     return {"ok": True}
+
+
+class ChecklistTogglePayload(BaseModel):
+    index: int = Field(ge=0)
+
+
+@app.patch("/api/goals/{goal_id}/checklist")
+def toggle_goal_checklist(goal_id: str, payload: ChecklistTogglePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import toggle_goal_checklist_item
+
+    outcome = toggle_goal_checklist_item(
+        habitflow.get_user(user_id), goal_id, payload.index,
+        save=lambda: habitflow.save_data(habitflow.data))
+    if outcome is None:
+        raise HTTPException(status_code=404, detail="Goal or checklist item not found.")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, **outcome}
 
 
 @app.get("/api/connections")
@@ -1728,10 +1756,12 @@ def get_habits(user_id: Optional[int] = Query(default=None), authorization: Opti
     for habit in habitflow.get_active_habits(user_id):
         row = {
             "id": str(habit["id"]),
-            "name": habit.get("name", ""),
-            "schedule": schedule_of(habit),
-            "schedule_label": describe_schedule(schedule_of(habit)),
-        }
+        "name": habit.get("name", ""),
+        "schedule": schedule_of(habit),
+        "schedule_label": describe_schedule(schedule_of(habit)),
+        "icon": habit.get("icon", ""),
+        "color": habit.get("color", ""),
+    }
         try:
             row["period"] = period_progress(habit, user.get("days", {}), today)
         except Exception:
@@ -1752,7 +1782,11 @@ def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=N
     # weekday habits must select at least one day (validated server-side)
     if schedule["type"] == "weekdays" and not schedule.get("days_of_week"):
         raise HTTPException(status_code=422, detail="حداقل یک روز هفته را انتخاب کن.")
-    return habitflow.add_habit(user_id, name, schedule)
+    return habitflow.add_habit(
+        user_id, name, schedule,
+        icon=payload.icon.strip()[:64] or None,
+        color=payload.color.strip()[:16] or None,
+    )
 
 
 @app.patch("/api/habits/{habit_id}")
@@ -1770,11 +1804,15 @@ def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[in
         user_id, habit_id,
         name=payload.name if payload.name else None,
         schedule=schedule,
+        icon=payload.icon.strip()[:64] if payload.icon is not None else None,
+        color=payload.color.strip()[:16] if payload.color is not None else None,
     )
     if updated is None:
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
     return {"ok": True, "habit": {"id": str(updated["id"]), "name": updated["name"],
-                                  "schedule": updated.get("schedule")}}
+                                  "schedule": updated.get("schedule"),
+                                  "icon": updated.get("icon", ""),
+                                  "color": updated.get("color", "")}}
 
 
 @app.post("/api/habits/{habit_id}/archive")

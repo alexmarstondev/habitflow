@@ -5,6 +5,7 @@ import {
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
 import Illustration from '../components/Illustration'
+import { ColorPicker, IconPicker, renderHabitIcon } from '../components/IconColorPicker'
 import './Habits.css'
 
 const WEEKDAY_LABELS = ['د', 'س', 'چ', 'پ', 'ج', 'ش', 'ی']
@@ -137,9 +138,13 @@ export default function HabitsToday() {
   const [addOpen, setAddOpen] = useState(false)
   const [name, setName] = useState('')
   const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
+  const [icon, setIcon] = useState('')
+  const [color, setColor] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editSchedule, setEditSchedule] = useState<HabitSchedule>({ type: 'daily' })
+  const [editIcon, setEditIcon] = useState('')
+  const [editColor, setEditColor] = useState('')
   const [toast, setToast] = useState('')
 
   function load() {
@@ -165,19 +170,24 @@ export default function HabitsToday() {
 
   async function add() {
     if (!name.trim()) return
-    await createHabit(name.trim(), schedule)
-    setName(''); setSchedule({ type: 'daily' }); setAddOpen(false); load()
+    await createHabit(name.trim(), schedule, icon || undefined, color || undefined)
+    setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setAddOpen(false); load()
   }
 
   function startEdit(habit: HabitWithSchedule) {
     setEditingId(habit.id)
     setEditName(habit.name)
     setEditSchedule(habit.schedule)
+    setEditIcon(habit.icon ?? '')
+    setEditColor(habit.color ?? '')
   }
 
   async function saveEdit() {
     if (!editingId) return
-    await updateHabit(editingId, { name: editName.trim(), schedule: editSchedule })
+    await updateHabit(editingId, {
+      name: editName.trim(), schedule: editSchedule,
+      icon: editIcon || undefined, color: editColor || undefined,
+    })
     setEditingId(null)
     load()
   }
@@ -225,6 +235,10 @@ export default function HabitsToday() {
             <input value={editName} maxLength={80} onChange={(e) => setEditName(e.target.value)} autoFocus
               className="habit-edit-name" placeholder="نام عادت" />
             <ScheduleEditor value={editSchedule} onChange={setEditSchedule} />
+            <div className="icon-color-row habit-icrow">
+              <span>آیکون</span><IconPicker value={editIcon} onPick={setEditIcon} />
+              <span>رنگ</span><ColorPicker value={editColor} onPick={setEditColor} />
+            </div>
             <div className="habit-edit-actions">
               <button className="btn primary small" onClick={() => void saveEdit()}><Check size={14} /> ذخیره</button>
               <button className="btn small" onClick={() => setEditingId(null)}><X size={14} /> انصراف</button>
@@ -251,6 +265,9 @@ export default function HabitsToday() {
 
             <div className="habit-main">
               <div className="habit-top">
+                {habit.icon && <span className="habit-glyph" style={habit.color ? { color: habit.color } : undefined}>
+                  {renderHabitIcon(habit.icon, 15)}
+                </span>}
                 <h3 className="habit-name">{habit.name}</h3>
                 <span className="habit-index font-num">{toFa(index + 1)}</span>
               </div>
@@ -284,6 +301,10 @@ export default function HabitsToday() {
         <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') void add() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
         <ScheduleEditor value={schedule} onChange={setSchedule} />
+        <div className="icon-color-row">
+          <span>آیکون</span><IconPicker value={icon} onPick={setIcon} />
+          <span>رنگ</span><ColorPicker value={color} onPick={setColor} />
+        </div>
         <button className="btn primary" onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن</button>
       </div>
     </div>}
