@@ -830,27 +830,66 @@ function TagEveryoneModal({ chatId, estimated, cooldownSeconds, onClose, onDone 
 
 function BotTab() {
   const [bot, setBot] = useState<AdminBot | null>(null)
-  useEffect(() => { getAdminBot().then(setBot).catch(() => setBot(null)) }, [])
+  const [refreshing, setRefreshing] = useState(false)
+  const load = () => {
+    setRefreshing(true)
+    return getAdminBot().then(setBot).catch(() => setBot(null)).finally(() => setRefreshing(false))
+  }
+  useEffect(() => { void load() }, [])
   if (!bot) return <ViewSkeleton />
-  const stats: { label: string; value: number | string; dir?: boolean; alert?: boolean }[] = [
+
+  const live = bot.bot_started
+  const identity: { label: string; value: number | string; dir?: boolean }[] = [
     { label: 'Bot Username', value: bot.username ? `@${bot.username}` : '—', dir: true },
-    { label: 'Status', value: bot.bot_started ? '✅ running' : '⛔ stopped' },
     { label: 'Connected Groups', value: bot.connected_groups },
+    { label: 'Uptime', value: bot.uptime_seconds != null ? `${Math.floor(bot.uptime_seconds / 3600)}h` : '—', dir: true },
+  ]
+  const activity: { label: string; value: number | string }[] = [
     { label: 'Active Users Today', value: bot.active_users_today },
     { label: 'Messages Processed', value: bot.messages_processed },
     { label: 'Commands Processed', value: bot.commands_processed },
     { label: 'Today Completions', value: bot.today_completions },
     { label: 'Today Group Submissions', value: bot.today_group_submissions },
-    { label: 'Errors', value: bot.errors, alert: bot.errors > 0 },
-    { label: 'Uptime', value: bot.uptime_seconds != null ? `${Math.floor(bot.uptime_seconds / 3600)}h` : '—', dir: true },
   ]
-  return <section className="admin-stat-grid">
-    {stats.map((s) => (
-      <div key={s.label} className={`stat-chip ${s.alert ? 'alert' : ''}`}>
-        <div><small>{s.label}</small><b dir={s.dir ? 'ltr' : undefined}>{s.value}</b></div>
-      </div>
-    ))}
-  </section>
+  return (
+    <section className="bot-live">
+      <header className="bot-live-head">
+        <div className={`bot-status-pill ${live ? 'on' : 'off'}`}>
+          <span className="dot" /> {live ? 'Online' : 'Offline'}
+        </div>
+        <button className="btn ghost icon" onClick={() => void load()} disabled={refreshing} aria-label="Refresh">
+          {refreshing ? '…' : '⟳'}
+        </button>
+      </header>
+
+      <section className="settings-card">
+        <b>🤖 Bot Identity</b>
+        <div className="admin-stat-grid">
+          {identity.map((s) => (
+            <div key={s.label} className="stat-chip"><div><small>{s.label}</small><b dir={s.dir ? 'ltr' : undefined}>{s.value}</b></div></div>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-card">
+        <b>📈 Activity</b>
+        <div className="admin-stat-grid">
+          {activity.map((s) => (
+            <div key={s.label} className="stat-chip"><div><small>{s.label}</small><b dir="ltr">{s.value}</b></div></div>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-card">
+        <b>🩺 Health</b>
+        <div className="admin-stat-grid">
+          <div className={`stat-chip ${bot.errors > 0 ? 'alert' : ''}`}>
+            <div><small>Errors</small><b dir="ltr">{bot.errors}</b></div>
+          </div>
+        </div>
+      </section>
+    </section>
+  )
 }
 
 /* ---------------- Commands ---------------- */
