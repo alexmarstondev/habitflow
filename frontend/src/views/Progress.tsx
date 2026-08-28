@@ -1,10 +1,9 @@
 import { Suspense, lazy, useState, type ComponentType, type LazyExoticComponent } from 'react'
-import { Activity, BarChart3, Medal, Target, Swords, Trophy, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, Medal, Swords, Trophy, type LucideIcon } from 'lucide-react'
 
-const ActivityPage = lazy(() => import('./ActivityPage'))
 const AnalyticsPage = lazy(() => import('./AnalyticsPage'))
 const LeaderboardPage = lazy(() => import('./Leaderboard').then((m) => ({ default: m.LeaderboardPage })))
-const GoalsPage = lazy(() => import('./GoalsPage'))
+const ActivityPage = lazy(() => import('./ActivityPage'))
 const ChallengesPage = lazy(() => import('./ChallengesPage'))
 const AchievementsPage = lazy(() => import('./AchievementsPage'))
 
@@ -14,7 +13,6 @@ const TABS: Tab[] = [
   { key: 'activity', label: 'فعالیت', icon: Activity, Comp: ActivityPage },
   { key: 'analytics', label: 'تحلیل', icon: BarChart3, Comp: AnalyticsPage },
   { key: 'leaderboard', label: 'لیدربرد', icon: Medal, Comp: LeaderboardPage },
-  { key: 'goals', label: 'اهداف', icon: Target, Comp: GoalsPage },
   { key: 'challenges', label: 'چالش‌ها', icon: Swords, Comp: ChallengesPage },
   { key: 'achievements', label: 'دستاوردها', icon: Trophy, Comp: AchievementsPage },
 ]

@@ -54,6 +54,7 @@ export default function GoalsPage() {
   }
 
   async function remove(goalId: string) {
+    if (!window.confirm('این هدف و همهٔ گام‌هایش حذف شود؟ این عمل بازگشت‌پذیر نیست.')) return
     await deleteGoal(goalId).catch(() => undefined)
     refresh()
   }

@@ -123,6 +123,6 @@ export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'dashboard', icon: LayoutDashboard, label: 'خانه' },
   { view: 'habits', icon: Flame, label: 'عادت‌ها' },
   { view: 'focus', icon: Timer, label: 'تمرکز' },
-  { view: 'progress', icon: BarChart3, label: 'پیشرفت' },
+  { view: 'goals', icon: Target, label: 'اهداف' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]
