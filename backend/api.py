@@ -259,7 +259,13 @@ def authenticated_user_id(
         )
     except Exception:
         logger.debug("Identity caching skipped", exc_info=True)
-    return telegram_user_id
+    # Route the Telegram id to its canonical (possibly linked web) account so
+    # the same identity is used everywhere and no duplicate is created.
+    canonical = habitflow.resolve_canonical_uid(telegram_user_id)
+    if canonical == str(telegram_user_id):
+        # Unlinked Telegram identity: keep the integer contract intact.
+        return telegram_user_id
+    return canonical
 
 
 # ---------------------------------------------------------------------------
@@ -1786,10 +1792,20 @@ def require_admin(
     minimum_role: str,
     user_id: Any,
 ) -> str:
-    """Authorize an already-authenticated user id; returns the role."""
+    """Authorize an already-authenticated user id; returns the role.
+
+    An admin's identity is resolved both from the session uid AND, when that
+    uid is a linked web (email) account, from the Telegram id it is bound to —
+    so linking Telegram to an email login never silently drops admin access.
+    """
     from .services.admin_auth import ROLE_RANK, role_for
 
     role = role_for(user_id)
+    if role is None and isinstance(user_id, str) and user_id.startswith("email:"):
+        user = (habitflow.data.get("users") or {}).get(user_id)
+        linked = (user or {}).get("email_auth", {}).get("telegram_linked_id") if isinstance(user, dict) else None
+        if linked:
+            role = role_for(linked)
     if role is None or ROLE_RANK[role] < ROLE_RANK[minimum_role]:
         raise HTTPException(status_code=403, detail="Ø¯Ø³ØªØ±Ø³ÛŒ Ù…Ø¯ÛŒØ±ÛŒØªÛŒ Ù„Ø§Ø²Ù… Ø±Ø§ Ù†Ø¯Ø§Ø±ÛŒØ¯.")
     return role
@@ -2365,8 +2381,29 @@ def admin_reports_list(limit: int = Query(default=30, ge=1, le=100), principal: 
     from .services.admin_reports import ensure_report_store, report_destinations, serialize_report
 
     store = ensure_report_store(habitflow.data)
-    return {"reports": [serialize_report(r) for r in reversed(store[-limit:])],
-            "destinations_configured": len(report_destinations())}
+    destinations = report_destinations()
+
+    # Roll up the latest delivery status for each configured admin destination
+    # so the Bot Monitor can show "Admin #1 / #2 status" at a glance.
+    destination_statuses: list[dict[str, Any]] = []
+    for index, chat_id in enumerate(destinations, start=1):
+        latest = None
+        for report in reversed(store[-50:]):
+            state = (report.get("destinations") or {}).get(str(chat_id))
+            if isinstance(state, dict) and state.get("status"):
+                latest = state.get("status")
+                break
+        destination_statuses.append({
+            "index": index,
+            "chat_id": chat_id,
+            "last_status": latest or ("unknown" if store else "no_reports"),
+        })
+
+    return {
+        "reports": [serialize_report(r) for r in reversed(store[-limit:])],
+        "destinations_configured": len(destinations),
+        "destination_statuses": destination_statuses,
+    }
 
 
 @app.post("/api/admin/reports/test")

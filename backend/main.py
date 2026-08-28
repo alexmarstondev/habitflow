@@ -633,9 +633,41 @@ def user_key(user_id: int) -> str:
     return str(user_id)
 
 
+def resolve_canonical_uid(user_id: int | str) -> str:
+    """Return the single canonical account key for any identity.
+
+    Resolves two kinds of indirection so every surface (Telegram bot, Mini
+    App, website, dashboard) lands on the SAME account and never creates a
+    duplicate:
+
+    - tombstones left by an account merge (``merged_into``), and
+    - a numeric Telegram id that has been linked to an email/web account
+      (we route the Telegram id to that web account).
+    """
+
+    key = user_key(user_id)
+    users = data.get("users", {})
+
+    user = users.get(key)
+    if isinstance(user, dict) and isinstance(user.get("merged_into"), str):
+        return user["merged_into"]
+
+    # Numeric Telegram ids may be owned by a linked email/web account.
+    numeric = key.lstrip("-")
+    if numeric.isdigit():
+        for cand_uid, cand in users.items():
+            if not isinstance(cand, dict) or isinstance(cand.get("merged_into"), str):
+                continue
+            creds = cand.get("email_auth") or {}
+            if isinstance(creds, dict) and str(creds.get("telegram_linked_id") or "") == key:
+                return str(cand_uid)
+
+    return key
+
+
 @synchronized
 def get_user(user_id: int) -> dict:
-    key = user_key(user_id)
+    key = resolve_canonical_uid(user_id)
 
     if key not in data["users"]:
         data["users"][key] = {
@@ -3747,23 +3779,76 @@ async def submit_report(
     save_data(data)
 
     # --------------------------------------------------------
-    # SEND TO ALL ADMIN REPORT DESTINATIONS (queued + tracked)
+    # QUEUE + IMMEDIATE DELIVERY TO ALL ADMIN REPORT DESTINATIONS
     # --------------------------------------------------------
 
-    from .services.admin_reports import create_report, report_destinations
+    from .services.admin_reports import (
+        create_report,
+        deliver_report,
+        report_destinations,
+    )
 
-    if report_destinations():
-        create_report(
+    destinations = report_destinations()
+
+    if destinations:
+        report_entry = create_report(
             data, "user_submission",
             title=f"گزارش روزانه {user.full_name}",
             text=report,
+            destinations=destinations,
         )
         save_data(data)
+
+        # Deliver immediately through the live bot instance. We do NOT rely on
+        # the background scheduler as the primary delivery path. One failing
+        # admin destination must never block delivery to the others, so the
+        # per-destination outcome is logged separately below.
+        app = getattr(context, "application", None)
+        live_bot = app is not None and getattr(app, "bot", None) is not None
+        if live_bot:
+            try:
+                await deliver_report(app, report_entry, data, save=lambda: save_data(data))
+            except Exception as deliver_error:
+                logger.exception(
+                    "Immediate admin delivery failed for report %s: %s",
+                    report_entry.get("id"), deliver_error,
+                )
+            _log_admin_delivery(report_entry, destinations)
+        else:
+            logger.warning(
+                "No live bot runtime available; admin report %s is queued "
+                "for later delivery by the engine tick.",
+                report_entry.get("id"),
+            )
+
         await query.answer("📨 گزارش ثبت شد و برای مدیران ارسال می‌شود.")
     else:
         await query.answer("📌 گزارش با موفقیت ثبت شد.")
 
     await show_daily_report(update, context)
+
+
+def _log_admin_delivery(report_entry: dict, destinations: list[str]) -> None:
+    """Log the per-destination outcome of an admin delivery attempt.
+
+    Each destination is reported on its own line so a single failure is
+    visible without hiding the status of the others.
+    """
+
+    states = report_entry.get("destinations", {}) if isinstance(report_entry, dict) else {}
+
+    for index, chat_id in enumerate(destinations, start=1):
+        state = states.get(str(chat_id)) if isinstance(states, dict) else None
+        status = state.get("status") if isinstance(state, dict) else None
+        if status == "sent":
+            logger.info("Admin %s (%s): delivered ✅", index, chat_id)
+        else:
+            reason = (
+                (state or {}).get("error", "unknown error")
+                if isinstance(state, dict)
+                else "no state recorded"
+            )
+            logger.info("Admin %s (%s): failed ❌ (%s)", index, chat_id, reason)
 
 
 # ============================================================

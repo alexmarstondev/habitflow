@@ -8,15 +8,21 @@
   "theme_color": "#0b0b0d",
   "icons": [
     {
-      "src": "/favicon.png?v=3",
-      "sizes": "any",
+      "src": "/logo-512.png?v=4",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/favicon.svg?v=3",
+      "src": "/logo-512.png?v=4",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.png?v=4",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
