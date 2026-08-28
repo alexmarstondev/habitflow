@@ -25,6 +25,7 @@ const VIEW_BY_PATH: Record<string, View> = {
   leaderboard: 'leaderboard', analytics: 'analytics', goals: 'goals', focus: 'focus',
   challenges: 'challenges', achievements: 'achievements', connections: 'connections',
   groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
+  progress: 'progress',
 }
 function viewFromPath(): View {
   const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
@@ -46,6 +47,7 @@ const GroupsView = lazy(() => import('./views/Groups').then((m) => ({ default: m
 const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
+const ProgressView = lazy(() => import('./views/Progress'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
 
 function ViewSkeleton() {
@@ -254,6 +256,7 @@ function App() {
       case 'connections': return <ConnectionsPage />
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
+      case 'progress': return <ProgressView />
       case 'profile': return <ProfileView />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} />
       case 'admin': return <AdminPage />

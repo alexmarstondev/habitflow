@@ -5,6 +5,7 @@ import {
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
 import Illustration from '../components/Illustration'
+import './Habits.css'
 
 const WEEKDAY_LABELS = ['د', 'س', 'چ', 'پ', 'ج', 'ش', 'ی'] // Mon..Sun (index = JS getDay()-aligned below)
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] // Mon Tue Wed Thu Fri Sat Sun
@@ -92,7 +93,56 @@ export function ScheduleEditor({ value, onChange }: {
   </div>
 }
 
-export default function HabitsPage() {
+/* --- Persian number formatting (cohesive RTL copy) --- */
+const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
+function toFa(value: number | string): string {
+  return String(value).replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)] ?? d)
+}
+
+type ScheduleInfo = { label: string; days?: number[] }
+
+/** Turn a HabitSchedule into a human label + (when known) the planned weekdays. */
+function getScheduleInfo(schedule: HabitSchedule): ScheduleInfo {
+  switch (schedule.type) {
+    case 'daily':
+      return { label: 'هر روز' }
+    case 'weekdays':
+      return {
+        label: 'روزهای کاری',
+        days: schedule.days_of_week && schedule.days_of_week.length > 0
+          ? schedule.days_of_week
+          : [6, 0, 1, 2, 3, 4],
+      }
+    case 'times_per_week':
+      return {
+        label: `${toFa(schedule.target_count ?? 3)} بار در هفته`,
+        days: schedule.days_of_week && schedule.days_of_week.length > 0
+          ? schedule.days_of_week
+          : undefined,
+      }
+    case 'times_per_month':
+      return { label: schedule.target_count ? `${toFa(schedule.target_count)} بار در ماه` : 'ماهانه' }
+    case 'interval':
+      return { label: `هر ${toFa(schedule.interval_days ?? 2)} روز` }
+    default:
+      return { label: 'هر روز' }
+  }
+}
+
+function WeekdayChips({ days }: { days: number[] }) {
+  const active = new Set(days)
+  return (
+    <div className="weekday-chips" aria-hidden="true">
+      {WEEKDAY_ORDER.map((day) => (
+        <span key={day} className={active.has(day) ? 'chip on' : 'chip'}>
+          {WEEKDAY_LABELS[WEEKDAY_ORDER.indexOf(day)]}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export default function HabitsToday() {
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
   const [habits, setHabits] = useState<HabitWithSchedule[]>([])
   const [busy, setBusy] = useState<string | null>(null)
@@ -159,12 +209,12 @@ export default function HabitsPage() {
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">DAILY COMMANDS</span><h1>عادت‌های <em>امروز</em></h1></div>
-      <button className="quick-action" onClick={() => setAddOpen(true)}><Plus size={15} /> عادت جدید</button>
+      <button className="btn primary" onClick={() => setAddOpen(true)}><Plus size={15} /> عادت جدید</button>
     </header>
 
     {stats && <div className="today-progress-line">
       <i style={{ width: `${stats.progress}%` }} />
-      <span>{stats.completed_habits}/{stats.total_habits}</span>
+      <span>{toFa(stats.completed_habits)}/{toFa(stats.total_habits)}</span>
     </div>}
 
     {!dashboard && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
@@ -174,16 +224,19 @@ export default function HabitsPage() {
       <p>اولین عادتت را اضافه کن؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی.</p>
     </div>}
 
-    <div className="habit-list modern">
+    <div className="habit-cards stagger">
       {habits.map((habit, index) => {
         const dashHabit = dashboard?.habits.find((h) => h.id === habit.id)
         const completed = Boolean(dashHabit?.completed)
+        const info = getScheduleInfo(habit.schedule)
+        const streak = dashHabit?.streak
         const periodLabel = habit.period && habit.period.target > 1
-          ? `${Math.min(habit.period.completed, habit.period.target)}/${habit.period.target} این دوره`
+          ? `${toFa(Math.min(habit.period.completed, habit.period.target))}/${toFa(habit.period.target)} این دوره`
           : null
         return editingId === habit.id ? (
-          <div key={habit.id} className="habit-row editing">
-            <input value={editName} maxLength={80} onChange={(e) => setEditName(e.target.value)} autoFocus />
+          <div key={habit.id} className="habit-card card editing">
+            <input value={editName} maxLength={80} onChange={(e) => setEditName(e.target.value)} autoFocus
+              className="habit-edit-name" placeholder="نام عادت" />
             <ScheduleEditor value={editSchedule} onChange={setEditSchedule} />
             <div className="habit-edit-actions">
               <button className="btn primary small" onClick={() => void saveEdit()}><Check size={14} /> ذخیره</button>
@@ -191,33 +244,53 @@ export default function HabitsPage() {
             </div>
           </div>
         ) : (
-          <div key={habit.id} className={`habit-row-wrap ${completed ? 'done' : ''}`}>
-            <button className={`habit-row premium ${completed ? 'done' : ''}`}
-              disabled={!isToday || busy === habit.id}
-              onClick={() => void toggle(habit.id)}>
-              <span className="habit-number">{String(index + 1).padStart(2, '0')}</span>
-              <span className="habit-copy">
-                <b>{habit.name}</b>
-                <small>
-                  {completed ? '✓ انجام شد' : habit.schedule.type !== 'daily' ? habit.schedule_label : 'در انتظار اجرا'}
-                  {' · '}
-                  {periodLabel ?? `🔥 ${dashHabit?.streak ? `${dashHabit.streak.current}/${dashHabit.streak.best}` : '0/0'}`}
-                </small>
-              </span>
-              <span className="habit-check">{busy === habit.id
+          <article
+            key={habit.id}
+            className={`habit-card card ${completed ? 'is-done' : ''} ${!isToday ? 'is-locked' : ''} hover-lift`}
+            role="button"
+            tabIndex={isToday && busy !== habit.id ? 0 : -1}
+            aria-disabled={!isToday || busy === habit.id}
+            aria-label={`${habit.name} — ${completed ? 'انجام‌شده' : 'در انتظار'}`}
+            onClick={() => void toggle(habit.id)}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && isToday && busy !== habit.id) {
+                e.preventDefault(); void toggle(habit.id)
+              }
+            }}
+          >
+            <span className={`habit-check ${completed ? 'done' : ''}`} aria-hidden="true">
+              {busy === habit.id
                 ? <RefreshSpinner />
-                : completed && <Check size={16} strokeWidth={3} />}</span>
-            </button>
-            <div className="habit-row-tools">
-              <button aria-label="ویرایش" title="ویرایش" onClick={() => startEdit(habit)}>
-                <Pencil size={13} />
+                : completed && <Check size={18} strokeWidth={3} />}
+            </span>
+
+            <div className="habit-card-body">
+              <div className="habit-card-top">
+                <h3 className="habit-name">{habit.name}</h3>
+                <span className="habit-index">{toFa(index + 1)}</span>
+              </div>
+
+              <div className="habit-meta">
+                <span className="habit-schedule-label">{info.label}</span>
+                {streak && streak.current > 0
+                  ? <span className="habit-streak">🔥 {toFa(streak.current)} روز</span>
+                  : <span className="habit-streak muted">بدون رشته</span>}
+                {periodLabel && <span className="habit-period">{periodLabel}</span>}
+              </div>
+
+              {info.days && <WeekdayChips days={info.days} />}
+            </div>
+
+            <div className="habit-card-tools" onClick={(e) => e.stopPropagation()}>
+              <button className="icon-ghost" aria-label="ویرایش" title="ویرایش" onClick={() => startEdit(habit)}>
+                <Pencil size={14} />
               </button>
-              <button aria-label="آرشیو" title="آرشیو (توقف موقت)" onClick={() => void toggleArchive(habit)}
+              <button className="icon-ghost" aria-label="آرشیو" title="آرشیو (توقف موقت)" onClick={() => void toggleArchive(habit)}
                 disabled={busy === `arch:${habit.id}`}>
-                <Archive size={13} />
+                <Archive size={14} />
               </button>
             </div>
-          </div>
+          </article>
         )
       })}
     </div>
@@ -228,7 +301,7 @@ export default function HabitsPage() {
         <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') void add() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
         <ScheduleEditor value={schedule} onChange={setSchedule} />
-        <button onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن</button>
+        <button className="btn primary" onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن</button>
       </div>
     </div>}
 

@@ -1,6 +1,6 @@
 import {
-  Activity, BarChart3, BookOpen, CalendarDays, Flame, Link2, Medal, Plug,
-  Settings, Sparkles, Swords, Target, Timer, Trophy, User, Users,
+  Activity, BarChart3, BookOpen, CalendarDays, Flame, Link2, Medal,
+  Sparkles, Swords, Target, Timer, Trophy, User, Users,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
@@ -9,24 +9,23 @@ export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'goals'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
+  | 'progress'
 
 type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
 
 export const NAV_ITEMS: NavItem[] = [
-  { view: 'dashboard', icon: LayoutDashboard, label: 'داشبورد', shortcut: 'G D' },
+  { view: 'dashboard', icon: LayoutDashboard, label: 'خانه', shortcut: 'G D' },
   { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
+  { view: 'focus', icon: Timer, label: 'Focus Mode', shortcut: 'G F' },
+  { view: 'progress', icon: BarChart3, label: 'پیشرفت', shortcut: 'G N' },
   { view: 'activity', icon: Activity, label: 'فعالیت', shortcut: 'G A' },
   { view: 'leaderboard', icon: Medal, label: 'لیدربرد', shortcut: 'G L' },
-  { view: 'analytics', icon: BarChart3, label: 'تحلیل', shortcut: 'G N' },
   { view: 'goals', icon: Target, label: 'اهداف', shortcut: 'G G' },
-  { view: 'focus', icon: Timer, label: 'Focus Mode', shortcut: 'G F' },
   { view: 'challenges', icon: Swords, label: 'چالش‌ها', shortcut: 'G C' },
   { view: 'achievements', icon: Trophy, label: 'دستاوردها', shortcut: 'G T' },
-  { view: 'connections', icon: Plug, label: 'Connections', shortcut: 'G X' },
   { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
   { view: 'calendar', icon: CalendarDays, label: 'تقویم و یادداشت', shortcut: 'G K' },
-  { view: 'profile', icon: User, label: 'پروفایل', shortcut: 'G P' },
-  { view: 'settings', icon: Settings, label: 'تنظیمات', shortcut: 'G S' },
+  { view: 'profile', icon: User, label: 'پروفایل و تنظیمات', shortcut: 'G P' },
 ]
 
 export const ADMIN_NAV_ITEM: NavItem = { view: 'admin', icon: ShieldCheck, label: 'پنل مدیریت', shortcut: 'G M' }
@@ -84,7 +83,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
     {!collapsed && (
       <div className="sidebar-foot">
         <BookOpen size={12} />
-        <span>ساخته‌شده برای استمرار</span>
+        <span>تقدیم به M 💜</span>
       </div>
     )}
   </aside>
@@ -93,8 +92,8 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'dashboard', icon: LayoutDashboard, label: 'خانه' },
   { view: 'habits', icon: Flame, label: 'عادت‌ها' },
-  { view: 'activity', icon: Activity, label: 'فعالیت' },
-  { view: 'leaderboard', icon: Medal, label: 'لیدربرد' },
+  { view: 'focus', icon: Timer, label: 'تمرکز' },
+  { view: 'progress', icon: BarChart3, label: 'پیشرفت' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]
 

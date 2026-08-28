@@ -1,0 +1,302 @@
+/* ============================================================
+   Habits — premium habit cards (Part 8 redesign)
+   Reuses the design system tokens + .card / .btn / .stagger.
+   ============================================================ */
+
+.habit-cards {
+  display: grid;
+  gap: 12px;
+}
+
+/* ---------- the card ---------- */
+.habit-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 15px;
+  padding: 16px 18px;
+  text-align: right;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.habit-card.hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-3);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+}
+
+.habit-card.is-done {
+  opacity: 0.62;
+}
+.habit-card.is-done:hover {
+  opacity: 0.85;
+}
+
+.habit-card.is-locked {
+  cursor: default;
+}
+.habit-card.is-locked.hover-lift:hover {
+  transform: none;
+  box-shadow: var(--shadow-card);
+  border-color: var(--line);
+}
+
+/* completion check */
+.habit-check {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  transition: transform var(--motion-fast) var(--ease-spring),
+    background var(--motion-normal) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+.habit-card:hover .habit-check {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  color: var(--accent-bright);
+}
+.habit-check.done {
+  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--accent-bright), var(--accent));
+  border-color: transparent;
+  box-shadow: 0 4px 14px -4px var(--accent-glow);
+}
+.habit-card:active .habit-check {
+  transform: scale(0.92);
+}
+.habit-card.is-done .habit-check.done {
+  animation: pop var(--motion-slow) var(--ease-spring);
+}
+
+/* body */
+.habit-card-body {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.habit-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.habit-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.habit-index {
+  flex-shrink: 0;
+  font-family: var(--font-num, var(--font-mono));
+  font-size: 10.5px;
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* meta row: schedule label + streak */
+.habit-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.habit-schedule-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent-bright);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  border-radius: var(--radius-pill);
+}
+.habit-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-num, var(--font-mono));
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.habit-streak.muted {
+  color: var(--muted);
+  font-weight: 500;
+}
+.habit-period {
+  font-family: var(--font-num, var(--font-mono));
+  font-size: 10.5px;
+  color: var(--muted);
+  padding: 2px 8px;
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+/* weekday chips */
+.weekday-chips {
+  display: flex;
+  gap: 5px;
+  margin-top: 1px;
+}
+.weekday-chips .chip {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  transition: transform var(--motion-fast) var(--ease-spring),
+    background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+.weekday-chips .chip.on {
+  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--accent-bright), var(--accent));
+  border-color: transparent;
+  box-shadow: 0 3px 10px -4px var(--accent-glow);
+}
+
+/* tools */
+.habit-card-tools {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 12px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+.habit-card:hover .habit-card-tools,
+.habit-card:focus-within .habit-card-tools {
+  opacity: 1;
+  transform: none;
+}
+.icon-ghost {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard);
+}
+.icon-ghost:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: var(--surface-2);
+}
+.icon-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* editing card */
+.habit-card.editing {
+  display: grid;
+  gap: 12px;
+  cursor: default;
+}
+.habit-edit-name {
+  padding: 11px 14px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  font: 600 14px var(--font-display);
+}
+.habit-edit-name:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+.habit-edit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* modal input + add button refinements */
+.modal.wide {
+  display: grid;
+  gap: 14px;
+  max-width: 480px;
+  padding: 24px;
+}
+.modal.wide input {
+  padding: 12px 15px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: 500 14px var(--font-display);
+  text-align: right;
+}
+.modal.wide input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+.modal.wide .btn.primary {
+  justify-self: stretch;
+}
+
+/* keep the legacy progress line breathing room */
+.today-progress-line {
+  position: relative;
+  height: 10px;
+  margin-bottom: 18px;
+  background: var(--surface-2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.today-progress-line i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent-bright));
+  border-radius: 99px;
+  transition: width var(--motion-slow) var(--ease-standard);
+}
+.today-progress-line span {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: -2px;
+  color: var(--muted);
+  font-size: 10px;
+  font-family: var(--font-num, var(--font-mono));
+}
+
+@media (max-width: 600px) {
+  .habit-card-tools {
+    opacity: 1;
+    transform: none;
+  }
+}

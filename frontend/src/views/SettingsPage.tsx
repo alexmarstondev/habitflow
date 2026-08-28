@@ -5,6 +5,7 @@ import {
   type LinkStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, applyTheme, getReduceMotion, getStoredTheme, type ThemeId } from '../lib/theme'
+import './Profile.css'
 
 export default function SettingsPage({ collapsed, onCollapseChange }: {
   collapsed: boolean

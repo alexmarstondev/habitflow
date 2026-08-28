@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react'
-import { Flame, Medal, Snowflake, Star } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Flame, Medal, Palette, ShieldCheck, SlidersHorizontal, Snowflake, Star, User, Link2 } from 'lucide-react'
 import { getAnalytics, getMe, type AnalyticsResponse, type LevelInfo } from '../api'
 import { Avatar } from '../components/Avatar'
 import { getTelegramWebApp } from '../lib/telegram'
+import SettingsPage from './SettingsPage'
+import ConnectionsPage from './ConnectionsPage'
+import './Profile.css'
+
+type ProfileData = Awaited<ReturnType<typeof getMe>>
+
+type TabKey = 'account' | 'connections' | 'appearance' | 'security' | 'preferences'
 
 function ProgressLine({ value }: { value: number }) {
   return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
@@ -57,20 +64,8 @@ export function Heatmap({ days }: { days: { date: string; completed: number; tot
   </div></div>
 }
 
-export function ProfileView() {
-  const [profile, setProfile] = useState<Awaited<ReturnType<typeof getMe>> | null>(null)
-  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    Promise.all([getMe(), getAnalytics(180)])
-      .then(([me, a]) => { setProfile(me); setAnalytics(a) })
-      .catch(() => setError('بارگذاری پروفایل انجام نشد.'))
-  }, [])
-
-  if (error) return <div className="empty-state">{error}</div>
-  if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
-
+/** Account / identity / hero content — the original Profile.tsx body. */
+function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics: AnalyticsResponse | null }) {
   const { level, checkin_streak, perfect_days, achievements } = profile
   const weekly = profile.weekly_challenge
   const season = profile.season
@@ -168,3 +163,56 @@ export function ProfileView() {
     </div>
   </div>
 }
+
+const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
+  { key: 'account', label: 'حساب', icon: <User size={15} /> },
+  { key: 'connections', label: 'اتصال‌ها', icon: <Link2 size={15} /> },
+  { key: 'appearance', label: 'ظاهر', icon: <Palette size={15} /> },
+  { key: 'security', label: 'امنیت', icon: <ShieldCheck size={15} /> },
+  { key: 'preferences', label: 'ترجیحات', icon: <SlidersHorizontal size={15} /> },
+]
+
+export function ProfileView() {
+  const [tab, setTab] = useState<TabKey>('account')
+  const [collapsed, setCollapsed] = useState(false)
+  const [profile, setProfile] = useState<ProfileData | null>(null)
+  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    Promise.all([getMe(), getAnalytics(180)])
+      .then(([me, a]) => { setProfile(me); setAnalytics(a) })
+      .catch(() => setError('بارگذاری پروفایل انجام نشد.'))
+  }, [])
+
+  if (error) return <div className="empty-state">{error}</div>
+  if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
+
+  const settingsProps: { collapsed: boolean; onCollapseChange: (value: boolean) => void } = {
+    collapsed,
+    onCollapseChange: setCollapsed,
+  }
+
+  return <div className="profile-center">
+    <nav className="pc-tabs stagger" role="tablist" aria-label="بخش‌های پروفایل">
+      {TABS.map((t) => (
+        <button key={t.key} role="tab" aria-selected={tab === t.key}
+          className={'pc-tab' + (tab === t.key ? ' active' : '')}
+          onClick={() => setTab(t.key)}>
+          <span className="pc-tab-ico">{t.icon}</span>
+          {t.label}
+        </button>
+      ))}
+    </nav>
+
+    <div className="pc-panel" role="tabpanel">
+      {tab === 'account' && <AccountPanel profile={profile} analytics={analytics} />}
+      {tab === 'connections' && <ConnectionsPage />}
+      {tab === 'appearance' && <SettingsPage {...settingsProps} />}
+      {tab === 'security' && <SettingsPage {...settingsProps} />}
+      {tab === 'preferences' && <SettingsPage {...settingsProps} />}
+    </div>
+  </div>
+}
+
+export default ProfileView

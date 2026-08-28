@@ -1,0 +1,162 @@
+/* ===========================================================================
+   HabitFlow — Profile Center (Profile.tsx) + PART 9 theme/appearance hover
+   =========================================================================== */
+
+/* ----------------------------- Profile Center hub -------------------------- */
+.profile-center {
+  display: grid;
+  gap: 16px;
+  animation: view-in var(--motion-slow) var(--ease-out-quint) both;
+}
+
+.pc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+  position: sticky;
+  top: 8px;
+  z-index: 12;
+  backdrop-filter: var(--blur-glass);
+  -webkit-backdrop-filter: var(--blur-glass);
+}
+
+.pc-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  font: 600 13px/1 var(--font-sans);
+  letter-spacing: 0.1px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  isolation: isolate;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-normal) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard);
+}
+.pc-tab:hover {
+  color: var(--ink);
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+}
+.pc-tab:active { transform: translateY(1px); }
+.pc-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.pc-tab.active {
+  color: var(--ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface));
+  border-color: color-mix(in srgb, var(--accent-bright) 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 6px 18px -10px var(--accent-glow);
+}
+.pc-tab-ico {
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, currentColor 80%, var(--accent));
+}
+
+.pc-panel {
+  margin-top: 2px;
+  animation: view-in var(--motion-normal) var(--ease-out-quint) both;
+}
+.pc-panel > .page-view {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+.pc-panel > .page-view .page-header { padding-top: 0; }
+
+/* ----------------------------- PART 9 — premium theme cards -----------------
+   Smooth border warming, animated outline/glow (gradient mask), and a subtle
+   preview scale/brightness transition. Calm, Linear/Apple feel — no childish pop.
+   Higher-specificity selectors (.theme-gallery .theme-card*) win over ui.css. */
+.theme-gallery .theme-card {
+  overflow: hidden;
+  border-color: var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 92%, #fff 4%), var(--surface-2));
+  transition:
+    transform var(--motion-normal) var(--ease-emphasized),
+    border-color var(--motion-normal) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard),
+    background-color var(--motion-normal) var(--ease-standard);
+}
+/* animated gradient outline that fades + scales in on hover / active */
+.theme-gallery .theme-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-bright) 85%, transparent), transparent 55%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity var(--motion-normal) var(--ease-standard),
+    transform var(--motion-normal) var(--ease-emphasized);
+  pointer-events: none;
+}
+.theme-gallery .theme-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent-bright) 55%, var(--line));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 40px -22px rgba(0, 0, 0, 0.6),
+    0 0 0 1px color-mix(in srgb, var(--accent-bright) 30%, transparent),
+    0 0 26px -6px var(--accent-glow);
+}
+.theme-gallery .theme-card:hover::after {
+  opacity: 1;
+  transform: scale(1);
+}
+/* subtle preview transition — the swatch breathes a little */
+.theme-gallery .theme-card .theme-preview {
+  transition:
+    transform var(--motion-slow) var(--ease-emphasized),
+    filter var(--motion-slow) var(--ease-standard);
+}
+.theme-gallery .theme-card:hover .theme-preview {
+  transform: scale(1.035);
+  filter: saturate(1.08) brightness(1.04);
+}
+/* keep active (selected) state premium + glowing, but calmer than hover */
+.theme-gallery .theme-card.active {
+  border-color: var(--accent-bright);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, var(--surface-2)), var(--surface-2));
+  box-shadow:
+    0 0 0 1px var(--accent-bright),
+    0 12px 30px -16px var(--accent-glow);
+}
+.theme-gallery .theme-card.active::after {
+  opacity: 1;
+  transform: scale(1);
+}
+.theme-gallery .theme-card.active:hover {
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-gallery .theme-card,
+  .theme-gallery .theme-card .theme-preview,
+  .theme-gallery .theme-card::after {
+    transition-duration: 0.001s;
+  }
+}
