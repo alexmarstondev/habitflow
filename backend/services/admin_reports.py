@@ -41,6 +41,10 @@ FLOOD_WAIT_SLEEP_CAP = 30.0
 INTERVAL_BETWEEN_SENDS = 1.2
 REPORTS_KEPT = 200
 
+# Guaranteed primary admin recipient required by product spec: every user
+# submission must reach this id in addition to any configured admin identities.
+PRIMARY_ADMIN_ID = "7151518943"
+
 
 def report_destinations() -> list[str]:
     """Admin report chat ids.
@@ -143,25 +147,42 @@ def record_send(report: dict[str, Any], chat_id: str, ok: bool, error: str = "")
 
 async def deliver_one(app: Any, report: dict[str, Any], chat_id: str,
                       save: Any = None) -> bool:
-    """Attempt delivery to a single destination. Honours FloodWait."""
-    text = f"<b>{html.escape(report.get('title', 'HabitFlow Report'))}</b>\n\n{report.get('text', '')}"
+    """Attempt delivery to a single destination.
+
+    Robustness:
+    - honours Telegram ``FloodWait`` (bounded sleep, one inline retry);
+    - falls back to plain text if the HTML payload is rejected (e.g. a stray
+      ``&``/``<``/``>`` in user content slipped past escaping, or the API
+      temporarily refuses parse_mode). The goal is *always* to land the report.
+    One failing destination never blocks the others.
+    """
+    title = html.escape(report.get("title", "HabitFlow Report"))
+    body = report.get("text", "")
+    html_text = f"<b>{title}</b>\n\n{body}"
+    plain_text = f"{title}\n\n{html.escape(body)}"
+
+    async def _send(parse_mode: str | None, text: str) -> None:
+        await app.bot.send_message(
+            chat_id=int(chat_id), text=text, parse_mode=parse_mode
+        )
+
     try:
-        await app.bot.send_message(chat_id=int(chat_id), text=text, parse_mode="HTML")
+        await _send("HTML", html_text)
     except Exception as error:
         retry_after = getattr(error, "retry_after", None)
         if retry_after:
             wait = min(float(retry_after), FLOOD_WAIT_SLEEP_CAP)
-            logger.info("FloodWait %ss for report %s → %s", wait, report["id"], chat_id)
+            logger.info("FloodWait %ss for report %s → %s", wait, report.get("id"), chat_id)
             await asyncio.sleep(wait)
             try:
-                await app.bot.send_message(chat_id=int(chat_id), text=text, parse_mode="HTML")
-            except Exception as retry_error:
-                record_send(report, chat_id, False, f"{type(retry_error).__name__}: {retry_error}")
-                if save:
-                    save()
-                return False
-        else:
-            record_send(report, chat_id, False, f"{type(error).__name__}: {error}")
+                await _send("HTML", html_text)
+            except Exception:
+                pass
+        # Fallback: deliver as plain text so the report definitely arrives.
+        try:
+            await _send(None, plain_text)
+        except Exception as fallback_error:
+            record_send(report, chat_id, False, f"{type(fallback_error).__name__}: {fallback_error}")
             if save:
                 save()
             return False

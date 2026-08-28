@@ -2614,6 +2614,7 @@ def submit_user_report(
     text = "\n".join(text_lines)
 
     from .services.admin_reports import (
+        PRIMARY_ADMIN_ID,
         create_report,
         deliver_report,
         report_destinations,
@@ -2622,7 +2623,12 @@ def submit_user_report(
     from .services.admin_auth import audit_log
 
     destinations = report_destinations()
-    report = create_report(habitflow.data, "user_submission", title=title, text=text)
+    # Guarantee the product's primary admin always receives the report,
+    # alongside any other configured admin identities.
+    if PRIMARY_ADMIN_ID not in destinations:
+        destinations = [PRIMARY_ADMIN_ID, *destinations]
+    report = create_report(habitflow.data, "user_submission", title=title, text=text,
+                           destinations=destinations)
     habitflow.save_data(habitflow.data)
     audit_log(habitflow.data, "report.submit", str(user_id),
               summary=f"{payload.kind} - {len(destinations)} destination(s)")

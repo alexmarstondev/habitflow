@@ -104,7 +104,7 @@ def test_report_delivery_attempts_live_bot(monkeypatch):
         )
         assert resp.status_code == 200, resp.text
         body = resp.json()
-        assert body["delivered"] == 2
+        assert body["delivered"] == 3
         assert body["queued"] is False
         import backend.api as api
 

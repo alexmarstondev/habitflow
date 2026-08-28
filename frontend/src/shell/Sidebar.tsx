@@ -13,20 +13,39 @@ export type View =
 
 type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
 
-export const NAV_ITEMS: NavItem[] = [
-  { view: 'dashboard', icon: LayoutDashboard, label: 'خانه', shortcut: 'G D' },
-  { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
-  { view: 'focus', icon: Timer, label: 'Focus Mode', shortcut: 'G F' },
-  { view: 'progress', icon: BarChart3, label: 'پیشرفت', shortcut: 'G N' },
-  { view: 'activity', icon: Activity, label: 'فعالیت', shortcut: 'G A' },
-  { view: 'leaderboard', icon: Medal, label: 'لیدربرد', shortcut: 'G L' },
-  { view: 'goals', icon: Target, label: 'اهداف', shortcut: 'G G' },
-  { view: 'challenges', icon: Swords, label: 'چالش‌ها', shortcut: 'G C' },
-  { view: 'achievements', icon: Trophy, label: 'دستاوردها', shortcut: 'G T' },
-  { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
-  { view: 'calendar', icon: CalendarDays, label: 'تقویم و یادداشت', shortcut: 'G K' },
-  { view: 'profile', icon: User, label: 'پروفایل و تنظیمات', shortcut: 'G P' },
+export type NavSection = { title?: string; items: NavItem[] }
+
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    items: [
+      { view: 'dashboard', icon: LayoutDashboard, label: 'خانه', shortcut: 'G D' },
+      { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
+      { view: 'focus', icon: Timer, label: 'Focus Mode', shortcut: 'G F' },
+      { view: 'goals', icon: Target, label: 'اهداف', shortcut: 'G G' },
+      { view: 'progress', icon: BarChart3, label: 'پیشرفت', shortcut: 'G N' },
+    ],
+  },
+  {
+    title: 'Growth Center',
+    items: [
+      { view: 'activity', icon: Activity, label: 'فعالیت', shortcut: 'G A' },
+      { view: 'analytics', icon: BarChart3, label: 'تحلیل', shortcut: 'G Y' },
+      { view: 'leaderboard', icon: Medal, label: 'لیدربرد', shortcut: 'G L' },
+      { view: 'challenges', icon: Swords, label: 'چالش‌ها', shortcut: 'G C' },
+      { view: 'achievements', icon: Trophy, label: 'دستاوردها', shortcut: 'G T' },
+    ],
+  },
+  {
+    items: [
+      { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
+      { view: 'calendar', icon: CalendarDays, label: 'تقویم و یادداشت', shortcut: 'G K' },
+      { view: 'connections', icon: Link2, label: 'اتصال‌ها', shortcut: 'G X' },
+      { view: 'profile', icon: User, label: 'پروفایل و تنظیمات', shortcut: 'G P' },
+    ],
+  },
 ]
+
+export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items)
 
 export const ADMIN_NAV_ITEM: NavItem = { view: 'admin', icon: ShieldCheck, label: 'پنل مدیریت', shortcut: 'G M' }
 
@@ -41,7 +60,9 @@ type SidebarProps = {
 }
 
 export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEmoji, levelNumber, isAdmin }: SidebarProps) {
-  const items = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
+  const sections = isAdmin
+    ? [...NAV_SECTIONS, { items: [ADMIN_NAV_ITEM] }]
+    : NAV_SECTIONS
   return <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
     <div className="sidebar-brand">
       <BrandMark size={collapsed ? 30 : 34} />
@@ -65,18 +86,25 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
     )}
 
     <nav className="sidebar-nav" role="navigation" aria-label="ناوبری اصلی">
-      {items.map(({ view: key, icon: Icon, label, shortcut }) => (
-        <button
-          key={key}
-          className={`side-item ${view === key ? 'active' : ''}`}
-          onClick={() => onNavigate(key)}
-          data-tooltip={label}
-          aria-current={view === key ? 'page' : undefined}
-        >
-          <Icon size={17} strokeWidth={1.7} />
-          {!collapsed && <span>{label}</span>}
-          {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
-        </button>
+      {sections.map((section, idx) => (
+        <div className="nav-group" key={section.title ?? `sec-${idx}`}>
+          {section.title && !collapsed && (
+            <div className="nav-group-title">{section.title}</div>
+          )}
+          {section.items.map(({ view: key, icon: Icon, label, shortcut }) => (
+            <button
+              key={key}
+              className={`side-item ${view === key ? 'active' : ''}`}
+              onClick={() => onNavigate(key)}
+              data-tooltip={label}
+              aria-current={view === key ? 'page' : undefined}
+            >
+              <Icon size={17} strokeWidth={1.7} />
+              {!collapsed && <span>{label}</span>}
+              {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
+            </button>
+          ))}
+        </div>
       ))}
     </nav>
 

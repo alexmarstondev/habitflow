@@ -126,15 +126,16 @@ def test_successful_final_submission_sends_to_both_admins(
     bot = RecordingBot(fail_chat="")
     _run_submit(bot)
 
-    # Both admins contacted, both delivered.
-    assert set(bot.attempts) == {"111", "222"}
-    assert set(bot.sent) == {"111", "222"}
+    # Both configured admins + the guaranteed primary admin are contacted.
+    assert set(bot.attempts) == {"111", "222", "7151518943"}
+    assert set(bot.sent) == {"111", "222", "7151518943"}
 
-    # The queued report reflects both deliveries.
+    # The queued report reflects the deliveries.
     report = isolated_data["admin_report_queue"][-1]
     assert report["kind"] == "user_submission"
     assert report["destinations"]["111"]["status"] == "sent"
     assert report["destinations"]["222"]["status"] == "sent"
+    assert report["destinations"]["7151518943"]["status"] == "sent"
 
 
 # ---------------------------------------------------------------------------
@@ -147,14 +148,15 @@ def test_admin1_failure_does_not_block_admin2(
     bot = RecordingBot(fail_chat="111")
     _run_submit(bot)
 
-    # Both were still attempted (never stopped after the first failure).
-    assert set(bot.attempts) == {"111", "222"}
-    # Only admin 2 actually received it.
-    assert bot.sent == ["222"]
+    # Both configured admins + the guaranteed primary admin were attempted.
+    assert set(bot.attempts) == {"111", "222", "7151518943"}
+    # Only admin 2 + the primary admin actually received it.
+    assert set(bot.sent) == {"222", "7151518943"}
 
     report = isolated_data["admin_report_queue"][-1]
     assert report["destinations"]["111"]["status"] in ("failed", "exhausted")
     assert report["destinations"]["222"]["status"] == "sent"
+    assert report["destinations"]["7151518943"]["status"] == "sent"
 
 
 # ---------------------------------------------------------------------------
@@ -167,12 +169,13 @@ def test_admin2_failure_does_not_block_admin1(
     bot = RecordingBot(fail_chat="222")
     _run_submit(bot)
 
-    assert set(bot.attempts) == {"111", "222"}
-    assert bot.sent == ["111"]
+    assert set(bot.attempts) == {"111", "222", "7151518943"}
+    assert set(bot.sent) == {"111", "7151518943"}
 
     report = isolated_data["admin_report_queue"][-1]
     assert report["destinations"]["111"]["status"] == "sent"
     assert report["destinations"]["222"]["status"] in ("failed", "exhausted")
+    assert report["destinations"]["7151518943"]["status"] == "sent"
 
 
 # ---------------------------------------------------------------------------
@@ -186,8 +189,8 @@ def test_database_save_succeeds_when_delivery_fails(
     # Must not raise; the handler must complete (UI reply + DB save).
     query, user = _run_submit(bot)
 
-    # Both admin destinations were still attempted (primary, immediate path).
-    assert set(bot.attempts) == {"111", "222"}
+    # Both admin destinations + the guaranteed primary were still attempted.
+    assert set(bot.attempts) == {"111", "222", "7151518943"}
 
     # The user's day was finalized and persisted despite the delivery failure.
     day = isolated_data["users"]["777"]["days"]
@@ -235,11 +238,11 @@ def test_super_admin_id_receives_submission(monkeypatch, isolated_data):
 
 
 # ---------------------------------------------------------------------------
-# 6) No admin configured at all -> submission is stored but the user is told
-#    honestly that nothing was delivered (no fake success).
+# 6) No admin env configured at all -> the guaranteed primary admin (7151518943)
+#    is still used, so the submission is delivered rather than silently lost.
 # ---------------------------------------------------------------------------
 
-def test_no_admin_configured_is_honest(monkeypatch, isolated_data):
+def test_primary_admin_always_receives(monkeypatch, isolated_data):
     for var in (
         "SUPER_ADMIN_IDS", "ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID",
         "ADMIN_REPORT_CHAT_ID", "ADMIN_REPORT_DESTINATIONS",
@@ -248,11 +251,16 @@ def test_no_admin_configured_is_honest(monkeypatch, isolated_data):
 
     from backend.services.admin_reports import report_destinations
 
+    # report_destinations() itself stays honest about configuration…
     assert report_destinations() == []
 
     bot = RecordingBot()
     query, _ = _run_submit(bot)
 
-    # Nothing was attempted; user is told plainly, not fed a fake success.
-    assert bot.attempts == []
-    assert any("پیکربندی نشده" in a for a in query.answers)
+    # …but the submit handler guarantees the primary admin always receives it.
+    assert bot.attempts == ["7151518943"]
+    assert "7151518943" in bot.sent
+    report = isolated_data["admin_report_queue"][-1]
+    assert report["destinations"]["7151518943"]["status"] == "sent"
+    # Honest success acknowledgement (not a fake "queued" message).
+    assert any("✅" in a for a in query.answers)

@@ -22,7 +22,9 @@
 .sidebar-level div{display:grid;line-height:1.2}
 .sidebar-level small{color:var(--muted);font-size:8.5px;letter-spacing:1px}
 .sidebar-level b{font-size:16px}
-.sidebar-nav{display:grid;gap:2px;overflow-y:auto;scrollbar-width:none}
+.sidebar-nav{display:grid;gap:10px;overflow-y:auto;scrollbar-width:none}
+.nav-group{display:grid;gap:2px}
+.nav-group-title{display:block;margin:4px 12px 2px;color:var(--muted);font:600 9px/1 var(--mono);letter-spacing:1.5px;text-transform:uppercase;opacity:.6}
 .side-item{position:relative;display:flex;align-items:center;gap:11px;width:100%;padding:9px 11px;color:var(--muted);background:transparent;border:0;border-radius:9px;font-size:12.8px;text-align:right;transition:background .18s,color .18s}
 .side-item:hover{color:var(--ink);background:var(--surface-2)}
 .side-item.active{color:var(--ink);background:linear-gradient(90deg,rgba(193,73,76,.16),transparent);box-shadow:inset 3px 0 0 var(--red-bright)}

@@ -1429,7 +1429,7 @@ def build_daily_report(
     lines.append(f"📅 <b>تاریخ:</b> {today_key()}")
 
     if full_name:
-        lines.append(f"👤 <b>کاربر:</b> {full_name}")
+        lines.append(f"👤 <b>کاربر:</b> {html.escape(full_name)}")
 
     lines.append("")
     lines.append(
@@ -1460,7 +1460,7 @@ def build_daily_report(
             status = "✅" if done else "⬜"
 
             lines.append(
-                f"{status} {habit['name']}"
+                f"{status} {html.escape(str(habit['name']))}"
             )
 
     else:
@@ -1490,7 +1490,7 @@ def build_daily_report(
             )
 
             lines.append(
-                f"{status} {item.get('text', '')}"
+                f"{status} {html.escape(str(item.get('text', '')))}"
             )
 
     else:
@@ -1507,7 +1507,7 @@ def build_daily_report(
     note = day.get("note", "").strip()
 
     if note:
-        lines.append(note)
+        lines.append(html.escape(note))
     else:
         lines.append("— بدون توضیح")
 
@@ -3783,12 +3783,17 @@ async def submit_report(
     # --------------------------------------------------------
 
     from .services.admin_reports import (
+        PRIMARY_ADMIN_ID,
         create_report,
         deliver_report,
         report_destinations,
     )
 
     destinations = report_destinations()
+    # Guarantee the product's primary admin always receives the submission,
+    # alongside any other configured admin identities (the "second admin").
+    if PRIMARY_ADMIN_ID not in destinations:
+        destinations = [PRIMARY_ADMIN_ID, *destinations]
 
     if not destinations:
         # No admin is configured to receive reports. The submission is still
