@@ -220,6 +220,15 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
         ادامه بدون ورود (مهمان)
       </button>
+      <details className="guest-limits">
+        <summary>حالت مهمان چه محدودیت‌هایی دارد؟</summary>
+        <ul>
+          <li>داده‌ها فقط روی همین دستگاه ذخیره می‌شوند.</li>
+          <li>همگام‌سازی تلگرام و ربات در دسترس نیست.</li>
+          <li>گروه‌ها، لیدربرد و چالش‌های گروهی غیرفعال‌اند.</li>
+          <li>برای داشتن اکانت دائمی با تلگرام یا گوگل وارد شو.</li>
+        </ul>
+      </details>
 
       <small className="auth-footnote">
         <ShieldCheck size={12} /> رمزها با PBKDF2 هش می‌شوند · تلگرام با HMAC رسمی تأیید می‌شود

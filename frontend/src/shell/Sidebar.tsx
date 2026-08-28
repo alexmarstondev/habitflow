@@ -1,6 +1,5 @@
 import {
-  Activity, BarChart3, BookOpen, CalendarDays, Flame, Link2, Medal,
-  Sparkles, Swords, Target, Timer, Trophy, User, Users,
+  BarChart3, BookOpen, CalendarDays, Flame, Target, Timer, User, Users,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
@@ -9,7 +8,7 @@ export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'goals'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
-  | 'progress' | 'growth'
+  | 'progress'
 
 type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
 
@@ -26,22 +25,14 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Growth Center',
-    view: 'growth',
     items: [
-      { view: 'activity', icon: Activity, label: 'فعالیت', shortcut: 'G A' },
-      { view: 'analytics', icon: BarChart3, label: 'تحلیل', shortcut: 'G Y' },
-      { view: 'leaderboard', icon: Medal, label: 'لیدربرد', shortcut: 'G L' },
-      { view: 'challenges', icon: Swords, label: 'چالش‌ها', shortcut: 'G C' },
-      { view: 'achievements', icon: Trophy, label: 'دستاوردها', shortcut: 'G T' },
+      { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
+      { view: 'calendar', icon: CalendarDays, label: 'تقویم و یادداشت', shortcut: 'G K' },
     ],
   },
   {
     items: [
-      { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
-      { view: 'calendar', icon: CalendarDays, label: 'تقویم و یادداشت', shortcut: 'G K' },
-      { view: 'connections', icon: Link2, label: 'اتصال‌ها', shortcut: 'G X' },
-      { view: 'profile', icon: User, label: 'پروفایل و تنظیمات', shortcut: 'G P' },
+      { view: 'profile', icon: User, label: 'حساب', shortcut: 'G P' },
     ],
   },
 ]
@@ -135,5 +126,3 @@ export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'progress', icon: BarChart3, label: 'پیشرفت' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]
-
-export { Sparkles, Link2 }

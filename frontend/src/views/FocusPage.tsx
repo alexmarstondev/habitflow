@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { CloudRain, Coffee, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
+import { CloudRain, Coffee, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
 import { completeFocus, getFocusHistory, type FocusSession } from '../api'
 import Illustration from '../components/Illustration'
 import './FocusPage.css'
 
 type Phase = 'idle' | 'running' | 'paused'
-type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown'
+type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard'
 
 const PRESETS = [25, 50, 90]
 
@@ -15,6 +15,7 @@ const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
   { key: 'forest', label: 'جنگل', icon: Trees },
   { key: 'ocean', label: 'اقیانوس', icon: Waves },
   { key: 'brown', label: 'نویز قهوه‌ای', icon: Volume2 },
+  { key: 'keyboard', label: 'کیبورد', icon: Keyboard },
 ]
 
 /* ---- Web Audio soundscape (generated, no asset files) ---- */
@@ -31,6 +32,17 @@ function makeNoiseBuffer(ctx: AudioContext, kind: 'white' | 'brown') {
       last = (last + 0.02 * white) / 1.02
       data[i] = last * 3.2
     }
+  }
+  return buffer
+}
+
+function makeClickBuffer(ctx: AudioContext) {
+  const len = Math.floor(ctx.sampleRate * 0.06)
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    const env = Math.pow(1 - i / len, 3.2)
+    data[i] = (Math.random() * 2 - 1) * env
   }
   return buffer
 }
@@ -66,6 +78,21 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     lfo.connect(lfoGain); lfoGain.connect(lp.frequency); lfo.start()
     connect(lp)
     ;(src as unknown as { _lfo?: OscillatorNode })._lfo = lfo
+  } else if (key === 'keyboard') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400
+    connect(lp)
+    const click = makeClickBuffer(ctx)
+    const playClick = (at?: number) => {
+      const c = ctx.createBufferSource(); c.buffer = click
+      const g = ctx.createGain(); g.gain.value = 0.55
+      c.connect(g); g.connect(dest)
+      c.start(at)
+    }
+    const ticker = window.setInterval(() => {
+      playClick()
+      if (Math.random() < 0.45) window.setTimeout(playClick, 120)
+    }, 260)
+    ;(src as unknown as { _ticker?: number })._ticker = ticker as unknown as number
   } else {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460
     connect(lp)
@@ -106,10 +133,12 @@ export default function FocusPage() {
   function stopAudio() {
     const a = audioRef.current
     if (a) {
-      try { a.src.stop() } catch { /* */ }
-      const lfo = (a.src as unknown as { _lfo?: OscillatorNode })._lfo
-      try { lfo?.stop() } catch { /* */ }
-      a.ctx.close()
+    try { a.src.stop() } catch { /* */ }
+    const lfo = (a.src as unknown as { _lfo?: OscillatorNode })._lfo
+    try { lfo?.stop() } catch { /* */ }
+    const ticker = (a.src as unknown as { _ticker?: number })._ticker
+    if (ticker) window.clearInterval(ticker)
+    a.ctx.close()
       audioRef.current = null
     }
   }

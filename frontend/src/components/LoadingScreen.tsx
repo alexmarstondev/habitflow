@@ -15,6 +15,9 @@ export function LoadingScreen({ label = 'Building your growth system…' }: { la
     <main className="loading-screen" aria-busy="true" aria-live="polite">
       <div className="loading-stage">
         <div className="loading-aura" aria-hidden="true" />
+        <span className="loading-particle p1" aria-hidden="true" />
+        <span className="loading-particle p2" aria-hidden="true" />
+        <span className="loading-particle p3" aria-hidden="true" />
         <svg className="aperture-svg" viewBox="0 0 220 220" role="img" aria-label="Loading">
           <defs>
             <filter id="hf-goo" x="-30%" y="-30%" width="160%" height="160%">

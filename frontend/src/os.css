@@ -28,18 +28,6 @@
 .nav-group-title.clickable{cursor:pointer;background:transparent;border:0;padding:4px 12px 2px;text-align:right;transition:color .18s}
 .nav-group-title.clickable:hover{color:var(--ink)}
 .nav-group-title.clickable.active{color:var(--red-bright);opacity:1}
-
-/* Growth Center hub */
-.growth-center{padding:6px 2px}
-.page-sub{margin:10px 0 0;color:var(--muted);font-size:13px;max-width:60ch;line-height:1.7}
-.growth-glow{color:var(--accent-bright);opacity:.8;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--accent-bright) 60%,transparent))}
-.growth-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:26px}
-.growth-card{position:relative;display:flex;flex-direction:column;gap:9px;padding:20px 18px 16px;text-align:right;background:var(--surface);border:1px solid var(--line-soft);border-radius:16px;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
-.growth-card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--card-accent) 55%,var(--line));box-shadow:0 14px 34px rgba(0,0,0,.4)}
-.growth-card-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;color:#fff;background:linear-gradient(135deg,var(--card-accent),color-mix(in srgb,var(--card-accent) 55%,#000))}
-.growth-card b{font-size:15px;color:var(--ink)}
-.growth-card small{color:var(--muted);font-size:12px;line-height:1.6}
-.growth-card-go{display:inline-flex;align-items:center;gap:5px;margin-top:6px;color:var(--card-accent);font-size:12px;font-weight:600}
 .side-item{position:relative;display:flex;align-items:center;gap:11px;width:100%;padding:9px 11px;color:var(--muted);background:transparent;border:0;border-radius:9px;font-size:12.8px;text-align:right;transition:background .18s,color .18s}
 .side-item:hover{color:var(--ink);background:var(--surface-2)}
 .side-item.active{color:var(--ink);background:linear-gradient(90deg,rgba(193,73,76,.16),transparent);box-shadow:inset 3px 0 0 var(--red-bright)}

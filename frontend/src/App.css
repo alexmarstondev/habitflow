@@ -240,6 +240,16 @@
   filter:blur(8px);opacity:.7;animation:aura-breathe 4.2s var(--ease-in-out-soft) infinite;
 }
 @keyframes aura-breathe{0%,100%{transform:scale(.86);opacity:.5}50%{transform:scale(1.08);opacity:.8}}
+.loading-particle{position:absolute;z-index:2;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--accent-bright);box-shadow:0 0 10px 2px color-mix(in srgb,var(--accent-bright) 75%,transparent);opacity:0;animation:particle-orbit 6.4s var(--ease-in-out-soft) infinite}
+.loading-particle.p1{--r:150px;animation-delay:0s}
+.loading-particle.p2{--r:118px;animation-delay:-2.1s}
+.loading-particle.p3{--r:92px;animation-delay:-4.2s}
+@keyframes particle-orbit{
+  0%{transform:rotate(0deg) translateX(var(--r));opacity:0}
+  12%{opacity:.9}
+  88%{opacity:.9}
+  100%{transform:rotate(360deg) translateX(var(--r));opacity:0}
+}
 .aperture-svg{position:relative;z-index:1;width:240px;height:240px;overflow:visible}
 .aperture-rot{transform-box:fill-box;transform-origin:center;animation:ap-spin 8s linear infinite}
 .aperture-breathe{transform-box:fill-box;transform-origin:center;animation:ap-breathe 3.6s var(--ease-in-out-soft) infinite}
