@@ -300,24 +300,24 @@
 
 /* ----------------------------- Duolingo (playful, energetic, tactile) ------ */
 [data-theme='duolingo'] {
-  --bg: #eaf7e1;
+  --bg: #f7fbf4;
   --surface: #ffffff;
   --surface-2: #f1f9ea;
   --elevated: #ffffff;
   --line: #d3e8c8;
   --line-soft: #e9f4e1;
-  --ink: #2b3a25;
-  --muted: #6f8a63;
+  --ink: #1a2a12;
+  --muted: #5a7a4d;
   --accent: #58cc02;
   --accent-bright: #6fd400;
   --accent-soft: #e4f8d4;
-  --accent-glow: rgba(88, 204, 2, 0.35);
-  --on-accent: #ffffff;
+  --accent-glow: rgba(88, 204, 2, 0.3);
+  --on-accent: #1a2a12;
   --success: #58cc02; --warning: #ffb020; --danger: #ff4b4b; --info: #1cb0f6;
   --heat-0: #e9f4e1; --heat-1: #cdeeb0; --heat-2: #a6e06a; --heat-3: #7bd13a; --heat-4: #58cc02;
   --heat-perfect: #ffc800;
   --chart-1: #58cc02; --chart-2: #1cb0f6; --chart-3: #ffb020;
-  --shadow-card: 0 18px 36px -22px rgba(40, 90, 20, 0.3);
+  --shadow-card: 0 18px 36px -22px rgba(40, 90, 20, 0.25);
   --radius: 18px;
   --radius-lg: 26px;
   --radius-sm: 13px;
@@ -338,6 +338,7 @@
   --accent-soft: #14344d;
   --accent-glow: rgba(14, 99, 156, 0.4);
   --success: #4ec9b0; --warning: #d7ba7d; --danger: #f48771; --info: #3794ff;
+
   --heat-0: #252526; --heat-1: #2d4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #4ec9b0;
   --chart-1: #0e639c; --chart-2: #4ec9b0; --chart-3: #d7ba7d;
 }

@@ -60,6 +60,7 @@ export type Day = {
   date: string
   day: number
   weekday: number
+  empty?: boolean
 }
 
 export type MonthHabit = Habit & {
@@ -121,6 +122,30 @@ export type NotesResponse = {
 }
 
 export type ApiError = Error & { status?: number; code?: 'auth' | 'network' | 'server' | 'client' }
+
+export type ReportKind = 'feedback' | 'bug' | 'abuse' | 'other'
+
+export type ReportResponse = {
+  ok: boolean
+  report_id: string
+  delivered: number
+  failed: number
+  queued: boolean
+  destinations: number
+  message: string
+}
+
+export async function submitReport(payload: {
+  kind?: ReportKind
+  subject?: string
+  message: string
+  page?: string
+}): Promise<ReportResponse> {
+  return request<ReportResponse>('/api/report', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const url = `${API_URL}${apiPath(path)}`

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { getActivity, getDashboard, getMonth, getNotes, saveReview, saveNote, type ActivityRow, type DashboardResponse, type MonthResponse } from '../api'
 
-const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
+// Persian names for Gregorian months (1-12) — the API returns Gregorian month numbers
+const monthNames = ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'می', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر']
 const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 
 type Props = Record<string, never>
@@ -16,18 +17,28 @@ export default function CalendarPage(_: Props = {}) {
   const [noteDraft, setNoteDraft] = useState('')
   const [review, setReview] = useState({ good: '', improve: '' })
   const [reviewSaved, setReviewSaved] = useState(false)
+  const [, setLoading] = useState(false)
 
   async function loadMonth(year: number, m: number) {
-    const [mon, dash, notesData] = await Promise.all([getMonth(year, m), getDashboard(), getNotes(year, m)])
-    setMonth(mon); setDashboard(dash); setNotes(notesData.notes || {})
-    setSelectedDate((cur) => cur || dash.today)
-    return mon
+    setLoading(true)
+    try {
+      const [mon, dash, notesData] = await Promise.all([getMonth(year, m), getDashboard(), getNotes(year, m)])
+      setMonth(mon); setDashboard(dash); setNotes(notesData.notes || {})
+      // Keep the current selection only if it actually belongs to this month;
+      // otherwise fall back to today so the highlighted/today states stay valid.
+      setSelectedDate((cur) => {
+        if (cur && mon.days.some((d) => d.date === cur)) return cur
+        return dash.today
+      })
+      return mon
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
-    loadMonth(new Date().getFullYear(), 0).catch(() => undefined).then(async (mon) => {
+    loadMonth(new Date().getFullYear(), new Date().getMonth() + 1).catch(() => undefined).then(async (mon) => {
       if (!mon) return
-      // Jalali month numbers come from the API payload itself
       const activityData = await getActivity(180).catch(() => null)
       if (activityData) setActivity(activityData.days)
     })
@@ -67,9 +78,9 @@ export default function CalendarPage(_: Props = {}) {
     <header className="page-header">
       <div><span className="section-label">TIME MACHINE</span><h1>تقویم <em>و یادداشت</em></h1></div>
       <div className="range-tabs">
-        <button onClick={() => navigate(-1)} aria-label="ماه قبل"><ChevronRight size={15} /></button>
+        <button onClick={() => navigate(-1)} aria-label="ماه قبل" className="btn icon-only"><ChevronRight size={15} /></button>
         <b className="month-label">{month && `${monthNames[month.month - 1]} ${month.year}`}</b>
-        <button onClick={() => navigate(1)} aria-label="ماه بعد"><ChevronLeft size={15} /></button>
+        <button onClick={() => navigate(1)} aria-label="ماه بعد" className="btn icon-only"><ChevronLeft size={15} /></button>
       </div>
     </header>
 
@@ -81,9 +92,9 @@ export default function CalendarPage(_: Props = {}) {
           {month.days.map((day) => {
             const row = activity?.find((r) => r.date === day.date)
             return <button key={day.date}
-              className={`${day.date === selectedDate ? 'selected' : ''} ${day.date === dashboard?.today ? 'today' : ''}`}
+              className={`day-cell ${day.date === selectedDate ? 'selected' : ''} ${day.date === dashboard?.today ? 'today' : ''} ${day.empty ? 'empty' : ''}`}
               onClick={() => setSelectedDate(day.date)}>
-              <span>{String(day.day).padStart(2, '0')}</span>
+              <span className="day-num">{String(day.day).padStart(2, '0')}</span>
               {row && row.score > 0 && <i className={`heat-cell l${row.level} mini`} />}
             </button>
           })}
@@ -104,11 +115,11 @@ export default function CalendarPage(_: Props = {}) {
         <label className="field-label">📝 یادداشت روز</label>
         <textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)}
           placeholder='امروز چه چیزی خوب پیش رفت؟' rows={3} maxLength={4000} />
-        <button className="mini-save" onClick={() => void persistNote()}>ذخیره یادداشت</button>
+        <button className="mini-save btn secondary" onClick={() => void persistNote()}>ذخیره یادداشت</button>
 
         <label className="field-label">🔮 فردا چه چیزی را بهتر می‌کنی؟ (مرور روز)</label>
         <input value={review.improve} onChange={(e) => setReview({ ...review, improve: e.target.value })} maxLength={2000} />
-        <button className="mini-save" onClick={() => void persistReview()}>
+        <button className="mini-save btn secondary" onClick={() => void persistReview()}>
           ذخیره مرور {reviewSaved && '✓'}
         </button>
 

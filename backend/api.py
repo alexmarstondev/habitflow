@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta
+import asyncio
 import hashlib
 import hmac
 import html
@@ -99,6 +100,15 @@ class LinkEmailPayload(BaseModel):
 class LinkCodePayload(BaseModel):
     code: str = Field(min_length=4, max_length=12)
     confirm: bool = False
+
+
+class ReportPayload(BaseModel):
+    """User-submitted feedback / bug report sent to the admin destinations."""
+
+    kind: str = Field(default="feedback", max_length=24)
+    subject: str = Field(default="", max_length=160)
+    message: str = Field(min_length=2, max_length=2000)
+    page: str = Field(default="", max_length=80)
 
 
 def _client_ip(request: Request) -> str:
@@ -2389,6 +2399,101 @@ def admin_retry_report(report_id: str, principal: dict = Depends(admin_full)) ->
             habitflow.save_data(habitflow.data)
             return {"ok": True, "requeued_destinations": requeued}
     raise HTTPException(status_code=404, detail="Ú¯Ø²Ø§Ø±Ø´ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
+
+
+@app.post("/api/report")
+def submit_user_report(
+    payload: ReportPayload,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Accept a report/feedback from any authenticated user and deliver it to
+    the configured admin destinations.
+
+    Delivery is attempted immediately through the live bot connection when one
+    is available; otherwise (or on immediate failure) the report is persisted in
+    the queue and drained by the scheduler. The response is *honest*: it never
+    claims the message was delivered if it was only queued.
+    """
+    user_id = require_authenticated_user(None, authorization, session_token)
+    user = habitflow.get_user(str(user_id))
+    first = (user or {}).get("first_name") or ""
+    last = (user or {}).get("last_name") or ""
+    username = (user or {}).get("username") or ""
+    display = " ".join(p for p in (first, last) if p).strip() or username or f"user {user_id}"
+
+    kind_label = {
+        "feedback": "Feedback / suggestion",
+        "bug": "Bug report",
+        "abuse": "Abuse report",
+        "other": "Other",
+    }.get(payload.kind, "Report")
+
+    subject = (payload.subject or "").strip()
+    message = payload.message.strip()
+    page = (payload.page or "").strip()
+    ip = _client_ip(request)
+
+    title = f"Report {kind_label} - {display}"
+    text_lines = [
+        f"<b>{html.escape(kind_label)}</b> from <b>{html.escape(display)}</b>",
+        f"id <code>{int(user_id)}</code>",
+    ]
+    if username:
+        text_lines.append(f"username: @{html.escape(username)}")
+    if subject:
+        text_lines.append(f"subject: {html.escape(subject)}")
+    if page:
+        text_lines.append(f"page: {html.escape(page)}")
+    text_lines.append(f"ip: {html.escape(ip)}")
+    text_lines.append("")
+    text_lines.append(html.escape(message))
+    text = "\n".join(text_lines)
+
+    from .services.admin_reports import (
+        create_report,
+        deliver_report,
+        report_destinations,
+    )
+    from .services.bot_runtime import get_bot_runtime
+    from .services.admin_auth import audit_log
+
+    destinations = report_destinations()
+    report = create_report(habitflow.data, "user_submission", title=title, text=text)
+    habitflow.save_data(habitflow.data)
+    audit_log(habitflow.data, "report.submit", str(user_id),
+              summary=f"{payload.kind} - {len(destinations)} destination(s)")
+
+    delivered = 0
+    failed = 0
+    app, loop = get_bot_runtime()
+    if app is not None and loop is not None and destinations:
+        try:
+            future = asyncio.run_coroutine_threadsafe(
+                deliver_report(app, report, habitflow.data,
+                               save=lambda: habitflow.save_data(habitflow.data)),
+                loop,
+            )
+            delivered, failed = future.result(timeout=25)
+        except Exception:
+            logger.exception("Immediate report delivery failed; will retry via scheduler")
+            delivered, failed = 0, 0
+
+    queued = (delivered + failed) == 0
+    return {
+        "ok": True,
+        "report_id": report["id"],
+        "delivered": delivered,
+        "failed": failed,
+        "queued": queued,
+        "destinations": len(destinations),
+        "message": (
+            "Your report was delivered to the admins."
+            if delivered > 0
+            else "Your report was received and will be delivered to the admins shortly."
+        ),
+    }
 
 
 @app.get("/api/admin/announcements")

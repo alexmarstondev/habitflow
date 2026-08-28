@@ -8,6 +8,8 @@ import { Sidebar, MOBILE_NAV, type View } from './shell/Sidebar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
 import { ScheduleEditor } from './views/Habits'
+import { LoadingScreen } from './components/LoadingScreen'
+import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
 import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
 import './App.css'
@@ -63,6 +65,7 @@ function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
   const [unread, setUnread] = useState(0)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
@@ -219,9 +222,9 @@ function App() {
   }
 
   // ---- auth gates ----
-  if (telegramStatus === 'connecting') return <main className="loading-screen"><div className="loading-brand"><span className="brand-mark">HF</span><b>HabitFlow</b></div><span>در حال آماده‌سازی…</span><div className="loading-bar" /></main>
+  if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
-    if (browserAuth === 'checking') return <main className="loading-screen"><div className="loading-brand"><span className="brand-mark">HF</span><b>HabitFlow</b></div><span>در حال بررسی نشست</span><div className="loading-bar" /></main>
+    if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
     return import.meta.env.DEV
       ? <DevLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
       : <LazyLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
@@ -298,6 +301,7 @@ function App() {
             <Bell size={17} />
             {unread > 0 && <i className="badge-dot">{unread}</i>}
           </button>
+          <ReportButton onClick={() => setReportOpen(true)} />
           <button className="icon-btn accent-btn" aria-label="افزودن عادت" onClick={() => setAddOpen(true)}>
             <Plus size={17} />
           </button>
@@ -309,7 +313,9 @@ function App() {
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={15} /></button>}
 
       <main className="os-content">
-        <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
+        <div key={view} className="view-enter">
+          <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
+        </div>
       </main>
     </div>
 
@@ -333,6 +339,7 @@ function App() {
       onToggleFirstPendingHabit={() => void toggleFirstPendingHabit()} />
 
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}
+    {reportOpen && <ReportModal onClose={() => setReportOpen(false)} />}
   </div>
 }
 

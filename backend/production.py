@@ -35,6 +35,10 @@ async def run_bot() -> None:
         logger.info("[BOT] Creating Telegram application")
         application = create_application()
         await application.initialize()
+        # Publish the live application + event loop so the HTTP API can deliver
+        # reports/announcements through the same bot connection.
+        from .services.bot_runtime import set_bot_runtime
+        set_bot_runtime(application, asyncio.get_event_loop())
         if application.updater is None:
             raise RuntimeError("Telegram updater is unavailable.")
 

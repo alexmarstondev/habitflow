@@ -157,8 +157,28 @@ async def deliver_one(app: Any, report: dict[str, Any], chat_id: str,
     return True
 
 
+async def deliver_report(app: Any, report: dict[str, Any], data: dict[str, Any],
+                         save: Any = None) -> tuple[int, int]:
+    """Deliver every pending destination of a SINGLE report.
+
+    Returns ``(sent, failed)``. Used for best-effort immediate delivery from the
+    HTTP API; the scheduler still drains anything left pending. Idempotent:
+    already-``sent`` destinations are skipped by ``pending_targets``.
+    """
+    sent = 0
+    failed = 0
+    for chat_id in pending_targets(report):
+        ok = await deliver_one(app, report, chat_id, save=save)
+        if ok:
+            sent += 1
+        else:
+            failed += 1
+        await asyncio.sleep(INTERVAL_BETWEEN_SENDS)
+    return sent, failed
+
+
 async def process_reports(app: Any, data: dict[str, Any],
-                          save: Any = None, budget: int = 10) -> int:
+                           save: Any = None, budget: int = 10) -> int:
     """Deliver every pending report/destination within one rate-limited pass."""
     sent = 0
     for report in reversed(ensure_report_store(data)[-50:]):
