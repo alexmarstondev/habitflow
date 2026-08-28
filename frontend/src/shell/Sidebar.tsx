@@ -9,11 +9,11 @@ export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'goals'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
-  | 'progress'
+  | 'progress' | 'growth'
 
 type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
 
-export type NavSection = { title?: string; items: NavItem[] }
+export type NavSection = { title?: string; view?: View; items: NavItem[] }
 
 export const NAV_SECTIONS: NavSection[] = [
   {
@@ -27,6 +27,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Growth Center',
+    view: 'growth',
     items: [
       { view: 'activity', icon: Activity, label: 'فعالیت', shortcut: 'G A' },
       { view: 'analytics', icon: BarChart3, label: 'تحلیل', shortcut: 'G Y' },
@@ -89,7 +90,17 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       {sections.map((section, idx) => (
         <div className="nav-group" key={section.title ?? `sec-${idx}`}>
           {section.title && !collapsed && (
-            <div className="nav-group-title">{section.title}</div>
+            section.view ? (
+              <button
+                type="button"
+                className={`nav-group-title clickable ${view === section.view ? 'active' : ''}`}
+                onClick={() => onNavigate(section.view as View)}
+              >
+                {section.title}
+              </button>
+            ) : (
+              <div className="nav-group-title">{section.title}</div>
+            )
           )}
           {section.items.map(({ view: key, icon: Icon, label, shortcut }) => (
             <button
