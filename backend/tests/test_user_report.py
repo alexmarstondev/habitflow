@@ -3,9 +3,18 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+import pytest
+
 from backend.api import app
 from backend.services import admin_reports as ar
 from backend.services.bot_runtime import get_bot_runtime, set_bot_runtime
+
+
+@pytest.fixture(autouse=True)
+def clear_admin_identity_env(monkeypatch):
+    """Isolate destination resolution from real deploy admin id env vars."""
+    for var in ("ADMIN_IDS", "SUPER_ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID", "ADMIN_REPORT_CHAT_ID"):
+        monkeypatch.delenv(var, raising=False)
 
 
 def _authed_client(uid: str = "424242") -> TestClient:

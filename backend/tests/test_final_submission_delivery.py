@@ -55,9 +55,13 @@ class FakeQuery:
     def __init__(self) -> None:
         self.answered = 0
         self.edited = 0
+        self.last_answer = ""
+        self.answers = []
 
-    async def answer(self, *a, **k):
+    async def answer(self, text="", *a, **k):
         self.answered += 1
+        self.last_answer = text
+        self.answers.append(text)
 
     async def edit_message_text(self, *a, **k):
         self.edited += 1
@@ -84,6 +88,13 @@ class FakeContext:
 
 @pytest.fixture()
 def two_admin_destinations(monkeypatch):
+    # Isolate from any real admin id configured in the environment so the
+    # test only exercises the explicit report-destination list.
+    for var in (
+        "SUPER_ADMIN_IDS", "ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID",
+        "ADMIN_REPORT_CHAT_ID", "ADMIN_REPORT_DESTINATIONS",
+    ):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ADMIN_REPORT_DESTINATIONS", "111,222")
 
 
@@ -191,3 +202,57 @@ def test_database_save_succeeds_when_delivery_fails(
 
     # The UI still acknowledged the submission to the user.
     assert query.answered >= 2
+
+
+# ---------------------------------------------------------------------------
+# 5) A super admin configured via SUPER_ADMIN_IDS (not the report-specific
+#    env vars) MUST still receive the daily submission. This is the exact
+#    bug reported: admin 7151518943 was recognised as admin but never got
+#    the report because report_destinations() ignored SUPER_ADMIN_IDS.
+# ---------------------------------------------------------------------------
+
+def test_super_admin_id_receives_submission(monkeypatch, isolated_data):
+    # Clear every admin-related env var so only SUPER_ADMIN_IDS is in play.
+    for var in (
+        "SUPER_ADMIN_IDS", "ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID",
+        "ADMIN_REPORT_CHAT_ID", "ADMIN_REPORT_DESTINATIONS",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("SUPER_ADMIN_IDS", "7151518943")
+
+    from backend.services.admin_reports import report_destinations
+
+    assert "7151518943" in report_destinations()
+
+    bot = RecordingBot()
+    query, _ = _run_submit(bot)
+
+    assert "7151518943" in bot.sent
+    report = isolated_data["admin_report_queue"][-1]
+    assert report["destinations"]["7151518943"]["status"] == "sent"
+    # Honest success acknowledgement (not a fake "queued" message).
+    assert any("✅" in a for a in query.answers)
+
+
+# ---------------------------------------------------------------------------
+# 6) No admin configured at all -> submission is stored but the user is told
+#    honestly that nothing was delivered (no fake success).
+# ---------------------------------------------------------------------------
+
+def test_no_admin_configured_is_honest(monkeypatch, isolated_data):
+    for var in (
+        "SUPER_ADMIN_IDS", "ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID",
+        "ADMIN_REPORT_CHAT_ID", "ADMIN_REPORT_DESTINATIONS",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    from backend.services.admin_reports import report_destinations
+
+    assert report_destinations() == []
+
+    bot = RecordingBot()
+    query, _ = _run_submit(bot)
+
+    # Nothing was attempted; user is told plainly, not fed a fake success.
+    assert bot.attempts == []
+    assert any("پیکربندی نشده" in a for a in query.answers)

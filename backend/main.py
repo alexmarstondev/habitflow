@@ -3790,40 +3790,67 @@ async def submit_report(
 
     destinations = report_destinations()
 
-    if destinations:
-        report_entry = create_report(
-            data, "user_submission",
-            title=f"گزارش روزانه {user.full_name}",
-            text=report,
-            destinations=destinations,
+    if not destinations:
+        # No admin is configured to receive reports. The submission is still
+        # recorded for the user, but we must be honest that nothing was sent.
+        logger.warning(
+            "No admin report destinations configured; daily submission for "
+            "user %s (%s) is stored but NOT delivered to any admin.",
+            user.id, user.full_name,
         )
-        save_data(data)
+        await query.answer("📌 گزارش ثبت شد (هیچ مدیری پیکربندی نشده است).")
+        await show_daily_report(update, context)
+        return
 
-        # Deliver immediately through the live bot instance. We do NOT rely on
-        # the background scheduler as the primary delivery path. One failing
-        # admin destination must never block delivery to the others, so the
-        # per-destination outcome is logged separately below.
-        app = getattr(context, "application", None)
-        live_bot = app is not None and getattr(app, "bot", None) is not None
-        if live_bot:
-            try:
-                await deliver_report(app, report_entry, data, save=lambda: save_data(data))
-            except Exception as deliver_error:
-                logger.exception(
-                    "Immediate admin delivery failed for report %s: %s",
-                    report_entry.get("id"), deliver_error,
-                )
-            _log_admin_delivery(report_entry, destinations)
-        else:
-            logger.warning(
-                "No live bot runtime available; admin report %s is queued "
-                "for later delivery by the engine tick.",
-                report_entry.get("id"),
+    report_entry = create_report(
+        data, "user_submission",
+        title=f"گزارش روزانه {user.full_name}",
+        text=report,
+        destinations=destinations,
+    )
+    save_data(data)
+
+    # Deliver immediately through the live bot instance. We do NOT rely on the
+    # background scheduler as the primary delivery path. One failing admin
+    # destination must never block delivery to the others; the per-destination
+    # outcome is logged separately by _log_admin_delivery.
+    sent = 0
+    failed = 0
+    queued = False
+    app = getattr(context, "application", None)
+    if app is not None and getattr(app, "bot", None) is not None:
+        try:
+            sent, failed = await deliver_report(
+                app, report_entry, data, save=lambda: save_data(data)
             )
-
-        await query.answer("📨 گزارش ثبت شد و برای مدیران ارسال می‌شود.")
+        except Exception as deliver_error:
+            logger.exception(
+                "Immediate admin delivery failed for report %s: %s",
+                report_entry.get("id"), deliver_error,
+            )
+            failed = len(destinations)
     else:
-        await query.answer("📌 گزارش با موفقیت ثبت شد.")
+        queued = True
+        logger.warning(
+            "No live bot runtime available; admin report %s is queued for "
+            "later delivery by the engine tick.",
+            report_entry.get("id"),
+        )
+
+    _log_admin_delivery(report_entry, destinations)
+    logger.info(
+        "Daily submission %s for user %s delivered=%s failed=%s queued=%s",
+        report_entry.get("id"), user.id, sent, failed, queued,
+    )
+
+    if queued:
+        await query.answer("📨 گزارش در صف ارسال قرار گرفت.")
+    elif sent > 0 and failed == 0:
+        await query.answer("📨 گزارش ثبت شد و برای مدیران ارسال شد ✅")
+    elif sent > 0:
+        await query.answer(f"📨 گزارش ثبت شد؛ ارسال به {failed} مدیر ناموفق بود.")
+    else:
+        await query.answer("⚠️ گزارش ثبت شد اما ارسال به مدیران ناموفق بود.")
 
     await show_daily_report(update, context)
 

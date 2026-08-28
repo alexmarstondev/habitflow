@@ -24,6 +24,13 @@ def two_destinations(monkeypatch):
     monkeypatch.setenv("ADMIN_REPORT_DESTINATIONS", "111,222")
 
 
+@pytest.fixture(autouse=True)
+def clear_admin_identity_env(monkeypatch):
+    """Isolate destination resolution from real deploy admin id env vars."""
+    for var in ("ADMIN_IDS", "SUPER_ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID", "ADMIN_REPORT_CHAT_ID"):
+        monkeypatch.delenv(var, raising=False)
+
+
 class FlakyBot:
     """Fails for one destination only; records every send."""
 

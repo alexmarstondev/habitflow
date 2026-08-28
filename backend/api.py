@@ -8,6 +8,7 @@ import os
 import logging
 import re
 import secrets
+import httpx
 from pathlib import Path
 from typing import Any, Optional
 from time import time
@@ -100,6 +101,11 @@ class LinkEmailPayload(BaseModel):
 class LinkCodePayload(BaseModel):
     code: str = Field(min_length=4, max_length=12)
     confirm: bool = False
+
+
+class GuestLoginPayload(BaseModel):
+    """Optional display name for a guest session (placeholder only)."""
+    display_name: str = Field(default="", max_length=60)
 
 
 class ReportPayload(BaseModel):
@@ -1393,7 +1399,126 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
 
 
 # ============================================================
-# ACCOUNT LINKING (Telegram â‡„ Email)
+# GUEST MODE (no registration, ephemeral local profile)
+# ============================================================
+
+@app.post("/api/auth/guest")
+def guest_login(payload: GuestLoginPayload, request: Request, response: Response) -> dict[str, Any]:
+    import uuid
+
+    from .services.admin_auth import audit_log
+
+    guest_id = f"guest:{uuid.uuid4().hex[:12]}"
+    name = payload.display_name.strip()[:60] or "مهمان"
+    habitflow.data.setdefault("users", {})[guest_id] = {
+        "display_name": name,
+        "guest": True,
+        "habits": [],
+        "days": {},
+        "streaks": {},
+        "created_at": datetime.utcnow().isoformat(),
+    }
+    audit_log(habitflow.data, "account.guest", guest_id, target=guest_id,
+              summary="Guest session created")
+    habitflow.save_data(habitflow.data)
+    token = _create_browser_session(guest_id)
+    _set_session_cookie(response, request, token)
+    return {"authenticated": True, "user": {"id": guest_id, "name": name, "guest": True}}
+
+
+# ============================================================
+# GOOGLE OAUTH (gated on GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
+# ============================================================
+
+def _google_redirect_base(request: Request) -> str:
+    return os.getenv("FRONTEND_URL", str(request.base_url).rstrip("/"))
+
+
+@app.get("/api/auth/google")
+def google_auth_start(request: Request) -> dict[str, Any]:
+    """Return the Google authorization URL, or 404 if OAuth is unconfigured."""
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(status_code=404, detail="ورود با گوگل فعال نیست.")
+    redirect_uri = str(request.base_url).rstrip("/") + "/api/auth/google/callback"
+    from urllib.parse import urlencode
+
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "offline",
+        "prompt": "select_account",
+    }
+    return {"url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)}
+
+
+@app.get("/api/auth/google/callback")
+def google_auth_callback(request: Request, response: Response,
+                         code: str = Query(...), error: str = Query(default=None)) -> RedirectResponse:
+    from urllib.parse import urlencode
+
+    base = _google_redirect_base(request)
+    if error:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    if not client_id or not client_secret:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+
+    redirect_uri = str(request.base_url).rstrip("/") + "/api/auth/google/callback"
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            token_resp = client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+                headers={"Accept": "application/json"},
+            )
+            token_data = token_resp.json()
+            access_token = token_data.get("access_token")
+            if not access_token:
+                return RedirectResponse(url=f"{base}/?auth_error=google")
+            info_resp = client.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            info = info_resp.json()
+    except Exception:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+
+    sub = str(info.get("sub") or "").strip()
+    if not sub:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+    email = (info.get("email") or "").strip()
+    display_name = (info.get("name") or email.split("@", 1)[0] or "کاربر گوگل").strip()[:80]
+
+    uid = f"google:{sub}"
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    user["display_name"] = display_name
+    if email:
+        user["email"] = email
+    user.setdefault("auth_source", "google")
+    habitflow.save_data(habitflow.data)
+
+    from .services.admin_auth import audit_log
+    audit_log(habitflow.data, "account.google", uid, target=uid,
+              summary="Google OAuth sign-in")
+    habitflow.save_data(habitflow.data)
+
+    token = _create_browser_session(uid)
+    _set_session_cookie(response, request, token)
+    return RedirectResponse(url=f"{base}/?auth=google")
+
+
+# ============================================================
+# ACCOUNT LINKING (Telegram ⇄ Email)
 # ============================================================
 
 @app.get("/api/account/links/status")
@@ -2517,7 +2642,17 @@ def submit_user_report(
             logger.exception("Immediate report delivery failed; will retry via scheduler")
             delivered, failed = 0, 0
 
-    queued = (delivered + failed) == 0
+    queued = (delivered + failed) == 0 and len(destinations) > 0
+    if delivered > 0 and failed == 0:
+        message = "Your report was delivered to the admins."
+    elif delivered > 0:
+        message = "Your report was delivered, but delivery to some admins failed."
+    elif failed > 0:
+        message = "Your report was saved but delivery to admins failed; it will be retried."
+    elif queued:
+        message = "Your report was received and will be delivered to the admins shortly."
+    else:
+        message = "Your report was received, but no admin destinations are configured."
     return {
         "ok": True,
         "report_id": report["id"],
@@ -2525,11 +2660,7 @@ def submit_user_report(
         "failed": failed,
         "queued": queued,
         "destinations": len(destinations),
-        "message": (
-            "Your report was delivered to the admins."
-            if delivered > 0
-            else "Your report was received and will be delivered to the admins shortly."
-        ),
+        "message": message,
     }
 
 

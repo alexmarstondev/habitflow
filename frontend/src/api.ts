@@ -221,6 +221,22 @@ export function logout() {
   return request<{ authenticated: false }>('/api/auth/logout', { method: 'POST' })
 }
 
+export function guestLogin(displayName = '') {
+  return request<{ authenticated: boolean; user: { id: string; name: string; guest: boolean } }>(
+    '/api/auth/guest',
+    { method: 'POST', body: JSON.stringify({ display_name: displayName }) },
+  )
+}
+
+export async function getGoogleAuthUrl(): Promise<string | null> {
+  try {
+    const res = await request<{ url: string }>('/api/auth/google')
+    return res.url || null
+  } catch {
+    return null
+  }
+}
+
 export function createHabit(name: string, schedule?: HabitSchedule) {
   return request<Habit>('/api/habits', {
     method: 'POST',

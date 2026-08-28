@@ -43,23 +43,37 @@ REPORTS_KEPT = 200
 
 
 def report_destinations() -> list[str]:
-    """Admin report chat ids from env.
+    """Admin report chat ids.
 
-    ADMIN_REPORT_DESTINATIONS=id1,id2 wins when set; otherwise we fall back to
-    the union of the legacy single-destination variables so existing deploys
-    keep working.
+    Resolution order (union, deduped):
+      - ``ADMIN_REPORT_DESTINATIONS`` — explicit list, preferred.
+      - legacy single-destination vars: ``ADMIN_REPORT_CHAT_ID``,
+        ``ADMIN_CHAT_ID``, ``ADMIN_ID``.
+      - every configured admin identity (``SUPER_ADMIN_IDS`` / ``ADMIN_IDS`` /
+        ``ADMIN_ID`` / ``ADMIN_CHAT_ID`` resolved via ``admin_auth``).
+
+    The last point is the important one: a bot admin configured through the
+    standard admin env vars must also receive user submissions, otherwise a
+    super admin (e.g. set via ``SUPER_ADMIN_IDS``) is recognised as an admin
+    but never actually gets the reports.
     """
-    from .admin_auth import _parse_id_list
+    from .admin_auth import _parse_id_list, admin_ids, super_admin_ids
 
-    explicit = _parse_id_list(os.getenv("ADMIN_REPORT_DESTINATIONS", ""))
-    if explicit:
-        return explicit
-    fallback: list[str] = []
+    result: list[str] = []
+    for uid in _parse_id_list(os.getenv("ADMIN_REPORT_DESTINATIONS", "")):
+        if uid not in result:
+            result.append(uid)
+
     for var in ("ADMIN_REPORT_CHAT_ID", "ADMIN_CHAT_ID", "ADMIN_ID"):
         for uid in _parse_id_list(os.getenv(var, "")):
-            if uid not in fallback:
-                fallback.append(uid)
-    return fallback
+            if uid not in result:
+                result.append(uid)
+
+    for uid in super_admin_ids() + admin_ids():
+        if uid not in result:
+            result.append(uid)
+
+    return result
 
 
 def ensure_report_store(data: dict[str, Any]) -> list[dict[str, Any]]:
