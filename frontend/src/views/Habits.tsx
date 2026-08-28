@@ -282,10 +282,10 @@ export default function HabitsToday() {
             </div>
 
             <div className="habit-tools" onClick={(e) => e.stopPropagation()}>
-              <button className="icon-ghost" aria-label="ویرایش" title="ویرایش" onClick={() => startEdit(habit)}>
+              <button className="icon-ghost -edit" aria-label="ویرایش" title="ویرایش" onClick={() => startEdit(habit)}>
                 <Pencil size={14} />
               </button>
-              <button className="icon-ghost" aria-label="آرشیو" title="آرشیو (توقف موقت)" onClick={() => void toggleArchive(habit)}
+              <button className="icon-ghost -archive" aria-label="آرشیو" title="آرشیو (توقف موقت)" onClick={() => void toggleArchive(habit)}
                 disabled={busy === `arch:${habit.id}`}>
                 <Archive size={14} />
               </button>

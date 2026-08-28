@@ -228,7 +228,7 @@ export default function FocusPage() {
     </header>
 
     <div className="focus-stage">
-      <section className="focus-timer-card glass">
+      <section className={`focus-timer-card glass is-${phase}`}>
         <div className="focus-ring-wrap">
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />

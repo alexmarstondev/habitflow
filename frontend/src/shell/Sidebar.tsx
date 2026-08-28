@@ -1,5 +1,5 @@
 import {
-  BarChart3, BookOpen, CalendarDays, Flame, Target, Timer, User, Users,
+  BarChart3, CalendarDays, Flame, Target, Timer, User, Users,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
@@ -112,8 +112,8 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 
     {!collapsed && (
       <div className="sidebar-foot">
-        <BookOpen size={12} />
-        <span>تقدیم به M 💜</span>
+        <span className="sf-heart">💜</span>
+        <span className="sf-text">تقدیم به <em>M</em></span>
       </div>
     )}
   </aside>

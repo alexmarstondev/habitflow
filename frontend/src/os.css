@@ -35,7 +35,41 @@
 .side-item kbd{margin-inline-start:auto;color:var(--muted);opacity:.55;font-family:var(--mono);font-size:9px}
 .sidebar.collapsed .side-item{justify-content:center;padding:10px 0}
 .sidebar.collapsed .side-item[data-tooltip]:hover::after{content:attr(data-tooltip);position:fixed;inset-inline-end:62px;z-index:60;padding:5px 10px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size:11px;white-space:nowrap;box-shadow:0 6px 22px rgba(0,0,0,.5)}
-.sidebar-foot{display:flex;align-items:center;gap:7px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:10px}
+.sidebar-foot{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:10px}
+.sidebar-foot .sf-heart{font-size:13px;filter:drop-shadow(0 2px 6px rgba(236,72,153,.5));animation:heart-beat 2.2s var(--ease-in-out) infinite}
+.sidebar-foot .sf-text{color:var(--muted);letter-spacing:.3px}
+.sidebar-foot .sf-text em{font-style:normal;font-weight:700;color:var(--accent-bright)}
+@keyframes heart-beat{0%,100%{transform:scale(1)}12%{transform:scale(1.22)}24%{transform:scale(1)}36%{transform:scale(1.12)}48%{transform:scale(1)}}
+
+/* ---- premium nav micro-interactions ---- */
+.side-item svg{transition:transform var(--motion-fast) var(--ease-out-back),color var(--motion-fast) var(--ease-standard)}
+.side-item:hover svg{transform:scale(1.15) translateX(-1px)}
+.side-item:active{transform:scale(.97)}
+.side-item.active{color:var(--accent-bright)}
+.side-item.active svg{color:var(--accent-bright)}
+.side-item::before{content:"";position:absolute;inset-inline-start:-12px;top:50%;width:3px;height:0;border-radius:99px;background:linear-gradient(180deg,var(--accent-bright),var(--accent));transform:translateY(-50%);transition:height var(--motion-normal) var(--ease-out-quint),box-shadow var(--motion-normal) var(--ease-standard)}
+.side-item.active::before{height:62%;box-shadow:0 0 12px var(--accent-glow)}
+.side-item .nav-dot{width:6px;height:6px;border-radius:50%;margin-inline-start:auto;background:var(--line);opacity:0;transition:all var(--motion-fast) var(--ease-standard)}
+.side-item.active .nav-dot{background:var(--accent-bright);opacity:1;box-shadow:0 0 8px var(--accent-glow)}
+.sidebar-nav .nav-group .side-item{animation:nav-in .4s var(--ease-out-quint) both}
+.sidebar-nav .nav-group:nth-child(1) .side-item{animation-delay:0.04s}
+.sidebar-nav .nav-group:nth-child(2) .side-item{animation-delay:0.09s}
+.sidebar-nav .nav-group:nth-child(3) .side-item{animation-delay:0.14s}
+.sidebar-nav .nav-group:nth-child(4) .side-item{animation-delay:0.19s}
+@keyframes nav-in{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:translateX(0)}}
+
+/* ---- premium mobile bottom nav ---- */
+.bottom-nav{border-top:1px solid var(--line-soft);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.bottom-nav button{position:relative;display:grid;justify-items:center;gap:4px;flex:1;padding:9px 4px;color:var(--muted);background:transparent;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color var(--motion-fast) var(--ease-standard)}
+.bottom-nav button svg{transition:transform var(--motion-fast) var(--ease-out-back)}
+.bottom-nav button span{font-size:9.5px;font-weight:600;letter-spacing:.2px;transition:opacity var(--motion-fast) var(--ease-standard)}
+.bottom-nav button:hover{color:var(--ink)}
+.bottom-nav button:hover svg{transform:translateY(-2px) scale(1.1)}
+.bottom-nav button.active{color:var(--accent-bright)}
+.bottom-nav button.active svg{transform:translateY(-1px);filter:drop-shadow(0 3px 8px var(--accent-glow))}
+.bottom-nav button.active::before{content:"";position:absolute;top:3px;width:22px;height:3px;border-radius:99px;background:linear-gradient(90deg,var(--accent-bright),var(--accent));box-shadow:0 0 10px var(--accent-glow);animation:bn-in var(--motion-fast) var(--ease-out-back)}
+.bottom-nav button:active svg{transform:scale(.9)}
+@keyframes bn-in{from{opacity:0;transform:scaleX(.4)}to{opacity:1;transform:scaleX(1)}}
 
 /* ---------- main / topbar ---------- */
 .os-main{position:relative;display:flex;flex-direction:column;flex:1;min-width:0}
@@ -187,6 +221,26 @@
 @keyframes goal-pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
 @keyframes habit-pop{0%{transform:scale(.6);box-shadow:0 0 0 0 var(--accent-glow)}60%{transform:scale(1.22)}100%{transform:scale(1);box-shadow:0 0 0 5px transparent}}
 @keyframes habit-draw{to{stroke-dashoffset:0}}
+
+/* ---- premium goals polish ---- */
+.goal-card{transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard)}
+.goal-card:not(.done):hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 35%,var(--line));box-shadow:0 14px 34px -20px var(--accent-glow)}
+.goal-title{min-width:0;display:flex;flex-direction:column;gap:1px}
+.goal-top{gap:12px}
+.goal-top b{font-size:14px;line-height:1.4}
+.goal-cat{font-size:10px;color:var(--muted);letter-spacing:.3px}
+.goal-icon{transition:transform var(--motion-fast) var(--ease-standard)}
+.goal-card:not(.done):hover .goal-icon{transform:scale(1.08)}
+.goal-delete{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;border:none;background:transparent;color:var(--muted);cursor:pointer;transition:all var(--motion-fast) var(--ease-standard)}
+.goal-delete:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);transform:translateY(-1px)}
+.goal-list{display:grid;gap:12px}
+.goal-list .goal-card .goal-progress-line{height:7px}
+.goal-summary{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.gs-card{flex:1;min-width:110px;display:flex;flex-direction:column;gap:3px;padding:13px 16px;background:var(--surface);border:1px solid var(--line-soft);border-radius:13px}
+.gs-card small{color:var(--muted);font-size:10.5px}
+.gs-card b{font-size:22px;font-weight:700;color:var(--ink);line-height:1}
+.gs-card.done{border-color:color-mix(in srgb,var(--success) 35%,var(--line))}
+.gs-card.done b{color:var(--success)}
 
 /* ---------- connections ---------- */
 .conn-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}

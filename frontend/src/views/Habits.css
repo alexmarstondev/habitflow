@@ -23,7 +23,44 @@
 .weekday-chips .chip{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:11px;color:var(--muted);transition:all var(--motion-fast) var(--ease-standard)}
 .weekday-chips .chip.on{background:linear-gradient(180deg,var(--accent-bright),var(--accent));border-color:transparent;color:var(--on-accent);box-shadow:0 4px 10px -6px var(--accent-glow)}
 
-.habit-tools{display:flex;gap:6px;align-self:flex-start}
+.habit-tools{display:flex;gap:8px;align-self:flex-start}
+
+/* premium icon action buttons (edit / archive) */
+.icon-ghost{
+  position:relative;display:grid;place-items:center;width:36px;height:36px;flex:none;
+  border-radius:11px;color:var(--muted);background:var(--surface-2);
+  border:1px solid var(--line);cursor:pointer;overflow:hidden;
+  transition:transform var(--motion-fast) var(--ease-standard),
+             color var(--motion-fast) var(--ease-standard),
+             background-color var(--motion-normal) var(--ease-standard),
+             border-color var(--motion-fast) var(--ease-standard),
+             box-shadow var(--motion-normal) var(--ease-standard);
+}
+.icon-ghost::before{
+  content:"";position:absolute;inset:0;opacity:0;
+  background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  transition:opacity var(--motion-fast) var(--ease-standard);
+}
+.icon-ghost svg{position:relative;z-index:1;transition:transform var(--motion-fast) var(--ease-out-back)}
+.icon-ghost:hover{
+  color:var(--accent-bright);transform:translateY(-2px);
+  border-color:color-mix(in srgb,var(--accent) 55%,var(--line));
+  box-shadow:0 8px 20px -10px var(--accent-glow),inset 0 1px 0 0 color-mix(in srgb,#fff 6%,transparent);
+}
+.icon-ghost:hover::before{opacity:1}
+.icon-ghost:hover svg{transform:scale(1.12) rotate(-3deg)}
+.icon-ghost:active{transform:translateY(0) scale(.94);box-shadow:0 2px 6px -3px var(--accent-glow)}
+.icon-ghost:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.icon-ghost:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+/* archive = destructive micro-interaction */
+.icon-ghost.-archive:hover{
+  color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,var(--line));
+  box-shadow:0 8px 20px -10px color-mix(in srgb,var(--danger) 45%,transparent);
+}
+.icon-ghost.-archive:hover::before{
+  background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--danger) 22%,transparent),transparent 70%);
+}
 .habit-card.editing{grid-template-columns:1fr;gap:14px;cursor:default}
 .habit-edit-name{width:100%;padding:11px 14px;font-size:14px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
 .habit-edit-name:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}

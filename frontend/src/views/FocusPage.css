@@ -16,6 +16,9 @@
   border:1px solid var(--line);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);
 }
+.focus-timer-card.is-running{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));animation:focus-card-breathe 4s var(--ease-in-out) infinite}
+.focus-timer-card.is-paused{border-color:color-mix(in srgb,var(--warning) 40%,var(--line))}
+@keyframes focus-card-breathe{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 18%,transparent)}50%{box-shadow:0 0 46px 4px color-mix(in srgb,var(--accent) 26%,transparent)}}
 .focus-ring-wrap{position:relative;display:grid;place-items:center;width:min(280px,72vw);aspect-ratio:1}
 .focus-ring{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .focus-ring-bg{fill:none;stroke:var(--line);stroke-width:10}

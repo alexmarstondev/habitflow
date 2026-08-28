@@ -64,6 +64,25 @@ export default function GoalsPage() {
       <button className="quick-action" onClick={() => setCreateOpen(true)}><Plus size={15} /> هدف جدید</button>
     </header>
 
+    {goals && goals.length > 0 && (() => {
+      const total = goals.length
+      const done = goals.filter((g) => g.done).length
+      const active = total - done
+      return (
+        <div className="goal-summary">
+          <div className="gs-card">
+            <small>کل اهداف</small><b className="font-num">{total}</b>
+          </div>
+          <div className="gs-card">
+            <small>در جریان</small><b className="font-num">{active}</b>
+          </div>
+          <div className="gs-card done">
+            <small>تکمیل‌شده</small><b className="font-num">{done}</b>
+          </div>
+        </div>
+      )
+    })()}
+
     {!goals && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
     {goals && goals.length === 0 && <div className="empty-state illustrated">
       <Illustration kind="goal" />
@@ -71,15 +90,20 @@ export default function GoalsPage() {
       <p>یک هدف بلندمدت بساز — مثل «۱۰۰ ساعت کدنویسی» یا «۵۰ چالش امنیتی» — و پیشرفتش را اینجا ببین.</p>
     </div>}
 
-    <div className="goal-list">
+    <div className="goal-list stagger">
       {goals?.map((goal) => (
         <section key={goal.id} className={`goal-card ${goal.done ? 'done' : ''}`}>
           <div className="goal-top">
             <span className="goal-icon" style={goal.color ? { color: goal.color } : undefined}>
               {renderHabitIcon(goal.icon, 20)}
             </span>
-            <b>{CATEGORIES.find(([k]) => k === goal.category)?.[1] ?? '🎯'} {goal.title}</b>
-            <button aria-label="حذف" onClick={() => void remove(goal.id)}><Trash2 size={14} /></button>
+            <div className="goal-title">
+              <span className="goal-cat">{CATEGORIES.find(([k]) => k === goal.category)?.[1] ?? '🎯'}</span>
+              <b>{goal.title}</b>
+            </div>
+            <button className="goal-delete" aria-label="حذف" title="حذف هدف" onClick={() => void remove(goal.id)}>
+              <Trash2 size={14} />
+            </button>
           </div>
           {goal.description && <p>{goal.description}</p>}
           <div className={`goal-progress-line ${goal.done ? 'complete' : ''}`}>

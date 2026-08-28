@@ -6,7 +6,7 @@
 /* ---------- Login page ---------- */
 .auth-page{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;background:radial-gradient(ellipse at 85% -10%,color-mix(in srgb,var(--accent-bright) 12%,transparent) 0,transparent 40%),var(--bg);color:var(--ink)}
 .auth-visual{position:relative;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:60px clamp(28px,6vw,80px);overflow:hidden}
-.auth-glow{position:absolute;inset:auto -30% -55% -20%;height:70%;background:radial-gradient(closest-side,var(--accent-glow),transparent);filter:blur(10px);pointer-events:none}
+.auth-glow{position:absolute;inset:auto -30% -55% -20%;height:70%;background:radial-gradient(closest-side,var(--accent-glow),transparent);filter:blur(10px);pointer-events:none;animation:auth-drift 9s var(--ease-in-out) infinite}
 .auth-brand{display:flex;align-items:center;gap:12px}
 .auth-brand b{font-family:var(--mono);letter-spacing:1px;font-size:15px;color:var(--ink)}
 .auth-brand b.accent{color:var(--accent-bright)}
@@ -14,7 +14,9 @@
 .auth-points{display:grid;gap:9px;margin:0;padding:0;list-style:none;color:var(--muted);font-size:13px}
 .auth-theme-strip{display:flex;gap:7px;margin-top:8px}
 .auth-theme-strip span{width:26px;height:26px;border-radius:9px;border:1px solid var(--line)}
-.auth-panel{position:relative;display:flex;flex-direction:column;justify-content:center;gap:13px;padding:60px clamp(28px,5vw,72px);background:color-mix(in srgb,var(--surface) 88%,transparent);border-inline-start:1px solid var(--line-soft);backdrop-filter:blur(14px)}
+.auth-panel{position:relative;display:flex;flex-direction:column;justify-content:center;gap:13px;padding:60px clamp(28px,5vw,72px);background:color-mix(in srgb,var(--surface) 88%,transparent);border-inline-start:1px solid var(--line-soft);backdrop-filter:blur(14px);animation:auth-rise var(--motion-slow) var(--ease-out-quint) both}
+@keyframes auth-drift{0%,100%{opacity:.85;transform:translate(0,0)}50%{opacity:1;transform:translate(-4%,-3%)}}
+@keyframes auth-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .auth-panel h1{margin:0;font-size:clamp(22px,2.4vw,32px)}
 .auth-form{display:grid;gap:12px;margin-top:6px}
 .field{display:grid;gap:6px;font-size:11.5px;color:var(--muted)}
@@ -123,12 +125,16 @@
 /* ---------- Admin control center ---------- */
 .admin-tabs{margin-bottom:18px;flex-wrap:wrap}
 .admin-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:11px;margin-bottom:18px}
+.admin-stat-grid .stat-chip{position:relative;overflow:hidden;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard)}
+.admin-stat-grid .stat-chip::after{content:'';position:absolute;inset-inline-end:-30%;top:-40%;width:70%;height:140%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 26%,transparent),transparent);opacity:0;transition:opacity var(--motion-normal) var(--ease-standard)}
+.admin-stat-grid .stat-chip:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 16px 30px -22px var(--accent-glow)}
+.admin-stat-grid .stat-chip:hover::after{opacity:1}
 .stat-chip.alert div b{color:var(--danger)}
 .admin-groups-layout{display:grid;grid-template-columns:250px 1fr;gap:16px;align-items:start}
 @media (max-width:900px){.admin-groups-layout{grid-template-columns:1fr}}
 .admin-group-list{display:grid;gap:8px;max-height:70vh;overflow-y:auto}
-.admin-group-item{display:grid;gap:3px;padding:12px 14px;color:var(--ink);background:var(--surface);border:1px solid var(--line-soft);border-radius:13px;text-align:right;cursor:pointer;transition:border-color .16s}
-.admin-group-item:hover{border-color:var(--accent-soft)}
+.admin-group-item{display:grid;gap:3px;padding:12px 14px;color:var(--ink);background:var(--surface);border:1px solid var(--line-soft);border-radius:13px;text-align:right;cursor:pointer;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard)}
+.admin-group-item:hover{transform:translateX(-3px);border-color:var(--accent-soft);box-shadow:0 14px 26px -20px var(--accent-glow)}
 .admin-group-item.active{border-color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .admin-group-item small{color:var(--muted);font-size:10px}
 .admin-group-editor{display:grid;gap:16px}
