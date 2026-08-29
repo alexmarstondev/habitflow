@@ -3811,20 +3811,6 @@ async def toggle_habit_callback(
         habit_id,
     )
 
-    if new_status:
-        message = (
-            f"🔥 «{habit['name']}» انجام شد!"
-        )
-    else:
-        message = (
-            f"↩️ تیک «{habit['name']}» برداشته شد."
-        )
-
-    try:
-        await query.answer(message)
-    except TelegramError:
-        pass
-
     await show_today(update, context)
 
 
@@ -3975,8 +3961,6 @@ async def submit_report(
 
     if query is None or user is None:
         return
-
-    await query.answer()
 
     today = get_today(user.id)
 
