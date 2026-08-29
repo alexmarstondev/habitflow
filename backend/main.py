@@ -2204,6 +2204,45 @@ async def safe_edit_or_reply(
         )
 
 
+async def edit_callback_message(
+    update: Update,
+    text: str,
+    reply_markup: Optional[InlineKeyboardMarkup] = None,
+    parse_mode: Optional[str] = ParseMode.HTML,
+) -> bool:
+    """Edit the original callback message in-place WITHOUT acknowledging it.
+
+    Returns True if the edit succeeded, False otherwise.
+    Use this when the handler has ALREADY called query.answer() and you
+    only need to update the message content/keyboard.
+    """
+    query = update.callback_query
+
+    if query:
+        try:
+            await query.edit_message_text(
+                text=text,
+                reply_markup=reply_markup,
+                parse_mode=parse_mode,
+            )
+            return True
+
+        except BadRequest as error:
+
+            if "Message is not modified" in str(error):
+                return True
+
+            logger.warning(
+                "edit_callback_message: could not edit: %s",
+                error,
+            )
+
+        except TelegramError:
+            logger.exception("edit_callback_message: Telegram error.")
+
+    return False
+
+
 async def show_today(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -2216,6 +2255,16 @@ async def show_today(
 
     record_user_display_name(user.id, user.full_name)
 
+    text, keyboard = build_today_content(user)
+    await safe_edit_or_reply(update, text, keyboard)
+
+
+def build_today_content(user) -> tuple[str, InlineKeyboardMarkup]:
+    """Build the Today screen text and keyboard WITHOUT sending/editing.
+
+    Returns (text, keyboard) — call edit_callback_message() or
+    safe_edit_or_reply() with the result.
+    """
     habits = get_active_habits(user.id)
     stats = get_day_statistics(user.id)
 
@@ -2244,11 +2293,7 @@ async def show_today(
             "از دکمه «افزودن عادت» شروع کن 👇"
         )
 
-    await safe_edit_or_reply(
-        update,
-        text,
-        habits_keyboard(user.id),
-    )
+    return text, habits_keyboard(user.id)
 
 
 async def show_checklist(
@@ -2261,6 +2306,12 @@ async def show_checklist(
     if user is None:
         return
 
+    text, keyboard = build_checklist_content(user)
+    await safe_edit_or_reply(update, text, keyboard)
+
+
+def build_checklist_content(user) -> tuple[str, InlineKeyboardMarkup]:
+    """Build checklist text and keyboard WITHOUT sending/editing."""
     today = get_today(user.id)
 
     total = len(today["checklist"])
@@ -2288,11 +2339,7 @@ async def show_checklist(
             "⭕ و ✅ تغییر کند."
         )
 
-    await safe_edit_or_reply(
-        update,
-        text,
-        checklist_keyboard(user.id),
-    )
+    return text, checklist_keyboard(user.id)
 
 
 async def show_daily_report(
@@ -3773,6 +3820,9 @@ async def receive_daily_note(
 # CALLBACK: TOGGLE HABIT
 # ============================================================
 
+_toggle_in_progress: set[int] = set()
+
+
 @safe_handler
 async def toggle_habit_callback(
     update: Update,
@@ -3785,33 +3835,55 @@ async def toggle_habit_callback(
     if query is None or user is None:
         return
 
-    await query.answer()
+    # Double-click guard: acknowledge immediately, then check.
+    if user.id in _toggle_in_progress:
+        await query.answer()
+        return
 
+    _toggle_in_progress.add(user.id)
     try:
-        habit_id = str(
-            query.data.split(":", 1)[1]
+        # Acknowledge the callback EXACTLY once — no further query.answer()
+        # calls allowed after this point.
+        await query.answer()
+
+        try:
+            habit_id = str(
+                query.data.split(":", 1)[1]
+            )
+        except (IndexError, AttributeError):
+            return
+
+        habit = find_habit(
+            user.id,
+            habit_id,
         )
-    except (IndexError, AttributeError):
-        return
 
-    habit = find_habit(
-        user.id,
-        habit_id,
-    )
+        if habit is None:
+            # Cannot send alert after answer(), log instead.
+            logger.warning(
+                "toggle_habit: habit %s not found for user %s",
+                habit_id, user.id,
+            )
+            return
 
-    if habit is None:
-        await query.answer(
-            "این عادت پیدا نشد.",
-            show_alert=True,
+        new_status = toggle_habit(
+            user.id,
+            habit_id,
         )
-        return
 
-    new_status = toggle_habit(
-        user.id,
-        habit_id,
-    )
+        # Rebuild the Today screen and edit the SAME message in-place.
+        # build_today_content returns (text, keyboard) without touching
+        # the callback — edit_callback_message edits without answering.
+        text, keyboard = build_today_content(user)
+        await edit_callback_message(update, text, keyboard)
 
-    await show_today(update, context)
+    except Exception:
+        logger.exception(
+            "toggle_habit_callback failed for user %s",
+            user.id,
+        )
+    finally:
+        _toggle_in_progress.discard(user.id)
 
 
 # ============================================================
@@ -3937,13 +4009,14 @@ async def toggle_checklist_callback(
     )
 
     if result is None:
-        await query.answer(
-            "این مورد پیدا نشد.",
-            show_alert=True,
+        logger.warning(
+            "toggle_checklist: item %s not found for user %s",
+            item_id, user.id,
         )
         return
 
-    await show_checklist(update, context)
+    text, keyboard = build_checklist_content(user)
+    await edit_callback_message(update, text, keyboard)
 
 
 # ============================================================
@@ -3980,7 +4053,9 @@ async def submit_report(
     today = get_today(user.id)
 
     if today.get("submitted"):
-        await show_daily_report(update, context)
+        # Already submitted — just show the report via edit, no second answer.
+        report = build_daily_report(user.id, user.full_name)
+        await edit_callback_message(update, report, report_keyboard())
         return
 
     _submit_in_progress.add(user.id)
@@ -4020,7 +4095,7 @@ async def submit_report(
                 "user %s (%s) is stored but NOT delivered to any admin.",
                 user.id, user.full_name,
             )
-            await show_daily_report(update, context)
+            await edit_callback_message(update, report, report_keyboard())
             return
 
         report_entry = create_report(
@@ -4060,16 +4135,20 @@ async def submit_report(
             report_entry.get("id"), user.id, sent, failed, queued,
         )
 
-        # Show delivery status inside the edited message text instead of
-        # via query.answer() toast — the callback was already acknowledged.
-        await show_daily_report(update, context)
+        # Edit the SAME message to show the final report with delivery status.
+        await edit_callback_message(update, report, report_keyboard())
 
     except Exception:
         logger.exception("submit_report failed for user %s", user.id)
         try:
-            await show_daily_report(update, context)
+            fallback_report = build_daily_report(user.id, user.full_name)
+            await edit_callback_message(
+                update, fallback_report, report_keyboard(),
+            )
         except Exception:
-            logger.exception("Even show_daily_report failed after submit error")
+            logger.exception(
+                "Even edit_callback_message failed after submit error"
+            )
 
     finally:
         _submit_in_progress.discard(user.id)
