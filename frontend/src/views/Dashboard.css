@@ -31,7 +31,10 @@
 .dt-body h2{margin:6px 0 2px;font-family:var(--font-display);font-size:20px;font-weight:700}
 .dt-body p{margin:0 0 12px;color:var(--muted);font-size:13px}
 .dt-stats{display:flex;flex-wrap:wrap;gap:18px}
-.dt-stats div{display:flex;flex-direction:column;gap:2px}
+.dt-stats div,.dt-stats button.dt-stat{display:flex;flex-direction:column;gap:2px;text-align:start}
+.dt-stats button.dt-stat{padding:6px 10px;margin:-6px -10px;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);cursor:pointer;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),transform var(--motion-fast) var(--ease-standard)}
+.dt-stats button.dt-stat:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface-2));border-color:color-mix(in srgb,var(--accent) 25%,var(--line));transform:translateY(-1px)}
+.dt-stats button.dt-stat:active{transform:translateY(0)}
 .dt-stats small{font-size:10.5px;color:var(--muted);letter-spacing:.3px}
 .dt-stats b{font-size:18px;font-family:var(--font-num)}
 .dt-next{grid-column:1 / -1;display:flex;align-items:center;gap:12px;padding:12px 16px;margin-top:4px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 14%,var(--surface-2)),var(--surface-2));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:var(--radius-sm);cursor:pointer;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard)}

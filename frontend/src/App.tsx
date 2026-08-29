@@ -4,7 +4,7 @@ import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse, type HabitSchedule,
 } from './api'
-import { Sidebar, MOBILE_NAV, type View } from './shell/Sidebar'
+import { Sidebar, MOBILE_NAV, ADMIN_NAV_ITEM, type View } from './shell/Sidebar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
 import { ScheduleEditor } from './views/Habits'
@@ -325,7 +325,7 @@ function App() {
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
-      {MOBILE_NAV.map(({ view: key, icon: Icon, label }) => (
+      {[...MOBILE_NAV, ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
         <button key={key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
           <Icon size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>

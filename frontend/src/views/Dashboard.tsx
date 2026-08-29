@@ -124,10 +124,16 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
             <h2>پیشرفت امروز</h2>
             <p>{submitted ? 'لیست امروز تحویل شد' : 'هنوز تحویل نشده — فرصت هست!'}</p>
             <div className="dt-stats">
-              <div><small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b></div>
-              <div><small>چک‌لیست</small><b className="font-num">{stats.completed_checklist}/{stats.total_checklist}</b></div>
-              <div><small>استریک</small><b className="font-num">{streak} روز</b></div>
-              <div><small>فوکوس</small><b className="font-num">{focus.today_minutes}′</b></div>
+              <button className="dt-stat" onClick={() => onNavigate('habits')}>
+                <small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b>
+              </button>
+              <button className="dt-stat" onClick={() => onNavigate('checklist')}>
+                <small>چک‌لیست</small><b className="font-num">{stats.completed_checklist}/{stats.total_checklist}</b>
+              </button>
+              <button className="dt-stat" onClick={() => onNavigate('focus')}>
+                <small>فوکوس</small><b className="font-num">{focus.today_minutes}′</b>
+              </button>
+              <div className="dt-stat"><small>استریک</small><b className="font-num">{streak} روز</b></div>
             </div>
           </div>
           {nextHabit && (
