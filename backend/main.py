@@ -3531,13 +3531,9 @@ async def start(
     )
 
     keyboard = []
-    if WEBAPP_URL:
-        keyboard.append([InlineKeyboardButton(
-            "🚀 باز کردن داشبورد HabitFlow",
-            web_app=WebAppInfo(url=WEBAPP_URL),
-        )])
-    # Desktop-friendly alternative: the full website stays reachable without
-    # the Mini App window (Mini App remains supported, not mandatory).
+    # The Mini App entry is owned exclusively by main_menu_keyboard() (appended
+    # below) so the robot panel shows EXACTLY ONE web_app button. Desktop users
+    # still get a plain browser link as an alternative.
     keyboard.append([InlineKeyboardButton(
         "🌐 ورود با مرورگر (نسخهٔ کامل وب)",
         url=f"{WEBAPP_URL}/login" if WEBAPP_URL else "https://habitflow.app",
@@ -4470,14 +4466,9 @@ async def configure_bot_ui(application: Application) -> None:
         logger.warning("[BOT] WEBAPP_URL missing; persistent WebApp menu button skipped.")
         return
     try:
-        from telegram import MenuButtonWebApp
-
-        await application.bot.set_chat_menu_button(
-            menu_button=MenuButtonWebApp(
-                text="🚀 باز کردن HabitFlow",
-                web_app=WebAppInfo(url=WEBAPP_URL),
-            ),
-        )
+        # NOTE: The web_app button is owned exclusively by main_menu_keyboard()
+        # so the robot panel never shows more than one. A persistent chat-menu
+        # button would be a SECOND copy, so it is intentionally omitted here.
         # User-facing commands (visible to everyone, in private + groups).
         from telegram import BotCommand, BotCommandScopeDefault
 
