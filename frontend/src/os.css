@@ -127,7 +127,7 @@
 .page-header h1 em{color:var(--red-bright);font-style:normal}
 .range-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .range-tabs button{padding:7px 13px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:9px;font-size:11.5px;transition:.18s}
-.range-tabs button.active{color:var(--ink);border-color:var(--red-bright);background:var(--red-soft)}
+.range-tabs button.active{color:var(--ink);border-color:color-mix(in srgb,var(--accent-bright) 55%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,transparent),color-mix(in srgb,var(--accent) 6%,transparent))}
 .metric-sep{width:1px;height:20px;background:var(--line);margin-inline:4px}
 .page-sub{max-width:560px;margin:-8px 0 18px;color:var(--muted);font-size:12px;line-height:1.9}
 

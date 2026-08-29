@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Archive, Check, Pencil, Plus, X } from 'lucide-react'
+import { Archive, Check, Flame, Pencil, Plus, X } from 'lucide-react'
 import {
   archiveHabit, createHabit, getDashboard, getHabits, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
@@ -160,7 +160,7 @@ export default function HabitsToday() {
       const result = await toggleHabit(id, dashboard.today)
       if (result.completed) {
         const habit = dashboard.habits.find((h) => h.id === id)
-        setToast(`🔥 «${habit?.name ?? 'عادت'}» انجام شد!`)
+        setToast(`«${habit?.name ?? 'عادت'}» انجام شد!`)
         spawnXpFloat()
         window.setTimeout(() => setToast(''), 2500)
       }
@@ -274,7 +274,7 @@ export default function HabitsToday() {
               <div className="habit-meta">
                 <span className="habit-sched">{info.label}</span>
                 {streak && streak.current > 0
-                  ? <span className="habit-streak">🔥 {toFa(streak.current)} روز</span>
+                  ? <span className="habit-streak"><Flame size={13} /> {toFa(streak.current)} روز</span>
                   : <span className="habit-streak muted">بدون رشته</span>}
                 {periodLabel && <span className="habit-period">{periodLabel}</span>}
               </div>

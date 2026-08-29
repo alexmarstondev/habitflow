@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
-  BarChart3, Check, Clock, Flame, LineChart, Target, Timer,
+  BarChart3, Check, ClipboardCheck, Clock, Flame, Timer,
 } from 'lucide-react'
 import {
-  getDashboard, getGoals, getOverview, toggleHabit,
-  type ActivityRow, type DashboardResponse, type Goal, type LevelInfo, type OverviewResponse,
+  getDashboard, getOverview, toggleHabit,
+  type ActivityRow, type DashboardResponse, type LevelInfo, type OverviewResponse,
 } from '../api'
 import type { View } from '../shell/Sidebar'
 import './Dashboard.css'
@@ -37,7 +37,6 @@ const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
 export default function Dashboard({ onNavigate, data, loading, unread }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [board, setBoard] = useState<DashboardResponse | null>(data)
-  const [goal, setGoal] = useState<Goal | null>(null)
   const [error, setError] = useState('')
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
@@ -46,7 +45,6 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
 
   useEffect(() => {
     getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
-    getGoals().then((r) => setGoal(r.goals.find((g) => !g.done) ?? null)).catch(() => undefined)
   }, [])
 
   const nextHabit = board?.habits.find((h) => !h.completed) ?? null
@@ -142,18 +140,10 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
 
         <section className="dash-quick" aria-label="دسترسی سریع">
           <QuickCard icon={Flame} label="عادت‌ها" hint="روزتو بساز" onClick={() => onNavigate('habits')} />
+          <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
           <QuickCard icon={Timer} label="تمرکز" hint="Focus Mode" onClick={() => onNavigate('focus')} />
           <QuickCard icon={BarChart3} label="پیشرفت" hint="گزارش ماه" onClick={() => onNavigate('progress')} />
-          <QuickCard icon={LineChart} label="آمار" hint="تحلیل‌ها" onClick={() => onNavigate('analytics')} />
         </section>
-
-        {goal && (
-          <button className="dash-goal card hover-lift" onClick={() => onNavigate('goals')}>
-            <span className="dg-ico"><Target size={16} /></span>
-            <span className="dg-copy"><small>هدف فعال</small><b>{goal.title}</b></span>
-            <span className="dg-pct font-num">{goal.progress_pct}٪</span>
-          </button>
-        )}
 
         <section className="dash-week card">
           <div className="dw-head">

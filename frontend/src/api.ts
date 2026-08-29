@@ -925,3 +925,59 @@ export type AdminHealth = {
 }
 
 export const getAdminHealth = () => request<AdminHealth>('/api/admin/health')
+
+// ---- Daily Checklist API ----
+
+export type DailyChecklistItem = {
+  id: string
+  text: string
+  done: boolean
+  category?: string
+  icon?: string
+  priority?: string
+}
+
+export type ChecklistResponse = {
+  day: string
+  items: DailyChecklistItem[]
+  show_finalization: boolean
+  submitted: boolean
+}
+
+export const getChecklist = () =>
+  request<ChecklistResponse>('/api/checklist')
+
+export const addChecklistItem = (text: string, opts?: { category?: string; icon?: string; priority?: string }) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>('/api/checklist', {
+    method: 'POST', body: JSON.stringify({ text, ...opts }),
+  })
+
+export const editChecklistItem = (itemId: string, patch: Partial<DailyChecklistItem>) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist/${encodeURIComponent(itemId)}`, {
+    method: 'PATCH', body: JSON.stringify(patch),
+  })
+
+export const deleteChecklistItem = (itemId: string) =>
+  request<{ ok: boolean }>(`/api/checklist/${encodeURIComponent(itemId)}`, { method: 'DELETE' })
+
+export const reorderChecklist = (order: string[]) =>
+  request<{ ok: boolean; order: string[] }>('/api/checklist/reorder', {
+    method: 'POST', body: JSON.stringify({ order }),
+  })
+
+export const getChecklistArchive = () =>
+  request<{ entries: Array<{ date: string; completed_items: string[]; unfinished_items: string[]; created_at: string }> }>('/api/checklist/archive')
+
+export type FinalizeResponse = {
+  submitted: boolean
+  submitted_at: string
+  show_checklist_finalization: boolean
+  archived: boolean
+  archived_entry: unknown
+  action: string
+}
+
+export const finalizeDay = (action: 'keep' | 'archive', nowIso?: string) =>
+  request<FinalizeResponse>('/api/day/finalize', {
+    method: 'POST', body: JSON.stringify({ action, now_iso: nowIso }),
+  })

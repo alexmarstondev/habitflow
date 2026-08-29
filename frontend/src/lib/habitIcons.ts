@@ -1,19 +1,23 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  AlarmClock, Apple, Baby, Backpack, Bed,
+  AlarmClock, Apple, Baby, Backpack, Bed, Bell,
   Bike, BookOpen, BrainCircuit, Briefcase, Car, ChefHat,
   Coffee, Droplets, Dumbbell, Egg, Flower2, Footprints, Gamepad2,
   Gem, Gift, GraduationCap, HandHeart, Heart, HeartPulse, Home, Laptop,
   Leaf, Lightbulb, ListChecks, Moon, Music, NotebookPen, PersonStanding,
-  Phone, Plane, Podcast, Salad, Scale, ShoppingCart, Sprout,
+  Phone, Plane, Podcast, Salad, Scale, ShoppingCart, Sparkles, Sprout,
   Sun, Target, Timer, Utensils, Wallet, Waves, Weight, Wrench,
   Zap, Languages, Code2, Palette, Camera, Mic, PenTool,
-  CalendarDays, CircleDollarSign, BadgeCheck, Award,
+  CalendarDays, CircleDollarSign, BadgeCheck, Award, Shield, Repeat,
+  Star, ClipboardCheck, Swords,
+  Smile, Brush, Rocket, Trophy, Compass, Map, Clock, Hourglass,
+  BatteryFull, Blocks, Puzzle, Stamp, Tag, Bookmark, Megaphone, Send,
 } from 'lucide-react'
 
-export const HABIT_ICONS: { name: string; Icon: LucideIcon }[] = [
+const _rawIcons: { name: string; Icon: LucideIcon }[] = [
   { name: 'sun', Icon: Sun },
   { name: 'moon', Icon: Moon },
+  { name: 'star', Icon: Star },
   { name: 'coffee', Icon: Coffee },
   { name: 'book', Icon: BookOpen },
   { name: 'notebook', Icon: NotebookPen },
@@ -71,11 +75,44 @@ export const HABIT_ICONS: { name: string; Icon: LucideIcon }[] = [
   { name: 'baby', Icon: Baby },
   { name: 'egg', Icon: Egg },
   { name: 'socket', Icon: Zap },
-].filter((entry, index, arr) => {
-  return arr.findIndex((e) => e.name === entry.name) === index
-})
+  { name: 'shield', Icon: Shield },
+  { name: 'repeat', Icon: Repeat },
+  { name: 'sparkle', Icon: Sparkles },
+  { name: 'smile', Icon: Smile },
+  { name: 'brush', Icon: Brush },
+  { name: 'rocket', Icon: Rocket },
+  { name: 'trophy', Icon: Trophy },
+  { name: 'compass', Icon: Compass },
+  { name: 'map', Icon: Map },
+  { name: 'clock', Icon: Clock },
+  { name: 'hourglass', Icon: Hourglass },
+  { name: 'battery', Icon: BatteryFull },
+  { name: 'bell', Icon: Bell },
+  { name: 'clipboard', Icon: ClipboardCheck },
+  { name: 'swords', Icon: Swords },
+  { name: 'blocks', Icon: Blocks },
+  { name: 'puzzle', Icon: Puzzle },
+  { name: 'stamp', Icon: Stamp },
+  { name: 'tag', Icon: Tag },
+  { name: 'bookmark', Icon: Bookmark },
+  { name: 'send', Icon: Send },
+  { name: 'megaphone', Icon: Megaphone },
+]
 
-export const ICON_MAP = new Map(HABIT_ICONS.map((entry) => [entry.name, entry.Icon]))
+export const HABIT_ICONS: { name: string; Icon: LucideIcon }[] = _rawIcons.filter(
+  (entry, index, arr) => arr.findIndex((e) => e.name === entry.name) === index,
+)
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function _buildIconMap(entries: { name: string; Icon: LucideIcon }[]) {
+  const result: Record<string, LucideIcon> = {}
+  for (const entry of entries) {
+    if (!(entry.name in result)) result[entry.name] = entry.Icon
+  }
+  return result
+}
+
+export const ICON_MAP: Record<string, LucideIcon> = _buildIconMap(HABIT_ICONS)
 
 export const HABIT_COLORS = [
   '#38bdf8', '#22c6a0', '#a78bfa', '#f472b6', '#f59e0b', '#ef4444',

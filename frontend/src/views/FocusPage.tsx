@@ -208,7 +208,7 @@ export default function FocusPage() {
         minutes, session_id: `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
         label: label || 'Focus session', category: 'focus',
       })
-      setToast(`🧠 فوکوس کامل شد · ${minutes} دقیقه${result.xp_awarded ? ` · ⭐ +${result.session.xp} XP` : ''}`)
+      setToast(`فوکوس کامل شد · ${minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} XP` : ''}`)
       window.setTimeout(() => setToast(''), 4000)
       void loadHistory()
     } catch { setToast('ثبت جلسه ناموفق بود.') }
@@ -224,7 +224,7 @@ export default function FocusPage() {
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
       <div><span className="section-label">DEEP WORK</span><h1>Focus <em>Mode</em></h1></div>
-      <div className="focus-today">🧠 امروز: <b>{todayMinutes}</b> دقیقه</div>
+      <div className="focus-today">امروز: <b>{todayMinutes}</b> دقیقه</div>
     </header>
 
     <div className="focus-stage">
@@ -267,7 +267,7 @@ export default function FocusPage() {
           {phase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
           {phase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
-        <p className="focus-note"><Volume2 size={12} /> پایان جلسه خودکار ثبت و XP می‌گیرد. رفرش صفحه جلسه را می‌بَرَد.</p>
+        <p className="focus-note">پایان جلسه خودکار ثبت و XP می‌گیرد. رفرش صفحه جلسه را می‌بَرَد.</p>
       </section>
 
       <aside className="focus-soundscape glass">
@@ -298,7 +298,7 @@ export default function FocusPage() {
     <div className="focus-history">
       {history.length === 0 && <div className="empty-state illustrated calm">
         <Illustration kind="focus" />
-        <p>هنوز جلسه‌ای ثبت نشده. اولین Deep Work را شروع کن 🧠</p>
+        <p>هنوز جلسه‌ای ثبت نشده. اولین Deep Work را شروع کن.</p>
       </div>}
       {history.map((s) => (
         <div key={s.id} className="focus-row">

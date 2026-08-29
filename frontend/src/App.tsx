@@ -22,7 +22,7 @@ const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام ن
 // right screen (the backend SPA fallback always serves index.html).
 const VIEW_BY_PATH: Record<string, View> = {
   '': 'dashboard', dashboard: 'dashboard', habits: 'habits', activity: 'activity',
-  leaderboard: 'leaderboard', analytics: 'analytics', goals: 'goals', focus: 'focus',
+  leaderboard: 'leaderboard', analytics: 'analytics', checklist: 'checklist', focus: 'focus',
   challenges: 'challenges', achievements: 'achievements', connections: 'connections',
   groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
   progress: 'progress',
@@ -38,7 +38,7 @@ const HabitsToday = lazy(() => import('./views/Habits'))
 const ActivityPage = lazy(() => import('./views/ActivityPage'))
 const LeaderboardPage = lazy(() => import('./views/Leaderboard').then((m) => ({ default: m.LeaderboardPage })))
 const AnalyticsPage = lazy(() => import('./views/AnalyticsPage'))
-const GoalsPage = lazy(() => import('./views/GoalsPage'))
+const ChecklistPage = lazy(() => import('./views/ChecklistPage'))
 const FocusPage = lazy(() => import('./views/FocusPage'))
 const ChallengesPage = lazy(() => import('./views/ChallengesPage'))
 const AchievementsPage = lazy(() => import('./views/AchievementsPage'))
@@ -249,7 +249,7 @@ function App() {
       case 'activity': return <ActivityPage />
       case 'leaderboard': return <LeaderboardPage />
       case 'analytics': return <AnalyticsPage />
-      case 'goals': return <GoalsPage />
+      case 'checklist': return <ChecklistPage />
       case 'focus': return <FocusPage />
       case 'challenges': return <ChallengesPage />
       case 'achievements': return <AchievementsPage />
@@ -281,14 +281,14 @@ function App() {
             {themeMenuOpen && <>
               <button className="menu-backdrop" aria-label="بستن" onClick={() => setThemeMenuOpen(false)} />
               <div className="quick-theme-menu" role="menu">
-                <b>🎨 تم</b>
+                <b>تم</b>
                 <div className="quick-theme-grid">
                   {THEMES.map((meta) => (
                     <button key={meta.id} role="menuitemradio" aria-checked={theme === meta.id}
-                      className={theme === meta.id ? 'active' : ''} title={`${meta.label} — ${meta.hint}`}
+                      className={theme === meta.id ? 'active' : ''} title={meta.label}
                       onClick={() => pickTheme(meta.id)}>
                       <span style={{ background: `linear-gradient(135deg, ${meta.swatch.accent}, ${meta.swatch.surface})` }} />
-                      {meta.emoji} {meta.label}
+                      {meta.label}
                     </button>
                   ))}
                 </div>

@@ -116,6 +116,28 @@ except Exception:
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
 # ------------------------------------------------------------
+# DAY BOUNDARY (single source of truth)
+# ------------------------------------------------------------
+# The system "day" ticks over at 02:00 local time instead of midnight.
+# Anything before 02:00 belongs to the previous calendar day. All day-key
+# calculations (habits, streaks, XP, reports, checklist, calendar, bot
+# final reports) must funnel through ``effective_day_date`` so the boundary
+# stays consistent everywhere.
+DAY_BOUNDARY_HOUR = int(os.getenv("DAY_BOUNDARY_HOUR", "2"))
+DAY_BOUNDARY_MINUTE = int(os.getenv("DAY_BOUNDARY_MINUTE", "0"))
+
+
+def effective_day_date(now: datetime) -> date:
+    """Map a wall-clock instant to the system "day" key.
+
+    Before ``DAY_BOUNDARY_HOUR:DAY_BOUNDARY_MINUTE`` the instant belongs to
+    the previous calendar day.
+    """
+    if now.time() < datetime_time(DAY_BOUNDARY_HOUR, DAY_BOUNDARY_MINUTE):
+        return now.date() - timedelta(days=1)
+    return now.date()
+
+# ------------------------------------------------------------
 # GAMIFICATION RULES (single source of truth: backend/domain/rules.py)
 # ------------------------------------------------------------
 from .domain import rules as _domain_rules  # noqa: E402
@@ -683,7 +705,7 @@ def get_user(user_id: int) -> dict:
 
 
 def today_key() -> str:
-    return datetime.now(SCHEDULE_TIMEZONE).date().isoformat()
+    return effective_day_date(datetime.now(SCHEDULE_TIMEZONE)).isoformat()
 
 
 @synchronized
@@ -1282,14 +1304,20 @@ def delete_habit(
 def add_daily_checklist_item(
     user_id: int,
     text: str,
+    category: str = "",
+    icon: str = "",
+    priority: str = "normal",
 ) -> dict:
 
     today = get_today(user_id)
 
     item = {
         "id": make_id("check"),
-        "text": text.strip(),
+        "text": text.strip()[:200],
         "done": False,
+        "category": category[:32],
+        "icon": icon[:32],
+        "priority": priority[:16],
     }
 
     today["checklist"].append(item)
@@ -1321,6 +1349,179 @@ def toggle_checklist_item(
             return item["done"]
 
     return None
+
+
+@synchronized
+def edit_daily_checklist_item(
+    user_id: int,
+    item_id: str,
+    *,
+    text: Optional[str] = None,
+    category: Optional[str] = None,
+    icon: Optional[str] = None,
+    priority: Optional[str] = None,
+    done: Optional[bool] = None,
+) -> Optional[dict]:
+    item_id = str(item_id)
+    today = get_today(user_id)
+
+    for item in today["checklist"]:
+        if str(item.get("id")) == item_id:
+            if text is not None:
+                item["text"] = text.strip()[:200]
+            if category is not None:
+                item["category"] = category[:32]
+            if icon is not None:
+                item["icon"] = icon[:32]
+            if priority is not None:
+                item["priority"] = priority[:16]
+            if done is not None:
+                item["done"] = bool(done)
+            save_data(data)
+            return item
+
+    return None
+
+
+@synchronized
+def delete_daily_checklist_item(user_id: int, item_id: str) -> bool:
+    item_id = str(item_id)
+    today = get_today(user_id)
+
+    before = len(today["checklist"])
+    today["checklist"] = [
+        it for it in today["checklist"] if str(it.get("id")) != item_id
+    ]
+    if len(today["checklist"]) != before:
+        save_data(data)
+        return True
+    return False
+
+
+@synchronized
+def reorder_daily_checklist(user_id: int, order: list[str]) -> list[str]:
+    today = get_today(user_id)
+    items = today["checklist"]
+    by_id = {str(it.get("id")): it for it in items}
+    reordered = [by_id[str(i)] for i in order if str(i) in by_id]
+    # keep any items not present in the supplied order (safety)
+    for it in items:
+        if str(it.get("id")) not in set(str(i) for i in order):
+            reordered.append(it)
+    today["checklist"] = reordered
+    save_data(data)
+    return [str(it.get("id")) for it in reordered]
+
+
+@synchronized
+def archive_today_checklist(user_id: int, day_key: Optional[str] = None) -> Optional[dict]:
+    """Persist the current day's checklist into history and clear it.
+
+    The archived entry is never deleted; users can review previous checklists
+    later from ``user["checklist_archive"]``.
+    """
+    if day_key is None:
+        day_key = today_key()
+
+    user = get_user(user_id)
+    day = get_day(user_id, day_key)
+    checklist = day.get("checklist", [])
+
+    completed = [it.get("text", "") for it in checklist if it.get("done")]
+    unfinished = [it.get("text", "") for it in checklist if not it.get("done")]
+
+    archive = user.setdefault("checklist_archive", [])
+    entry = {
+        "date": day_key,
+        "completed_items": completed,
+        "unfinished_items": unfinished,
+        "created_at": datetime.now(SCHEDULE_TIMEZONE).isoformat(),
+    }
+    archive.append(entry)
+
+    # Clear today's checklist so a fresh tomorrow list can be built.
+    day["checklist"] = []
+    save_data(data)
+    return entry
+
+
+@synchronized
+def finalize_user_day(
+    user_id: int,
+    action: str = "keep",
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Handle the "Finalize Day" flow.
+
+    Before 19:00 (local): only the report is submitted, the checklist is left
+    untouched (``action`` is ignored).
+
+    After 19:00 and before the 02:00 boundary:
+      * action == "archive" -> submit report, archive today's checklist, and
+        prime an empty checklist for the next calendar day.
+      * action == "keep"    -> submit report, keep the checklist until reset.
+    """
+    if now is None:
+        now = datetime.now(SCHEDULE_TIMEZONE)
+
+    now_time = now.time()
+    # Finalization window spans midnight: 19:00 -> 23:59 and 00:00 -> 01:59
+    # (i.e. everything at/after 19:00 up until the 02:00 day boundary).
+    in_window = now_time >= datetime_time(19, 0) or now_time < datetime_time(
+        DAY_BOUNDARY_HOUR, DAY_BOUNDARY_MINUTE
+    )
+
+    user = get_user(user_id)
+    day_key = effective_day_date(now).isoformat()
+    day = get_day(user_id, day_key)
+
+    # Always record the final submission.
+    stats = get_day_statistics(user_id, day_key)
+    day["submitted"] = True
+    day["submitted_at"] = now.isoformat()
+    day["report"] = {
+        "summary": (
+            f"{stats['completed_items']}/{stats['total_items']} completed "
+            f"({stats['progress']}%)"
+        ),
+        "submitted_at": now.isoformat(),
+    }
+    save_data(data)
+
+    archived = False
+    archived_entry = None
+    if in_window and action == "archive":
+        archived_entry = archive_today_checklist(user_id, day_key)
+        archived = archived_entry is not None
+        # Prime an empty checklist for the next calendar day so the editor is
+        # ready when the user opens tomorrow's planning view.
+        next_day = (effective_day_date(now) + timedelta(days=1)).isoformat()
+        if next_day not in user["days"]:
+            user["days"][next_day] = {
+                "completed_habits": [],
+                "completed_at": {},
+                "habit_snapshot": [
+                    {"id": str(h["id"]), "name": h["name"]}
+                    for h in user["habits"] if h.get("active", True)
+                ],
+                "checklist": [],
+                "note": "",
+                "submitted": False,
+                "submitted_at": None,
+                "report": None,
+            }
+        else:
+            user["days"][next_day].setdefault("checklist", [])
+        save_data(data)
+
+    return {
+        "submitted": True,
+        "submitted_at": day["submitted_at"],
+        "show_checklist_finalization": in_window,
+        "archived": archived,
+        "archived_entry": archived_entry,
+        "action": action if in_window else "report-only",
+    }
 
 
 # ============================================================

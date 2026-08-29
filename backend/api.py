@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, time as datetime_time
 import asyncio
 import hashlib
 import hmac
@@ -1869,6 +1869,146 @@ def get_dashboard(
         "report": day.get("report"),
         "month": month,
     }
+
+
+# ============================================================
+# DAILY CHECKLIST API
+# ============================================================
+
+class ChecklistItemPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+    category: str = Field(default="", max_length=32)
+    icon: str = Field(default="", max_length=32)
+    priority: str = Field(default="normal", max_length=16)
+
+
+class ChecklistEditPayload(BaseModel):
+    text: Optional[str] = Field(default=None, max_length=200)
+    category: Optional[str] = Field(default=None, max_length=32)
+    icon: Optional[str] = Field(default=None, max_length=32)
+    priority: Optional[str] = Field(default=None, max_length=16)
+    done: Optional[bool] = None
+
+
+class ChecklistReorderPayload(BaseModel):
+    order: list[str] = Field(min_length=1, max_length=200)
+
+
+class FinalizePayload(BaseModel):
+    action: str = Field(default="keep", max_length=16)
+    now_iso: Optional[str] = None
+
+
+@app.get("/api/checklist")
+def get_checklist(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    now = datetime.now(habitflow.SCHEDULE_TIMEZONE)
+    now_time = now.time()
+    show_finalization = now_time >= datetime_time(19, 0) or now_time < datetime_time(
+        habitflow.DAY_BOUNDARY_HOUR, habitflow.DAY_BOUNDARY_MINUTE
+    )
+    return {
+        "day": habitflow.today_key(),
+        "items": habitflow.get_today(user_id).get("checklist", []),
+        "show_finalization": show_finalization,
+        "submitted": bool(habitflow.get_today(user_id).get("submitted")),
+    }
+
+
+@app.post("/api/checklist")
+def add_checklist_item(
+    payload: ChecklistItemPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    item = habitflow.add_daily_checklist_item(
+        user_id,
+        payload.text,
+        category=payload.category,
+        icon=payload.icon,
+        priority=payload.priority,
+    )
+    return {"ok": True, "item": item}
+
+
+@app.patch("/api/checklist/{item_id}")
+def edit_checklist_item(
+    item_id: str,
+    payload: ChecklistEditPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    outcome = habitflow.edit_daily_checklist_item(
+        user_id, item_id,
+        text=payload.text, category=payload.category,
+        icon=payload.icon, priority=payload.priority, done=payload.done,
+    )
+    if outcome is None:
+        raise HTTPException(status_code=404, detail="Checklist item not found.")
+    return {"ok": True, "item": outcome}
+
+
+@app.delete("/api/checklist/{item_id}")
+def delete_checklist_item(
+    item_id: str,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    if not habitflow.delete_daily_checklist_item(user_id, item_id):
+        raise HTTPException(status_code=404, detail="Checklist item not found.")
+    return {"ok": True}
+
+
+@app.post("/api/checklist/reorder")
+def reorder_checklist(
+    payload: ChecklistReorderPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    order = habitflow.reorder_daily_checklist(user_id, payload.order)
+    return {"ok": True, "order": order}
+
+
+@app.get("/api/checklist/archive")
+def get_checklist_archive(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(user_id)
+    entries = list(reversed(user.get("checklist_archive", [])))
+    return {"entries": entries}
+
+
+@app.post("/api/day/finalize")
+def finalize_day_endpoint(
+    payload: FinalizePayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    now = None
+    if payload.now_iso:
+        try:
+            now = datetime.fromisoformat(payload.now_iso)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid now_iso timestamp.")
+    outcome = habitflow.finalize_user_day(user_id, action=payload.action, now=now)
+    return {"ok": True, **outcome}
 
 
 @app.get("/api/stats")

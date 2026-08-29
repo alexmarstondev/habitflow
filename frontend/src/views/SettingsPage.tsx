@@ -64,7 +64,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
 
     {/* ---------- Appearance / Theme Gallery ---------- */}
     {show('appearance') && <section className="settings-card wide">
-      <b>🎨 تم و ظاهر</b>
+      <b>تم و ظاهر</b>
       <p className="settings-p">هر تم یک پالت کامل دارد؛ انتخاب تو ذخیره می‌شود.</p>
       <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
         {THEMES.map((meta) => (
@@ -85,14 +85,21 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
               <i className="tp-btn" style={{ background: meta.swatch.accent }} />
               <i className="tp-card" style={{ background: meta.swatch.surface }} />
             </span>
-            <b>{meta.emoji} {meta.label}</b>
-            <small>{meta.hint}</small>
+            <div className="theme-card-info">
+              <b>{meta.label}</b>
+              <div className="theme-swatches">
+                <span style={{ background: meta.swatch.bg }} title="Background" />
+                <span style={{ background: meta.swatch.surface }} title="Surface" />
+                <span style={{ background: meta.swatch.accent }} title="Accent" />
+                <span style={{ background: meta.swatch.ink }} title="Text" />
+              </div>
+            </div>
             {theme === meta.id && <Check size={14} className="theme-check" />}
           </button>
         ))}
       </div>
       <label className="toggle-row motion-row">
-        <span>🦋 کاهش انیمیشن‌ها (Reduce Motion)</span>
+        <span>کاهش انیمیشن‌ها (Reduce Motion)</span>
         <input type="checkbox" checked={reducedMotion}
           onChange={(e) => toggleMotion(e.target.checked)} />
       </label>

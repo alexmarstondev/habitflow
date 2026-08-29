@@ -1,11 +1,11 @@
 import {
-  BarChart3, CalendarDays, Flame, Target, Timer, User, Users,
+  BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
 
 export type View =
-  | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'goals'
+  | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'checklist'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
   | 'progress'
@@ -19,20 +19,22 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { view: 'dashboard', icon: LayoutDashboard, label: 'خانه', shortcut: 'G D' },
       { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
-      { view: 'focus', icon: Timer, label: 'Focus Mode', shortcut: 'G F' },
-      { view: 'goals', icon: Target, label: 'اهداف', shortcut: 'G G' },
+      { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست', shortcut: 'G C' },
+      { view: 'focus', icon: Timer, label: 'تمرکز', shortcut: 'G F' },
+    ],
+  },
+  {
+    title: 'رفتار',
+    items: [
       { view: 'progress', icon: BarChart3, label: 'پیشرفت', shortcut: 'G N' },
-    ],
-  },
-  {
-    items: [
       { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
-      { view: 'calendar', icon: CalendarDays, label: 'تقویم و یادداشت', shortcut: 'G K' },
+      { view: 'calendar', icon: CalendarDays, label: 'تقویم', shortcut: 'G K' },
     ],
   },
   {
+    title: 'حساب',
     items: [
-      { view: 'profile', icon: User, label: 'حساب', shortcut: 'G P' },
+      { view: 'profile', icon: User, label: 'پروفایل', shortcut: 'G P' },
     ],
   },
 ]
@@ -122,7 +124,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'dashboard', icon: LayoutDashboard, label: 'خانه' },
   { view: 'habits', icon: Flame, label: 'عادت‌ها' },
+  { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست' },
   { view: 'focus', icon: Timer, label: 'تمرکز' },
-  { view: 'goals', icon: Target, label: 'اهداف' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]
