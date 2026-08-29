@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Link2 } from 'lucide-react'
+import { Check, Info, Link2, Mail } from 'lucide-react'
 import {
   attachEmail, getLinkStatus,
   type LinkStatus,
@@ -47,7 +47,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
     }
     try {
       await attachEmail({ email: emailInput.trim(), password: passwordInput })
-      flash('ok', 'ایمیل به حسابت وصل شد ✅ از این به بعد با ایمیل هم می‌تونی وارد شی.')
+      flash('ok', 'ایمیل به حسابت وصل شد. از این به بعد با ایمیل هم می‌تونی وارد شی.')
       setEmailInput(''); setPasswordInput('')
       getLinkStatus().then(setLinkStatus).catch(() => undefined)
     } catch (e) {
@@ -122,15 +122,15 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
       <b>🔗 اتصال حساب‌ها</b>
       {linkStatus && <>
         <div className={`link-account-row ${linkStatus.telegram.connected ? 'connected' : ''}`}>
-          <span>🟦 Telegram</span>
+          <span>Telegram</span>
           {linkStatus.telegram.connected
-            ? <b>{linkStatus.telegram.username ? `@${linkStatus.telegram.username}` : 'متصل'} ✅</b>
+            ? <b>{linkStatus.telegram.username ? `@${linkStatus.telegram.username}` : 'متصل'}</b>
             : <small>از داخل Mini App تلگرام وارد شو تا متصل شود</small>}
         </div>
         <div className={`link-account-row ${linkStatus.email.connected ? 'connected' : ''}`}>
-          <span>✉️ Email</span>
+          <span><Mail size={14} /> Email</span>
           {linkStatus.email.connected
-            ? <b dir="ltr">{linkStatus.email.email} ✅</b>
+            ? <b dir="ltr">{linkStatus.email.email}</b>
             : <small>وصل نیست — با فرم زیر اضافه کن</small>}
         </div>
       </>}
@@ -161,7 +161,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
     </section>}
 
     {show('security') && <section className="settings-card">
-      <b>🔐 امنیت و اتصال‌ها</b>
+      <b>امنیت و اتصال‌ها</b>
       <p className="settings-p">
         احراز هویت تلگرام با امضای HMAC انجام می‌شود؛ رمزها با PBKDF2-SHA256 هش می‌شوند.
         سرویس‌های خارجی (GitHub و…) از صفحه Connections با API رسمی متصل می‌شوند.
@@ -169,7 +169,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
     </section>}
 
     {!section && <section className="settings-card">
-      <b>ℹ️ درباره</b>
+      <b><Info size={14} /> درباره</b>
       <p className="settings-p">HabitFlow — Personal Growth OS<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
     </section>}
   </div>

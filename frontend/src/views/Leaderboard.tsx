@@ -30,7 +30,7 @@ function Row({ row, me }: { row: GlobalLeaderboardRow; me: boolean }) {
       </div>
       <span className="lb-badge" title={`سطح ${row.level}`}>{row.emoji} {row.level}</span>
       <span className="lb-streak" title="استریک"><Flame size={13} /> {row.streak}</span>
-      <b className="lb-xp">⚡ {xp(row.xp)}</b>
+      <b className="lb-xp">{xp(row.xp)} XP</b>
     </div>
   )
 }
@@ -116,7 +116,7 @@ export function LeaderboardPage() {
                       {row.rank === 1 ? <Crown size={20} /> : <Medal size={18} />}
                     </span>
                     <b className="lb-podium__name">{row.name}</b>
-                    <small className="lb-podium__xp">⚡ {xp(row.xp)}</small>
+                    <small className="lb-podium__xp">{xp(row.xp)} XP</small>
                   </div>
                 )
               })}

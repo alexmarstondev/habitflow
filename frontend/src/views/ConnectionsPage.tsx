@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Link2, Loader2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { AlertTriangle, Check, Link2, Loader2, Plane, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   connectProvider, disconnectProvider, getConnections, getTelegramConnection,
   startTelegramLink, syncProvider, unlinkTelegram,
@@ -39,7 +39,7 @@ export default function ConnectionsPage() {
     setBusy(`${info.provider}:connect`)
     try {
       await connectProvider(info.provider, username)
-      flash('ok', `${info.title} متصل شد ✅`)
+      flash('ok', `${info.title} متصل شد`)
       refresh()
     } catch (e) {
       flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'اتصال ناموفق بود.')
@@ -92,7 +92,7 @@ export default function ConnectionsPage() {
       {/* ---- Telegram (core identity integration) ---- */}
       <section className={`conn-card telegram-card ${telegram?.connected ? 'connected' : ''}`}>
         <div className="conn-head">
-          <span className="conn-emoji">✈️</span>
+          <span className="conn-emoji"><Plane size={18} /></span>
           <b>Telegram</b>
           {telegram?.connected
             ? <i className="chip-on"><Check size={11} /> متصل ({telegram.mode === 'native' ? 'حساب اصلی' : 'linked'})</i>

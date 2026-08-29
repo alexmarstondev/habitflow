@@ -138,7 +138,7 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
       </div>
     </div>
     {!notes && <div className="notif-empty">در حال بارگذاری…</div>}
-    {notes && notes.notifications.length === 0 && <div className="notif-empty">فعلاً اعلانی نداری ✨</div>}
+    {notes && notes.notifications.length === 0 && <div className="notif-empty">فعلاً اعلانی نداری</div>}
     {notes?.notifications.slice(0, 12).map((note) => (
       <div key={note.id} className={`notif-row ${note.read ? '' : 'unread'}`}>
         <div><b>{note.title}</b>{note.text && <small>{note.text}</small>}<time>{new Date(note.at).toLocaleDateString('fa-IR')}</time></div>

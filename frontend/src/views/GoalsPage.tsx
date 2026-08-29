@@ -5,9 +5,9 @@ import Illustration from '../components/Illustration'
 import { ColorPicker, IconPicker, renderHabitIcon } from '../components/IconColorPicker'
 
 const CATEGORIES: [string, string][] = [
-  ['learning', '📚 یادگیری'], ['coding', '💻 کدنویسی'], ['health', '🏋️ سلامت'],
-  ['mind', '🧠 ذهن'], ['language', '🌍 زبان'], ['work', '💼 کار'],
-  ['creative', '🎨 خلاقیت'], ['other', '⚡ سایر'],
+  ['learning', 'یادگیری'], ['coding', 'کدنویسی'], ['health', 'سلامت'],
+  ['mind', 'ذهن'], ['language', 'زبان'], ['work', 'کار'],
+  ['creative', 'خلاقیت'], ['other', 'سایر'],
 ]
 
 export default function GoalsPage() {
@@ -99,7 +99,7 @@ export default function GoalsPage() {
               {renderHabitIcon(goal.icon, 20)}
             </span>
             <div className="goal-title">
-              <span className="goal-cat">{CATEGORIES.find(([k]) => k === goal.category)?.[1] ?? '🎯'}</span>
+              <span className="goal-cat">{CATEGORIES.find(([k]) => k === goal.category)?.[1] ?? ''}</span>
               <b>{goal.title}</b>
             </div>
             <button className="goal-delete" aria-label="حذف" title="حذف هدف" onClick={() => void remove(goal.id)}>

@@ -89,11 +89,11 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
       <div className="profile-hero__xp"><XPRing level={level} /></div>
     </section>
     <ProgressLine value={level.progress} />
-    <p className="profile-hero__sub">⚡ {level.xp_total.toLocaleString()} XP · تا سطح بعدی {level.xp_for_next} XP ({level.next_emoji} {level.next_title})</p>
+    <p className="profile-hero__sub">{level.xp_total.toLocaleString()} XP · تا سطح بعدی {level.xp_for_next} XP ({level.next_emoji} {level.next_title})</p>
 
     {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
       <div className="milestone-banner" role="status">
-        🔥 {checkin_streak.current.toLocaleString()} روز استریک پیاپی! یک هفته کامل شکست‌ناپذیری — فردا هم ادامه بده تا رکوردت زنده بماند. 💪
+        {checkin_streak.current.toLocaleString()} روز استریک پیاپی! یک هفته کامل شکست‌ناپذیری — فردا هم ادامه بده تا رکوردت زنده بماند.
       </div>
     )}
 
@@ -113,7 +113,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
 
     {weekly && <section className={'challenge-card' + (weekly.done ? ' done' : '')}>
       <div className="challenge-head">
-        <span className="section-label">WEEKLY CHALLENGE 🎯</span>
+        <span className="section-label">WEEKLY CHALLENGE</span>
         {weekly.done && <i className="challenge-done">تکمیل شد ✓</i>}
       </div>
       <b>{weekly.title}</b>
@@ -124,7 +124,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
 
     {season && <section className="season-card">
       <div className="season-head">
-        <span className="section-label">SEASON {season.number} 🏆</span>
+        <span className="section-label">SEASON {season.number}</span>
         {season.rank && <b className="season-rank">رتبه #{season.rank}</b>}
       </div>
       <b>{season.title}</b>
@@ -133,7 +133,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
         <div className="season-top">
           {season.top.map((row) => (
             <span key={row.rank} className={row.rank <= 3 ? 'podium' : ''}>
-              {['🥇', '🥈', '🥉'][row.rank - 1] ?? row.rank} {row.name} — {row.xp}
+              {`#${row.rank}`} {row.name} — {row.xp}
             </span>
           ))}
         </div>

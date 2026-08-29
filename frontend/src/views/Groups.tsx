@@ -64,7 +64,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
     {group && <section className={'group-status ' + (submitted ? 'done' : '')}>
       <div className="gs-main">
         <span className="section-label">{submitted ? 'CHECKED IN ✓' : 'PENDING CHECK-IN'}</span>
-        <b>{submitted ? 'امروز ثبت کردی 🎉' : 'امروز هنوز ثبت نکردی'}</b>
+        <b>{submitted ? 'امروز ثبت کردی' : 'امروز هنوز ثبت نکردی'}</b>
         <p>{hoursLeft > 0 ? hoursLeft + ' ساعت تا ددلاین (' + group.deadline + ')' : 'ددلاین گذشته — گزارش شبانه در راه است'}</p>
       </div>
       <span className="gs-count">{group.today.filter((m) => m.submitted).length}/{group.member_count}</span>
@@ -75,7 +75,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
       {group.today.map((m) => (
         <div key={m.uid} className={'participation-row' + (m.is_me ? ' me' : '')}>
           <b>{m.name || 'عضو گروه'}{m.is_me ? ' (شما)' : ''}</b>
-          <span>{m.submitted ? (m.early ? '⚡ زودهنگام' : '✅ ثبت شد') : '⬜ منتظر'}</span>
+          <span>{m.submitted ? (m.early ? 'زودهنگام' : 'ثبت شد') : 'منتظر'}</span>
         </div>
       ))}
     </section>}
@@ -90,7 +90,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
       {rows.length === 0 && <div className="empty-state">هنوز امتیازی ثبت نشده.</div>}
       {rows.map((row) => (
         <div key={row.rank} className={'lb-row r' + row.rank}>
-          <span className="lb-rank">{row.rank <= 3 ? ['🥇', '🥈', '🥉'][row.rank - 1] : row.rank}</span>
+          <span className="lb-rank">{row.rank <= 3 ? `#${row.rank}` : row.rank}</span>
           <span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span>
           <span className="lb-xp"><Zap size={12} /> {row.xp_gained.toLocaleString()}</span>
           <span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {row.streak}</>}</span>

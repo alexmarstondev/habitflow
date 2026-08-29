@@ -19,17 +19,17 @@ type Props = {
 /* A small rotating set of Farsi "mottos" so the home screen feels alive
    without changing on every refresh (deterministic per calendar day). */
 const MOTTOS = [
-  { text: 'امروز یک فرصت تازه برای جلو رفتنه', emoji: '🌅' },
-  { text: 'استریک‌ات منتظرته؛ نشکنش', emoji: '🔥' },
-  { text: 'قدم‌های کوچک، مسیرهای بزرگ', emoji: '🚶' },
-  { text: 'هر روز یک درصد بهتر', emoji: '📈' },
-  { text: 'امروز روزِ رکورد زدنه', emoji: '⚡' },
+  { text: 'امروز یک فرصت تازه برای جلو رفتنه' },
+  { text: 'استریک‌ات منتظرته؛ نشکنش' },
+  { text: 'قدم‌های کوچک، مسیرهای بزرگ' },
+  { text: 'هر روز یک درصد بهتر' },
+  { text: 'امروز روزِ رکورد زدنه' },
 ]
 
 function timeGreeting(hour: number): string {
   return hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
 }
-function dayMotto(): { text: string; emoji: string } {
+function dayMotto(): { text: string } {
   return MOTTOS[Math.floor(Date.now() / 86_400_000) % MOTTOS.length]
 }
 const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
@@ -84,10 +84,10 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
         <header className="dash-hero">
           <div className="dash-greet">
             <span className="eyebrow">PERSONAL GROWTH OS</span>
-            <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی 👋'}</h1>
+            <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
             <p className="dash-sub">
               {jalali && <>امروز <b>{jalali}</b> · </>}
-              <span className="dash-motto">{motto.emoji} {motto.text}</span>
+              <span className="dash-motto">{motto.text}</span>
             </p>
           </div>
 
@@ -111,7 +111,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
 
         {unread > 0 && (
           <button className="dash-unread hover-lift" onClick={() => onNavigate('dashboard')}>
-            🔔 {unread} پیام جدید داری
+            {unread} پیام جدید داری
           </button>
         )}
 
@@ -122,7 +122,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
           <div className="dt-body">
             <span className="section-label">TODAY&apos;S PROGRESS</span>
             <h2>پیشرفت امروز</h2>
-            <p>{submitted ? 'لیست امروز تحویل شد ✅' : 'هنوز تحویل نشده — فرصت هست!'}</p>
+            <p>{submitted ? 'لیست امروز تحویل شد' : 'هنوز تحویل نشده — فرصت هست!'}</p>
             <div className="dt-stats">
               <div><small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b></div>
               <div><small>چک‌لیست</small><b className="font-num">{stats.completed_checklist}/{stats.total_checklist}</b></div>
