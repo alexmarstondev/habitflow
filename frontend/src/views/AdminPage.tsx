@@ -16,17 +16,17 @@ import {
 } from '../api'
 
 const TABS = [
-  { key: 'overview', label: '🛡️ Overview', icon: Gauge },
-  { key: 'groups', label: '👥 Groups', icon: Users },
-  { key: 'users', label: '👤 Users', icon: Users },
-  { key: 'features', label: '🤖 Bot Features', icon: Bot },
-  { key: 'bot', label: '🦾 Bot Live', icon: Bot },
-  { key: 'commands', label: '⌨️ Commands', icon: Terminal },
-  { key: 'analytics', label: '📊 Analytics', icon: BarChart3 },
-  { key: 'reports', label: '📨 Reports', icon: FileText },
-  { key: 'announcements', label: '📢 Announcements', icon: Megaphone },
-  { key: 'audit', label: '📜 Audit Log', icon: ScrollText },
-  { key: 'health', label: '🩺 System Health', icon: ActivityIcon },
+  { key: 'overview', label: 'Overview', icon: Gauge },
+  { key: 'groups', label: 'Groups', icon: Users },
+  { key: 'users', label: 'Users', icon: Users },
+  { key: 'features', label: 'Bot Features', icon: Bot },
+  { key: 'bot', label: 'Bot Live', icon: Bot },
+  { key: 'commands', label: 'Commands', icon: Terminal },
+  { key: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { key: 'reports', label: 'Reports', icon: FileText },
+  { key: 'announcements', label: 'Announcements', icon: Megaphone },
+  { key: 'audit', label: 'Audit Log', icon: ScrollText },
+  { key: 'health', label: 'System Health', icon: ActivityIcon },
 ] as const
 
 type TabKey = typeof TABS[number]['key']
@@ -71,7 +71,7 @@ export default function AdminPage() {
     getAdminSession().then(setSession).catch((e) => setError(e.message))
   }, [])
 
-  if (error) return <div className="empty-state">🔒 {error.replace(/^API error \d+:\s*/, '')}</div>
+  if (error) return <div className="empty-state">{error.replace(/^API error \d+:\s*/, '')}</div>
   if (!session) return <ViewSkeleton />
 
   return <div className="page-view">
@@ -84,9 +84,9 @@ export default function AdminPage() {
     </header>
 
     <nav className="range-tabs admin-tabs">
-      {TABS.map(({ key, label }) => (
+      {TABS.map(({ key, label, icon: Icon }) => (
         <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>
-          {label}
+          <Icon size={14} /> {label}
         </button>
       ))}
     </nav>
@@ -138,10 +138,10 @@ function OverviewTab() {
       ))}
     </section>
     <section className="settings-card">
-      <b>🤖 وضعیت ربات</b>
+      <b>وضعیت ربات</b>
       <ul className="settings-list">
-        <li><span>Token configured</span><b dir="ltr">{data.bot_status.configured ? '✅' : '❌'}</b></li>
-        <li><span>Polling started</span><b dir="ltr">{data.bot_status.started ? '✅ running' : '⛔'}</b></li>
+        <li><span>Token configured</span><b dir="ltr">{data.bot_status.configured ? 'Yes' : 'No'}</b></li>
+        <li><span>Polling started</span><b dir="ltr">{data.bot_status.started ? 'Running' : 'Stopped'}</b></li>
         {data.bot_status.last_error && <li><span>Last error</span><b dir="ltr" className="sync-error">{data.bot_status.last_error}</b></li>}
       </ul>
     </section>
@@ -171,7 +171,7 @@ function GroupsTab() {
         <button key={group.id} className={`admin-group-item ${selected?.id === group.id ? 'active' : ''}`}
           onClick={() => setSelected(group)}>
           <b>{group.title || 'بدون عنوان'}</b>
-          <small>{group.active ? '🟢 فعال' : '🔴 غیرفعال'} · {group.member_count} عضو</small>
+          <small>{group.active ? 'فعال' : 'غیرفعال'} · {group.member_count} عضو</small>
           <small dir="ltr">{group.chat_id}</small>
         </button>
       ))}
@@ -181,12 +181,12 @@ function GroupsTab() {
 }
 
 const GROUP_TABS = [
-  { key: 'features', label: '⚙️ Features' },
-  { key: 'permissions', label: '🔐 Permissions' },
-  { key: 'schedule', label: '⏰ Schedule' },
-  { key: 'welcome', label: '👋 Welcome' },
-  { key: 'members', label: '👥 Members' },
-  { key: 'leaderboard', label: '🏆 Leaderboard' },
+  { key: 'features', label: 'Features' },
+  { key: 'permissions', label: 'Permissions' },
+  { key: 'schedule', label: 'Schedule' },
+  { key: 'welcome', label: 'Welcome' },
+  { key: 'members', label: 'Members' },
+  { key: 'leaderboard', label: 'Leaderboard' },
 ] as const
 
 function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => void }) {
@@ -205,7 +205,7 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
         <small dir="ltr">{group.chat_id} · {group.timezone} · deadline {group.deadline}</small>
       </div>
       <div className="admin-group-head-actions">
-        <button className="btn accent" onClick={() => setTagOpen(true)}>📣 Tag Everyone</button>
+        <button className="btn accent" onClick={() => setTagOpen(true)}>Tag Everyone</button>
         <i className={`chip-on ${group.active ? '' : 'off'}`}>{group.active ? 'فعال' : 'غیرفعال'}</i>
       </div>
     </header>
@@ -244,7 +244,7 @@ function FeaturesPane({ group, busyGuard }: { group: AdminGroup; busyGuard: () =
     setBusy(true)
     try {
       await updateAdminGroup(group.id, payload)
-      setToast('ذخیره شد ✅')
+      setToast('ذخیره شد')
       window.setTimeout(() => setToast(''), 2200)
       busyGuard()
     } catch (e) {
@@ -291,7 +291,7 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
         reminder_minutes_before: reminders.split(',').map((value) => Number(value.trim())).filter((n) => n > 0),
         summary_hour: summaryHour,
       })
-      setToast('زمان‌بندی ذخیره شد ⏰')
+      setToast('زمان‌بندی ذخیره شد')
       window.setTimeout(() => setToast(''), 2200)
       onSaved()
     } catch (e) {
@@ -337,7 +337,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
   const custom = detail?.welcome.custom_text
   // The stored text is server-escaped; mirror that for the live preview so
   // what you see is exactly what the group will receive.
-  const previewText = escapeHtml(text.trim()) || custom || '👋 به Ascend خوش اومدی، <b>دوست عزیز</b>! …'
+  const previewText = escapeHtml(text.trim()) || custom || 'به Ascend خوش اومدی، <b>دوست عزیز</b>! …'
 
   function flash(kind: 'ok' | 'err', message: string) {
     setToast({ kind, text: message })
@@ -348,7 +348,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
     setBusy(true)
     try {
       await updateAdminGroup(group.id, { welcome_text: text })
-      flash('ok', 'متن خوش‌آمد ذخیره شد ✅')
+      flash('ok', 'متن خوش‌آمد ذخیره شد')
       onSaved()
     } catch (e) {
       flash('err', e instanceof Error ? e.message : 'خطا')
@@ -359,7 +359,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
     setBusy(true)
     try {
       await queueTestWelcome(group.id)
-      flash('ok', 'پیام تست در صف ارسال به گروه قرار گرفت 📤 (تا یک دقیقه)')
+      flash('ok', 'پیام تست در صف ارسال به گروه قرار گرفت (تا یک دقیقه)')
     } catch (e) {
       flash('err', e instanceof Error ? e.message : 'خطا')
     } finally { setBusy(false) }
@@ -369,7 +369,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
     setBusy(true)
     try {
       await updateAdminGroup(group.id, { welcome_enabled: enabled })
-      flash('ok', enabled ? 'خوش‌آمد روشن شد ✅' : 'خوش‌آمد خاموش شد ⛔')
+      flash('ok', enabled ? 'خوش‌آمد روشن شد' : 'خوش‌آمد خاموش شد')
       onSaved()
     } catch (e) {
       flash('err', e instanceof Error ? e.message : 'خطا')
@@ -380,10 +380,10 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
     <div className="welcome-toolbar">
       <button className={`btn ${group.welcome_enabled ? 'success' : 'ghost'}`} disabled={busy}
         onClick={() => void toggleWelcome(!group.welcome_enabled)}>
-        {group.welcome_enabled ? '✅ فعال' : '⛔ غیرفعال'} — تغییر
+        {group.welcome_enabled ? 'فعال' : 'غیرفعال'} — تغییر
       </button>
       <button className="btn secondary" disabled={busy} onClick={() => void sendTest()}>
-        📤 Test Welcome
+        Test Welcome
       </button>
     </div>
 
@@ -407,7 +407,7 @@ function MembersPane({ detail }: { detail: GroupDetail | null }) {
   if (!detail) return <ViewSkeleton />
   if (!detail.members.length) return <div className="empty-state">هنوز عضوی ثبت نشده.</div>
   return <table className="admin-table">
-    <thead><tr><th>عضو</th><th>وضعیت</th><th>منبع</th><th>miss</th><th>XP</th><th>🔥</th></tr></thead>
+    <thead><tr><th>عضو</th><th>وضعیت</th><th>منبع</th><th>miss</th><th>XP</th><th>Streak</th></tr></thead>
     <tbody>
       {detail.members.map((member) => (
         <tr key={member.uid}>
@@ -437,11 +437,11 @@ function GroupLeaderboardPane({ detail, recentDays }: { detail: GroupDetail | nu
       ))}
     </div>
     <table className="admin-table">
-      <thead><tr><th>#</th><th>عضو</th><th>XP دوره</th><th>🔥</th></tr></thead>
+      <thead><tr><th>#</th><th>عضو</th><th>XP دوره</th><th>Streak</th></tr></thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.rank}>
-            <td dir="ltr">{row.rank <= 3 ? ['🥇', '🥈', '🥉'][row.rank - 1] : row.rank}</td>
+            <td dir="ltr">{row.rank <= 3 ? ['#1', '#2', '#3'][row.rank - 1] : row.rank}</td>
             <td><b>{row.name}</b></td>
             <td dir="ltr">{row.xp_gained}</td>
             <td dir="ltr">{row.streak}</td>
@@ -450,12 +450,12 @@ function GroupLeaderboardPane({ detail, recentDays }: { detail: GroupDetail | nu
       </tbody>
     </table>
     {recentDays.length > 0 && <>
-      <b className="recent-days-title">📅 گزارش‌های اخیر گروه</b>
+      <b className="recent-days-title">گزارش‌های اخیر گروه</b>
       <ul className="audit-list">
         {recentDays.map((day) => (
           <li key={day.date}>
             <code dir="ltr">{day.date}</code>
-            <span>تحویل‌دهنده: {day.submitted}{day.champion ? ` · 🏆 ${day.champion}` : ''}</span>
+            <span>تحویل‌دهنده: {day.submitted}{day.champion ? ` · ${day.champion}` : ''}</span>
           </li>
         ))}
       </ul>
@@ -480,12 +480,12 @@ function UsersTab() {
     <input className="admin-search" placeholder="جستجوی نام، یوزرنیم یا ایمیل…" value={query}
       onChange={(e) => setQuery(e.target.value)} />
     {!rows ? <ViewSkeleton /> : <table className="admin-table">
-      <thead><tr><th>کاربر</th><th>نوع</th><th>ایمیل</th><th>Lv</th><th>XP</th><th>🔥</th></tr></thead>
+      <thead><tr><th>کاربر</th><th>نوع</th><th>ایمیل</th><th>Lv</th><th>XP</th><th>Streak</th></tr></thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.id}>
             <td><b>{row.name || '—'}</b> {row.username && <small dir="ltr">@{row.username}</small>}</td>
-            <td><i className={`kind-chip ${row.kind}`}>{row.kind === 'email' ? '✉️' : '🟦'}</i></td>
+            <td><i className={`kind-chip ${row.kind}`}>{row.kind === 'email' ? 'Email' : 'Telegram'}</i></td>
             <td dir="ltr">{row.email ?? '—'}</td>
             <td dir="ltr">{row.level}</td>
             <td dir="ltr">{row.xp}</td>
@@ -517,7 +517,7 @@ function FeaturesTab({ role }: { role: AdminSession['role'] }) {
 
   return <>
     <section className="settings-card">
-      <b>🌐 تنظیمات کلی ربات {readOnly && <small>(فقط Super Admin)</small>}</b>
+      <b>تنظیمات کلی ربات {readOnly && <small>(فقط Super Admin)</small>}</b>
       <div className="feature-toggle-list">
         {GLOBAL_FEATURE_KEYS.map((key) => (
           <label key={key} className="feature-toggle global">
@@ -531,7 +531,7 @@ function FeaturesTab({ role }: { role: AdminSession['role'] }) {
       <small className="settings-hint">این کلیدها روی همه گروه‌ها اعمال می‌شوند مگر گروه Override داشته باشد.</small>
     </section>
     <section className="settings-card">
-      <b>📨 مقصدهای گزارش</b>
+      <b>مقصدهای گزارش</b>
       <p className="settings-p">{settings.report_destinations_count} مقصد از ADMIN_REPORT_DESTINATIONS پیکربندی شده است.</p>
     </section>
   </>
@@ -553,7 +553,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
   async function resend(id: string) {
     try {
       await retryAdminReport(id)
-      setToast('برای ارسال مجدد صف شد 🔄')
+      setToast('برای ارسال مجدد صف شد')
       load()
     } catch (e) {
       setToast(e instanceof Error ? e.message : 'خطا')
@@ -564,7 +564,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
   async function sendTest() {
     try {
       await sendTestAdminReport()
-      setToast('گزارش تست برای همه مقصدها ارسال شد 📤')
+      setToast('گزارش تست برای همه مقصدها ارسال شد')
       load()
     } catch (e) {
       setToast(e instanceof Error ? e.message : 'خطا')
@@ -574,7 +574,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
 
   return <section className="settings-card wide">
     <header className="reports-head">
-      <b>📨 گزارش‌های مدیریتی <small>({configured} مقصد)</small></b>
+      <b>گزارش‌های مدیریتی <small>({configured} مقصد)</small></b>
       {role === 'super_admin' && (
         <button className="btn secondary" onClick={() => void sendTest()}><Send size={13} /> ارسال گزارش تست</button>
       )}
@@ -622,7 +622,7 @@ function AnnouncementsTab() {
   }, [])
   if (!items) return <ViewSkeleton />
   return <section className="settings-card wide">
-    <b>📢 وضعیت اعلان‌ها</b>
+    <b>وضعیت اعلان‌ها</b>
     {items.map((item) => (
       <div key={item.id} className="announcement-row">
         <Globe size={14} />
@@ -643,14 +643,14 @@ function AuditTab() {
   }, [])
   if (!entries) return <ViewSkeleton />
   return <section className="settings-card wide">
-    <b>📜 Audit Log <small>(۱۰۰۰ رویداد اخیر نگه داشته می‌شود)</small></b>
+    <b>Audit Log <small>(۱۰۰۰ رویداد اخیر نگه داشته می‌شود)</small></b>
     {!entries.length ? <div className="empty-state">هنوز رویدادی ثبت نشده.</div> :
       <ul className="audit-list">
         {entries.map((entry) => (
           <li key={entry.id}>
             <code dir="ltr">{entry.action}</code>
             <span>{entry.summary}</span>
-            <small dir="ltr">{entry.actor === 'system' ? '⚙️ system' : `👤 ${entry.actor.slice(0, 10)}${entry.actor.length > 10 ? '…' : ''}`} · {entry.at.slice(0, 19).replace('T', ' ')}</small>
+            <small dir="ltr">{entry.actor === 'system' ? 'system' : entry.actor.slice(0, 10)}{entry.actor.length > 10 ? '…' : ''} · {entry.at.slice(0, 19).replace('T', ' ')}</small>
           </li>
         ))}
       </ul>}
@@ -666,9 +666,9 @@ function HealthTab() {
   }, [])
   if (!health) return <ViewSkeleton />
   const rows: [string, string][] = [
-    ['Bot status', health.bot.started ? '✅ running' : health.bot.configured ? '⛔ stopped' : '❓ not configured'],
-    ['Scheduler', health.scheduler.active ? '✅ minute-tick active' : '⛔ inactive'],
-    ['Persistence', health.persistence.status === 'ok' ? '✅ ok' : `⚠️ ${health.persistence.integrity}`],
+    ['Bot status', health.bot.started ? 'Running' : health.bot.configured ? 'Stopped' : 'Not configured'],
+    ['Scheduler', health.scheduler.active ? 'Minute-tick active' : 'Inactive'],
+    ['Persistence', health.persistence.status === 'ok' ? 'Ok' : health.persistence.integrity],
     ['Data size', `${(health.persistence.data_size / 1024).toFixed(0)} KB`],
     ['Users / habits', `${health.persistence.users_count} / ${health.persistence.habits_count}`],
     ['Last save', health.persistence.last_save?.slice(0, 19).replace('T', ' ') ?? '—'],
@@ -731,7 +731,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
         tag_mention_new_member: tag!.mention_new_member,
         tag_delete_after_seconds: tag!.delete_after_seconds,
       })
-      flash('ok', 'تنظیمات دسترسی ذخیره شد ✅')
+      flash('ok', 'تنظیمات دسترسی ذخیره شد')
       onSaved()
     } catch (e) {
       flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
@@ -740,7 +740,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
 
   return <>
     <section className="settings-card">
-      <b>🛡️ Moderation</b>
+      <b>Moderation</b>
       <label className="feature-toggle"><span>فعال‌سازی نظارت خودکار</span>
         <input type="checkbox" checked={m.enabled} onChange={(e) => setM({ ...m, enabled: e.target.checked })} disabled={busy} /><i /></label>
       {m.enabled && <>
@@ -764,7 +764,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
     </section>
 
     <section className="settings-card">
-      <b>👋 Goodbye</b>
+      <b>Goodbye</b>
       <label className="feature-toggle"><span>فعال‌سازی پیام خداحافظی</span>
         <input type="checkbox" checked={g.enabled} onChange={(e) => setG({ ...g, enabled: e.target.checked })} disabled={busy} /><i /></label>
       {g.enabled && <>
@@ -778,7 +778,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
     </section>
 
     <section className="settings-card">
-      <b>📣 Tag Everyone</b>
+      <b>Tag Everyone</b>
       <label className="feature-toggle"><span>منشن خودکار عضو جدید در خوش‌آمدگویی</span>
         <input type="checkbox" checked={tag.mention_new_member} onChange={(e) => setTag({ ...tag, mention_new_member: e.target.checked })} disabled={busy} /><i /></label>
       <label className="field"><span>حذف خودکار منشن‌ها (ثانیه)</span>
@@ -817,7 +817,7 @@ function TagEveryoneModal({ chatId, estimated, cooldownSeconds, onClose, onDone 
     <p>پیام به <b dir="ltr">{estimated}</b> عضو شناخته‌شده ارسال می‌شود. فاصله مجاز بین ارسال‌ها: <b dir="ltr">{cooldownSeconds}s</b>.</p>
     <textarea rows={4} maxLength={3500} value={message} onChange={(e) => setMessage(e.target.value)}
       placeholder="پیام اختیاری برای گروه…" />
-    {result && <div className="inline-toast ok">در صف قرار گرفت ✅ · {result.estimated_members} عضو · {result.messages} پیام</div>}
+    {result && <div className="inline-toast ok">در صف قرار گرفت · {result.estimated_members} عضو · {result.messages} پیام</div>}
     {err && <div className="inline-toast err">{err}</div>}
     <div className="modal-actions">
       <button className="btn ghost" onClick={onClose}>بستن</button>
@@ -863,7 +863,7 @@ function BotTab() {
       </header>
 
       <section className="settings-card">
-        <b>🤖 Bot Identity</b>
+        <b>Bot Identity</b>
         <div className="admin-stat-grid">
           {identity.map((s) => (
             <div key={s.label} className="stat-chip"><div><small>{s.label}</small><b dir={s.dir ? 'ltr' : undefined}>{s.value}</b></div></div>
@@ -872,7 +872,7 @@ function BotTab() {
       </section>
 
       <section className="settings-card">
-        <b>📈 Activity</b>
+        <b>Activity</b>
         <div className="admin-stat-grid">
           {activity.map((s) => (
             <div key={s.label} className="stat-chip"><div><small>{s.label}</small><b dir="ltr">{s.value}</b></div></div>
@@ -881,7 +881,7 @@ function BotTab() {
       </section>
 
       <section className="settings-card">
-        <b>🩺 Health</b>
+        <b>Health</b>
         <div className="admin-stat-grid">
           <div className={`stat-chip ${bot.errors > 0 ? 'alert' : ''}`}>
             <div><small>Errors</small><b dir="ltr">{bot.errors}</b></div>
@@ -914,11 +914,11 @@ const ADMIN_COMMANDS: [string, string][] = [
 
 function CommandsTab() {
   return <>
-    <section className="settings-card"><b>👤 دستورات کاربر</b>
+    <section className="settings-card"><b>دستورات کاربر</b>
       <ul className="cmd-list">
         {USER_COMMANDS.map(([c, d]) => <li key={c}><code dir="ltr">/{c}</code><span>{d}</span></li>)}
       </ul></section>
-    <section className="settings-card"><b>🛡️ دستورات ادمین (فقط ادمین گروه)</b>
+    <section className="settings-card"><b>دستورات ادمین (فقط ادمین گروه)</b>
       <ul className="cmd-list">
         {ADMIN_COMMANDS.map(([c, d]) => <li key={c}><code dir="ltr">/{c}</code><span>{d}</span></li>)}
       </ul></section>
@@ -947,7 +947,7 @@ function AnalyticsTab() {
     <section className="admin-stat-grid">
       {kpis.map((k) => <div key={k.label} className="stat-chip"><div><small>{k.label}</small><b dir="ltr">{k.value}</b></div></div>)}
     </section>
-    <section className="settings-card"><b>🏆 پرتلاش‌ترین گروه‌ها</b>
+    <section className="settings-card"><b>پرتلاش‌ترین گروه‌ها</b>
       {a.top_groups.length === 0 ? <div className="empty-state">داده‌ای نیست.</div> :
         <div className="bar-list">
           {a.top_groups.map((g) => (
@@ -959,7 +959,7 @@ function AnalyticsTab() {
           ))}
         </div>}
     </section>
-    <section className="settings-card"><b>⭐ برترین کاربران (XP)</b>
+    <section className="settings-card"><b>برترین کاربران (XP)</b>
       {a.top_users.length === 0 ? <div className="empty-state">داده‌ای نیست.</div> :
         <div className="bar-list">
           {a.top_users.map((u) => (

@@ -75,7 +75,7 @@ function AchievementCard({ a }: { a: AchievementView }) {
     )}
 
     <div className="ach-foot">
-      <span className="ach-xp-chip">⚡ +{a.xp ?? 25} XP</span>
+      <span className="ach-xp-chip"><Zap size={12} /> +{a.xp ?? 25} XP</span>
       {a.unlocked
         ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString('fa-IR') : ''}</time>
         : <i className="locked-tag"><Lock size={10} /> قفل</i>}

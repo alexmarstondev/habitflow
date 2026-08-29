@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronLeft, Sparkles, X } from 'lucide-react'
+import { BookOpen, Check, ChevronLeft, Code2, Dumbbell, ExternalLink, Flame, Github, Hand, Link, MessageSquare, Repeat, Sparkles, Target, X, Zap } from 'lucide-react'
 import { createHabit, getMe } from '../api'
 
 type Step = 0 | 1 | 2 | 3 | 4
 
 const GOALS = [
-  { key: 'habit', label: 'ساخت عادت', emoji: '🔁' },
-  { key: 'study', label: 'درس خواندن', emoji: '📚' },
-  { key: 'code', label: 'برنامه‌نویسی', emoji: '🧑‍💻' },
-  { key: 'fitness', label: 'ورزش', emoji: '🏋️' },
-  { key: 'language', label: 'یادگیری زبان', emoji: '🗣️' },
-  { key: 'productivity', label: 'بهره‌وری', emoji: '⚡' },
-  { key: 'other', label: 'سایر', emoji: '✨' },
+  { key: 'habit', label: 'ساخت عادت', icon: Repeat },
+  { key: 'study', label: 'درس خواندن', icon: BookOpen },
+  { key: 'code', label: 'برنامه‌نویسی', icon: Code2 },
+  { key: 'fitness', label: 'ورزش', icon: Dumbbell },
+  { key: 'language', label: 'یادگیری زبان', icon: MessageSquare },
+  { key: 'productivity', label: 'بهره‌وری', icon: Zap },
+  { key: 'other', label: 'سایر', icon: Sparkles },
 ]
 
 const HABIT_SUGGESTIONS = ['مطالعه ۱۵ دقیقه', 'ورزش روزانه', 'تمرین کدنویسی', 'مرور لغات زبان', 'نوشتن ژورنال']
@@ -52,10 +52,10 @@ export default function Onboarding({ onDone }: {
       </div>
 
       {step === 0 && <>
-        <div className="onboard-emoji badge-unlock">👋</div>
+        <div className="onboard-emoji badge-unlock"><Hand size={32} /></div>
         <h2>خوش اومدی{name ? `، ${name.split(' ')[0]}` : ''}!</h2>
         <p className="onboard-p">
-          HabitFlow جاییه برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. 🔥
+          HabitFlow جاییه برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. <Flame size={16} className="inline-icon" />
         </p>
         <button className="btn primary onboard-next" onClick={() => setStep(1)}>
           بزن بریم <ChevronLeft size={15} />
@@ -64,13 +64,13 @@ export default function Onboarding({ onDone }: {
 
       {step === 1 && <>
         <span className="section-label">STEP 1</span>
-        <h2>🎯 هدفت چیه؟</h2>
+        <h2><Target size={20} className="inline-icon" /> هدفت چیه؟</h2>
         <div className="onboard-goals">
           {GOALS.map((option) => (
             <button key={option.key}
               className={`onboard-goal ${goal === option.key ? 'selected' : ''}`}
               onClick={() => setGoal(option.key)}>
-              <span>{option.emoji}</span>{option.label}
+              <span><option.icon size={16} /></span>{option.label}
             </button>
           ))}
         </div>
@@ -81,7 +81,7 @@ export default function Onboarding({ onDone }: {
 
       {step === 2 && <>
         <span className="section-label">STEP 2</span>
-        <h2>🔥 اولین عادتت رو بساز</h2>
+        <h2><Flame size={20} className="inline-icon" /> اولین عادتت رو بساز</h2>
         <input className="onboard-input" value={habitName} maxLength={80}
           onChange={(e) => setHabitName(e.target.value)}
           placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" autoFocus />
@@ -101,14 +101,14 @@ export default function Onboarding({ onDone }: {
 
       {step === 3 && <>
         <span className="section-label">STEP 3</span>
-        <h2>🔗 حسابت رو وصل کن</h2>
+        <h2><Link size={20} className="inline-icon" /> حسابت رو وصل کن</h2>
         <p className="onboard-p">
           می‌تونی تلگرام رو از داخل Settings → Connections به همین حساب وصل کنی تا XP، استریک و داده ربات
           همه یکجا بشن.
         </p>
         <div className="onboard-links">
-          <div className="onboard-link-row"><span>🟦 Telegram</span><small>از داخل Mini App یا صفحه Connections</small></div>
-          <div className="onboard-link-row soon"><span>🐙 GitHub</span><small>همین حالا در Connections</small></div>
+          <div className="onboard-link-row"><span><ExternalLink size={14} className="inline-icon" /> Telegram</span><small>از داخل Mini App یا صفحه Connections</small></div>
+          <div className="onboard-link-row soon"><span><Github size={14} className="inline-icon" /> GitHub</span><small>همین حالا در Connections</small></div>
         </div>
         <button className="btn primary onboard-next" onClick={() => void finish()}>
           <Sparkles size={15} /> تمام

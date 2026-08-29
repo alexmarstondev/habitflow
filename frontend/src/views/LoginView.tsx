@@ -120,10 +120,10 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       </div>
       <p className="auth-tagline">عادت بساز. پیشرفت کن.<br />رشدت رو ببین.</p>
       <ul className="auth-points">
-        <li>🔥 استریک روزانه و انگیزه پایدار</li>
-        <li>⚡ XP، سطح و دستاوردها</li>
-        <li>👥 رقابت گروهی accountability</li>
-        <li>📊 Contribution Graph و تحلیل پیشرفت</li>
+        <li>استریک روزانه و انگیزه پایدار</li>
+        <li>XP، سطح و دستاوردها</li>
+        <li>رقابت گروهی accountability</li>
+        <li>Contribution Graph و تحلیل پیشرفت</li>
       </ul>
       <div className="auth-theme-strip">
         {THEMES.slice(0, 8).map((theme) => (
@@ -140,7 +140,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
 
       <button type="button" className="btn telegram-btn" onClick={() => void beginTelegramConnect()}
         disabled={linkState === 'waiting'}>
-        🟦 ادامه با تلگرام <ExternalLink size={14} />
+        ادامه با تلگرام <ExternalLink size={14} />
       </button>
 
       {googleUrl && (
@@ -170,9 +170,9 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       )}
       {(linkState === 'expired' || linkState === 'conflict' || linkState === 'error') && (
         <div className="tg-link-panel err">
-          {linkState === 'expired' && <>⏳ کد منقضی شد — دوباره تلاش کن.</>}
-          {linkState === 'conflict' && <>⚠️ این تلگرام به حساب دیگری متصل است.</>}
-          {linkState === 'error' && <>❌ اتصال برقرار نشد.</>}
+          {linkState === 'expired' && <>کد منقضی شد — دوباره تلاش کن.</>}
+          {linkState === 'conflict' && <>این تلگرام به حساب دیگری متصل است.</>}
+          {linkState === 'error' && <>اتصال برقرار نشد.</>}
           <button type="button" className="btn small" onClick={() => void beginTelegramConnect()}>
             تلاش دوباره
           </button>

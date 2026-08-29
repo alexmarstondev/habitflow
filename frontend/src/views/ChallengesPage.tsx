@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, Crown, Globe, Swords, Trophy, Users } from 'lucide-react'
+import { Award, CalendarDays, Clock, Crown, Globe, Medal, Star, Swords, Trophy, Users } from 'lucide-react'
 import { getChallenges, type ChallengeItem } from '../api'
 
 export default function ChallengesPage() {
@@ -67,8 +67,8 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
     : null
   return <section className={`challenge-card big ${featured ? 'featured glass' : ''} ${c.status === 'completed' ? 'done' : ''}`}>
     <div className="challenge-head">
-      <span className="challenge-source">{c.source === 'official' ? '⚔️ رسمی' : '👥 گروهی'}</span>
-      {c.status === 'completed' && <i className="challenge-done">تکمیل شد 🎉</i>}
+      <span className="challenge-source">{c.source === 'official' ? <><Swords size={12} /> رسمی</> : <><Users size={12} /> گروهی</>}</span>
+      {c.status === 'completed' && <i className="challenge-done"><Award size={12} /> تکمیل شد</i>}
       {c.status === 'ended' && <i className="chip-off">پایان‌یافته</i>}
       {featured && c.status !== 'completed' && <i className="chip-on">چالش این هفته</i>}
     </div>
@@ -89,12 +89,12 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
       {(c.start_date || c.end_date) && (
         <span>{c.start_date ?? ''}{c.end_date ? ` → ${c.end_date}` : ''}</span>
       )}
-      {c.deadline && <span>⏰ ددلاین {c.deadline}</span>}
+      {c.deadline && <span><Clock size={12} /> ددلاین {c.deadline}</span>}
       {c.member_count != null && <span><Users size={12} /> {c.member_count} عضو</span>}
       {c.my_submitted != null && (c.my_submitted
         ? <span className="ok">✓ امروز تحویل دادی</span>
         : <span>امروز هنوز تحویل ندادی</span>)}
-      {!!c.xp_reward && <span className="reward">پاداش: ⭐ +{c.xp_reward} XP</span>}
+      {!!c.xp_reward && <span className="reward">پاداش: <Star size={12} /> +{c.xp_reward} XP</span>}
       {c.rank != null && <span><Crown size={12} /> رتبه #{c.rank}</span>}
     </div>
 
@@ -102,7 +102,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
       <ol className="season-top-listed">
         {c.top.slice(0, 5).map((row) => (
           <li key={row.rank}>
-            <span>{['🥇', '🥈', '🥉'][row.rank - 1] ?? `#${row.rank}`}</span>
+            <span>{[<Medal size={14} key="1" />, <Medal size={14} key="2" />, <Medal size={14} key="3" />][row.rank - 1] ?? `#${row.rank}`}</span>
             {row.name}
             <i>{row.xp.toLocaleString('fa-IR')} XP</i>
           </li>
