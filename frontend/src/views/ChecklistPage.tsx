@@ -94,15 +94,20 @@ export default function ChecklistPage() {
     setConfirmOpen(false)
     setBusy(true)
     try {
-      await finalizeDay(action)
+      const result = await finalizeDay(action)
       setSubmitted(true)
-      if (action === 'archive') {
-        setItems([])
-        setToast('روز ثبت شد و چک‌لیست پاکسازی شد')
-      } else {
-        setToast('روز با موفقیت ثبت شد')
+      let msg = action === 'archive'
+        ? 'روز ثبت شد و چک‌لیست پاکسازی شد'
+        : 'روز با موفقیت ثبت شد'
+      if (result.report_sent && result.report_sent > 0) {
+        msg += ` — گزارش به مدیر ارسال شد ✅`
+      } else if (result.report_failed && result.report_failed > 0) {
+        msg += ' — ارسال گزارش ناموفق بود'
+      } else if (result.report_queued) {
+        msg += ' — گزارش در صف ارسال'
       }
-      window.setTimeout(() => setToast(''), 3000)
+      setToast(msg)
+      window.setTimeout(() => setToast(''), 4000)
     } catch { setToast('خطا در ثبت روز') }
     finally { setBusy(false); finalizingRef.current = false }
   }

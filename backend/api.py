@@ -1994,7 +1994,7 @@ def get_checklist_archive(
 
 
 @app.post("/api/day/finalize")
-def finalize_day_endpoint(
+async def finalize_day_endpoint(
     payload: FinalizePayload,
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
@@ -2008,6 +2008,80 @@ def finalize_day_endpoint(
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid now_iso timestamp.")
     outcome = habitflow.finalize_user_day(user_id, action=payload.action, now=now)
+
+    # --------------------------------------------------------
+    # BUILD + DELIVER REPORT TO TELEGRAM (mirrors bot submit_report)
+    # --------------------------------------------------------
+    sent = 0
+    failed = 0
+    queued = False
+    try:
+        from .services.admin_reports import (
+            PRIMARY_ADMIN_ID,
+            create_report,
+            deliver_report,
+            report_destinations,
+        )
+        from .services.bot_runtime import get_bot_runtime
+
+        user = habitflow.get_user(user_id)
+        user_name = ""
+        if isinstance(user, dict):
+            user_name = user.get("first_name", "") or user.get("display_name", "") or ""
+
+        report_text = habitflow.build_daily_report(user_id, user_name or None)
+
+        # Store the full report text on the day record (matching bot handler).
+        now_for_day = now or datetime.now(habitflow.SCHEDULE_TIMEZONE)
+        day_key = habitflow.effective_day_date(now_for_day).isoformat()
+        day = habitflow.get_day(user_id, day_key)
+        day["report"] = report_text
+        habitflow.save_data(habitflow.data)
+
+        destinations = report_destinations()
+        if PRIMARY_ADMIN_ID not in destinations:
+            destinations = [PRIMARY_ADMIN_ID, *destinations]
+
+        if not destinations:
+            logger.warning(
+                "No admin report destinations configured; finalize for "
+                "user %s is stored but NOT delivered.", user_id,
+            )
+        else:
+            report_entry = create_report(
+                habitflow.data,
+                "user_submission",
+                title=f"گزارش روزانه {user_name}" if user_name else "گزارش روزانه HabitFlow",
+                text=report_text,
+                destinations=destinations,
+            )
+            habitflow.save_data(habitflow.data)
+
+            app_obj, _loop = get_bot_runtime()
+            if app_obj is not None and getattr(app_obj, "bot", None) is not None:
+                try:
+                    sent, failed = await deliver_report(
+                        app_obj, report_entry, habitflow.data,
+                        save=lambda: habitflow.save_data(habitflow.data),
+                    )
+                except Exception as deliver_error:
+                    logger.exception(
+                        "Immediate admin delivery failed for report %s: %s",
+                        report_entry.get("id"), deliver_error,
+                    )
+                    failed = len(destinations)
+            else:
+                queued = True
+                logger.info(
+                    "No live bot runtime; report %s queued for later delivery.",
+                    report_entry.get("id"),
+                )
+    except Exception:
+        logger.exception("Report delivery failed for finalize user %s", user_id)
+
+    outcome["report_sent"] = sent
+    outcome["report_failed"] = failed
+    outcome["report_queued"] = queued
     return {"ok": True, **outcome}
 
 

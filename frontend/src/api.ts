@@ -975,6 +975,9 @@ export type FinalizeResponse = {
   archived: boolean
   archived_entry: unknown
   action: string
+  report_sent?: number
+  report_failed?: number
+  report_queued?: boolean
 }
 
 export const finalizeDay = (action: 'keep' | 'archive', nowIso?: string) =>
