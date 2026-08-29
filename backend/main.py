@@ -2164,15 +2164,17 @@ async def safe_edit_or_reply(
     reply_markup: Optional[InlineKeyboardMarkup] = None,
     parse_mode: Optional[str] = ParseMode.HTML,
 ) -> None:
+    """Edit the callback message or reply to a text message.
+
+    This helper does NOT call query.answer().  For callback-based
+    navigation the caller must acknowledge the callback before calling
+    this function.  For non-callback contexts (command handlers,
+    conversation ends) there is no callback to acknowledge.
+    """
 
     query = update.callback_query
 
     if query:
-
-        try:
-            await query.answer()
-        except TelegramError:
-            pass
 
         try:
             await query.edit_message_text(
@@ -2342,6 +2344,50 @@ def build_checklist_content(user) -> tuple[str, InlineKeyboardMarkup]:
     return text, checklist_keyboard(user.id)
 
 
+def build_daily_report_content(user) -> tuple[str, InlineKeyboardMarkup]:
+    """Build daily report text and keyboard WITHOUT sending/editing."""
+    report = build_daily_report(user.id, user.full_name)
+    return report, report_keyboard()
+
+
+def build_historical_day_content(user, day_key: str) -> Optional[tuple[str, InlineKeyboardMarkup]]:
+    """Build historical day text and keyboard.  Returns None on invalid input."""
+    try:
+        selected_date = date.fromisoformat(day_key)
+    except ValueError:
+        return None
+    if selected_date > date.fromisoformat(today_key()):
+        return None
+
+    day = get_day(user.id, day_key)
+    snapshot = day.get("habit_snapshot", [])
+    completed_ids = {str(item) for item in day.get("completed_habits", [])}
+    completed = sum(1 for habit in snapshot if str(habit.get("id")) in completed_ids)
+    total = len(snapshot)
+    text = (
+        f"📅 <b>رکورد روزانه</b>\n\n"
+        f"تاریخ: {day_key}\n"
+        f"📊 عادت‌ها: {completed}/{total}\n\n"
+    )
+    text += "\n".join(
+        f"{'✅' if str(habit.get('id')) in completed_ids else '⬜'} {habit.get('name', '')}"
+        for habit in snapshot
+    ) or "— عادتی برای این روز ثبت نشده"
+    checklist = day.get("checklist", [])
+    text += f"\n\n📋 <b>چک‌لیست: {sum(1 for item in checklist if item.get('done'))}/{len(checklist)}</b>"
+    if checklist:
+        text += "\n" + "\n".join(
+            f"{'✅' if item.get('done') else '⬜'} {item.get('text', '')}"
+            for item in checklist
+        )
+    note = day.get("note", "").strip()
+    text += f"\n\n📝 <b>یادداشت:</b>\n{note or '— بدون توضیح'}"
+    if day.get("submitted"):
+        text += "\n\n📌 گزارش این روز ثبت نهایی شده است."
+
+    return text, history_keyboard(user.id, day_key)
+
+
 async def show_daily_report(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -2373,40 +2419,12 @@ async def show_historical_day(
     if user is None:
         return
 
-    try:
-        selected_date = date.fromisoformat(day_key)
-    except ValueError:
-        return
-    if selected_date > date.fromisoformat(today_key()):
+    result = build_historical_day_content(user, day_key)
+    if result is None:
         return
 
-    day = get_day(user.id, day_key)
-    snapshot = day.get("habit_snapshot", [])
-    completed_ids = {str(item) for item in day.get("completed_habits", [])}
-    completed = sum(1 for habit in snapshot if str(habit.get("id")) in completed_ids)
-    total = len(snapshot)
-    text = (
-        f"📅 <b>رکورد روزانه</b>\n\n"
-        f"تاریخ: {day_key}\n"
-        f"📊 عادت‌ها: {completed}/{total}\n\n"
-    )
-    text += "\n".join(
-        f"{'✅' if str(habit.get('id')) in completed_ids else '⬜'} {habit.get('name', '')}"
-        for habit in snapshot
-    ) or "— عادتی برای این روز ثبت نشده"
-    checklist = day.get("checklist", [])
-    text += f"\n\n📋 <b>چک‌لیست: {sum(1 for item in checklist if item.get('done'))}/{len(checklist)}</b>"
-    if checklist:
-        text += "\n" + "\n".join(
-            f"{'✅' if item.get('done') else '⬜'} {item.get('text', '')}"
-            for item in checklist
-        )
-    note = day.get("note", "").strip()
-    text += f"\n\n📝 <b>یادداشت:</b>\n{note or '— بدون توضیح'}"
-    if day.get("submitted"):
-        text += "\n\n📌 گزارش این روز ثبت نهایی شده است."
-
-    await safe_edit_or_reply(update, text, history_keyboard(user.id, day_key))
+    text, keyboard = result
+    await safe_edit_or_reply(update, text, keyboard)
 
 
 # ============================================================
@@ -4194,17 +4212,36 @@ async def callback_router(
 
     data_value = query.data or ""
 
+    # --------------------------------------------------------
+    # NAVIGATION: answer once, render, edit in-place.
+    # These do NOT delegate to show_today / show_checklist /
+    # show_daily_report because those call safe_edit_or_reply
+    # which must NOT answer the callback.
+    # --------------------------------------------------------
+
     if data_value == "today":
 
-        await show_today(update, context)
+        await query.answer()
+        user = update.effective_user
+        if user is not None:
+            text, keyboard = build_today_content(user)
+            await edit_callback_message(update, text, keyboard)
 
     elif data_value == "show_checklist":
 
-        await show_checklist(update, context)
+        await query.answer()
+        user = update.effective_user
+        if user is not None:
+            text, keyboard = build_checklist_content(user)
+            await edit_callback_message(update, text, keyboard)
 
     elif data_value == "daily_report":
 
-        await show_daily_report(update, context)
+        await query.answer()
+        user = update.effective_user
+        if user is not None:
+            text, keyboard = build_daily_report_content(user)
+            await edit_callback_message(update, text, keyboard)
 
     elif data_value == "submit_report":
 
@@ -4212,7 +4249,8 @@ async def callback_router(
 
     elif data_value == "main_menu":
 
-        await safe_edit_or_reply(
+        await query.answer()
+        await edit_callback_message(
             update,
             "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
             "از گزینه‌های زیر استفاده کن 👇",
@@ -4241,9 +4279,20 @@ async def callback_router(
         )
 
     elif data_value.startswith("history:"):
-        await show_historical_day(update, context, data_value.split(":", 1)[1])
+
+        await query.answer()
+        user = update.effective_user
+        if user is not None:
+            result = build_historical_day_content(
+                user, data_value.split(":", 1)[1],
+            )
+            if result is not None:
+                text, keyboard = result
+                await edit_callback_message(update, text, keyboard)
 
     elif data_value == "profile":
+
+        await query.answer()
         user = update.effective_user
         if user is not None:
             result = evaluate_user_gamification(user.id)
@@ -4260,7 +4309,7 @@ async def callback_router(
                 f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
                 f"برای جزئیات کامل /stats را بزن."
             )
-            await safe_edit_or_reply(update, text)
+            await edit_callback_message(update, text)
 
     elif data_value.startswith("gcheckin:"):
         await checkin_button(update, context)

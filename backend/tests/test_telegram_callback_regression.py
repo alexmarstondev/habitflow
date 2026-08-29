@@ -1,17 +1,25 @@
-"""Regression tests for Telegram bot habit toggle and final submission.
+"""Regression tests for Telegram bot callback architecture.
 
-Tests 1-6: Habit toggle
-Tests 7-12: Final submission
-Tests 13-14: Checklist callback
-Tests 15-16: Callback lifecycle integrity
+Tests verify:
+- Exact callback_data routing in callback_router
+- Exactly ONE query.answer() per callback
+- Actual InlineKeyboardMarkup button text changes (not just "edited called")
+- Same-message edit (no new messages)
+- Habit toggle ⭕ ↔ ✅ transitions
+- Checklist toggle ⭕ ↔ ✅ transitions
+- Navigation callbacks (today, checklist, report, main_menu)
+- Submit report end-to-end
+- Error cases (nonexistent habit, malformed data, edit failures)
 """
 from __future__ import annotations
 
 import asyncio
 
 import pytest
+from unittest.mock import AsyncMock, patch
 
 import backend.main as habitflow
+from telegram import InlineKeyboardMarkup
 
 
 # ---------------------------------------------------------------------------
@@ -87,6 +95,33 @@ class FakeContext:
 
 
 # ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _button_texts(markup: InlineKeyboardMarkup) -> list[str]:
+    """Extract all button texts from an InlineKeyboardMarkup."""
+    if markup is None:
+        return []
+    return [
+        btn.text
+        for row in markup.inline_keyboard
+        for btn in row
+    ]
+
+
+def _habit_button_texts(markup: InlineKeyboardMarkup) -> list[str]:
+    """Extract only the habit toggle buttons (callback_data starts with 'habit:')."""
+    if markup is None:
+        return []
+    return [
+        btn.text
+        for row in markup.inline_keyboard
+        for btn in row
+        if btn.callback_data and btn.callback_data.startswith("habit:")
+    ]
+
+
+# ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 
@@ -107,7 +142,6 @@ def user_with_habits(isolated_data):
         {"id": "h1", "name": "Workout", "active": True},
         {"id": "h2", "name": "Study", "active": True},
     ]
-    # Initialize today's data
     habitflow.get_today(uid)
     return uid
 
@@ -122,434 +156,643 @@ def two_admin_destinations(monkeypatch):
     monkeypatch.setenv("ADMIN_REPORT_DESTINATIONS", "111,222")
 
 
-# ---------------------------------------------------------------------------
-# HABIT TOGGLE TESTS
-# ---------------------------------------------------------------------------
-
-# TEST 1: ⭕ → click → ✅
-def test_habit_toggle_off_to_on(user_with_habits):
-    uid = user_with_habits
-    query = FakeQuery("habit:h1")
-    user = FakeUser(uid)
-    update = FakeUpdate(query, user)
-    ctx = FakeContext()
-
-    asyncio.run(habitflow.toggle_habit_callback(update, ctx))
-
-    # Habit should now be completed.
-    assert habitflow.is_habit_completed(uid, "h1")
-    # Message should have been edited (not a new message).
-    assert query.edited >= 1
-    # Callback answered exactly once.
-    assert query.answered == 1
-
-
-# TEST 2: ✅ → click → ⭕
-def test_habit_toggle_on_to_off(user_with_habits):
-    uid = user_with_habits
-    # First toggle: off → on
-    query1 = FakeQuery("habit:h1")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(query1, FakeUser(uid)), FakeContext(),
-    ))
-    assert habitflow.is_habit_completed(uid, "h1")
-
-    # Second toggle: on → off
-    query2 = FakeQuery("habit:h1")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(query2, FakeUser(uid)), FakeContext(),
-    ))
-    assert not habitflow.is_habit_completed(uid, "h1")
-    assert query2.edited >= 1
-    assert query2.answered == 1
-
-
-# TEST 3: Message edited in-place (not a new message)
-def test_habit_toggle_edits_same_message(user_with_habits):
-    uid = user_with_habits
-    query = FakeQuery("habit:h1")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(),
-    ))
-    # edit_message_text was called (same message updated).
-    assert query.edited >= 1
-    # The edited text should contain the updated keyboard.
-    assert query.edited_text  # non-empty
-
-
-# TEST 4: Callback acknowledged exactly once
-def test_habit_toggle_single_acknowledge(user_with_habits):
-    uid = user_with_habits
-    query = FakeQuery("habit:h1")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(),
-    ))
-    assert query.answered == 1
-
-
-# TEST 5: Double-click does not corrupt state
-def test_habit_toggle_double_click_no_corruption(user_with_habits):
-    uid = user_with_habits
-
-    # Simulate rapid double-click: two sequential calls with same state.
-    # In real Telegram, callbacks are serialized by the event loop, so the
-    # guard cleans up between calls. Verify that state is at least consistent
-    # (not corrupted to an invalid state).
-    ctx = FakeContext()
-    q1 = FakeQuery("habit:h1")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(q1, FakeUser(uid)), ctx,
-    ))
-    first_toggle = habitflow.is_habit_completed(uid, "h1")
-
-    q2 = FakeQuery("habit:h1")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(q2, FakeUser(uid)), ctx,
-    ))
-    second_toggle = habitflow.is_habit_completed(uid, "h1")
-
-    # Both toggles executed (guard cleans up between sequential runs).
-    # But the state must be consistent: either both on or both off,
-    # never an invalid intermediate state.
-    assert isinstance(first_toggle, bool)
-    assert isinstance(second_toggle, bool)
-    # Two sequential toggles = back to original state.
-    assert first_toggle != second_toggle
-
-
-# TEST 6: Habit not found does not crash
-def test_habit_toggle_nonexistent_habit(user_with_habits):
-    uid = user_with_habits
-    query = FakeQuery("habit:nonexistent")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(),
-    ))
-    # Should not crash; callback answered once.
-    assert query.answered == 1
-    # No edit (habit not found).
-    assert query.edited == 0
-
-
-# TEST 7: Two habits toggle independently
-def test_habit_toggle_independent_habits(user_with_habits):
-    uid = user_with_habits
-    ctx = FakeContext()
-
-    q1 = FakeQuery("habit:h1")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(q1, FakeUser(uid)), ctx,
-    ))
-    assert habitflow.is_habit_completed(uid, "h1")
-    assert not habitflow.is_habit_completed(uid, "h2")
-
-    q2 = FakeQuery("habit:h2")
-    asyncio.run(habitflow.toggle_habit_callback(
-        FakeUpdate(q2, FakeUser(uid)), ctx,
-    ))
-    assert habitflow.is_habit_completed(uid, "h1")
-    assert habitflow.is_habit_completed(uid, "h2")
-
-
-# ---------------------------------------------------------------------------
-# FINAL SUBMISSION TESTS
-# ---------------------------------------------------------------------------
-
-# TEST 8: Final submission builds and delivers report
-def test_final_submission_builds_and_delivers(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = RecordingBot()
-    query = FakeQuery("submit_report")
-    user = FakeUser(uid)
-    ctx = FakeContext(FakeApp(bot))
-
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(query, user), ctx,
-    ))
-
-    # Report was created.
-    reports = [
-        r for r in isolated_data["admin_report_queue"]
-        if r.get("kind") == "user_submission"
-    ]
-    assert len(reports) == 1
-    # Delivered to all 3 destinations.
-    assert set(bot.sent) == {"111", "222", "7151518943"}
-    # Callback answered exactly once.
-    assert query.answered == 1
-    # Message was edited.
-    assert query.edited >= 1
-
-
-# TEST 9: Delivery to PRIMARY_ADMIN_ID
-def test_final_submission_delivers_to_primary_admin(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = RecordingBot()
-    query = FakeQuery("submit_report")
-    ctx = FakeContext(FakeApp(bot))
-
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(query, FakeUser(uid)), ctx,
-    ))
-
-    assert "7151518943" in bot.sent
-
-
-# TEST 10: Delivery to second admin
-def test_final_submission_delivers_to_second_admin(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = RecordingBot()
-    query = FakeQuery("submit_report")
-    ctx = FakeContext(FakeApp(bot))
-
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(query, FakeUser(uid)), ctx,
-    ))
-
-    assert "111" in bot.sent
-    assert "222" in bot.sent
-
-
-# TEST 11: One destination fails, other succeeds
-def test_final_submission_partial_failure(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = RecordingBot(fail_chat="111")
-    query = FakeQuery("submit_report")
-    ctx = FakeContext(FakeApp(bot))
-
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(query, FakeUser(uid)), ctx,
-    ))
-
-    assert "222" in bot.sent
-    assert "7151518943" in bot.sent
-    assert "111" not in bot.sent
-
-    report = isolated_data["admin_report_queue"][-1]
-    assert report["destinations"]["222"]["status"] == "sent"
-    assert report["destinations"]["7151518943"]["status"] == "sent"
-    assert report["destinations"]["111"]["status"] in ("failed", "exhausted")
-
-
-# TEST 12: Delivery failure does not crash handler
-def test_final_submission_delivery_crash_does_not_crash_handler(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = BrokenBot()
-    query = FakeQuery("submit_report")
-    ctx = FakeContext(FakeApp(bot))
-
-    # Must not raise.
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(query, FakeUser(uid)), ctx,
-    ))
-
-    # DB still saved.
-    day = isolated_data["users"][str(uid)]["days"]
-    today_key = max(day)
-    assert day[today_key]["submitted"] is True
-    # Callback answered once, message edited.
-    assert query.answered == 1
-    assert query.edited >= 1
-
-
-# TEST 13: Already-submitted day is idempotent
-def test_final_submission_already_submitted(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot1 = RecordingBot()
-    q1 = FakeQuery("submit_report")
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(q1, FakeUser(uid)), FakeContext(FakeApp(bot1)),
-    ))
-
-    bot2 = RecordingBot()
-    q2 = FakeQuery("submit_report")
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(q2, FakeUser(uid)), FakeContext(FakeApp(bot2)),
-    ))
-
-    # Only one report created.
-    reports = [
-        r for r in isolated_data["admin_report_queue"]
-        if r.get("kind") == "user_submission"
-    ]
-    assert len(reports) == 1
-    # Second call did NOT attempt deliveries.
-    assert bot2.attempts == []
-
-
-# TEST 14: Double-click does not create duplicate report
-def test_final_submission_double_click(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = RecordingBot()
-    ctx = FakeContext(FakeApp(bot))
-
-    q1 = FakeQuery("submit_report")
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(q1, FakeUser(uid)), ctx,
-    ))
-
-    q2 = FakeQuery("submit_report")
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(q2, FakeUser(uid)), ctx,
-    ))
-
-    reports = [
-        r for r in isolated_data["admin_report_queue"]
-        if r.get("kind") == "user_submission"
-    ]
-    assert len(reports) == 1
-    # Only one set of deliveries.
-    assert bot.attempts.count("7151518943") == 1
-
-
-# TEST 15: Bot runtime unavailable queues gracefully
-def test_final_submission_no_bot_runtime(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    query = FakeQuery("submit_report")
-    ctx = FakeContext(FakeApp(None))  # bot is None
-
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(query, FakeUser(uid)), ctx,
-    ))
-
-    report = isolated_data["admin_report_queue"][-1]
-    assert report["kind"] == "user_submission"
-    assert query.answered == 1
-    assert query.edited >= 1
-
-
-# TEST 16: Empty checklist and habits do not crash
-def test_final_submission_empty_data(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = RecordingBot()
-    query = FakeQuery("submit_report")
-    asyncio.run(habitflow.submit_report(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(FakeApp(bot)),
-    ))
-
-    assert "7151518943" in bot.sent
-    report = isolated_data["admin_report_queue"][-1]
-    assert report["text"]
-
-
-# ---------------------------------------------------------------------------
-# CHECKLIST TESTS
-# ---------------------------------------------------------------------------
-
-# TEST 17: Checklist toggle works
-def test_checklist_toggle(user_with_habits):
-    uid = user_with_habits
-    # Add a checklist item
-    today = habitflow.get_today(uid)
-    today["checklist"].append({"id": "c1", "text": "Test item", "done": False})
-
-    query = FakeQuery("check:c1")
-    asyncio.run(habitflow.toggle_checklist_callback(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(),
-    ))
-
-    # Item should be toggled.
-    updated_today = habitflow.get_today(uid)
-    item = next(i for i in updated_today["checklist"] if i["id"] == "c1")
-    assert item["done"] is True
-    # Callback answered once, message edited.
-    assert query.answered == 1
-    assert query.edited >= 1
-
-
-# ---------------------------------------------------------------------------
-# CALLBACK LIFECYCLE TESTS
-# ---------------------------------------------------------------------------
-
-# TEST 18: habit callback_data routes correctly
-def test_callback_router_habit_routing(user_with_habits):
-    uid = user_with_habits
-    query = FakeQuery("habit:h1")
-    asyncio.run(habitflow.callback_router(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(),
-    ))
-    assert habitflow.is_habit_completed(uid, "h1")
-    assert query.answered == 1
-
-
-# TEST 19: submit_report callback_data routes correctly
-def test_callback_router_submit_routing(
-    two_admin_destinations, isolated_data,
-):
-    uid = 777
-    habitflow.get_user(uid)
-    habitflow.get_today(uid)
-
-    bot = RecordingBot()
-    query = FakeQuery("submit_report")
-    asyncio.run(habitflow.callback_router(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(FakeApp(bot)),
-    ))
-    assert "7151518943" in bot.sent
-    assert query.answered == 1
-
-
-# TEST 20: today callback routes correctly
-def test_callback_router_today_routing(user_with_habits):
-    uid = user_with_habits
-    query = FakeQuery("today")
-    asyncio.run(habitflow.callback_router(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(),
-    ))
-    assert query.edited >= 1
-    assert query.answered == 1
-
-
-# TEST 21: show_checklist callback routes correctly
-def test_callback_router_checklist_routing(user_with_habits):
-    uid = user_with_habits
-    query = FakeQuery("show_checklist")
-    asyncio.run(habitflow.callback_router(
-        FakeUpdate(query, FakeUser(uid)), FakeContext(),
-    ))
-    assert query.edited >= 1
-    assert query.answered == 1
+# ===========================================================================
+# A. HABIT TOGGLE — verify ACTUAL button text changes
+# ===========================================================================
+
+class TestHabitToggle:
+    """Tests for habit: callbacks — ⭕ ↔ ✅ in the same message."""
+
+    def test_off_to_on(self, user_with_habits):
+        """⭕ → click → ✅"""
+        uid = user_with_habits
+        query = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+
+        assert habitflow.is_habit_completed(uid, "h1")
+        assert query.answered == 1
+        assert query.edited >= 1
+
+        # Verify the ACTUAL keyboard button text changed to ✅
+        buttons = _habit_button_texts(query.edited_markup)
+        assert any("✅" in t and "Workout" in t for t in buttons)
+
+    def test_on_to_off(self, user_with_habits):
+        """✅ → click → ⭕"""
+        uid = user_with_habits
+        # First toggle: off → on
+        q1 = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q1, FakeUser(uid)), FakeContext(),
+        ))
+        assert habitflow.is_habit_completed(uid, "h1")
+
+        # Second toggle: on → off
+        q2 = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q2, FakeUser(uid)), FakeContext(),
+        ))
+        assert not habitflow.is_habit_completed(uid, "h1")
+        assert q2.answered == 1
+        assert q2.edited >= 1
+
+        # Verify the ACTUAL keyboard button text changed back to ⭕
+        buttons = _habit_button_texts(q2.edited_markup)
+        assert any("⭕" in t and "Workout" in t for t in buttons)
+
+    def test_both_transitions_in_sequence(self, user_with_habits):
+        """Verify BOTH transitions: ⭕→✅ then ✅→⭕ with actual button text."""
+        uid = user_with_habits
+        ctx = FakeContext()
+
+        # Transition 1: ⭕ → ✅
+        q1 = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q1, FakeUser(uid)), ctx,
+        ))
+        assert habitflow.is_habit_completed(uid, "h1") is True
+        buttons1 = _habit_button_texts(q1.edited_markup)
+        assert any("✅" in t and "Workout" in t for t in buttons1), (
+            f"Expected ✅ Workout in buttons: {buttons1}"
+        )
+
+        # Transition 2: ✅ → ⭕
+        q2 = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q2, FakeUser(uid)), ctx,
+        ))
+        assert habitflow.is_habit_completed(uid, "h1") is False
+        buttons2 = _habit_button_texts(q2.edited_markup)
+        assert any("⭕" in t and "Workout" in t for t in buttons2), (
+            f"Expected ⭕ Workout in buttons: {buttons2}"
+        )
+
+    def test_edits_same_message(self, user_with_habits):
+        """Message edited in-place, not a new message."""
+        uid = user_with_habits
+        query = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.edited >= 1
+        assert query.edited_text  # non-empty
+        # The edited text should contain the Today screen header
+        assert "امروز" in query.edited_text
+
+    def test_single_acknowledge(self, user_with_habits):
+        """Callback acknowledged exactly once."""
+        uid = user_with_habits
+        query = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+
+    def test_double_click_guard(self, user_with_habits):
+        """Double-click is handled gracefully — state stays consistent."""
+        uid = user_with_habits
+        ctx = FakeContext()
+
+        q1 = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q1, FakeUser(uid)), ctx,
+        ))
+        first_state = habitflow.is_habit_completed(uid, "h1")
+
+        q2 = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q2, FakeUser(uid)), ctx,
+        ))
+        second_state = habitflow.is_habit_completed(uid, "h1")
+
+        # Both toggles executed (sequential calls, guard cleans up).
+        # State must be consistent and inverted.
+        assert isinstance(first_state, bool)
+        assert isinstance(second_state, bool)
+        assert first_state != second_state
+
+    def test_nonexistent_habit(self, user_with_habits):
+        """Nonexistent habit does not crash; answered once, no edit."""
+        uid = user_with_habits
+        query = FakeQuery("habit:nonexistent")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited == 0
+
+    def test_independent_habits(self, user_with_habits):
+        """Two habits toggle independently."""
+        uid = user_with_habits
+        ctx = FakeContext()
+
+        q1 = FakeQuery("habit:h1")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q1, FakeUser(uid)), ctx,
+        ))
+        assert habitflow.is_habit_completed(uid, "h1")
+        assert not habitflow.is_habit_completed(uid, "h2")
+
+        q2 = FakeQuery("habit:h2")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(q2, FakeUser(uid)), ctx,
+        ))
+        assert habitflow.is_habit_completed(uid, "h1")
+        assert habitflow.is_habit_completed(uid, "h2")
+
+        # Keyboard shows both as ✅
+        buttons = _habit_button_texts(q2.edited_markup)
+        assert any("✅" in t and "Workout" in t for t in buttons)
+        assert any("✅" in t and "Study" in t for t in buttons)
+
+    def test_malformed_callback_data(self, user_with_habits):
+        """Malformed callback_data (no colon) does not crash."""
+        uid = user_with_habits
+        query = FakeQuery("habit")
+        asyncio.run(habitflow.toggle_habit_callback(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited == 0
+
+
+# ===========================================================================
+# B. FINAL SUBMISSION
+# ===========================================================================
+
+class TestFinalSubmission:
+    """Tests for submit_report callback."""
+
+    def test_builds_and_delivers(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        query = FakeQuery("submit_report")
+        ctx = FakeContext(FakeApp(bot))
+
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), ctx,
+        ))
+
+        reports = [
+            r for r in isolated_data["admin_report_queue"]
+            if r.get("kind") == "user_submission"
+        ]
+        assert len(reports) == 1
+        assert set(bot.sent) == {"111", "222", "7151518943"}
+        assert query.answered == 1
+        assert query.edited >= 1
+
+    def test_delivers_to_primary_admin(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        query = FakeQuery("submit_report")
+        ctx = FakeContext(FakeApp(bot))
+
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), ctx,
+        ))
+
+        assert "7151518943" in bot.sent
+
+    def test_delivers_to_second_admin(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        query = FakeQuery("submit_report")
+        ctx = FakeContext(FakeApp(bot))
+
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), ctx,
+        ))
+
+        assert "111" in bot.sent
+        assert "222" in bot.sent
+
+    def test_partial_failure(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot(fail_chat="111")
+        query = FakeQuery("submit_report")
+        ctx = FakeContext(FakeApp(bot))
+
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), ctx,
+        ))
+
+        assert "222" in bot.sent
+        assert "7151518943" in bot.sent
+        assert "111" not in bot.sent
+
+        report = isolated_data["admin_report_queue"][-1]
+        assert report["destinations"]["222"]["status"] == "sent"
+        assert report["destinations"]["7151518943"]["status"] == "sent"
+        assert report["destinations"]["111"]["status"] in ("failed", "exhausted")
+
+    def test_delivery_crash_does_not_crash_handler(
+        self, two_admin_destinations, isolated_data,
+    ):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = BrokenBot()
+        query = FakeQuery("submit_report")
+        ctx = FakeContext(FakeApp(bot))
+
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), ctx,
+        ))
+
+        day = isolated_data["users"][str(uid)]["days"]
+        today_key = max(day)
+        assert day[today_key]["submitted"] is True
+        assert query.answered == 1
+        assert query.edited >= 1
+
+    def test_already_submitted_is_idempotent(
+        self, two_admin_destinations, isolated_data,
+    ):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot1 = RecordingBot()
+        q1 = FakeQuery("submit_report")
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(q1, FakeUser(uid)), FakeContext(FakeApp(bot1)),
+        ))
+
+        bot2 = RecordingBot()
+        q2 = FakeQuery("submit_report")
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(q2, FakeUser(uid)), FakeContext(FakeApp(bot2)),
+        ))
+
+        reports = [
+            r for r in isolated_data["admin_report_queue"]
+            if r.get("kind") == "user_submission"
+        ]
+        assert len(reports) == 1
+        assert bot2.attempts == []
+
+    def test_double_click_no_duplicate(
+        self, two_admin_destinations, isolated_data,
+    ):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        ctx = FakeContext(FakeApp(bot))
+
+        q1 = FakeQuery("submit_report")
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(q1, FakeUser(uid)), ctx,
+        ))
+
+        q2 = FakeQuery("submit_report")
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(q2, FakeUser(uid)), ctx,
+        ))
+
+        reports = [
+            r for r in isolated_data["admin_report_queue"]
+            if r.get("kind") == "user_submission"
+        ]
+        assert len(reports) == 1
+        assert bot.attempts.count("7151518943") == 1
+
+    def test_no_bot_runtime(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        query = FakeQuery("submit_report")
+        ctx = FakeContext(FakeApp(None))
+
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), ctx,
+        ))
+
+        report = isolated_data["admin_report_queue"][-1]
+        assert report["kind"] == "user_submission"
+        assert query.answered == 1
+        assert query.edited >= 1
+
+    def test_empty_data(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        query = FakeQuery("submit_report")
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(FakeApp(bot)),
+        ))
+
+        assert "7151518943" in bot.sent
+        report = isolated_data["admin_report_queue"][-1]
+        assert report["text"]
+
+    def test_single_acknowledge(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        query = FakeQuery("submit_report")
+        asyncio.run(habitflow.submit_report(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(FakeApp(bot)),
+        ))
+
+        assert query.answered == 1
+
+
+# ===========================================================================
+# C. CHECKLIST TOGGLE
+# ===========================================================================
+
+class TestChecklistToggle:
+    """Tests for check: callbacks — ⭕ ↔ ✅."""
+
+    def test_toggle(self, user_with_habits):
+        uid = user_with_habits
+        today = habitflow.get_today(uid)
+        today["checklist"].append({"id": "c1", "text": "Test item", "done": False})
+
+        query = FakeQuery("check:c1")
+        asyncio.run(habitflow.toggle_checklist_callback(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+
+        updated_today = habitflow.get_today(uid)
+        item = next(i for i in updated_today["checklist"] if i["id"] == "c1")
+        assert item["done"] is True
+        assert query.answered == 1
+        assert query.edited >= 1
+
+        # Verify button text changed to ✅
+        buttons = _button_texts(query.edited_markup)
+        assert any("✅" in t and "Test item" in t for t in buttons)
+
+    def test_toggle_back(self, user_with_habits):
+        uid = user_with_habits
+        today = habitflow.get_today(uid)
+        today["checklist"].append({"id": "c1", "text": "Test item", "done": False})
+
+        # Toggle on
+        q1 = FakeQuery("check:c1")
+        asyncio.run(habitflow.toggle_checklist_callback(
+            FakeUpdate(q1, FakeUser(uid)), FakeContext(),
+        ))
+        item = next(i for i in habitflow.get_today(uid)["checklist"] if i["id"] == "c1")
+        assert item["done"] is True
+        buttons1 = _button_texts(q1.edited_markup)
+        assert any("✅" in t for t in buttons1)
+
+        # Toggle off
+        q2 = FakeQuery("check:c1")
+        asyncio.run(habitflow.toggle_checklist_callback(
+            FakeUpdate(q2, FakeUser(uid)), FakeContext(),
+        ))
+        item = next(i for i in habitflow.get_today(uid)["checklist"] if i["id"] == "c1")
+        assert item["done"] is False
+        buttons2 = _button_texts(q2.edited_markup)
+        assert any("⭕" in t for t in buttons2)
+
+    def test_nonexistent_item(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("check:nonexistent")
+        asyncio.run(habitflow.toggle_checklist_callback(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited == 0
+
+
+# ===========================================================================
+# D. NAVIGATION CALLBACKS — answer once, edit in-place
+# ===========================================================================
+
+class TestNavigationCallbacks:
+    """Tests for navigation via callback_router."""
+
+    def test_today_routing(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("today")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited >= 1
+        assert "امروز" in query.edited_text
+
+    def test_checklist_routing(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("show_checklist")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited >= 1
+        assert "چک‌لیست" in query.edited_text
+
+    def test_daily_report_routing(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("daily_report")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited >= 1
+        assert "گزارش" in query.edited_text
+
+    def test_main_menu_routing(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("main_menu")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited >= 1
+        assert "منوی اصلی" in query.edited_text
+
+    def test_habit_routing(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("habit:h1")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert habitflow.is_habit_completed(uid, "h1")
+        assert query.answered == 1
+
+    def test_submit_routing(self, two_admin_destinations, isolated_data):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        query = FakeQuery("submit_report")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(FakeApp(bot)),
+        ))
+        assert "7151518943" in bot.sent
+        assert query.answered == 1
+
+    def test_unknown_callback(self, user_with_habits):
+        """Unknown callback_data is answered but not edited."""
+        uid = user_with_habits
+        query = FakeQuery("unknown_button")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+        assert query.edited == 0
+
+
+# ===========================================================================
+# E. CALLBACK LIFECYCLE INTEGRITY
+# ===========================================================================
+
+class TestCallbackLifecycle:
+    """Ensure exactly one answer per callback across all paths."""
+
+    def test_callback_router_habit_single_answer(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("habit:h1")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+
+    def test_callback_router_today_single_answer(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("today")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+
+    def test_callback_router_checklist_single_answer(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("show_checklist")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+
+    def test_callback_router_main_menu_single_answer(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("main_menu")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+
+    def test_callback_router_report_single_answer(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("daily_report")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+
+    def test_callback_router_submit_single_answer(
+        self, two_admin_destinations, isolated_data,
+    ):
+        uid = 777
+        habitflow.get_user(uid)
+        habitflow.get_today(uid)
+
+        bot = RecordingBot()
+        query = FakeQuery("submit_report")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(FakeApp(bot)),
+        ))
+        assert query.answered == 1
+
+    def test_callback_router_unknown_single_answer(self, user_with_habits):
+        uid = user_with_habits
+        query = FakeQuery("unknown")
+        asyncio.run(habitflow.callback_router(
+            FakeUpdate(query, FakeUser(uid)), FakeContext(),
+        ))
+        assert query.answered == 1
+
+    def test_safe_edit_or_reply_does_not_answer(self, user_with_habits):
+        """safe_edit_or_reply must NOT call query.answer()."""
+        uid = user_with_habits
+        query = FakeQuery("anything")
+        update = FakeUpdate(query, FakeUser(uid))
+        asyncio.run(habitflow.safe_edit_or_reply(update, "test text"))
+        # safe_edit_or_reply no longer answers callbacks
+        assert query.answered == 0
+        # But it should still edit the message
+        assert query.edited >= 1
+
+
+# ===========================================================================
+# F. PURE RENDER FUNCTIONS
+# ===========================================================================
+
+class TestPureRenderFunctions:
+    """Verify build_*_content functions return correct (text, keyboard) tuples."""
+
+    def test_build_today_content(self, user_with_habits):
+        uid = user_with_habits
+        user = FakeUser(uid)
+        text, keyboard = habitflow.build_today_content(user)
+        assert "امروز" in text
+        assert isinstance(keyboard, InlineKeyboardMarkup)
+        # Keyboard should contain habit buttons
+        buttons = _habit_button_texts(keyboard)
+        assert len(buttons) == 2
+
+    def test_build_today_content_marks_completed(self, user_with_habits):
+        uid = user_with_habits
+        habitflow.toggle_habit(uid, "h1")
+        user = FakeUser(uid)
+        text, keyboard = habitflow.build_today_content(user)
+        buttons = _habit_button_texts(keyboard)
+        assert any("✅" in t and "Workout" in t for t in buttons)
+        assert any("⭕" in t and "Study" in t for t in buttons)
+
+    def test_build_checklist_content(self, user_with_habits):
+        uid = user_with_habits
+        today = habitflow.get_today(uid)
+        today["checklist"].append({"id": "c1", "text": "Task", "done": False})
+        user = FakeUser(uid)
+        text, keyboard = habitflow.build_checklist_content(user)
+        assert "چک‌لیست" in text
+        assert isinstance(keyboard, InlineKeyboardMarkup)
+
+    def test_build_daily_report_content(self, user_with_habits):
+        uid = user_with_habits
+        user = FakeUser(uid)
+        text, keyboard = habitflow.build_daily_report_content(user)
+        assert "گزارش" in text
+        assert isinstance(keyboard, InlineKeyboardMarkup)
+
+    def test_build_historical_day_content_invalid_date(self, user_with_habits):
+        uid = user_with_habits
+        user = FakeUser(uid)
+        result = habitflow.build_historical_day_content(user, "not-a-date")
+        assert result is None
+
+    def test_build_historical_day_content_future_date(self, user_with_habits):
+        uid = user_with_habits
+        user = FakeUser(uid)
+        result = habitflow.build_historical_day_content(user, "2099-01-01")
+        assert result is None
