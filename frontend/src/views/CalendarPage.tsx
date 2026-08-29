@@ -134,7 +134,7 @@ export default function CalendarPage(_: Props = {}) {
         </button>
 
         {Object.entries(notes).filter(([, text]) => text).length > 0 && <>
-          <label className="field-label">📚 یادداشت‌های ثبت‌شدهٔ این ماه</label>
+          <label className="field-label">یادداشت‌های ثبت‌شدهٔ این ماه</label>
           <ul className="saved-notes-mini">
             {Object.entries(notes).filter(([, text]) => text).map(([d, text]) => (
               <li key={d}><b>{d}</b> — {text.slice(0, 90)}{text.length > 90 ? '…' : ''}</li>
