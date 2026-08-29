@@ -4709,6 +4709,48 @@ async def bot_admin_panel_command(update: Update, context: ContextTypes.DEFAULT_
     )
 
 
+async def bot_version_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Report the deployed commit + runtime mode so admins can verify the running build."""
+    from .services.admin_auth import role_for
+
+    user = update.effective_user
+    if user is None or role_for(user.id) is None:
+        await update.effective_message.reply_text("⛔ فقط مدیران دسترسی دارند.")
+        return
+    try:
+        commit = os.getenv("RAILWAY_GIT_COMMIT_SHA") or _local_git_head()
+        deploy_id = os.getenv("RAILWAY_DEPLOYMENT_ID", "-")
+        wh = await context.bot.get_webhook_info()
+        mode = "webhook" if wh.url else "polling"
+        webapp_buttons = sum(
+            1 for row in main_menu_keyboard().inline_keyboard for b in row
+            if getattr(b, "web_app", None) is not None
+        )
+        text = (
+            "🏷 <b>HabitFlow deploy info</b>\n"
+            f"commit: <code>{commit}</code>\n"
+            f"deployment: {deploy_id}\n"
+            f"runtime mode: {mode}\n"
+            f"web_app buttons in main menu: {webapp_buttons}\n"
+            f"railway env: {'yes' if os.getenv('RAILWAY_ENV') else 'no (local)'}"
+        )
+        await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML)
+    except Exception as error:
+        logging.getLogger("HabitFlow").warning("version command failed: %s", error)
+        await update.effective_message.reply_text("⚠️ نتوانستم اطلاعات نسخه را بخوانم.")
+
+
+def _local_git_head() -> str:
+    import subprocess
+
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL
+        ).decode().strip()
+    except Exception:
+        return "unknown"
+
+
 @safe_handler
 async def bot_tag_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Tag everyone in the current group (admins only, rate-limited, real send)."""
@@ -4980,6 +5022,7 @@ def create_application() -> Application:
 
     # Admin-only web management commands (also exposed via BotCommand scopes).
     application.add_handler(CommandHandler("admin", bot_admin_panel_command))
+    application.add_handler(CommandHandler("version", bot_version_command))
     application.add_handler(CommandHandler("tag", bot_tag_command))
     application.add_handler(CommandHandler("moderation", bot_moderation_command))
     application.add_handler(CommandHandler("welcome", bot_welcome_command))
