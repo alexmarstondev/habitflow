@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import hashlib
 import threading
 import traceback
 
@@ -29,8 +30,33 @@ logger = logging.getLogger("HabitFlow.production")
 bot_stop_event = threading.Event()
 
 
+def _webhook_secret() -> "str | None":
+    tok = os.getenv("BOT_TOKEN")
+    if not tok:
+        return None
+    return hashlib.sha256(tok.encode()).hexdigest()[:32]
+
+
+def _resolve_webhook_host() -> "str | None":
+    """Webhook URL to register with Telegram, or None to fall back to polling.
+
+    On Railway the public domain is auto-injected (RAILWAY_PUBLIC_DOMAIN); the
+    live HTTP server already serves the matching /telegram-webhook route in
+    api.py. An explicit WEBHOOK_URL overrides this (local/proxied testing).
+    """
+    explicit = os.getenv("WEBHOOK_URL")
+    if explicit:
+        return explicit
+    domain = os.getenv("RAILWAY_PUBLIC_DOMAIN")
+    if domain:
+        return f"https://{domain}/telegram-webhook"
+    return None
+
+
 async def run_bot() -> None:
     application = None
+    use_webhook = False
+    webhook_host = _resolve_webhook_host()
     try:
         logger.info("[BOT] Creating Telegram application")
         application = create_application()
@@ -44,20 +70,39 @@ async def run_bot() -> None:
 
         if application.post_init is not None:
             await application.post_init(application)
-        logger.info("[BOT] Starting Telegram polling")
-        await application.updater.start_polling(
-            allowed_updates=Update.ALL_TYPES,
-            drop_pending_updates=False,
-        )
-        await application.start()
-        set_bot_started(True)
-        logger.info("[BOT] Telegram polling started successfully")
-        await asyncio.to_thread(bot_stop_event.wait)
+
+        if webhook_host:
+            try:
+                secret = os.getenv("WEBHOOK_SECRET") or _webhook_secret()
+                wh_url = f"{webhook_host}?secret={secret}" if secret else webhook_host
+                await application.bot.set_webhook(url=wh_url, drop_pending_updates=True)
+                logger.info("[BOT] Webhook registered: %s", webhook_host)
+                use_webhook = True
+            except Exception as wh_error:
+                logger.error(
+                    "[BOT] Webhook setup failed, falling back to polling: %s", wh_error
+                )
+
+        if use_webhook:
+            await application.start()
+            set_bot_started(True)
+            logger.info("[BOT] Telegram webhook mode active")
+            await asyncio.to_thread(bot_stop_event.wait)
+        else:
+            logger.info("[BOT] Starting Telegram polling")
+            await application.updater.start_polling(
+                allowed_updates=Update.ALL_TYPES,
+                drop_pending_updates=False,
+            )
+            await application.start()
+            set_bot_started(True)
+            logger.info("[BOT] Telegram polling started successfully")
+            await asyncio.to_thread(bot_stop_event.wait)
     except Exception as error:
         set_bot_error(error, BOT_TOKEN)
         safe_traceback = traceback.format_exc().replace(BOT_TOKEN, "[REDACTED]")
         logger.error(
-            "[BOT] Telegram polling error: %s\n%s",
+            "[BOT] Telegram runtime error: %s\n%s",
             safe_error_summary(error, BOT_TOKEN),
             safe_traceback,
         )
@@ -66,6 +111,11 @@ async def run_bot() -> None:
         set_bot_stopped(True)
         if application is not None:
             try:
+                if use_webhook:
+                    try:
+                        await application.bot.delete_webhook()
+                    except Exception:
+                        logger.exception("[BOT] delete_webhook failed")
                 if application.updater is not None and application.updater.running:
                     await application.updater.stop()
                 if application.running:
@@ -74,8 +124,8 @@ async def run_bot() -> None:
                     await application.post_shutdown(application)
                 await application.shutdown()
             except Exception:
-                logger.exception("[BOT] Telegram polling shutdown error")
-        logger.info("[BOT] Telegram polling stopped")
+                logger.exception("[BOT] Telegram shutdown error")
+        logger.info("[BOT] Telegram stopped")
 
 
 def bot_thread_main() -> None:

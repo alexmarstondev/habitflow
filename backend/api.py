@@ -2981,6 +2981,46 @@ def admin_health(principal: dict = Depends(admin_any)) -> dict[str, Any]:
     }
 
 
+@app.post("/telegram-webhook")
+async def telegram_webhook(request: Request):
+    """Receive Telegram webhook updates and feed them into the live bot app.
+
+    Active only in production webhook mode (RAILWAY_PUBLIC_DOMAIN / WEBHOOK_URL).
+    A secret (derived from BOT_TOKEN) protects the endpoint from spoofed posts.
+    """
+    from .services.bot_runtime import get_bot_runtime
+    from telegram import Update as TgUpdate
+
+    rt = get_bot_runtime()
+    if rt is None or rt[0] is None:
+        return Response(status_code=503, content="bot not ready")
+    app_obj, loop = rt
+    secret = os.getenv("WEBHOOK_SECRET") or _webhook_secret()
+    if secret and request.query_params.get("secret") != secret:
+        return Response(status_code=403, content="forbidden")
+    body = await request.body()
+    if not body:
+        return Response(status_code=400, content="empty")
+    try:
+        update = TgUpdate.de_json(body.decode("utf-8"), app_obj.bot)
+    except Exception:
+        return Response(status_code=400, content="bad update")
+    try:
+        fut = asyncio.run_coroutine_threadsafe(app_obj.process_update(update), loop)
+        fut.result(timeout=30)
+    except Exception:
+        logger.exception("webhook process_update failed")
+        return Response(status_code=500, content="error")
+    return Response(status_code=200, content="ok")
+
+
+def _webhook_secret() -> "str | None":
+    tok = os.getenv("BOT_TOKEN")
+    if not tok:
+        return None
+    return hashlib.sha256(tok.encode()).hexdigest()[:32]
+
+
 @app.get("/{path:path}")
 def serve_frontend(path: str = ""):
     if path == "api" or path.startswith("api/"):
