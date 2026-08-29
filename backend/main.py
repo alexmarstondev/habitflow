@@ -2861,6 +2861,13 @@ async def group_join(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     if user is None or chat is None or chat.type not in ("group", "supergroup"):
         return
 
+    # Acknowledge callback if this was triggered by a button press.
+    if update.callback_query is not None:
+        try:
+            await update.callback_query.answer()
+        except TelegramError:
+            pass
+
     from .services.groups import ensure_group, upsert_member
 
     group = ensure_group(data, chat.id, chat.title or "", chat.type, now_iso=datetime.now().isoformat())
@@ -3093,7 +3100,7 @@ async def checkin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await query.answer()
     except TelegramError:
         pass
-    await safe_edit_or_reply(update, message, group_board_keyboard(group))
+    await edit_callback_message(update, message, group_board_keyboard(group))
 
 
 @safe_handler
@@ -3147,7 +3154,7 @@ async def leaderboard_button(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await query.answer()
     except TelegramError:
         pass
-    await safe_edit_or_reply(update, text, group_board_keyboard(group))
+    await edit_callback_message(update, text, group_board_keyboard(group))
 
 
 @safe_handler
@@ -3574,7 +3581,7 @@ async def tutorial_done_callback(update: Update, context: ContextTypes.DEFAULT_T
         await query.answer()
     except TelegramError:
         pass
-    await safe_edit_or_reply(
+    await edit_callback_message(
         update,
         "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
         "همه‌چیز آماده‌ست. از گزینه‌های زیر استفاده کن 👇",
@@ -3960,40 +3967,46 @@ async def delete_habit_callback(
         f"🗑 «{habit_name}» حذف شد."
     )
 
-    # همیشه کیبورد را بعد از حذف از نو بساز
-    habits = get_active_habits(user.id)
-    stats = get_day_statistics(user.id)
+    try:
+        # همیشه کیبورد را بعد از حذف از نو بساز
+        habits = get_active_habits(user.id)
+        stats = get_day_statistics(user.id)
 
-    text = (
-        f"🌱 <b>HabitFlow — امروز</b>\n\n"
-        f"📅 {today_key()}\n"
-        f"👤 {user.first_name}\n\n"
-        f"📈 <b>{stats['progress']}%</b>\n"
-        f"{progress_bar(stats['progress'])}\n\n"
-        f"🔁 عادت‌ها: "
-        f"{stats['completed_habits']}/"
-        f"{stats['total_habits']}\n"
-        f"📋 چک‌لیست: "
-        f"{stats['completed_checklist']}/"
-        f"{stats['total_checklist']}\n\n"
-    )
-
-    if habits:
-        text += (
-            "روی هر عادت بزن تا وضعیتش "
-            "بین ⭕ و ✅ تغییر کند.\n"
-        )
-    else:
-        text += (
-            "هنوز هیچ عادت دائمی اضافه نکردی.\n"
-            "از دکمه «➕ افزودن عادت» شروع کن 👇"
+        text = (
+            f"🌱 <b>HabitFlow — امروز</b>\n\n"
+            f"📅 {today_key()}\n"
+            f"👤 {user.first_name}\n\n"
+            f"📈 <b>{stats['progress']}%</b>\n"
+            f"{progress_bar(stats['progress'])}\n\n"
+            f"🔁 عادت‌ها: "
+            f"{stats['completed_habits']}/"
+            f"{stats['total_habits']}\n"
+            f"📋 چک‌لیست: "
+            f"{stats['completed_checklist']}/"
+            f"{stats['total_checklist']}\n\n"
         )
 
-    await query.edit_message_text(
-        text=text,
-        reply_markup=habits_keyboard(user.id),
-        parse_mode=ParseMode.HTML,
-    )
+        if habits:
+            text += (
+                "روی هر عادت بزن تا وضعیتش "
+                "بین ⭕ و ✅ تغییر کند.\n"
+            )
+        else:
+            text += (
+                "هنوز هیچ عادت دائمی اضافه نکردی.\n"
+                "از دکمه «➕ افزودن عادت» شروع کن 👇"
+            )
+
+        await query.edit_message_text(
+            text=text,
+            reply_markup=habits_keyboard(user.id),
+            parse_mode=ParseMode.HTML,
+        )
+    except Exception:
+        logger.exception(
+            "delete_habit_callback: edit after delete failed for user %s",
+            user.id,
+        )
 
 
 # ============================================================
@@ -4021,20 +4034,27 @@ async def toggle_checklist_callback(
     except (IndexError, AttributeError):
         return
 
-    result = toggle_checklist_item(
-        user.id,
-        item_id,
-    )
-
-    if result is None:
-        logger.warning(
-            "toggle_checklist: item %s not found for user %s",
-            item_id, user.id,
+    try:
+        result = toggle_checklist_item(
+            user.id,
+            item_id,
         )
-        return
 
-    text, keyboard = build_checklist_content(user)
-    await edit_callback_message(update, text, keyboard)
+        if result is None:
+            logger.warning(
+                "toggle_checklist: item %s not found for user %s",
+                item_id, user.id,
+            )
+            return
+
+        text, keyboard = build_checklist_content(user)
+        await edit_callback_message(update, text, keyboard)
+
+    except Exception:
+        logger.exception(
+            "toggle_checklist_callback failed for user %s",
+            user.id,
+        )
 
 
 # ============================================================
@@ -4219,29 +4239,49 @@ async def callback_router(
     # which must NOT answer the callback.
     # --------------------------------------------------------
 
+    # --------------------------------------------------------
+    # Navigation + mutation callbacks.
+    #
+    # Every branch MUST:
+    #   1. Call query.answer() exactly once (or delegate to a
+    #      handler that does).
+    #   2. Wrap the render + edit in try/except so that a
+    #      failure does NOT propagate to safe_handler and
+    #      cause a second query.answer().
+    # --------------------------------------------------------
+
     if data_value == "today":
 
         await query.answer()
         user = update.effective_user
         if user is not None:
-            text, keyboard = build_today_content(user)
-            await edit_callback_message(update, text, keyboard)
+            try:
+                text, keyboard = build_today_content(user)
+                await edit_callback_message(update, text, keyboard)
+            except Exception:
+                logger.exception("callback_router: today render failed")
 
     elif data_value == "show_checklist":
 
         await query.answer()
         user = update.effective_user
         if user is not None:
-            text, keyboard = build_checklist_content(user)
-            await edit_callback_message(update, text, keyboard)
+            try:
+                text, keyboard = build_checklist_content(user)
+                await edit_callback_message(update, text, keyboard)
+            except Exception:
+                logger.exception("callback_router: checklist render failed")
 
     elif data_value == "daily_report":
 
         await query.answer()
         user = update.effective_user
         if user is not None:
-            text, keyboard = build_daily_report_content(user)
-            await edit_callback_message(update, text, keyboard)
+            try:
+                text, keyboard = build_daily_report_content(user)
+                await edit_callback_message(update, text, keyboard)
+            except Exception:
+                logger.exception("callback_router: report render failed")
 
     elif data_value == "submit_report":
 
@@ -4250,12 +4290,15 @@ async def callback_router(
     elif data_value == "main_menu":
 
         await query.answer()
-        await edit_callback_message(
-            update,
-            "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
-            "از گزینه‌های زیر استفاده کن 👇",
-            main_menu_keyboard(),
-        )
+        try:
+            await edit_callback_message(
+                update,
+                "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+                "از گزینه‌های زیر استفاده کن 👇",
+                main_menu_keyboard(),
+            )
+        except Exception:
+            logger.exception("callback_router: main_menu render failed")
 
     elif data_value.startswith("habit:"):
 
@@ -4283,33 +4326,39 @@ async def callback_router(
         await query.answer()
         user = update.effective_user
         if user is not None:
-            result = build_historical_day_content(
-                user, data_value.split(":", 1)[1],
-            )
-            if result is not None:
-                text, keyboard = result
-                await edit_callback_message(update, text, keyboard)
+            try:
+                result = build_historical_day_content(
+                    user, data_value.split(":", 1)[1],
+                )
+                if result is not None:
+                    text, keyboard = result
+                    await edit_callback_message(update, text, keyboard)
+            except Exception:
+                logger.exception("callback_router: history render failed")
 
     elif data_value == "profile":
 
         await query.answer()
         user = update.effective_user
         if user is not None:
-            result = evaluate_user_gamification(user.id)
-            profile = result["profile"]
-            checkin = result["checkin"]
-            perfect = result["perfect"]
-            bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
-            text = (
-                f"🎖 <b>پروفایل HabitFlow</b>\n\n"
-                f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
-                f"⚡ {profile['xp_total']} XP\n{bars}\n"
-                f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
-                f"💯 روزهای کامل: {perfect['total']}\n"
-                f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
-                f"برای جزئیات کامل /stats را بزن."
-            )
-            await edit_callback_message(update, text)
+            try:
+                result = evaluate_user_gamification(user.id)
+                profile = result["profile"]
+                checkin = result["checkin"]
+                perfect = result["perfect"]
+                bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
+                text = (
+                    f"🎖 <b>پروفایل HabitFlow</b>\n\n"
+                    f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
+                    f"⚡ {profile['xp_total']} XP\n{bars}\n"
+                    f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
+                    f"💯 روزهای کامل: {perfect['total']}\n"
+                    f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
+                    f"برای جزئیات کامل /stats را بزن."
+                )
+                await edit_callback_message(update, text)
+            except Exception:
+                logger.exception("callback_router: profile render failed")
 
     elif data_value.startswith("gcheckin:"):
         await checkin_button(update, context)
