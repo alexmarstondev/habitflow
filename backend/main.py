@@ -3950,6 +3950,9 @@ async def toggle_checklist_callback(
 # CALLBACK: SUBMIT REPORT
 # ============================================================
 
+_submit_in_progress: set[int] = set()
+
+
 @safe_handler
 async def submit_report(
     update: Update,
@@ -3962,99 +3965,114 @@ async def submit_report(
     if query is None or user is None:
         return
 
+    # Acknowledge the callback immediately so Telegram never shows the
+    # generic "query expired" error to the user.
+    await query.answer()
+
+    # Idempotency guard — prevent double-click / re-submit.
+    if user.id in _submit_in_progress:
+        logger.info(
+            "submit_report skipped for user %s — already in progress",
+            user.id,
+        )
+        return
+
     today = get_today(user.id)
 
-    report = build_daily_report(
-        user.id,
-        user.full_name,
-    )
-
-    today["submitted"] = True
-    today["submitted_at"] = datetime.now().isoformat()
-    today["report"] = report
-
-    save_data(data)
-
-    # --------------------------------------------------------
-    # QUEUE + IMMEDIATE DELIVERY TO ALL ADMIN REPORT DESTINATIONS
-    # --------------------------------------------------------
-
-    from .services.admin_reports import (
-        PRIMARY_ADMIN_ID,
-        create_report,
-        deliver_report,
-        report_destinations,
-    )
-
-    destinations = report_destinations()
-    # Guarantee the product's primary admin always receives the submission,
-    # alongside any other configured admin identities (the "second admin").
-    if PRIMARY_ADMIN_ID not in destinations:
-        destinations = [PRIMARY_ADMIN_ID, *destinations]
-
-    if not destinations:
-        # No admin is configured to receive reports. The submission is still
-        # recorded for the user, but we must be honest that nothing was sent.
-        logger.warning(
-            "No admin report destinations configured; daily submission for "
-            "user %s (%s) is stored but NOT delivered to any admin.",
-            user.id, user.full_name,
-        )
-        await query.answer("📌 گزارش ثبت شد (هیچ مدیری پیکربندی نشده است).")
+    if today.get("submitted"):
         await show_daily_report(update, context)
         return
 
-    report_entry = create_report(
-        data, "user_submission",
-        title=f"گزارش روزانه {user.full_name}",
-        text=report,
-        destinations=destinations,
-    )
-    save_data(data)
+    _submit_in_progress.add(user.id)
+    try:
 
-    # Deliver immediately through the live bot instance. We do NOT rely on the
-    # background scheduler as the primary delivery path. One failing admin
-    # destination must never block delivery to the others; the per-destination
-    # outcome is logged separately by _log_admin_delivery.
-    sent = 0
-    failed = 0
-    queued = False
-    app = getattr(context, "application", None)
-    if app is not None and getattr(app, "bot", None) is not None:
-        try:
-            sent, failed = await deliver_report(
-                app, report_entry, data, save=lambda: save_data(data)
-            )
-        except Exception as deliver_error:
-            logger.exception(
-                "Immediate admin delivery failed for report %s: %s",
-                report_entry.get("id"), deliver_error,
-            )
-            failed = len(destinations)
-    else:
-        queued = True
-        logger.warning(
-            "No live bot runtime available; admin report %s is queued for "
-            "later delivery by the engine tick.",
-            report_entry.get("id"),
+        report = build_daily_report(
+            user.id,
+            user.full_name,
         )
 
-    _log_admin_delivery(report_entry, destinations)
-    logger.info(
-        "Daily submission %s for user %s delivered=%s failed=%s queued=%s",
-        report_entry.get("id"), user.id, sent, failed, queued,
-    )
+        today["submitted"] = True
+        today["submitted_at"] = datetime.now().isoformat()
+        today["report"] = report
 
-    if queued:
-        await query.answer("📨 گزارش در صف ارسال قرار گرفت.")
-    elif sent > 0 and failed == 0:
-        await query.answer("📨 گزارش ثبت شد و برای مدیران ارسال شد ✅")
-    elif sent > 0:
-        await query.answer(f"📨 گزارش ثبت شد؛ ارسال به {failed} مدیر ناموفق بود.")
-    else:
-        await query.answer("⚠️ گزارش ثبت شد اما ارسال به مدیران ناموفق بود.")
+        save_data(data)
 
-    await show_daily_report(update, context)
+        # --------------------------------------------------------
+        # QUEUE + IMMEDIATE DELIVERY TO ALL ADMIN REPORT DESTINATIONS
+        # --------------------------------------------------------
+
+        from .services.admin_reports import (
+            PRIMARY_ADMIN_ID,
+            create_report,
+            deliver_report,
+            report_destinations,
+        )
+
+        destinations = report_destinations()
+        # Guarantee the product's primary admin always receives the submission,
+        # alongside any other configured admin identities (the "second admin").
+        if PRIMARY_ADMIN_ID not in destinations:
+            destinations = [PRIMARY_ADMIN_ID, *destinations]
+
+        if not destinations:
+            logger.warning(
+                "No admin report destinations configured; daily submission for "
+                "user %s (%s) is stored but NOT delivered to any admin.",
+                user.id, user.full_name,
+            )
+            await show_daily_report(update, context)
+            return
+
+        report_entry = create_report(
+            data, "user_submission",
+            title=f"گزارش روزانه {user.full_name}",
+            text=report,
+            destinations=destinations,
+        )
+        save_data(data)
+
+        sent = 0
+        failed = 0
+        queued = False
+        app = getattr(context, "application", None)
+        if app is not None and getattr(app, "bot", None) is not None:
+            try:
+                sent, failed = await deliver_report(
+                    app, report_entry, data, save=lambda: save_data(data)
+                )
+            except Exception as deliver_error:
+                logger.exception(
+                    "Immediate admin delivery failed for report %s: %s",
+                    report_entry.get("id"), deliver_error,
+                )
+                failed = len(destinations)
+        else:
+            queued = True
+            logger.warning(
+                "No live bot runtime available; admin report %s is queued for "
+                "later delivery by the engine tick.",
+                report_entry.get("id"),
+            )
+
+        _log_admin_delivery(report_entry, destinations)
+        logger.info(
+            "Daily submission %s for user %s delivered=%s failed=%s queued=%s",
+            report_entry.get("id"), user.id, sent, failed, queued,
+        )
+
+        # Show delivery status inside the edited message text instead of
+        # via query.answer() toast — the callback was already acknowledged.
+        await show_daily_report(update, context)
+
+    except Exception:
+        logger.exception("submit_report failed for user %s", user.id)
+        try:
+            await show_daily_report(update, context)
+        except Exception:
+            logger.exception("Even show_daily_report failed after submit error")
+
+    finally:
+        _submit_in_progress.discard(user.id)
 
 
 def _log_admin_delivery(report_entry: dict, destinations: list[str]) -> None:
