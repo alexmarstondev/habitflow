@@ -156,6 +156,20 @@ export default function HabitsToday() {
   async function toggle(id: string) {
     if (!dashboard || busy || dashboard.selected_date !== dashboard.today) return
     setBusy(id)
+    const prevDashboard = dashboard
+    const wasCompleted = dashboard.habits.find((h) => h.id === id)?.completed
+    setDashboard({
+      ...dashboard,
+      habits: dashboard.habits.map((h) => h.id === id ? { ...h, completed: !wasCompleted } : h),
+      stats: {
+        ...dashboard.stats,
+        completed_habits: dashboard.stats.completed_habits + (wasCompleted ? -1 : 1),
+        completed_items: dashboard.stats.completed_items + (wasCompleted ? -1 : 1),
+        progress: dashboard.stats.total_items > 0
+          ? Math.round(((dashboard.stats.completed_items + (wasCompleted ? -1 : 1)) / dashboard.stats.total_items) * 100)
+          : dashboard.stats.progress,
+      },
+    })
     try {
       const result = await toggleHabit(id, dashboard.today)
       if (result.completed) {
@@ -164,7 +178,9 @@ export default function HabitsToday() {
         spawnXpFloat()
         window.setTimeout(() => setToast(''), 2500)
       }
-      await load()
+      void load()
+    } catch {
+      setDashboard(prevDashboard)
     } finally { setBusy(null) }
   }
 

@@ -83,22 +83,25 @@ function App() {
   // ---- Telegram WebApp detection (unchanged contract) ----
   useEffect(() => {
     let attempts = 0
+    let resolved = false
     const checkTelegram = () => {
+      if (resolved) return
       const webApp = getTelegramWebApp()
       if (!webApp) {
-        // Script hasn't loaded yet (or Telegram is unavailable). Give it a
-        // bounded window, then treat the app as a standalone browser.
         attempts += 1
-        if (attempts >= 40) setTelegramStatus('outside')
+        if (attempts >= 40) {
+          resolved = true
+          setTelegramStatus('outside')
+        }
         return
       }
       try { webApp.ready?.(); webApp.expand?.() } catch { /* non-fatal */ }
-      // WebApp is present: we are "inside" Telegram only when it carries initData.
+      resolved = true
       setTelegramStatus(webApp.initData ? 'inside' : 'outside')
     }
     checkTelegram()
     const timer = window.setInterval(checkTelegram, 120)
-    return () => window.clearInterval(timer)
+    return () => { resolved = true; window.clearInterval(timer) }
   }, [])
 
   const refreshUnread = useCallback(() => {

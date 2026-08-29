@@ -23,6 +23,7 @@ export default function ChecklistPage() {
   const [dragId, setDragId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const finalizingRef = useRef(false)
 
   const load = useCallback(() => {
     getChecklist().then((r) => {
@@ -88,6 +89,8 @@ export default function ChecklistPage() {
   }
 
   async function handleFinalize(action: 'keep' | 'archive') {
+    if (finalizingRef.current) return
+    finalizingRef.current = true
     setConfirmOpen(false)
     setBusy(true)
     try {
@@ -101,7 +104,7 @@ export default function ChecklistPage() {
       }
       window.setTimeout(() => setToast(''), 3000)
     } catch { setToast('خطا در ثبت روز') }
-    finally { setBusy(false) }
+    finally { setBusy(false); finalizingRef.current = false }
   }
 
   function openFinalizeModal() {

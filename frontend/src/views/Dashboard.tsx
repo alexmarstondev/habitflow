@@ -52,16 +52,33 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
   async function completeNext() {
     if (!nextHabit || completing || !board) return
     setCompleting(true)
+    const prevBoard = board
+    const prevOverview = overview
+    setBoard({
+      ...board,
+      habits: board.habits.map((h) => h.id === nextHabit.id ? { ...h, completed: true } : h),
+      stats: {
+        ...board.stats,
+        completed_habits: board.stats.completed_habits + 1,
+        completed_items: board.stats.completed_items + 1,
+        progress: board.stats.total_items > 0
+          ? Math.round(((board.stats.completed_items + 1) / board.stats.total_items) * 100)
+          : board.stats.progress,
+      },
+    })
     try {
       await toggleHabit(nextHabit.id, board.today)
       if (document.documentElement.dataset.motion !== 'reduced') {
         setCelebrate(true)
         window.setTimeout(() => setCelebrate(false), 950)
       }
-      const [fresh, ov] = await Promise.all([getDashboard(), getOverview().catch(() => overview)])
+      const [fresh, ov] = await Promise.all([getDashboard(), getOverview().catch(() => prevOverview)])
       setBoard(fresh)
       if (ov) setOverview(ov)
-    } catch { /* non-fatal */ } finally { setCompleting(false) }
+    } catch {
+      setBoard(prevBoard)
+      setOverview(prevOverview)
+    } finally { setCompleting(false) }
   }
 
   if (error) return <div className="empty-state">{error}</div>
