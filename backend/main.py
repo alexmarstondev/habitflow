@@ -2441,6 +2441,14 @@ def safe_handler(function):
         **kwargs,
     ):
 
+        cb = update.callback_query
+        cb_data = cb.data if cb is not None else None
+        uid = (
+            update.effective_user.id
+            if update.effective_user is not None
+            else None
+        )
+
         try:
             return await function(
                 update,
@@ -2451,8 +2459,10 @@ def safe_handler(function):
 
         except NetworkError:
             logger.exception(
-                "Network error inside handler %s",
+                "Network error inside handler %s | user=%s callback_data=%r",
                 function.__name__,
+                uid,
+                cb_data,
             )
 
             if update.callback_query:
@@ -2466,8 +2476,10 @@ def safe_handler(function):
 
         except Exception as error:
             logger.exception(
-                "Handler crashed: %s",
+                "Handler %s crashed | user=%s callback_data=%r",
                 function.__name__,
+                uid,
+                cb_data,
             )
 
             await notify_user_of_error(
