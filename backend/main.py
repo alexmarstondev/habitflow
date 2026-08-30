@@ -4014,23 +4014,12 @@ async def error_handler(
 # ============================================================
 
 async def configure_bot_ui(application: Application) -> None:
-    """One-time Bot API surface setup: persistent menu button + commands.
+    """One-time Bot API surface setup: command lists.
 
-    The menu button makes HabitFlow reachable from EVERY chat with the bot —
-    users never need to hunt for an old message to open the dashboard.
+    The single WebApp entry point lives in main_menu_keyboard(), so there's
+    only one "Open HabitFlow" button regardless of context.
     """
-    if not WEBAPP_URL:
-        logger.warning("[BOT] WEBAPP_URL missing; persistent WebApp menu button skipped.")
-        return
     try:
-        from telegram import MenuButtonWebApp
-
-        await application.bot.set_chat_menu_button(
-            menu_button=MenuButtonWebApp(
-                text="🚀 باز کردن HabitFlow",
-                web_app=WebAppInfo(url=WEBAPP_URL),
-            ),
-        )
         # User-facing commands (visible to everyone, in private + groups).
         from telegram import BotCommand, BotCommandScopeDefault
 
@@ -4056,9 +4045,9 @@ async def configure_bot_ui(application: Application) -> None:
             BotCommand("welcome", "پیام خوش‌آمدگویی"),
             BotCommand("reports", "گزارش‌های مدیریت"),
         ], scope=BotCommandScopeAllChatAdministrators())
-        logger.info("[BOT] Persistent WebApp menu button and scoped command lists configured")
+        logger.info("[BOT] Scoped command lists configured (WebApp entry point is in main_menu_keyboard)")
     except TelegramError:
-        logger.exception("Could not configure the bot menu UI")
+        logger.exception("Could not configure the bot UI")
 
 
 # ---------------------------------------------------------------------------
