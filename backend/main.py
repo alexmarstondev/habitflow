@@ -70,6 +70,13 @@ DATA_LOCK = threading.RLock()
 LAST_SAVE_AT: Optional[str] = None
 LAST_BACKUP_AT: Optional[str] = None
 DATA_INTEGRITY = "ok"
+DATA_LAST_ERROR: Optional[str] = None
+
+# Every save snapshots a timestamped copy of the data file. Without pruning
+# these accumulate unboundedly and can exhaust the persistent volume quota,
+# after which EVERY save fails (silent total persistence outage). Keep the
+# newest ones only.
+TIMESTAMPED_BACKUP_KEEP = 10
 
 
 def synchronized(function):
@@ -247,12 +254,28 @@ def load_data() -> dict:
         ) from error
 
 
+def _prune_timestamped_backups() -> None:
+    """Keep only the newest TIMESTAMPED_BACKUP_KEEP timestamped data backups."""
+    try:
+        candidates = sorted(
+            DATA_DIR.glob(f"{DATA_FILE.stem}.backup.*.json"),
+            key=lambda path: path.name,
+        )
+        for old_backup in candidates[:-TIMESTAMPED_BACKUP_KEEP]:
+            try:
+                old_backup.unlink()
+            except OSError:
+                logger.exception("Could not prune old backup %s", old_backup)
+    except OSError:
+        logger.exception("Could not list timestamped backups for pruning.")
+
+
 def save_data(data_to_save: dict) -> None:
     """
     ذخیره امن‌تر با فایل موقت.
     """
 
-    global LAST_BACKUP_AT, LAST_SAVE_AT, DATA_INTEGRITY
+    global LAST_BACKUP_AT, LAST_SAVE_AT, DATA_INTEGRITY, DATA_LAST_ERROR
 
     if not isinstance(data_to_save, dict) or not isinstance(data_to_save.get("users"), dict):
         DATA_INTEGRITY = "error"
@@ -262,6 +285,10 @@ def save_data(data_to_save: dict) -> None:
 
     with DATA_LOCK:
         try:
+            # Free space FIRST: if the volume ever filled up, a post-save
+            # prune would never run (the save itself fails first).
+            _prune_timestamped_backups()
+
             with open(temp_file, "w", encoding="utf-8") as file:
                 json.dump(
                     data_to_save,
@@ -288,6 +315,7 @@ def save_data(data_to_save: dict) -> None:
                 raise RuntimeError("Saved data failed post-write validation.")
             LAST_SAVE_AT = datetime.now().isoformat()
             DATA_INTEGRITY = "ok"
+            DATA_LAST_ERROR = None
             if DATA_METADATA_FILE.exists():
                 metadata = ensure_store_metadata()
                 metadata["last_successful_save"] = LAST_SAVE_AT
@@ -299,8 +327,13 @@ def save_data(data_to_save: dict) -> None:
                     os.fsync(file.fileno())
                 os.replace(temporary_metadata, DATA_METADATA_FILE)
 
-        except Exception:
+        except Exception as save_error:
             DATA_INTEGRITY = "error"
+            # Make the real cause observable via /api/persistence/status so a
+            # silent persistence outage can be diagnosed without shell access.
+            DATA_LAST_ERROR = (
+                f"{type(save_error).__name__}: {save_error}"
+            )[:500]
             logger.exception("Could not save data; existing data was left untouched.")
 
             try:
@@ -548,11 +581,25 @@ def ensure_store_metadata() -> dict[str, str]:
             with open(DATA_METADATA_FILE, "r", encoding="utf-8") as file:
                 metadata = json.load(file)
             if not isinstance(metadata, dict) or not isinstance(metadata.get("store_id"), str):
-                raise RuntimeError(f"Invalid store metadata: {DATA_METADATA_FILE}")
+                raise ValueError("invalid metadata structure")
             return metadata
-        except (OSError, json.JSONDecodeError) as error:
-            raise RuntimeError(f"Could not read store metadata: {DATA_METADATA_FILE}") from error
-
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            # The metadata file is pure bookkeeping (store_id, timestamps).
+            # If it is corrupt we must NOT fail every future save: archive it
+            # and regenerate. Previously a corrupt metadata file made
+            # save_data raise forever, silently breaking ALL persistence.
+            archive_path = DATA_METADATA_FILE.with_name(
+                f"{DATA_METADATA_FILE.name}.corrupt.{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            )
+            try:
+                shutil.copy2(DATA_METADATA_FILE, archive_path)
+                logger.warning(
+                    "Corrupt store metadata archived to %s (%s); regenerating.",
+                    archive_path,
+                    error,
+                )
+            except OSError:
+                logger.exception("Could not archive corrupt store metadata.")
     metadata = {
         "store_id": str(uuid.uuid4()),
         "initialized_at": datetime.now().isoformat(),
@@ -610,6 +657,7 @@ def persistence_status() -> dict[str, Any]:
         "last_save": last_save,
         "last_backup": last_backup,
         "integrity": DATA_INTEGRITY,
+        "last_save_error": DATA_LAST_ERROR,
     }
 
 try:
