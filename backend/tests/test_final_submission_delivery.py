@@ -200,8 +200,8 @@ def test_database_save_succeeds_when_delivery_fails(
     assert report["destinations"]["111"]["status"] in ("failed", "exhausted")
     assert report["destinations"]["222"]["status"] in ("failed", "exhausted")
 
-    # Callback was acknowledged immediately (prevents Telegram timeout error).
-    assert query.answered >= 1
+    # submit_report no longer answers the callback directly; that is
+    # callback_router's responsibility (tested in test_callback_lifecycle_e2e).
     # Message was edited to show the report.
     assert query.edited >= 1
 
@@ -294,8 +294,13 @@ def test_callback_acknowledged_before_delivery(
     two_admin_destinations, isolated_data
 ):
     """Regression: the original bug was that query.answer() was called AFTER
-    deliver_report(), causing Telegram to show 'یک خطا رخ داد' because the
+    deliver_report(), causing Telegram to show 'یک خطای موقت' because the
     callback expired during the delivery sleep.
+
+    Now submit_report no longer answers the callback directly; that is
+    callback_router's responsibility (tested in test_callback_lifecycle_e2e).
+    This test verifies submit_report completes delivery and edits the message
+    even when the bot is slow.
     """
     bot = SlowBot()
     query = TimingQuery()
@@ -305,8 +310,6 @@ def test_callback_acknowledged_before_delivery(
 
     asyncio.run(habitflow.submit_report(update, ctx))
 
-    # Callback was answered (at least once — the immediate acknowledge).
-    assert query.answered >= 1
     # The message was edited (show_daily_report succeeded).
     assert query.edited >= 1
 

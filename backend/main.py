@@ -2690,7 +2690,10 @@ async def checkin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     chat_id = (query.data or "").split(":", 1)[1]
     group = _group_or_none(chat_id)
     if group is None:
-        await query.answer("Group not found.", show_alert=True)
+        try:
+            await query.answer("Group not found.", show_alert=True)
+        except TelegramError:
+            pass
         return
 
     # Buttons pressed in other chats (e.g. forwarded): verify membership only.
@@ -2744,7 +2747,10 @@ async def leaderboard_button(update: Update, context: ContextTypes.DEFAULT_TYPE)
     _, chat_id, period = parts
     group = _group_or_none(chat_id)
     if group is None:
-        await query.answer("Group not found.", show_alert=True)
+        try:
+            await query.answer("Group not found.", show_alert=True)
+        except TelegramError:
+            pass
         return
     from .services.groups import format_leaderboard
 
@@ -2967,11 +2973,17 @@ async def group_welcome_toggle(update: Update, context: ContextTypes.DEFAULT_TYP
         return
     _, chat_id, what = parts
     if not await _is_group_admin(context, chat_id, user.id):
-        await query.answer("فقط ادمین‌ها.", show_alert=True)
+        try:
+            await query.answer("فقط ادمین‌ها.", show_alert=True)
+        except TelegramError:
+            pass
         return
     group = _group_or_none(chat_id)
     if group is None:
-        await query.answer("گروه پیدا نشد.", show_alert=True)
+        try:
+            await query.answer("گروه پیدا نشد.", show_alert=True)
+        except TelegramError:
+            pass
         return
 
     from .services.group_extras import ensure_group_extras
@@ -3004,17 +3016,26 @@ async def group_setting_button(update: Update, context: ContextTypes.DEFAULT_TYP
         return
     _, chat_id, deadline = parts
     if not await _is_group_admin(context, chat_id, user.id):
-        await query.answer("Admins only.", show_alert=True)
+        try:
+            await query.answer("Admins only.", show_alert=True)
+        except TelegramError:
+            pass
         return
     from .services.groups import parse_hhmm
 
     group = _group_or_none(chat_id)
     if group is None:
-        await query.answer("Group not found.", show_alert=True)
+        try:
+            await query.answer("Group not found.", show_alert=True)
+        except TelegramError:
+            pass
         return
     group["deadline"] = parse_hhmm(deadline, group.get("deadline", "23:00"))
     save_data(data)
-    await query.answer(f"Deadline set to {group['deadline']}")
+    try:
+        await query.answer(f"Deadline set to {group['deadline']}")
+    except TelegramError:
+        pass
     try:
         await query.edit_message_text(
             f"⚙️ Deadline updated: <b>{group['deadline']}</b> ({group.get('timezone')})\n"
@@ -3434,7 +3455,10 @@ async def toggle_habit_callback(
             query.data.split(":", 1)[1]
         )
     except (IndexError, AttributeError):
-        await query.answer()
+        try:
+            await query.answer()
+        except TelegramError:
+            pass
         return
 
     habit = find_habit(
@@ -3443,15 +3467,26 @@ async def toggle_habit_callback(
     )
 
     if habit is None:
-        await query.answer(
-            "این عادت پیدا نشد.",
-            show_alert=True,
-        )
+        try:
+            await query.answer(
+                "این عادت پیدا نشد.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
         return
 
     new_status = toggle_habit(
         user.id,
         habit_id,
+    )
+
+    logger.debug(
+        "[BOT] Habit toggled: user=%s habit=%s (%s) -> %s",
+        user.id,
+        habit.get("name"),
+        habit_id,
+        "done" if new_status else "undone",
     )
 
     await show_today(update, context)
@@ -3477,10 +3512,13 @@ async def delete_habit_callback(
     try:
         habit_id = str(query.data.split(":", 1)[1])
     except (IndexError, AttributeError):
-        await query.answer(
-            "شناسه عادت نامعتبر است.",
-            show_alert=True,
-        )
+        try:
+            await query.answer(
+                "شناسه عادت نامعتبر است.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
         return
 
     habit = find_habit(
@@ -3489,10 +3527,13 @@ async def delete_habit_callback(
     )
 
     if habit is None:
-        await query.answer(
-            "عادت پیدا نشد.",
-            show_alert=True,
-        )
+        try:
+            await query.answer(
+                "عادت پیدا نشد.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
         return
 
     habit_name = habit["name"]
@@ -3503,17 +3544,25 @@ async def delete_habit_callback(
     )
 
     if not success:
-        await query.answer(
-            "حذف عادت ناموفق بود.",
-            show_alert=True,
-        )
+        try:
+            await query.answer(
+                "حذف عادت ناموفق بود.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
         return
 
-    await query.answer(
-        f"🗑 «{habit_name}» حذف شد."
+    logger.info(
+        "[BOT] Habit deleted: user=%s habit=%s (%s)",
+        user.id,
+        habit_name,
+        habit_id,
     )
 
-    # همیشه کیبورد را بعد از حذف از نو بساز
+    # query.answer() was already called by callback_router;
+    # just rebuild the keyboard so the deleted habit disappears.
+
     habits = get_active_habits(user.id)
     stats = get_day_statistics(user.id)
 
@@ -3542,10 +3591,10 @@ async def delete_habit_callback(
             "از دکمه «➕ افزودن عادت» شروع کن 👇"
         )
 
-    await query.edit_message_text(
-        text=text,
-        reply_markup=habits_keyboard(user.id),
-        parse_mode=ParseMode.HTML,
+    await safe_edit_or_reply(
+        update,
+        text,
+        habits_keyboard(user.id),
     )
 
 
@@ -3765,11 +3814,7 @@ async def callback_router(
         await tutorial_done_callback(update, context)
 
     else:
-
-        try:
-            await query.answer()
-        except TelegramError:
-            pass
+        logger.warning("[BOT] Unhandled callback data: %s", data_value)
 
 
 # ============================================================
