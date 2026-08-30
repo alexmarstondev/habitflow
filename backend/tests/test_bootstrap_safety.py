@@ -128,3 +128,35 @@ def test_concurrent_install_preserves_winner(tmp_path, seed):
         os_mod.link = original_link
 
     assert b"winner" in target.read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# Store metadata self-healing (regression: a corrupt .habitflow_store.json
+# used to make EVERY save_data raise forever -> silent total persistence loss)
+# ---------------------------------------------------------------------------
+
+def test_corrupt_store_metadata_self_heals(tmp_path, monkeypatch):
+    import backend.main as habitflow
+
+    bad = tmp_path / ".habitflow_store.json"
+    bad.write_text('{"store_id": "corrupt-truncated', encoding="utf-8")
+    monkeypatch.setattr(habitflow, "DATA_METADATA_FILE", bad)
+
+    metadata = habitflow.ensure_store_metadata()
+
+    assert isinstance(metadata.get("store_id"), str) and metadata["store_id"]
+    # The file on disk is now valid JSON with a fresh store id.
+    reloaded = json.loads(bad.read_text(encoding="utf-8"))
+    assert reloaded["store_id"] == metadata["store_id"]
+
+
+def test_missing_store_metadata_is_created(tmp_path, monkeypatch):
+    import backend.main as habitflow
+
+    missing = tmp_path / ".habitflow_store.json"
+    monkeypatch.setattr(habitflow, "DATA_METADATA_FILE", missing)
+
+    metadata = habitflow.ensure_store_metadata()
+
+    assert missing.exists()
+    assert isinstance(metadata.get("store_id"), str)

@@ -640,8 +640,10 @@ def persistence_status() -> dict[str, Any]:
         file_exists = False
         file_size = 0
     users = data.get("users", {})
-    last_save = store_metadata.get("last_successful_save") or LAST_SAVE_AT
-    last_backup = store_metadata.get("last_backup") or LAST_BACKUP_AT
+    # Prefer the in-memory timestamps: they are live for the running process
+    # (store_metadata is a boot-time snapshot that goes stale as saves happen).
+    last_save = LAST_SAVE_AT or store_metadata.get("last_successful_save")
+    last_backup = LAST_BACKUP_AT or store_metadata.get("last_backup")
     habits_count = sum(
         len(user.get("habits", []))
         for user in users.values()
