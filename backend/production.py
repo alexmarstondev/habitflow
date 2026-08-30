@@ -40,23 +40,18 @@ def _webhook_secret() -> "str | None":
 def _resolve_webhook_host() -> "str | None":
     """Webhook URL to register with Telegram, or None to fall back to polling.
 
-    On Railway the public domain is auto-injected (RAILWAY_PUBLIC_DOMAIN); the
-    live HTTP server already serves the matching /telegram-webhook route in
-    api.py. An explicit WEBHOOK_URL overrides this (local/proxied testing).
+    Only explicit WEBHOOK_URL enables webhook mode.  RAILWAY_PUBLIC_DOMAIN is
+    *not* used for auto-detection because the webhook path in api.py needs
+    thorough testing before being the default.
     """
-    explicit = os.getenv("WEBHOOK_URL")
-    if explicit:
-        return explicit
-    domain = os.getenv("RAILWAY_PUBLIC_DOMAIN")
-    if domain:
-        return f"https://{domain}/telegram-webhook"
-    return None
+    return os.getenv("WEBHOOK_URL") or None
 
 
 async def run_bot() -> None:
     application = None
     use_webhook = False
     webhook_host = _resolve_webhook_host()
+    app_started = False
     try:
         logger.info("[BOT] Creating Telegram application")
         application = create_application()
@@ -84,17 +79,27 @@ async def run_bot() -> None:
                 )
 
         if use_webhook:
+            # Start the dispatcher AFTER set_webhook so we don't process
+            # updates before the webhook URL is registered.
             await application.start()
+            app_started = True
             set_bot_started(True)
             logger.info("[BOT] Telegram webhook mode active")
             await asyncio.to_thread(bot_stop_event.wait)
         else:
+            # Ensure any stale webhook from a previous deployment is removed
+            # so Telegram routes updates to long-polling instead.
+            try:
+                await application.bot.delete_webhook(drop_pending_updates=True)
+            except Exception:
+                logger.exception("[BOT] delete_webhook before polling failed")
             logger.info("[BOT] Starting Telegram polling")
             await application.updater.start_polling(
                 allowed_updates=Update.ALL_TYPES,
                 drop_pending_updates=False,
             )
             await application.start()
+            app_started = True
             set_bot_started(True)
             logger.info("[BOT] Telegram polling started successfully")
             await asyncio.to_thread(bot_stop_event.wait)
@@ -118,7 +123,7 @@ async def run_bot() -> None:
                         logger.exception("[BOT] delete_webhook failed")
                 if application.updater is not None and application.updater.running:
                     await application.updater.stop()
-                if application.running:
+                if app_started and application.running:
                     await application.stop()
                 if application.post_shutdown is not None:
                     await application.post_shutdown(application)
