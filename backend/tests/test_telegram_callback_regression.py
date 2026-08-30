@@ -744,55 +744,154 @@ class TestCallbackLifecycle:
 
 
 # ===========================================================================
-# F. PURE RENDER FUNCTIONS
+# F. RENDER LAYER (current architecture)
 # ===========================================================================
 
-class TestPureRenderFunctions:
-    """Verify build_*_content functions return correct (text, keyboard) tuples."""
+class TestRenderFunctions:
+    """Verify the CURRENT render path: keyboard builders + show_* renderers.
 
-    def test_build_today_content(self, user_with_habits):
+    NOTE: an earlier refactor exposed pure ``build_*_content(user)`` helpers;
+    that architecture was reverted. Today's bot renders via ``show_today`` /
+    ``show_checklist`` / ``show_historical_day`` (through
+    ``safe_edit_or_reply``) plus the pure keyboard builders
+    (``habits_keyboard`` / ``checklist_keyboard`` / ``report_keyboard``).
+    These tests assert the USER-VISIBLE output of that real path.
+    """
+
+    def test_habits_keyboard_renders_unchecked_state(self, user_with_habits):
         uid = user_with_habits
-        user = FakeUser(uid)
-        text, keyboard = habitflow.build_today_content(user)
-        assert "امروز" in text
+        keyboard = habitflow.habits_keyboard(uid)
         assert isinstance(keyboard, InlineKeyboardMarkup)
-        # Keyboard should contain habit buttons
         buttons = _habit_button_texts(keyboard)
         assert len(buttons) == 2
+        assert any("⭕" in t and "Workout" in t for t in buttons)
+        assert any("⭕" in t and "Study" in t for t in buttons)
 
-    def test_build_today_content_marks_completed(self, user_with_habits):
+    def test_habits_keyboard_renders_completed_state(self, user_with_habits):
         uid = user_with_habits
         habitflow.toggle_habit(uid, "h1")
-        user = FakeUser(uid)
-        text, keyboard = habitflow.build_today_content(user)
+        keyboard = habitflow.habits_keyboard(uid)
         buttons = _habit_button_texts(keyboard)
         assert any("✅" in t and "Workout" in t for t in buttons)
         assert any("⭕" in t and "Study" in t for t in buttons)
 
-    def test_build_checklist_content(self, user_with_habits):
+    def test_checklist_keyboard_renders_toggle_state(self, user_with_habits):
         uid = user_with_habits
-        today = habitflow.get_today(uid)
-        today["checklist"].append({"id": "c1", "text": "Task", "done": False})
-        user = FakeUser(uid)
-        text, keyboard = habitflow.build_checklist_content(user)
-        assert "چک‌لیست" in text
-        assert isinstance(keyboard, InlineKeyboardMarkup)
+        habitflow.get_today(uid)["checklist"].append(
+            {"id": "c1", "text": "Task", "done": False}
+        )
+        keyboard = habitflow.checklist_keyboard(uid)
+        texts = _button_texts(keyboard)
+        assert any("⭕" in t and "Task" in t for t in texts)
+        # Toggling flips the rendered icon — same source of truth as the bot.
+        assert habitflow.toggle_checklist_item(uid, "c1") is True
+        keyboard = habitflow.checklist_keyboard(uid)
+        texts = _button_texts(keyboard)
+        assert any("✅" in t and "Task" in t for t in texts)
 
-    def test_build_daily_report_content(self, user_with_habits):
+    def test_report_keyboard_has_submit_and_navigation(self, user_with_habits):
         uid = user_with_habits
-        user = FakeUser(uid)
-        text, keyboard = habitflow.build_daily_report_content(user)
-        assert "گزارش" in text
-        assert isinstance(keyboard, InlineKeyboardMarkup)
+        texts = _button_texts(habitflow.report_keyboard())
+        assert any("ثبت نهایی" in t for t in texts)
+        assert any("منوی اصلی" in t for t in texts)
+        assert any("بازگشت" in t for t in texts)
 
-    def test_build_historical_day_content_invalid_date(self, user_with_habits):
+    def test_show_historical_day_invalid_date_is_silent(self, user_with_habits):
         uid = user_with_habits
-        user = FakeUser(uid)
-        result = habitflow.build_historical_day_content(user, "not-a-date")
-        assert result is None
+        query = FakeQuery("history:not-a-date")
+        update = FakeUpdate(query, FakeUser(uid))
+        asyncio.run(habitflow.show_historical_day(
+            update, FakeContext(), "not-a-date",
+        ))
+        # Invalid date: no edit, no crash, no stray answer.
+        assert query.edited == 0
+        assert query.answered == 0
 
-    def test_build_historical_day_content_future_date(self, user_with_habits):
+    def test_show_historical_day_future_date_is_silent(self, user_with_habits):
         uid = user_with_habits
-        user = FakeUser(uid)
-        result = habitflow.build_historical_day_content(user, "2099-01-01")
-        assert result is None
+        query = FakeQuery("history:2099-01-01")
+        update = FakeUpdate(query, FakeUser(uid))
+        asyncio.run(habitflow.show_historical_day(
+            update, FakeContext(), "2099-01-01",
+        ))
+        assert query.edited == 0
+        assert query.answered == 0
+
+
+# ===========================================================================
+# G. MERGED-ACCOUNT INTEGRITY (root-cause regression)
+# ===========================================================================
+#
+# ROOT CAUSE of the "An unknown error occurred" bug: ``get_user`` used to
+# return merged tombstones verbatim. A tombstone has no "habits"/"days"
+# keys, so ``find_habit`` raised KeyError and the callback died BEFORE
+# ``query.answer()`` — Telegram then shows its generic client-side error and
+# the toggle never persists. Worse, bot writes landed on the tombstone while
+# the web app read the canonical account (split state).
+#
+# These tests pin the user-visible lifecycle for a MERGED account:
+# click habit button → answered exactly once → canonical account updated →
+# button renders the new state → toggle again reverses it.
+
+class TestMergedAccountCallbackLifecycle:
+    def _merged_user(self, isolated_data):
+        """Telegram user 777 whose account was merged into an email account."""
+        canonical = {
+            "display_name": "Web Account",
+            "habits": [
+                {"id": "h1", "name": "Workout", "active": True},
+                {"id": "h2", "name": "Study", "active": True},
+            ],
+            "days": {},
+            "streaks": {},
+        }
+        isolated_data["users"]["email:me@example.com"] = canonical
+        isolated_data["users"]["777"] = {
+            "display_name": "TG",
+            "merged_into": "email:me@example.com",
+            "merged_at": "2026-08-30T00:00:00",
+        }
+        return canonical
+
+    def test_habit_toggle_writes_canonical_account(self, isolated_data):
+        canonical = self._merged_user(isolated_data)
+        query = FakeQuery("habit:h1")
+        update = FakeUpdate(query, FakeUser(777))
+        asyncio.run(habitflow.callback_router(update, FakeContext()))
+
+        assert query.answered == 1          # exactly one answer
+        assert query.edited == 1            # message actually updated
+        # Button flipped to checked, rendered from the CANONICAL account.
+        texts = _habit_button_texts(query.edited_markup)
+        assert any("✅" in t and "Workout" in t for t in texts)
+        # State persisted on the canonical record — same source of truth as
+        # the web/Mini App.
+        today = canonical["days"][habitflow.today_key()]
+        assert "h1" in today["completed_habits"]
+        # No junk written back into the tombstone.
+        assert "days" not in isolated_data["users"]["777"]
+
+    def test_habit_toggle_reverses(self, isolated_data):
+        canonical = self._merged_user(isolated_data)
+        for expected_icon in ("✅", "⭕"):
+            query = FakeQuery("habit:h1")
+            update = FakeUpdate(query, FakeUser(777))
+            asyncio.run(habitflow.callback_router(update, FakeContext()))
+            texts = _habit_button_texts(query.edited_markup)
+            assert any(expected_icon in t and "Workout" in t for t in texts)
+
+    def test_today_view_works_for_merged_account(self, isolated_data):
+        self._merged_user(isolated_data)
+        query = FakeQuery("today")
+        update = FakeUpdate(query, FakeUser(777))
+        asyncio.run(habitflow.callback_router(update, FakeContext()))
+        assert query.answered == 1
+        assert query.edited == 1
+        assert "امروز" in query.edited_text
+        assert query.edited_markup is not None
+
+    def test_day_record_created_on_canonical_not_tombstone(self, isolated_data):
+        canonical = self._merged_user(isolated_data)
+        habitflow.get_today(777)  # previously crashed with KeyError
+        assert habitflow.today_key() in canonical["days"]
+        assert "days" not in isolated_data["users"]["777"]

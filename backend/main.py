@@ -106,6 +106,13 @@ REMINDER_HOUR = int(os.getenv("REMINDER_HOUR", "20"))
 REMINDER_MINUTE = int(os.getenv("REMINDER_MINUTE", "0"))
 FINALIZATION_HOUR = int(os.getenv("FINALIZATION_HOUR", "23"))
 FINALIZATION_MINUTE = int(os.getenv("FINALIZATION_MINUTE", "55"))
+
+# Day boundary: anything before 02:00 belongs to the previous calendar day.
+# All day-key calculations (habits, streaks, XP, reports, checklist, calendar,
+# bot reports AND web finalization) must funnel through ``effective_day_date``
+# so the boundary stays consistent everywhere (single source of truth).
+DAY_BOUNDARY_HOUR = int(os.getenv("DAY_BOUNDARY_HOUR", "2"))
+DAY_BOUNDARY_MINUTE = int(os.getenv("DAY_BOUNDARY_MINUTE", "0"))
 USER_TIMEZONE = os.getenv("USER_TIMEZONE", "Asia/Tehran")
 try:
     SCHEDULE_TIMEZONE = ZoneInfo(USER_TIMEZONE)
@@ -629,7 +636,11 @@ def user_key(user_id: int) -> str:
 
 @synchronized
 def get_user(user_id: int) -> dict:
-    key = user_key(user_id)
+    # Follow merged_into tombstone chains so the bot always operates on the
+    # SAME account the web/Mini App uses. Without this, a merged user's bot
+    # writes would land on a tombstone object (no "habits"/"days" keys),
+    # crashing every handler and silently diverging state from the web app.
+    key = resolve_canonical_uid(user_id)
 
     if key not in data["users"]:
         data["users"][key] = {
@@ -644,8 +655,22 @@ def get_user(user_id: int) -> dict:
     return data["users"][key]
 
 
+def effective_day_date(now: datetime) -> date:
+    """Map a wall-clock instant to the system "day" key.
+
+    Before ``DAY_BOUNDARY_HOUR:DAY_BOUNDARY_MINUTE`` the instant belongs to
+    the previous calendar day. Used by the bot AND the web API so both agree
+    on which day record a submission belongs to.
+    """
+    if now.time() < datetime_time(DAY_BOUNDARY_HOUR, DAY_BOUNDARY_MINUTE):
+        return now.date() - timedelta(days=1)
+    return now.date()
+
+
 def today_key() -> str:
-    return datetime.now(SCHEDULE_TIMEZONE).date().isoformat()
+    return effective_day_date(
+        datetime.now(SCHEDULE_TIMEZONE)
+    ).isoformat()
 
 
 @synchronized
@@ -1272,6 +1297,124 @@ def toggle_checklist_item(
             return item["done"]
 
     return None
+
+
+# ============================================================
+# CHECKLIST ARCHIVE / DAY FINALIZATION
+# (Ported from the premium-redesign architecture: the web Mini App's
+# /api/day/finalize endpoint depends on these; the bot's day keys are the
+# same records so bot + web stay in sync.)
+# ============================================================
+
+@synchronized
+def archive_today_checklist(user_id: int, day_key: Optional[str] = None) -> Optional[dict]:
+    """Persist the current day's checklist into history and clear it.
+
+    The archived entry is never deleted; users can review previous checklists
+    later from ``user["checklist_archive"]``.
+    """
+    if day_key is None:
+        day_key = today_key()
+
+    user = get_user(user_id)
+    day = get_day(user_id, day_key)
+    checklist = day.get("checklist", [])
+
+    completed = [it.get("text", "") for it in checklist if it.get("done")]
+    unfinished = [it.get("text", "") for it in checklist if not it.get("done")]
+
+    archive = user.setdefault("checklist_archive", [])
+    entry = {
+        "date": day_key,
+        "completed_items": completed,
+        "unfinished_items": unfinished,
+        "created_at": datetime.now(SCHEDULE_TIMEZONE).isoformat(),
+    }
+    archive.append(entry)
+
+    # Clear today's checklist so a fresh tomorrow list can be built.
+    day["checklist"] = []
+    save_data(data)
+    return entry
+
+
+@synchronized
+def finalize_user_day(
+    user_id: int,
+    action: str = "keep",
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Handle the "Finalize Day" flow.
+
+    Before 19:00 (local): only the report is submitted, the checklist is left
+    untouched (``action`` is ignored).
+
+    After 19:00 and before the 02:00 boundary:
+      * action == "archive" -> submit report, archive today's checklist, and
+        prime an empty checklist for the next calendar day.
+      * action == "keep"    -> submit report, keep the checklist until reset.
+    """
+    if now is None:
+        now = datetime.now(SCHEDULE_TIMEZONE)
+
+    now_time = now.time()
+    # Finalization window spans midnight: 19:00 -> 23:59 and 00:00 -> 01:59
+    # (i.e. everything at/after 19:00 up until the 02:00 day boundary).
+    in_window = now_time >= datetime_time(19, 0) or now_time < datetime_time(
+        DAY_BOUNDARY_HOUR, DAY_BOUNDARY_MINUTE
+    )
+
+    user = get_user(user_id)
+    day_key = effective_day_date(now).isoformat()
+    day = get_day(user_id, day_key)
+
+    # Always record the final submission.
+    stats = get_day_statistics(user_id, day_key)
+    day["submitted"] = True
+    day["submitted_at"] = now.isoformat()
+    day["report"] = {
+        "summary": (
+            f"{stats['completed_items']}/{stats['total_items']} completed "
+            f"({stats['progress']}%)"
+        ),
+        "submitted_at": now.isoformat(),
+    }
+    save_data(data)
+
+    archived = False
+    archived_entry = None
+    if in_window and action == "archive":
+        archived_entry = archive_today_checklist(user_id, day_key)
+        archived = archived_entry is not None
+        # Prime an empty checklist for the next calendar day so the editor is
+        # ready when the user opens tomorrow's planning view.
+        next_day = (effective_day_date(now) + timedelta(days=1)).isoformat()
+        if next_day not in user["days"]:
+            user["days"][next_day] = {
+                "completed_habits": [],
+                "completed_at": {},
+                "habit_snapshot": [
+                    {"id": str(h["id"]), "name": h["name"]}
+                    for h in user["habits"] if h.get("active", True)
+                ],
+                "checklist": [],
+                "note": "",
+                "submitted": False,
+                "submitted_at": None,
+                "report": None,
+            }
+        else:
+            user["days"][next_day].setdefault("checklist", [])
+        save_data(data)
+
+    return {
+        "submitted": True,
+        "submitted_at": day["submitted_at"],
+        "show_checklist_finalization": in_window,
+        "archived": archived,
+        "archived_entry": archived_entry,
+        "action": action if in_window else "report-only",
+    }
 
 
 # ============================================================

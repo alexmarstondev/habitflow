@@ -56,6 +56,16 @@ export function initializeTelegram(): TelegramWebApp | undefined {
   try {
     webApp.ready?.()
     webApp.expand?.()
+    // Match the Telegram chrome (header + viewport background) to the app's
+    // surface so no white strip is visible above/below the content.
+    const tg = webApp as TelegramWebApp & {
+      setHeaderColor?: (color: string) => void
+      setBackgroundColor?: (color: string) => void
+    }
+    const surface =
+      getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0b0b0d'
+    tg.setHeaderColor?.(surface)
+    tg.setBackgroundColor?.(surface)
   } catch (error) {
     console.warn('[HabitFlow] Telegram WebApp initialization failed.', error)
   }

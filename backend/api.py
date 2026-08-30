@@ -542,7 +542,10 @@ def health() -> dict[str, str]:
 
 @app.get("/api/status")
 def status() -> dict[str, Any]:
-    return runtime_status(bool(habitflow.BOT_TOKEN))
+    snapshot = runtime_status(bool(habitflow.BOT_TOKEN))
+    # Deployment verification: the exact commit Railway built this image from.
+    snapshot["commit"] = os.getenv("RAILWAY_GIT_COMMIT_SHA", "")[:12]
+    return snapshot
 
 
 @app.get("/api/persistence/status")
