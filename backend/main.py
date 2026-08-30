@@ -4121,6 +4121,13 @@ async def callback_router(
             data_value,
             error,
         )
+        try:
+            await query.answer(
+                "مشکل موقت اینترنت پیش آمد. دوباره امتحان کن.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
 
     except Exception as error:
         logger.error(
@@ -4130,6 +4137,13 @@ async def callback_router(
             error,
             exc_info=True,
         )
+        try:
+            await query.answer(
+                "یک خطای موقت رخ داد. دوباره امتحان کن.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
 
 
 # ============================================================
