@@ -710,6 +710,31 @@ def record_user_display_name(user_id: int, display_name: str) -> None:
         save_data(data)
 
 
+@synchronized
+def resolve_canonical_uid(telegram_user_id) -> str:
+    """Follow merged_into tombstone chains to find the live account key.
+
+    Returns the canonical uid string. If the user has not been merged, returns
+    the original ``str(telegram_user_id)``.
+    """
+    uid = str(telegram_user_id)
+    visited = set()
+    max_depth = 20
+    for _ in range(max_depth):
+        if uid in visited:
+            break
+        visited.add(uid)
+        user = data.get("users", {}).get(uid)
+        if not isinstance(user, dict):
+            break
+        merged = user.get("merged_into")
+        if isinstance(merged, str) and merged:
+            uid = merged
+        else:
+            break
+    return uid
+
+
 def record_telegram_identity(user_id: int, username: str = "", first_name: str = "", last_name: str = "", full_name: str = "", photo_url: str = "") -> None:
     """Cache Telegram identity fields (display only — IDs remain the key)."""
     user = get_user(user_id)
@@ -1022,7 +1047,7 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
 # ============================================================
 
 @synchronized
-def add_habit(user_id: int, name: str) -> dict:
+def add_habit(user_id: int, name: str, schedule: Optional[dict] = None, **extra) -> dict:
     user = get_user(user_id)
 
     habit = {
@@ -1031,6 +1056,14 @@ def add_habit(user_id: int, name: str) -> dict:
         "active": True,
         "created_at": datetime.now().isoformat(),
     }
+
+    if schedule is not None:
+        habit["schedule"] = schedule
+
+    for key in ("icon", "color"):
+        val = extra.pop(key, None)
+        if val is not None:
+            habit[key] = val
 
     user["habits"].append(habit)
     today = get_today(user_id)
@@ -1057,6 +1090,47 @@ def find_habit(
             return habit
 
     return None
+
+
+@synchronized
+def update_habit(
+    user_id: int,
+    habit_id: str,
+    name: Optional[str] = None,
+    schedule: Optional[dict] = None,
+    icon: Optional[str] = None,
+    color: Optional[str] = None,
+) -> Optional[dict]:
+    habit = find_habit(user_id, habit_id)
+    if habit is None:
+        return None
+
+    if name is not None:
+        habit["name"] = name.strip()
+    if schedule is not None:
+        habit["schedule"] = schedule
+    if icon is not None:
+        habit["icon"] = icon
+    if color is not None:
+        habit["color"] = color
+
+    save_data(data)
+    return habit
+
+
+@synchronized
+def archive_habit(
+    user_id: int,
+    habit_id: str,
+    archived: bool,
+) -> bool:
+    habit = find_habit(user_id, habit_id)
+    if habit is None:
+        return False
+
+    habit["archived"] = archived
+    save_data(data)
+    return True
 
 
 @synchronized
