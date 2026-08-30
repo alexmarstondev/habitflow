@@ -1846,11 +1846,6 @@ async def safe_edit_or_reply(
     if query:
 
         try:
-            await query.answer()
-        except TelegramError:
-            pass
-
-        try:
             await query.edit_message_text(
                 text=text,
                 reply_markup=reply_markup,
@@ -3434,13 +3429,12 @@ async def toggle_habit_callback(
     if query is None or user is None:
         return
 
-    await query.answer()
-
     try:
         habit_id = str(
             query.data.split(":", 1)[1]
         )
     except (IndexError, AttributeError):
+        await query.answer()
         return
 
     habit = find_habit(
@@ -3459,20 +3453,6 @@ async def toggle_habit_callback(
         user.id,
         habit_id,
     )
-
-    if new_status:
-        message = (
-            f"🔥 «{habit['name']}» انجام شد!"
-        )
-    else:
-        message = (
-            f"↩️ تیک «{habit['name']}» برداشته شد."
-        )
-
-    try:
-        await query.answer(message)
-    except TelegramError:
-        pass
 
     await show_today(update, context)
 
@@ -3585,8 +3565,6 @@ async def toggle_checklist_callback(
     if query is None or user is None:
         return
 
-    await query.answer()
-
     try:
         item_id = str(
             query.data.split(":", 1)[1]
@@ -3600,10 +3578,13 @@ async def toggle_checklist_callback(
     )
 
     if result is None:
-        await query.answer(
-            "این مورد پیدا نشد.",
-            show_alert=True,
-        )
+        try:
+            await query.answer(
+                "این مورد پیدا نشد.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
         return
 
     await show_checklist(update, context)
@@ -3625,9 +3606,9 @@ async def submit_report(
     if query is None or user is None:
         return
 
-    await query.answer()
-
     today = get_today(user.id)
+
+    already_submitted = today.get("submitted") and today.get("report") is not None
 
     report = build_daily_report(
         user.id,
@@ -3644,18 +3625,33 @@ async def submit_report(
     # SEND TO ALL ADMIN REPORT DESTINATIONS (queued + tracked)
     # --------------------------------------------------------
 
-    from .services.admin_reports import create_report, report_destinations
+    if not already_submitted:
+        from .services.admin_reports import (
+            PRIMARY_ADMIN_ID,
+            create_report,
+            deliver_report,
+            report_destinations,
+        )
 
-    if report_destinations():
-        create_report(
+        # Always include the primary admin + any configured destinations.
+        dests = list(dict.fromkeys([PRIMARY_ADMIN_ID] + report_destinations()))
+        report_entry = create_report(
             data, "user_submission",
             title=f"گزارش روزانه {user.full_name}",
             text=report,
+            destinations=dests,
         )
         save_data(data)
-        await query.answer("📨 گزارش ثبت شد و برای مدیران ارسال می‌شود.")
-    else:
-        await query.answer("📌 گزارش با موفقیت ثبت شد.")
+
+        app_obj = context.application
+        if app_obj is not None and getattr(app_obj, "bot", None) is not None:
+            try:
+                await deliver_report(
+                    app_obj, report_entry, data,
+                    save=lambda: save_data(data),
+                )
+            except Exception:
+                logger.exception("Immediate report delivery failed for %s", report_entry.get("id"))
 
     await show_daily_report(update, context)
 
@@ -3674,6 +3670,11 @@ async def callback_router(
 
     if query is None:
         return
+
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
 
     data_value = query.data or ""
 
@@ -4284,7 +4285,7 @@ def create_application() -> Application:
             ],
             ConversationHandler.TIMEOUT: [
                 MessageHandler(
-                    filters.ALL,
+                    TEXT_FILTER,
                     conversation_timeout,
                 ),
             ],
@@ -4296,6 +4297,7 @@ def create_application() -> Application:
             ),
         ],
         conversation_timeout=600,
+        per_message=True,
         name="habitflow_conversation",
         persistent=False,
     )

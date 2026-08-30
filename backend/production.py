@@ -23,6 +23,7 @@ if os.getenv("HABITFLOW_DATA_DIR"):
 from .api import app
 from .main import BOT_TOKEN, create_application
 from .runtime_status import safe_error_summary, set_bot_error, set_bot_started, set_bot_stopped
+from .services.bot_runtime import clear_bot_runtime, set_bot_runtime
 
 
 logger = logging.getLogger("HabitFlow.production")
@@ -46,6 +47,7 @@ async def run_bot() -> None:
             drop_pending_updates=False,
         )
         await application.start()
+        set_bot_runtime(application, asyncio.get_event_loop())
         set_bot_started(True)
         logger.info("[BOT] Telegram polling started successfully")
         await asyncio.to_thread(bot_stop_event.wait)
@@ -60,6 +62,7 @@ async def run_bot() -> None:
     finally:
         set_bot_started(False)
         set_bot_stopped(True)
+        clear_bot_runtime()
         if application is not None:
             try:
                 if application.updater is not None and application.updater.running:
