@@ -41,43 +41,25 @@ FLOOD_WAIT_SLEEP_CAP = 30.0
 INTERVAL_BETWEEN_SENDS = 1.2
 REPORTS_KEPT = 200
 
-# Guaranteed primary admin recipient required by product spec: every user
-# submission must reach this id in addition to any configured admin identities.
-PRIMARY_ADMIN_ID = "7151518943"
-
 
 def report_destinations() -> list[str]:
-    """Admin report chat ids.
+    """Admin report chat ids from env.
 
-    Resolution order (union, deduped):
-      - ``ADMIN_REPORT_DESTINATIONS`` — explicit list, preferred.
-      - legacy single-destination vars: ``ADMIN_REPORT_CHAT_ID``,
-        ``ADMIN_CHAT_ID``, ``ADMIN_ID``.
-      - every configured admin identity (``SUPER_ADMIN_IDS`` / ``ADMIN_IDS`` /
-        ``ADMIN_ID`` / ``ADMIN_CHAT_ID`` resolved via ``admin_auth``).
-
-    The last point is the important one: a bot admin configured through the
-    standard admin env vars must also receive user submissions, otherwise a
-    super admin (e.g. set via ``SUPER_ADMIN_IDS``) is recognised as an admin
-    but never actually gets the reports.
+    ADMIN_REPORT_DESTINATIONS=id1,id2 wins when set; otherwise we fall back to
+    the union of the legacy single-destination variables so existing deploys
+    keep working.
     """
-    from .admin_auth import _parse_id_list, admin_ids, super_admin_ids
+    from .admin_auth import _parse_id_list
 
-    result: list[str] = []
-    for uid in _parse_id_list(os.getenv("ADMIN_REPORT_DESTINATIONS", "")):
-        if uid not in result:
-            result.append(uid)
-
+    explicit = _parse_id_list(os.getenv("ADMIN_REPORT_DESTINATIONS", ""))
+    if explicit:
+        return explicit
+    fallback: list[str] = []
     for var in ("ADMIN_REPORT_CHAT_ID", "ADMIN_CHAT_ID", "ADMIN_ID"):
         for uid in _parse_id_list(os.getenv(var, "")):
-            if uid not in result:
-                result.append(uid)
-
-    for uid in super_admin_ids() + admin_ids():
-        if uid not in result:
-            result.append(uid)
-
-    return result
+            if uid not in fallback:
+                fallback.append(uid)
+    return fallback
 
 
 def ensure_report_store(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -147,42 +129,25 @@ def record_send(report: dict[str, Any], chat_id: str, ok: bool, error: str = "")
 
 async def deliver_one(app: Any, report: dict[str, Any], chat_id: str,
                       save: Any = None) -> bool:
-    """Attempt delivery to a single destination.
-
-    Robustness:
-    - honours Telegram ``FloodWait`` (bounded sleep, one inline retry);
-    - falls back to plain text if the HTML payload is rejected (e.g. a stray
-      ``&``/``<``/``>`` in user content slipped past escaping, or the API
-      temporarily refuses parse_mode). The goal is *always* to land the report.
-    One failing destination never blocks the others.
-    """
-    title = html.escape(report.get("title", "HabitFlow Report"))
-    body = report.get("text", "")
-    html_text = f"<b>{title}</b>\n\n{body}"
-    plain_text = f"{title}\n\n{html.escape(body)}"
-
-    async def _send(parse_mode: str | None, text: str) -> None:
-        await app.bot.send_message(
-            chat_id=int(chat_id), text=text, parse_mode=parse_mode
-        )
-
+    """Attempt delivery to a single destination. Honours FloodWait."""
+    text = f"<b>{html.escape(report.get('title', 'HabitFlow Report'))}</b>\n\n{report.get('text', '')}"
     try:
-        await _send("HTML", html_text)
+        await app.bot.send_message(chat_id=int(chat_id), text=text, parse_mode="HTML")
     except Exception as error:
         retry_after = getattr(error, "retry_after", None)
         if retry_after:
             wait = min(float(retry_after), FLOOD_WAIT_SLEEP_CAP)
-            logger.info("FloodWait %ss for report %s → %s", wait, report.get("id"), chat_id)
+            logger.info("FloodWait %ss for report %s → %s", wait, report["id"], chat_id)
             await asyncio.sleep(wait)
             try:
-                await _send("HTML", html_text)
-            except Exception:
-                pass
-        # Fallback: deliver as plain text so the report definitely arrives.
-        try:
-            await _send(None, plain_text)
-        except Exception as fallback_error:
-            record_send(report, chat_id, False, f"{type(fallback_error).__name__}: {fallback_error}")
+                await app.bot.send_message(chat_id=int(chat_id), text=text, parse_mode="HTML")
+            except Exception as retry_error:
+                record_send(report, chat_id, False, f"{type(retry_error).__name__}: {retry_error}")
+                if save:
+                    save()
+                return False
+        else:
+            record_send(report, chat_id, False, f"{type(error).__name__}: {error}")
             if save:
                 save()
             return False
@@ -192,28 +157,8 @@ async def deliver_one(app: Any, report: dict[str, Any], chat_id: str,
     return True
 
 
-async def deliver_report(app: Any, report: dict[str, Any], data: dict[str, Any],
-                         save: Any = None) -> tuple[int, int]:
-    """Deliver every pending destination of a SINGLE report.
-
-    Returns ``(sent, failed)``. Used for best-effort immediate delivery from the
-    HTTP API; the scheduler still drains anything left pending. Idempotent:
-    already-``sent`` destinations are skipped by ``pending_targets``.
-    """
-    sent = 0
-    failed = 0
-    for chat_id in pending_targets(report):
-        ok = await deliver_one(app, report, chat_id, save=save)
-        if ok:
-            sent += 1
-        else:
-            failed += 1
-        await asyncio.sleep(INTERVAL_BETWEEN_SENDS)
-    return sent, failed
-
-
 async def process_reports(app: Any, data: dict[str, Any],
-                           save: Any = None, budget: int = 10) -> int:
+                          save: Any = None, budget: int = 10) -> int:
     """Deliver every pending report/destination within one rate-limited pass."""
     sent = 0
     for report in reversed(ensure_report_store(data)[-50:]):

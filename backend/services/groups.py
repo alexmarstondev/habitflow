@@ -9,7 +9,7 @@ display names are cached snapshots only (they may change or disappear).
 """
 from __future__ import annotations
 
-from datetime import date as date_cls, datetime, time as dt_time, timedelta
+from datetime import date as date_cls, datetime, time as dt_time
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -55,11 +55,7 @@ def now_in_group(group: dict[str, Any], now_utc: datetime | None = None) -> date
 
 
 def local_today(group: dict[str, Any], now_utc: datetime | None = None) -> date_cls:
-    now_local = now_in_group(group, now_utc)
-    # The system day rolls over at 02:00 local time, not midnight.
-    if now_local.time() < dt_time(2, 0):
-        return now_local.date() - timedelta(days=1)
-    return now_local.date()
+    return now_in_group(group, now_utc).date()
 
 
 def minutes_until_deadline(group: dict[str, Any], now_local: datetime) -> float:

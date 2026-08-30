@@ -19,7 +19,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import groups as groups_service
-from .admin_auth import feature_enabled
 from ..domain import rules
 
 logger = logging.getLogger("HabitFlow.scheduler")

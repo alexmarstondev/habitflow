@@ -116,28 +116,6 @@ except Exception:
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
 # ------------------------------------------------------------
-# DAY BOUNDARY (single source of truth)
-# ------------------------------------------------------------
-# The system "day" ticks over at 02:00 local time instead of midnight.
-# Anything before 02:00 belongs to the previous calendar day. All day-key
-# calculations (habits, streaks, XP, reports, checklist, calendar, bot
-# final reports) must funnel through ``effective_day_date`` so the boundary
-# stays consistent everywhere.
-DAY_BOUNDARY_HOUR = int(os.getenv("DAY_BOUNDARY_HOUR", "2"))
-DAY_BOUNDARY_MINUTE = int(os.getenv("DAY_BOUNDARY_MINUTE", "0"))
-
-
-def effective_day_date(now: datetime) -> date:
-    """Map a wall-clock instant to the system "day" key.
-
-    Before ``DAY_BOUNDARY_HOUR:DAY_BOUNDARY_MINUTE`` the instant belongs to
-    the previous calendar day.
-    """
-    if now.time() < datetime_time(DAY_BOUNDARY_HOUR, DAY_BOUNDARY_MINUTE):
-        return now.date() - timedelta(days=1)
-    return now.date()
-
-# ------------------------------------------------------------
 # GAMIFICATION RULES (single source of truth: backend/domain/rules.py)
 # ------------------------------------------------------------
 from .domain import rules as _domain_rules  # noqa: E402
@@ -262,15 +240,9 @@ def load_data() -> dict:
         ) from error
 
 
-_save_nested = threading.local()
-
 def save_data(data_to_save: dict) -> None:
     """
     ذخیره امن‌تر با فایل موقت.
-
-    Optimised: when a ``@synchronized`` function already holds the lock, nested
-    calls (e.g. from ``award_xp``) are batched — only the outermost call
-    performs the actual disk write, cutting per-request I/O dramatically.
     """
 
     global LAST_BACKUP_AT, LAST_SAVE_AT, DATA_INTEGRITY
@@ -279,51 +251,57 @@ def save_data(data_to_save: dict) -> None:
         DATA_INTEGRITY = "error"
         raise ValueError("Refusing to save data with an invalid root/users structure.")
 
-    if getattr(_save_nested, "active", False):
-        return
-
-    _save_nested.active = True
     temp_file = DATA_FILE.with_suffix(".tmp")
 
-    try:
-        with DATA_LOCK:
+    with DATA_LOCK:
+        try:
             with open(temp_file, "w", encoding="utf-8") as file:
-                json.dump(data_to_save, file, ensure_ascii=False, indent=2)
+                json.dump(
+                    data_to_save,
+                    file,
+                    ensure_ascii=False,
+                    indent=2,
+                )
                 file.flush()
                 os.fsync(file.fileno())
 
             if DATA_FILE.exists():
                 shutil.copy2(DATA_FILE, DATA_BACKUP_FILE)
+                timestamped_backup = DATA_DIR / (
+                    f"{DATA_FILE.stem}.backup.{datetime.now().strftime('%Y%m%d%H%M%S%f')}.json"
+                )
+                shutil.copy2(DATA_FILE, timestamped_backup)
                 LAST_BACKUP_AT = datetime.now().isoformat()
             os.replace(temp_file, DATA_FILE)
             DATA_INITIALIZED_MARKER.touch(exist_ok=True)
 
+            with open(DATA_FILE, "r", encoding="utf-8") as file:
+                saved_data = json.load(file)
+            if not isinstance(saved_data, dict) or not isinstance(saved_data.get("users"), dict):
+                raise RuntimeError("Saved data failed post-write validation.")
             LAST_SAVE_AT = datetime.now().isoformat()
             DATA_INTEGRITY = "ok"
-
-        if DATA_METADATA_FILE.exists():
-            try:
+            if DATA_METADATA_FILE.exists():
                 metadata = ensure_store_metadata()
-                metadata["last_successful_save"] = LAST_SAVE_AT or ""
+                metadata["last_successful_save"] = LAST_SAVE_AT
                 metadata["last_backup"] = LAST_BACKUP_AT or ""
                 temporary_metadata = DATA_METADATA_FILE.with_suffix(".tmp")
                 with open(temporary_metadata, "w", encoding="utf-8") as file:
                     json.dump(metadata, file, ensure_ascii=True, indent=2)
+                    file.flush()
+                    os.fsync(file.fileno())
                 os.replace(temporary_metadata, DATA_METADATA_FILE)
-            except Exception:
-                logger.debug("Metadata save failed (non-fatal)")
 
-    except Exception:
-        DATA_INTEGRITY = "error"
-        logger.exception("Could not save data; existing data was left untouched.")
-        try:
-            if temp_file.exists():
-                temp_file.unlink()
-        except OSError:
-            logger.exception("Could not remove temporary data file.")
-        raise
-    finally:
-        _save_nested.active = False
+        except Exception:
+            DATA_INTEGRITY = "error"
+            logger.exception("Could not save data; existing data was left untouched.")
+
+            try:
+                if temp_file.exists():
+                    temp_file.unlink()
+            except OSError:
+                logger.exception("Could not remove temporary data file.")
+            raise
 
 
 def make_id(prefix: str) -> str:
@@ -428,12 +406,6 @@ def normalize_data(raw: Any) -> dict:
                 "created_at",
                 datetime.now().isoformat(),
             )
-
-            # v8: structured schedules (backward compatible — missing/invalid
-            # schedules degrade to "daily", matching legacy behaviour).
-            from .domain.schedules import normalize_schedule as _norm_schedule
-
-            habit["schedule"] = _norm_schedule(habit.get("schedule"))
 
             valid_habits.append(habit)
 
@@ -655,41 +627,9 @@ def user_key(user_id: int) -> str:
     return str(user_id)
 
 
-def resolve_canonical_uid(user_id: int | str) -> str:
-    """Return the single canonical account key for any identity.
-
-    Resolves two kinds of indirection so every surface (Telegram bot, Mini
-    App, website, dashboard) lands on the SAME account and never creates a
-    duplicate:
-
-    - tombstones left by an account merge (``merged_into``), and
-    - a numeric Telegram id that has been linked to an email/web account
-      (we route the Telegram id to that web account).
-    """
-
-    key = user_key(user_id)
-    users = data.get("users", {})
-
-    user = users.get(key)
-    if isinstance(user, dict) and isinstance(user.get("merged_into"), str):
-        return user["merged_into"]
-
-    # Numeric Telegram ids may be owned by a linked email/web account.
-    numeric = key.lstrip("-")
-    if numeric.isdigit():
-        for cand_uid, cand in users.items():
-            if not isinstance(cand, dict) or isinstance(cand.get("merged_into"), str):
-                continue
-            creds = cand.get("email_auth") or {}
-            if isinstance(creds, dict) and str(creds.get("telegram_linked_id") or "") == key:
-                return str(cand_uid)
-
-    return key
-
-
 @synchronized
 def get_user(user_id: int) -> dict:
-    key = resolve_canonical_uid(user_id)
+    key = user_key(user_id)
 
     if key not in data["users"]:
         data["users"][key] = {
@@ -705,7 +645,7 @@ def get_user(user_id: int) -> dict:
 
 
 def today_key() -> str:
-    return effective_day_date(datetime.now(SCHEDULE_TIMEZONE)).isoformat()
+    return datetime.now(SCHEDULE_TIMEZONE).date().isoformat()
 
 
 @synchronized
@@ -794,25 +734,33 @@ def record_telegram_identity(user_id: int, username: str = "", first_name: str =
 
 
 def habit_streaks(user_id: int, habit_id: str) -> dict[str, int]:
-    """Schedule-aware streak for one habit.
-
-    Delegates to ``domain.habit_streaks`` so weekday/interval habits skip
-    unscheduled days and times-per-week/month habits count successful periods.
-    Legacy daily behaviour is preserved exactly for daily habits.
-    """
-    from .domain import habit_streaks as hs_domain
-
+    """Calculate one habit's current and best streak from immutable day records."""
+    habit_id = str(habit_id)
     user = get_user(user_id)
-    habit = find_habit(user_id, str(habit_id))
-    if habit is None:
-        return {"current": 0, "best": 0}
-    today = date.fromisoformat(today_key())
-    result = hs_domain.habit_streak_summary(habit, user.get("days", {}), today)
-    stored_best = user.get("streaks", {}).get(str(habit_id), {}).get("best", 0)
-    return {
-        "current": int(result["current"]),
-        "best": max(int(result["best"]), int(stored_best or 0)),
-    }
+    completed_dates = []
+    for day_key, day in user.get("days", {}).items():
+        if habit_id in {str(item) for item in day.get("completed_habits", [])}:
+            try:
+                completed_dates.append(date.fromisoformat(day_key))
+            except ValueError:
+                continue
+    completed_dates = sorted(set(completed_dates))
+    best = 0
+    run = 0
+    previous = None
+    for completed_date in completed_dates:
+        run = run + 1 if previous and completed_date == previous + timedelta(days=1) else 1
+        best = max(best, run)
+        previous = completed_date
+
+    completed = set(completed_dates)
+    current = 0
+    cursor = date.fromisoformat(today_key())
+    while cursor in completed:
+        current += 1
+        cursor -= timedelta(days=1)
+    stored_best = get_user(user_id).get("streaks", {}).get(habit_id, {}).get("best", 0)
+    return {"current": current, "best": max(best, int(stored_best or 0))}
 
 
 def user_habit_streaks(user_id: int) -> list[dict[str, Any]]:
@@ -932,9 +880,8 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
         definition = ach.BY_KEY[key]
         unlocked.append({"key": key, "title": definition["title"], "emoji": definition["emoji"]})
         accessor = UserXPAccessor(user)
-        # per-achievement XP (backend-authoritative); idempotent context key
         accessor.award(
-            ach.xp_reward(key),
+            ACHIEVEMENT_XP,
             reason=f"achievement:{key}",
             context_key=f"ach:{key}:{uid}",
         )
@@ -1053,10 +1000,6 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
         "last_name": user.get("last_name") or "",
         "photo_url": user.get("photo_url") or None,
         "level": profile,
-        "longest_streak": int((user.get("checkin") or {}).get("best", 0)),
-        "habits_count": len([h for h in user.get("habits", []) if isinstance(h, dict) and h.get("active", True)]),
-        "joined_at": user.get("created_at") or (min(user.get("days", {}).keys()) if user.get("days") else None),
-        "provider": ("telegram" if user.get("telegram_id") or user.get("username") else ("email" if user.get("email") else "telegram")),
         "checkin_streak": checkin,
         "perfect_days": perfect,
         "achievements": ach.public_view(user),
@@ -1078,24 +1021,8 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
 # HABIT LOGIC
 # ============================================================
 
-HABIT_COMPLETION_XP = 10   # per scheduled completion (schedule-aware)
-
-
 @synchronized
-def add_habit(
-    user_id: int,
-    name: str,
-    schedule: Optional[dict] = None,
-    icon: Optional[str] = None,
-    color: Optional[str] = None,
-) -> dict:
-    """Create a habit with an explicit structured schedule.
-
-    ``schedule`` is normalized through ``domain.schedules``; passing nothing
-    keeps the legacy every-day behaviour so old callers stay compatible.
-    """
-    from .domain.schedules import normalize_schedule as _normalize_schedule
-
+def add_habit(user_id: int, name: str) -> dict:
     user = get_user(user_id)
 
     habit = {
@@ -1103,12 +1030,7 @@ def add_habit(
         "name": name.strip(),
         "active": True,
         "created_at": datetime.now().isoformat(),
-        "schedule": _normalize_schedule(schedule),
     }
-    if icon:
-        habit["icon"] = str(icon)[:64]
-    if color:
-        habit["color"] = str(color)[:16]
 
     user["habits"].append(habit)
     today = get_today(user_id)
@@ -1119,55 +1041,6 @@ def add_habit(
     save_data(data)
 
     return habit
-
-
-@synchronized
-def update_habit(
-    user_id: int,
-    habit_id: str,
-    *,
-    name: Optional[str] = None,
-    schedule: Optional[dict] = None,
-    icon: Optional[str] = None,
-    color: Optional[str] = None,
-) -> Optional[dict]:
-    """Edit a habit's name and/or schedule (full CRUD support)."""
-    from .domain.schedules import normalize_schedule as _normalize_schedule
-
-    habit = find_habit(user_id, habit_id)
-    if habit is None:
-        return None
-    if isinstance(name, str) and name.strip():
-        habit["name"] = name.strip()[:80]
-    if schedule is not None:
-        habit["schedule"] = _normalize_schedule(schedule)
-    if isinstance(icon, str) and icon.strip():
-        habit["icon"] = icon.strip()[:64]
-    if isinstance(color, str) and color.strip():
-        habit["color"] = color.strip()[:16]
-    # keep today's snapshot label fresh
-    today = get_today(user_id)
-    for entry in today.setdefault("habit_snapshot", []):
-        if str(entry.get("id")) == str(habit_id):
-            entry["name"] = habit["name"]
-    save_data(data)
-    return habit
-
-
-@synchronized
-def archive_habit(user_id: int, habit_id: str, archived: bool = True) -> bool:
-    """Archive (pause) or restore a habit without destroying history."""
-    habit = find_habit(user_id, habit_id)
-    if habit is None:
-        return False
-    habit["active"] = not archived
-    if archived:
-        habit["archived_at"] = datetime.now().isoformat()
-    else:
-        habit.pop("archived_at", None)
-        habit.pop("deleted_at", None)
-    save_data(data)
-    return True
 
 
 def find_habit(
@@ -1224,24 +1097,6 @@ def toggle_habit(
     try:
         stats = user.setdefault("stats", {})
         stats["habits_completed_total"] = habits_completed_total(user_id)
-
-        # ---- schedule-aware habit XP (backend-authoritative) ----
-        # Only scheduled completions earn XP; flexible-count habits earn XP
-        # only until their weekly/monthly target is met. The context key
-        # makes every award idempotent per (habit, day).
-        from .domain.schedules import xp_allowed_for_completion
-
-        habit = find_habit(user_id, habit_id)
-        if habit is not None and xp_allowed_for_completion(
-            habit, user.get("days", {}), date.fromisoformat(today_key()),
-        ):
-            award_xp(
-                user_id,
-                HABIT_COMPLETION_XP,
-                reason=f"habit:{habit.get('name', '')[:40]}",
-                context_key=f"habitxp:{user_id}:{habit_id}:{today_key()}",
-            )
-
         snapshot = today.get("habit_snapshot", [])
         if snapshot and all(str(h.get("id")) in completed for h in snapshot):
             award_xp(
@@ -1304,20 +1159,14 @@ def delete_habit(
 def add_daily_checklist_item(
     user_id: int,
     text: str,
-    category: str = "",
-    icon: str = "",
-    priority: str = "normal",
 ) -> dict:
 
     today = get_today(user_id)
 
     item = {
         "id": make_id("check"),
-        "text": text.strip()[:200],
+        "text": text.strip(),
         "done": False,
-        "category": category[:32],
-        "icon": icon[:32],
-        "priority": priority[:16],
     }
 
     today["checklist"].append(item)
@@ -1349,179 +1198,6 @@ def toggle_checklist_item(
             return item["done"]
 
     return None
-
-
-@synchronized
-def edit_daily_checklist_item(
-    user_id: int,
-    item_id: str,
-    *,
-    text: Optional[str] = None,
-    category: Optional[str] = None,
-    icon: Optional[str] = None,
-    priority: Optional[str] = None,
-    done: Optional[bool] = None,
-) -> Optional[dict]:
-    item_id = str(item_id)
-    today = get_today(user_id)
-
-    for item in today["checklist"]:
-        if str(item.get("id")) == item_id:
-            if text is not None:
-                item["text"] = text.strip()[:200]
-            if category is not None:
-                item["category"] = category[:32]
-            if icon is not None:
-                item["icon"] = icon[:32]
-            if priority is not None:
-                item["priority"] = priority[:16]
-            if done is not None:
-                item["done"] = bool(done)
-            save_data(data)
-            return item
-
-    return None
-
-
-@synchronized
-def delete_daily_checklist_item(user_id: int, item_id: str) -> bool:
-    item_id = str(item_id)
-    today = get_today(user_id)
-
-    before = len(today["checklist"])
-    today["checklist"] = [
-        it for it in today["checklist"] if str(it.get("id")) != item_id
-    ]
-    if len(today["checklist"]) != before:
-        save_data(data)
-        return True
-    return False
-
-
-@synchronized
-def reorder_daily_checklist(user_id: int, order: list[str]) -> list[str]:
-    today = get_today(user_id)
-    items = today["checklist"]
-    by_id = {str(it.get("id")): it for it in items}
-    reordered = [by_id[str(i)] for i in order if str(i) in by_id]
-    # keep any items not present in the supplied order (safety)
-    for it in items:
-        if str(it.get("id")) not in set(str(i) for i in order):
-            reordered.append(it)
-    today["checklist"] = reordered
-    save_data(data)
-    return [str(it.get("id")) for it in reordered]
-
-
-@synchronized
-def archive_today_checklist(user_id: int, day_key: Optional[str] = None) -> Optional[dict]:
-    """Persist the current day's checklist into history and clear it.
-
-    The archived entry is never deleted; users can review previous checklists
-    later from ``user["checklist_archive"]``.
-    """
-    if day_key is None:
-        day_key = today_key()
-
-    user = get_user(user_id)
-    day = get_day(user_id, day_key)
-    checklist = day.get("checklist", [])
-
-    completed = [it.get("text", "") for it in checklist if it.get("done")]
-    unfinished = [it.get("text", "") for it in checklist if not it.get("done")]
-
-    archive = user.setdefault("checklist_archive", [])
-    entry = {
-        "date": day_key,
-        "completed_items": completed,
-        "unfinished_items": unfinished,
-        "created_at": datetime.now(SCHEDULE_TIMEZONE).isoformat(),
-    }
-    archive.append(entry)
-
-    # Clear today's checklist so a fresh tomorrow list can be built.
-    day["checklist"] = []
-    save_data(data)
-    return entry
-
-
-@synchronized
-def finalize_user_day(
-    user_id: int,
-    action: str = "keep",
-    now: Optional[datetime] = None,
-) -> dict[str, Any]:
-    """Handle the "Finalize Day" flow.
-
-    Before 19:00 (local): only the report is submitted, the checklist is left
-    untouched (``action`` is ignored).
-
-    After 19:00 and before the 02:00 boundary:
-      * action == "archive" -> submit report, archive today's checklist, and
-        prime an empty checklist for the next calendar day.
-      * action == "keep"    -> submit report, keep the checklist until reset.
-    """
-    if now is None:
-        now = datetime.now(SCHEDULE_TIMEZONE)
-
-    now_time = now.time()
-    # Finalization window spans midnight: 19:00 -> 23:59 and 00:00 -> 01:59
-    # (i.e. everything at/after 19:00 up until the 02:00 day boundary).
-    in_window = now_time >= datetime_time(19, 0) or now_time < datetime_time(
-        DAY_BOUNDARY_HOUR, DAY_BOUNDARY_MINUTE
-    )
-
-    user = get_user(user_id)
-    day_key = effective_day_date(now).isoformat()
-    day = get_day(user_id, day_key)
-
-    # Always record the final submission.
-    stats = get_day_statistics(user_id, day_key)
-    day["submitted"] = True
-    day["submitted_at"] = now.isoformat()
-    day["report"] = {
-        "summary": (
-            f"{stats['completed_items']}/{stats['total_items']} completed "
-            f"({stats['progress']}%)"
-        ),
-        "submitted_at": now.isoformat(),
-    }
-    save_data(data)
-
-    archived = False
-    archived_entry = None
-    if in_window and action == "archive":
-        archived_entry = archive_today_checklist(user_id, day_key)
-        archived = archived_entry is not None
-        # Prime an empty checklist for the next calendar day so the editor is
-        # ready when the user opens tomorrow's planning view.
-        next_day = (effective_day_date(now) + timedelta(days=1)).isoformat()
-        if next_day not in user["days"]:
-            user["days"][next_day] = {
-                "completed_habits": [],
-                "completed_at": {},
-                "habit_snapshot": [
-                    {"id": str(h["id"]), "name": h["name"]}
-                    for h in user["habits"] if h.get("active", True)
-                ],
-                "checklist": [],
-                "note": "",
-                "submitted": False,
-                "submitted_at": None,
-                "report": None,
-            }
-        else:
-            user["days"][next_day].setdefault("checklist", [])
-        save_data(data)
-
-    return {
-        "submitted": True,
-        "submitted_at": day["submitted_at"],
-        "show_checklist_finalization": in_window,
-        "archived": archived,
-        "archived_entry": archived_entry,
-        "action": action if in_window else "report-only",
-    }
 
 
 # ============================================================
@@ -1642,7 +1318,7 @@ def build_daily_report(
     lines.append(f"📅 <b>تاریخ:</b> {today_key()}")
 
     if full_name:
-        lines.append(f"👤 <b>کاربر:</b> {html.escape(full_name)}")
+        lines.append(f"👤 <b>کاربر:</b> {full_name}")
 
     lines.append("")
     lines.append(
@@ -1673,7 +1349,7 @@ def build_daily_report(
             status = "✅" if done else "⬜"
 
             lines.append(
-                f"{status} {html.escape(str(habit['name']))}"
+                f"{status} {habit['name']}"
             )
 
     else:
@@ -1703,7 +1379,7 @@ def build_daily_report(
             )
 
             lines.append(
-                f"{status} {html.escape(str(item.get('text', '')))}"
+                f"{status} {item.get('text', '')}"
             )
 
     else:
@@ -1720,7 +1396,7 @@ def build_daily_report(
     note = day.get("note", "").strip()
 
     if note:
-        lines.append(html.escape(note))
+        lines.append(note)
     else:
         lines.append("— بدون توضیح")
 
@@ -2164,17 +1840,15 @@ async def safe_edit_or_reply(
     reply_markup: Optional[InlineKeyboardMarkup] = None,
     parse_mode: Optional[str] = ParseMode.HTML,
 ) -> None:
-    """Edit the callback message or reply to a text message.
-
-    This helper does NOT call query.answer().  For callback-based
-    navigation the caller must acknowledge the callback before calling
-    this function.  For non-callback contexts (command handlers,
-    conversation ends) there is no callback to acknowledge.
-    """
 
     query = update.callback_query
 
     if query:
+
+        try:
+            await query.answer()
+        except TelegramError:
+            pass
 
         try:
             await query.edit_message_text(
@@ -2206,45 +1880,6 @@ async def safe_edit_or_reply(
         )
 
 
-async def edit_callback_message(
-    update: Update,
-    text: str,
-    reply_markup: Optional[InlineKeyboardMarkup] = None,
-    parse_mode: Optional[str] = ParseMode.HTML,
-) -> bool:
-    """Edit the original callback message in-place WITHOUT acknowledging it.
-
-    Returns True if the edit succeeded, False otherwise.
-    Use this when the handler has ALREADY called query.answer() and you
-    only need to update the message content/keyboard.
-    """
-    query = update.callback_query
-
-    if query:
-        try:
-            await query.edit_message_text(
-                text=text,
-                reply_markup=reply_markup,
-                parse_mode=parse_mode,
-            )
-            return True
-
-        except BadRequest as error:
-
-            if "Message is not modified" in str(error):
-                return True
-
-            logger.warning(
-                "edit_callback_message: could not edit: %s",
-                error,
-            )
-
-        except TelegramError:
-            logger.exception("edit_callback_message: Telegram error.")
-
-    return False
-
-
 async def show_today(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -2257,16 +1892,6 @@ async def show_today(
 
     record_user_display_name(user.id, user.full_name)
 
-    text, keyboard = build_today_content(user)
-    await safe_edit_or_reply(update, text, keyboard)
-
-
-def build_today_content(user) -> tuple[str, InlineKeyboardMarkup]:
-    """Build the Today screen text and keyboard WITHOUT sending/editing.
-
-    Returns (text, keyboard) — call edit_callback_message() or
-    safe_edit_or_reply() with the result.
-    """
     habits = get_active_habits(user.id)
     stats = get_day_statistics(user.id)
 
@@ -2295,7 +1920,11 @@ def build_today_content(user) -> tuple[str, InlineKeyboardMarkup]:
             "از دکمه «افزودن عادت» شروع کن 👇"
         )
 
-    return text, habits_keyboard(user.id)
+    await safe_edit_or_reply(
+        update,
+        text,
+        habits_keyboard(user.id),
+    )
 
 
 async def show_checklist(
@@ -2308,12 +1937,6 @@ async def show_checklist(
     if user is None:
         return
 
-    text, keyboard = build_checklist_content(user)
-    await safe_edit_or_reply(update, text, keyboard)
-
-
-def build_checklist_content(user) -> tuple[str, InlineKeyboardMarkup]:
-    """Build checklist text and keyboard WITHOUT sending/editing."""
     today = get_today(user.id)
 
     total = len(today["checklist"])
@@ -2341,51 +1964,11 @@ def build_checklist_content(user) -> tuple[str, InlineKeyboardMarkup]:
             "⭕ و ✅ تغییر کند."
         )
 
-    return text, checklist_keyboard(user.id)
-
-
-def build_daily_report_content(user) -> tuple[str, InlineKeyboardMarkup]:
-    """Build daily report text and keyboard WITHOUT sending/editing."""
-    report = build_daily_report(user.id, user.full_name)
-    return report, report_keyboard()
-
-
-def build_historical_day_content(user, day_key: str) -> Optional[tuple[str, InlineKeyboardMarkup]]:
-    """Build historical day text and keyboard.  Returns None on invalid input."""
-    try:
-        selected_date = date.fromisoformat(day_key)
-    except ValueError:
-        return None
-    if selected_date > date.fromisoformat(today_key()):
-        return None
-
-    day = get_day(user.id, day_key)
-    snapshot = day.get("habit_snapshot", [])
-    completed_ids = {str(item) for item in day.get("completed_habits", [])}
-    completed = sum(1 for habit in snapshot if str(habit.get("id")) in completed_ids)
-    total = len(snapshot)
-    text = (
-        f"📅 <b>رکورد روزانه</b>\n\n"
-        f"تاریخ: {day_key}\n"
-        f"📊 عادت‌ها: {completed}/{total}\n\n"
+    await safe_edit_or_reply(
+        update,
+        text,
+        checklist_keyboard(user.id),
     )
-    text += "\n".join(
-        f"{'✅' if str(habit.get('id')) in completed_ids else '⬜'} {habit.get('name', '')}"
-        for habit in snapshot
-    ) or "— عادتی برای این روز ثبت نشده"
-    checklist = day.get("checklist", [])
-    text += f"\n\n📋 <b>چک‌لیست: {sum(1 for item in checklist if item.get('done'))}/{len(checklist)}</b>"
-    if checklist:
-        text += "\n" + "\n".join(
-            f"{'✅' if item.get('done') else '⬜'} {item.get('text', '')}"
-            for item in checklist
-        )
-    note = day.get("note", "").strip()
-    text += f"\n\n📝 <b>یادداشت:</b>\n{note or '— بدون توضیح'}"
-    if day.get("submitted"):
-        text += "\n\n📌 گزارش این روز ثبت نهایی شده است."
-
-    return text, history_keyboard(user.id, day_key)
 
 
 async def show_daily_report(
@@ -2419,12 +2002,40 @@ async def show_historical_day(
     if user is None:
         return
 
-    result = build_historical_day_content(user, day_key)
-    if result is None:
+    try:
+        selected_date = date.fromisoformat(day_key)
+    except ValueError:
+        return
+    if selected_date > date.fromisoformat(today_key()):
         return
 
-    text, keyboard = result
-    await safe_edit_or_reply(update, text, keyboard)
+    day = get_day(user.id, day_key)
+    snapshot = day.get("habit_snapshot", [])
+    completed_ids = {str(item) for item in day.get("completed_habits", [])}
+    completed = sum(1 for habit in snapshot if str(habit.get("id")) in completed_ids)
+    total = len(snapshot)
+    text = (
+        f"📅 <b>رکورد روزانه</b>\n\n"
+        f"تاریخ: {day_key}\n"
+        f"📊 عادت‌ها: {completed}/{total}\n\n"
+    )
+    text += "\n".join(
+        f"{'✅' if str(habit.get('id')) in completed_ids else '⬜'} {habit.get('name', '')}"
+        for habit in snapshot
+    ) or "— عادتی برای این روز ثبت نشده"
+    checklist = day.get("checklist", [])
+    text += f"\n\n📋 <b>چک‌لیست: {sum(1 for item in checklist if item.get('done'))}/{len(checklist)}</b>"
+    if checklist:
+        text += "\n" + "\n".join(
+            f"{'✅' if item.get('done') else '⬜'} {item.get('text', '')}"
+            for item in checklist
+        )
+    note = day.get("note", "").strip()
+    text += f"\n\n📝 <b>یادداشت:</b>\n{note or '— بدون توضیح'}"
+    if day.get("submitted"):
+        text += "\n\n📌 گزارش این روز ثبت نهایی شده است."
+
+    await safe_edit_or_reply(update, text, history_keyboard(user.id, day_key))
 
 
 # ============================================================
@@ -2441,14 +2052,6 @@ def safe_handler(function):
         **kwargs,
     ):
 
-        cb = update.callback_query
-        cb_data = cb.data if cb is not None else None
-        uid = (
-            update.effective_user.id
-            if update.effective_user is not None
-            else None
-        )
-
         try:
             return await function(
                 update,
@@ -2459,10 +2062,8 @@ def safe_handler(function):
 
         except NetworkError:
             logger.exception(
-                "Network error inside handler %s | user=%s callback_data=%r",
+                "Network error inside handler %s",
                 function.__name__,
-                uid,
-                cb_data,
             )
 
             if update.callback_query:
@@ -2476,10 +2077,8 @@ def safe_handler(function):
 
         except Exception as error:
             logger.exception(
-                "Handler %s crashed | user=%s callback_data=%r",
+                "Handler crashed: %s",
                 function.__name__,
-                uid,
-                cb_data,
             )
 
             await notify_user_of_error(
@@ -2873,13 +2472,6 @@ async def group_join(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     if user is None or chat is None or chat.type not in ("group", "supergroup"):
         return
 
-    # Acknowledge callback if this was triggered by a button press.
-    if update.callback_query is not None:
-        try:
-            await update.callback_query.answer()
-        except TelegramError:
-            pass
-
     from .services.groups import ensure_group, upsert_member
 
     group = ensure_group(data, chat.id, chat.title or "", chat.type, now_iso=datetime.now().isoformat())
@@ -3112,7 +2704,7 @@ async def checkin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await query.answer()
     except TelegramError:
         pass
-    await edit_callback_message(update, message, group_board_keyboard(group))
+    await safe_edit_or_reply(update, message, group_board_keyboard(group))
 
 
 @safe_handler
@@ -3166,7 +2758,7 @@ async def leaderboard_button(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await query.answer()
     except TelegramError:
         pass
-    await edit_callback_message(update, text, group_board_keyboard(group))
+    await safe_edit_or_reply(update, text, group_board_keyboard(group))
 
 
 @safe_handler
@@ -3492,27 +3084,6 @@ async def start(
 
     user_record = get_user(user.id)
 
-    # ---- Desktop account-linking deep link (link_<code>) ----
-    # The website generated a single-use code; confirming here binds this
-    # Telegram identity to that web account. Never trusts client-side ids.
-    args = list(context.args or [])
-    if args and str(args[0]).startswith("link_"):
-        from .services import telegram_linking as tlink
-
-        status, _info = tlink.complete_link(
-            data, str(args[0]), user.id,
-            telegram_username=user.username or "",
-        )
-        save_data(data)
-        messages = {
-            "linked": "✅ تلگرام با موفقیت به حساب HabitFlow ات در مرورگر وصل شد!\nحالا می‌توانی با همان حساب در نسخهٔ کامل وب هم وارد شوی.",
-            "already": "ℹ️ این حساب از قبل به همین تلگرام متصل بود.",
-            "conflict": "⚠️ این تلگرام قبلاً به یک حساب دیگر HabitFlow متصل شده است. ابتدا آن اتصال را از تنظیمات وب جدا کن.",
-            "invalid": "❌ کد اتصال نامعتبر یا منقضی شده است. از سایت یک کد جدید بگیر.",
-        }
-        await update.effective_message.reply_text(messages.get(status, messages["invalid"]))
-        return
-
     # First-time onboarding: shown once, until the user taps 🚀 شروع.
     # Existing users migrated with tutorial_completed=True never see it.
     if not user_record.get("tutorial_completed"):
@@ -3543,13 +3114,11 @@ async def start(
     )
 
     keyboard = []
-    # The Mini App entry is owned exclusively by main_menu_keyboard() (appended
-    # below) so the robot panel shows EXACTLY ONE web_app button. Desktop users
-    # still get a plain browser link as an alternative.
-    keyboard.append([InlineKeyboardButton(
-        "🌐 ورود با مرورگر (نسخهٔ کامل وب)",
-        url=f"{WEBAPP_URL}/login" if WEBAPP_URL else "https://habitflow.app",
-    )])
+    if WEBAPP_URL:
+        keyboard.append([InlineKeyboardButton(
+            "🚀 باز کردن داشبورد HabitFlow",
+            web_app=WebAppInfo(url=WEBAPP_URL),
+        )])
     menu = main_menu_keyboard()
     keyboard.extend(menu.inline_keyboard)
     await update.effective_message.reply_text(
@@ -3589,7 +3158,7 @@ async def tutorial_done_callback(update: Update, context: ContextTypes.DEFAULT_T
         await query.answer()
     except TelegramError:
         pass
-    await edit_callback_message(
+    await safe_edit_or_reply(
         update,
         "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
         "همه‌چیز آماده‌ست. از گزینه‌های زیر استفاده کن 👇",
@@ -3853,9 +3422,6 @@ async def receive_daily_note(
 # CALLBACK: TOGGLE HABIT
 # ============================================================
 
-_toggle_in_progress: set[int] = set()
-
-
 @safe_handler
 async def toggle_habit_callback(
     update: Update,
@@ -3868,55 +3434,47 @@ async def toggle_habit_callback(
     if query is None or user is None:
         return
 
-    # Double-click guard: acknowledge immediately, then check.
-    if user.id in _toggle_in_progress:
-        await query.answer()
+    await query.answer()
+
+    try:
+        habit_id = str(
+            query.data.split(":", 1)[1]
+        )
+    except (IndexError, AttributeError):
         return
 
-    _toggle_in_progress.add(user.id)
+    habit = find_habit(
+        user.id,
+        habit_id,
+    )
+
+    if habit is None:
+        await query.answer(
+            "این عادت پیدا نشد.",
+            show_alert=True,
+        )
+        return
+
+    new_status = toggle_habit(
+        user.id,
+        habit_id,
+    )
+
+    if new_status:
+        message = (
+            f"🔥 «{habit['name']}» انجام شد!"
+        )
+    else:
+        message = (
+            f"↩️ تیک «{habit['name']}» برداشته شد."
+        )
+
     try:
-        # Acknowledge the callback EXACTLY once — no further query.answer()
-        # calls allowed after this point.
-        await query.answer()
+        await query.answer(message)
+    except TelegramError:
+        pass
 
-        try:
-            habit_id = str(
-                query.data.split(":", 1)[1]
-            )
-        except (IndexError, AttributeError):
-            return
-
-        habit = find_habit(
-            user.id,
-            habit_id,
-        )
-
-        if habit is None:
-            # Cannot send alert after answer(), log instead.
-            logger.warning(
-                "toggle_habit: habit %s not found for user %s",
-                habit_id, user.id,
-            )
-            return
-
-        new_status = toggle_habit(
-            user.id,
-            habit_id,
-        )
-
-        # Rebuild the Today screen and edit the SAME message in-place.
-        # build_today_content returns (text, keyboard) without touching
-        # the callback — edit_callback_message edits without answering.
-        text, keyboard = build_today_content(user)
-        await edit_callback_message(update, text, keyboard)
-
-    except Exception:
-        logger.exception(
-            "toggle_habit_callback failed for user %s",
-            user.id,
-        )
-    finally:
-        _toggle_in_progress.discard(user.id)
+    await show_today(update, context)
 
 
 # ============================================================
@@ -3975,46 +3533,40 @@ async def delete_habit_callback(
         f"🗑 «{habit_name}» حذف شد."
     )
 
-    try:
-        # همیشه کیبورد را بعد از حذف از نو بساز
-        habits = get_active_habits(user.id)
-        stats = get_day_statistics(user.id)
+    # همیشه کیبورد را بعد از حذف از نو بساز
+    habits = get_active_habits(user.id)
+    stats = get_day_statistics(user.id)
 
-        text = (
-            f"🌱 <b>HabitFlow — امروز</b>\n\n"
-            f"📅 {today_key()}\n"
-            f"👤 {user.first_name}\n\n"
-            f"📈 <b>{stats['progress']}%</b>\n"
-            f"{progress_bar(stats['progress'])}\n\n"
-            f"🔁 عادت‌ها: "
-            f"{stats['completed_habits']}/"
-            f"{stats['total_habits']}\n"
-            f"📋 چک‌لیست: "
-            f"{stats['completed_checklist']}/"
-            f"{stats['total_checklist']}\n\n"
+    text = (
+        f"🌱 <b>HabitFlow — امروز</b>\n\n"
+        f"📅 {today_key()}\n"
+        f"👤 {user.first_name}\n\n"
+        f"📈 <b>{stats['progress']}%</b>\n"
+        f"{progress_bar(stats['progress'])}\n\n"
+        f"🔁 عادت‌ها: "
+        f"{stats['completed_habits']}/"
+        f"{stats['total_habits']}\n"
+        f"📋 چک‌لیست: "
+        f"{stats['completed_checklist']}/"
+        f"{stats['total_checklist']}\n\n"
+    )
+
+    if habits:
+        text += (
+            "روی هر عادت بزن تا وضعیتش "
+            "بین ⭕ و ✅ تغییر کند.\n"
+        )
+    else:
+        text += (
+            "هنوز هیچ عادت دائمی اضافه نکردی.\n"
+            "از دکمه «➕ افزودن عادت» شروع کن 👇"
         )
 
-        if habits:
-            text += (
-                "روی هر عادت بزن تا وضعیتش "
-                "بین ⭕ و ✅ تغییر کند.\n"
-            )
-        else:
-            text += (
-                "هنوز هیچ عادت دائمی اضافه نکردی.\n"
-                "از دکمه «➕ افزودن عادت» شروع کن 👇"
-            )
-
-        await query.edit_message_text(
-            text=text,
-            reply_markup=habits_keyboard(user.id),
-            parse_mode=ParseMode.HTML,
-        )
-    except Exception:
-        logger.exception(
-            "delete_habit_callback: edit after delete failed for user %s",
-            user.id,
-        )
+    await query.edit_message_text(
+        text=text,
+        reply_markup=habits_keyboard(user.id),
+        parse_mode=ParseMode.HTML,
+    )
 
 
 # ============================================================
@@ -4042,35 +3594,24 @@ async def toggle_checklist_callback(
     except (IndexError, AttributeError):
         return
 
-    try:
-        result = toggle_checklist_item(
-            user.id,
-            item_id,
+    result = toggle_checklist_item(
+        user.id,
+        item_id,
+    )
+
+    if result is None:
+        await query.answer(
+            "این مورد پیدا نشد.",
+            show_alert=True,
         )
+        return
 
-        if result is None:
-            logger.warning(
-                "toggle_checklist: item %s not found for user %s",
-                item_id, user.id,
-            )
-            return
-
-        text, keyboard = build_checklist_content(user)
-        await edit_callback_message(update, text, keyboard)
-
-    except Exception:
-        logger.exception(
-            "toggle_checklist_callback failed for user %s",
-            user.id,
-        )
+    await show_checklist(update, context)
 
 
 # ============================================================
 # CALLBACK: SUBMIT REPORT
 # ============================================================
-
-_submit_in_progress: set[int] = set()
-
 
 @safe_handler
 async def submit_report(
@@ -4084,143 +3625,39 @@ async def submit_report(
     if query is None or user is None:
         return
 
-    # Acknowledge the callback immediately so Telegram never shows the
-    # generic "query expired" error to the user.
     await query.answer()
-
-    # Idempotency guard — prevent double-click / re-submit.
-    if user.id in _submit_in_progress:
-        logger.info(
-            "submit_report skipped for user %s — already in progress",
-            user.id,
-        )
-        return
 
     today = get_today(user.id)
 
-    if today.get("submitted"):
-        # Already submitted — just show the report via edit, no second answer.
-        report = build_daily_report(user.id, user.full_name)
-        await edit_callback_message(update, report, report_keyboard())
-        return
+    report = build_daily_report(
+        user.id,
+        user.full_name,
+    )
 
-    _submit_in_progress.add(user.id)
-    try:
+    today["submitted"] = True
+    today["submitted_at"] = datetime.now().isoformat()
+    today["report"] = report
 
-        report = build_daily_report(
-            user.id,
-            user.full_name,
-        )
+    save_data(data)
 
-        today["submitted"] = True
-        today["submitted_at"] = datetime.now().isoformat()
-        today["report"] = report
+    # --------------------------------------------------------
+    # SEND TO ALL ADMIN REPORT DESTINATIONS (queued + tracked)
+    # --------------------------------------------------------
 
-        save_data(data)
+    from .services.admin_reports import create_report, report_destinations
 
-        # --------------------------------------------------------
-        # QUEUE + IMMEDIATE DELIVERY TO ALL ADMIN REPORT DESTINATIONS
-        # --------------------------------------------------------
-
-        from .services.admin_reports import (
-            PRIMARY_ADMIN_ID,
-            create_report,
-            deliver_report,
-            report_destinations,
-        )
-
-        destinations = report_destinations()
-        # Guarantee the product's primary admin always receives the submission,
-        # alongside any other configured admin identities (the "second admin").
-        if PRIMARY_ADMIN_ID not in destinations:
-            destinations = [PRIMARY_ADMIN_ID, *destinations]
-
-        if not destinations:
-            logger.warning(
-                "No admin report destinations configured; daily submission for "
-                "user %s (%s) is stored but NOT delivered to any admin.",
-                user.id, user.full_name,
-            )
-            await edit_callback_message(update, report, report_keyboard())
-            return
-
-        report_entry = create_report(
+    if report_destinations():
+        create_report(
             data, "user_submission",
             title=f"گزارش روزانه {user.full_name}",
             text=report,
-            destinations=destinations,
         )
         save_data(data)
+        await query.answer("📨 گزارش ثبت شد و برای مدیران ارسال می‌شود.")
+    else:
+        await query.answer("📌 گزارش با موفقیت ثبت شد.")
 
-        sent = 0
-        failed = 0
-        queued = False
-        app = getattr(context, "application", None)
-        if app is not None and getattr(app, "bot", None) is not None:
-            try:
-                sent, failed = await deliver_report(
-                    app, report_entry, data, save=lambda: save_data(data)
-                )
-            except Exception as deliver_error:
-                logger.exception(
-                    "Immediate admin delivery failed for report %s: %s",
-                    report_entry.get("id"), deliver_error,
-                )
-                failed = len(destinations)
-        else:
-            queued = True
-            logger.warning(
-                "No live bot runtime available; admin report %s is queued for "
-                "later delivery by the engine tick.",
-                report_entry.get("id"),
-            )
-
-        _log_admin_delivery(report_entry, destinations)
-        logger.info(
-            "Daily submission %s for user %s delivered=%s failed=%s queued=%s",
-            report_entry.get("id"), user.id, sent, failed, queued,
-        )
-
-        # Edit the SAME message to show the final report with delivery status.
-        await edit_callback_message(update, report, report_keyboard())
-
-    except Exception:
-        logger.exception("submit_report failed for user %s", user.id)
-        try:
-            fallback_report = build_daily_report(user.id, user.full_name)
-            await edit_callback_message(
-                update, fallback_report, report_keyboard(),
-            )
-        except Exception:
-            logger.exception(
-                "Even edit_callback_message failed after submit error"
-            )
-
-    finally:
-        _submit_in_progress.discard(user.id)
-
-
-def _log_admin_delivery(report_entry: dict, destinations: list[str]) -> None:
-    """Log the per-destination outcome of an admin delivery attempt.
-
-    Each destination is reported on its own line so a single failure is
-    visible without hiding the status of the others.
-    """
-
-    states = report_entry.get("destinations", {}) if isinstance(report_entry, dict) else {}
-
-    for index, chat_id in enumerate(destinations, start=1):
-        state = states.get(str(chat_id)) if isinstance(states, dict) else None
-        status = state.get("status") if isinstance(state, dict) else None
-        if status == "sent":
-            logger.info("Admin %s (%s): delivered ✅", index, chat_id)
-        else:
-            reason = (
-                (state or {}).get("error", "unknown error")
-                if isinstance(state, dict)
-                else "no state recorded"
-            )
-            logger.info("Admin %s (%s): failed ❌ (%s)", index, chat_id, reason)
+    await show_daily_report(update, context)
 
 
 # ============================================================
@@ -4240,56 +3677,17 @@ async def callback_router(
 
     data_value = query.data or ""
 
-    # --------------------------------------------------------
-    # NAVIGATION: answer once, render, edit in-place.
-    # These do NOT delegate to show_today / show_checklist /
-    # show_daily_report because those call safe_edit_or_reply
-    # which must NOT answer the callback.
-    # --------------------------------------------------------
-
-    # --------------------------------------------------------
-    # Navigation + mutation callbacks.
-    #
-    # Every branch MUST:
-    #   1. Call query.answer() exactly once (or delegate to a
-    #      handler that does).
-    #   2. Wrap the render + edit in try/except so that a
-    #      failure does NOT propagate to safe_handler and
-    #      cause a second query.answer().
-    # --------------------------------------------------------
-
     if data_value == "today":
 
-        await query.answer()
-        user = update.effective_user
-        if user is not None:
-            try:
-                text, keyboard = build_today_content(user)
-                await edit_callback_message(update, text, keyboard)
-            except Exception:
-                logger.exception("callback_router: today render failed")
+        await show_today(update, context)
 
     elif data_value == "show_checklist":
 
-        await query.answer()
-        user = update.effective_user
-        if user is not None:
-            try:
-                text, keyboard = build_checklist_content(user)
-                await edit_callback_message(update, text, keyboard)
-            except Exception:
-                logger.exception("callback_router: checklist render failed")
+        await show_checklist(update, context)
 
     elif data_value == "daily_report":
 
-        await query.answer()
-        user = update.effective_user
-        if user is not None:
-            try:
-                text, keyboard = build_daily_report_content(user)
-                await edit_callback_message(update, text, keyboard)
-            except Exception:
-                logger.exception("callback_router: report render failed")
+        await show_daily_report(update, context)
 
     elif data_value == "submit_report":
 
@@ -4297,16 +3695,12 @@ async def callback_router(
 
     elif data_value == "main_menu":
 
-        await query.answer()
-        try:
-            await edit_callback_message(
-                update,
-                "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
-                "از گزینه‌های زیر استفاده کن 👇",
-                main_menu_keyboard(),
-            )
-        except Exception:
-            logger.exception("callback_router: main_menu render failed")
+        await safe_edit_or_reply(
+            update,
+            "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+            "از گزینه‌های زیر استفاده کن 👇",
+            main_menu_keyboard(),
+        )
 
     elif data_value.startswith("habit:"):
 
@@ -4330,43 +3724,26 @@ async def callback_router(
         )
 
     elif data_value.startswith("history:"):
-
-        await query.answer()
-        user = update.effective_user
-        if user is not None:
-            try:
-                result = build_historical_day_content(
-                    user, data_value.split(":", 1)[1],
-                )
-                if result is not None:
-                    text, keyboard = result
-                    await edit_callback_message(update, text, keyboard)
-            except Exception:
-                logger.exception("callback_router: history render failed")
+        await show_historical_day(update, context, data_value.split(":", 1)[1])
 
     elif data_value == "profile":
-
-        await query.answer()
         user = update.effective_user
         if user is not None:
-            try:
-                result = evaluate_user_gamification(user.id)
-                profile = result["profile"]
-                checkin = result["checkin"]
-                perfect = result["perfect"]
-                bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
-                text = (
-                    f"🎖 <b>پروفایل HabitFlow</b>\n\n"
-                    f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
-                    f"⚡ {profile['xp_total']} XP\n{bars}\n"
-                    f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
-                    f"💯 روزهای کامل: {perfect['total']}\n"
-                    f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
-                    f"برای جزئیات کامل /stats را بزن."
-                )
-                await edit_callback_message(update, text)
-            except Exception:
-                logger.exception("callback_router: profile render failed")
+            result = evaluate_user_gamification(user.id)
+            profile = result["profile"]
+            checkin = result["checkin"]
+            perfect = result["perfect"]
+            bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
+            text = (
+                f"🎖 <b>پروفایل HabitFlow</b>\n\n"
+                f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
+                f"⚡ {profile['xp_total']} XP\n{bars}\n"
+                f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
+                f"💯 روزهای کامل: {perfect['total']}\n"
+                f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
+                f"برای جزئیات کامل /stats را بزن."
+            )
+            await safe_edit_or_reply(update, text)
 
     elif data_value.startswith("gcheckin:"):
         await checkin_button(update, context)
@@ -4392,51 +3769,6 @@ async def callback_router(
             await query.answer()
         except TelegramError:
             pass
-
-
-# ============================================================
-# DIAGNOSTIC: /testcb — does callback delivery work at all?
-# ============================================================
-
-
-@safe_handler
-async def testcb_command(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
-) -> None:
-    """Send a message with a single test inline button."""
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-
-    keyboard = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("🟢 TEST CB", callback_data="testcb_click")]]
-    )
-    await update.message.reply_text(
-        "🔧 <b>Callback diagnostics</b>\n\nTap the button below.",
-        reply_markup=keyboard,
-        parse_mode="HTML",
-    )
-    logger.info("[TESTCB] Sent test button to user=%s", update.effective_user.id if update.effective_user else "?")
-
-
-@safe_handler
-async def testcb_callback(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
-) -> None:
-    """Handle the test callback — proves callback delivery works."""
-    query = update.callback_query
-    if query is None:
-        return
-    uid = update.effective_user.id if update.effective_user else "?"
-    logger.info("[TESTCB] Callback received! user=%s data=%s", uid, query.data)
-    await query.answer("✅ Callback works!", show_alert=True)
-    try:
-        await query.edit_message_text(
-            f"✅ <b>Callback delivered</b>\nuser: {uid}\ndata: {query.data}",
-            parse_mode="HTML",
-        )
-    except Exception:
-        pass
 
 
 # ============================================================
@@ -4523,9 +3855,14 @@ async def configure_bot_ui(application: Application) -> None:
         logger.warning("[BOT] WEBAPP_URL missing; persistent WebApp menu button skipped.")
         return
     try:
-        # NOTE: The web_app button is owned exclusively by main_menu_keyboard()
-        # so the robot panel never shows more than one. A persistent chat-menu
-        # button would be a SECOND copy, so it is intentionally omitted here.
+        from telegram import MenuButtonWebApp
+
+        await application.bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="🚀 باز کردن HabitFlow",
+                web_app=WebAppInfo(url=WEBAPP_URL),
+            ),
+        )
         # User-facing commands (visible to everyone, in private + groups).
         from telegram import BotCommand, BotCommandScopeDefault
 
@@ -4754,48 +4091,6 @@ async def bot_admin_panel_command(update: Update, context: ContextTypes.DEFAULT_
     )
 
 
-async def bot_version_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Report the deployed commit + runtime mode so admins can verify the running build."""
-    from .services.admin_auth import role_for
-
-    user = update.effective_user
-    if user is None or role_for(user.id) is None:
-        await update.effective_message.reply_text("⛔ فقط مدیران دسترسی دارند.")
-        return
-    try:
-        commit = os.getenv("RAILWAY_GIT_COMMIT_SHA") or _local_git_head()
-        deploy_id = os.getenv("RAILWAY_DEPLOYMENT_ID", "-")
-        wh = await context.bot.get_webhook_info()
-        mode = "webhook" if wh.url else "polling"
-        webapp_buttons = sum(
-            1 for row in main_menu_keyboard().inline_keyboard for b in row
-            if getattr(b, "web_app", None) is not None
-        )
-        text = (
-            "🏷 <b>HabitFlow deploy info</b>\n"
-            f"commit: <code>{commit}</code>\n"
-            f"deployment: {deploy_id}\n"
-            f"runtime mode: {mode}\n"
-            f"web_app buttons in main menu: {webapp_buttons}\n"
-            f"railway env: {'yes' if os.getenv('RAILWAY_ENV') else 'no (local)'}"
-        )
-        await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML)
-    except Exception as error:
-        logging.getLogger("HabitFlow").warning("version command failed: %s", error)
-        await update.effective_message.reply_text("⚠️ نتوانستم اطلاعات نسخه را بخوانم.")
-
-
-def _local_git_head() -> str:
-    import subprocess
-
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL
-        ).decode().strip()
-    except Exception:
-        return "unknown"
-
-
 @safe_handler
 async def bot_tag_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Tag everyone in the current group (admins only, rate-limited, real send)."""
@@ -4950,17 +4245,6 @@ def create_application() -> Application:
     logger.info("[BOT] Registering handlers")
 
     # --------------------------------------------------------
-    # DIAGNOSTIC: /testcb (registered FIRST to avoid ConversationHandler swallowing)
-    # --------------------------------------------------------
-
-    application.add_handler(
-        CommandHandler("testcb", testcb_command)
-    )
-    application.add_handler(
-        CallbackQueryHandler(testcb_callback, pattern="^testcb_click$")
-    )
-
-    # --------------------------------------------------------
     # CONVERSATION HANDLER
     # --------------------------------------------------------
 
@@ -5078,7 +4362,6 @@ def create_application() -> Application:
 
     # Admin-only web management commands (also exposed via BotCommand scopes).
     application.add_handler(CommandHandler("admin", bot_admin_panel_command))
-    application.add_handler(CommandHandler("version", bot_version_command))
     application.add_handler(CommandHandler("tag", bot_tag_command))
     application.add_handler(CommandHandler("moderation", bot_moderation_command))
     application.add_handler(CommandHandler("welcome", bot_welcome_command))
@@ -5110,6 +4393,8 @@ def create_application() -> Application:
     application.add_handler(
         CallbackQueryHandler(callback_router)
     )
+
+    # --------------------------------------------------------
     # TEXT FALLBACK
     # --------------------------------------------------------
 

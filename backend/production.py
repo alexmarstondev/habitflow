@@ -10,6 +10,8 @@ import uvicorn
 from telegram import Update
 
 if os.getenv("HABITFLOW_DATA_DIR"):
+    # Ensure persistent data exists before the app modules load their stores.
+    # Never overwrites existing data; seeds only an empty directory.
     from . import bootstrap_data
 
     _bootstrap_exit = bootstrap_data.main()
@@ -36,18 +38,8 @@ async def run_bot() -> None:
         if application.updater is None:
             raise RuntimeError("Telegram updater is unavailable.")
 
-        from .services.bot_runtime import set_bot_runtime
-        set_bot_runtime(application, asyncio.get_event_loop())
-
         if application.post_init is not None:
             await application.post_init(application)
-        # Clear any stale webhook left from previous experiments.
-        # Telegram delivers updates via ONE method: if a webhook URL is
-        # registered, long-polling receives nothing.
-        try:
-            await application.bot.delete_webhook()
-        except Exception:
-            logger.exception("[BOT] delete_webhook before polling failed")
         logger.info("[BOT] Starting Telegram polling")
         await application.updater.start_polling(
             allowed_updates=Update.ALL_TYPES,

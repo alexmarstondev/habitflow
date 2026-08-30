@@ -22,21 +22,6 @@ os.environ["BOT_TOKEN"] = ""
 os.environ.setdefault("USER_TIMEZONE", "Asia/Tehran")
 
 
-@pytest.fixture(autouse=True)
-def _reset_rate_limiter():
-    """Clear in-memory auth rate-limiting between tests.
-
-    The limiter is keyed per (bucket, client IP) and uses real wall-clock
-    time, so the entire test session would otherwise share a single 300s
-    window and exhaust the 10-event cap. Resetting between tests keeps the
-    suite deterministic without touching production behaviour.
-    """
-    yield
-    from backend.services.accounts import auth_limiter
-
-    auth_limiter._events.clear()
-
-
 @pytest.fixture()
 def sample_user() -> dict:
     return {
