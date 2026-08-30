@@ -4395,6 +4395,51 @@ async def callback_router(
 
 
 # ============================================================
+# DIAGNOSTIC: /testcb — does callback delivery work at all?
+# ============================================================
+
+
+@safe_handler
+async def testcb_command(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+) -> None:
+    """Send a message with a single test inline button."""
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
+    keyboard = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("🟢 TEST CB", callback_data="testcb_click")]]
+    )
+    await update.message.reply_text(
+        "🔧 <b>Callback diagnostics</b>\n\nTap the button below.",
+        reply_markup=keyboard,
+        parse_mode="HTML",
+    )
+    logger.info("[TESTCB] Sent test button to user=%s", update.effective_user.id if update.effective_user else "?")
+
+
+@safe_handler
+async def testcb_callback(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+) -> None:
+    """Handle the test callback — proves callback delivery works."""
+    query = update.callback_query
+    if query is None:
+        return
+    uid = update.effective_user.id if update.effective_user else "?"
+    logger.info("[TESTCB] Callback received! user=%s data=%s", uid, query.data)
+    await query.answer("✅ Callback works!", show_alert=True)
+    try:
+        await query.edit_message_text(
+            f"✅ <b>Callback delivered</b>\nuser: {uid}\ndata: {query.data}",
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
+
+
+# ============================================================
 # CONVERSATION TIMEOUT
 # ============================================================
 
@@ -4905,6 +4950,17 @@ def create_application() -> Application:
     logger.info("[BOT] Registering handlers")
 
     # --------------------------------------------------------
+    # DIAGNOSTIC: /testcb (registered FIRST to avoid ConversationHandler swallowing)
+    # --------------------------------------------------------
+
+    application.add_handler(
+        CommandHandler("testcb", testcb_command)
+    )
+    application.add_handler(
+        CallbackQueryHandler(testcb_callback, pattern="^testcb_click$")
+    )
+
+    # --------------------------------------------------------
     # CONVERSATION HANDLER
     # --------------------------------------------------------
 
@@ -5054,8 +5110,6 @@ def create_application() -> Application:
     application.add_handler(
         CallbackQueryHandler(callback_router)
     )
-
-    # --------------------------------------------------------
     # TEXT FALLBACK
     # --------------------------------------------------------
 
