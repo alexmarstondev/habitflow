@@ -3203,19 +3203,12 @@ async def start(
         "از دکمه‌های زیر شروع کن 👇"
     )
 
-    keyboard = []
-    if WEBAPP_URL:
-        keyboard.append([InlineKeyboardButton(
-            "🚀 باز کردن داشبورد HabitFlow",
-            web_app=WebAppInfo(url=WEBAPP_URL),
-        )])
-    menu = main_menu_keyboard()
-    keyboard.extend(menu.inline_keyboard)
     await update.effective_message.reply_text(
         text,
-        reply_markup=InlineKeyboardMarkup(keyboard),
+        reply_markup=main_menu_keyboard(),
         parse_mode=ParseMode.HTML,
     )
+
 
 
 TUTORIAL_TEXT = (
@@ -3512,7 +3505,6 @@ async def receive_daily_note(
 # CALLBACK: TOGGLE HABIT
 # ============================================================
 
-@safe_handler
 async def toggle_habit_callback(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -3563,6 +3555,11 @@ async def toggle_habit_callback(
         "done" if new_status else "undone",
     )
 
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
+
     await show_today(update, context)
 
 
@@ -3571,7 +3568,6 @@ async def toggle_habit_callback(
 # ============================================================
 
 
-@safe_handler
 async def delete_habit_callback(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -3634,8 +3630,10 @@ async def delete_habit_callback(
         habit_id,
     )
 
-    # query.answer() was already called by callback_router;
-    # just rebuild the keyboard so the deleted habit disappears.
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
 
     habits = get_active_habits(user.id)
     stats = get_day_statistics(user.id)
@@ -3710,6 +3708,11 @@ async def toggle_checklist_callback(
             pass
         return
 
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
+
     await show_checklist(update, context)
 
 
@@ -3717,7 +3720,6 @@ async def toggle_checklist_callback(
 # CALLBACK: SUBMIT REPORT
 # ============================================================
 
-@safe_handler
 async def submit_report(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -3743,6 +3745,11 @@ async def submit_report(
     today["report"] = report
 
     save_data(data)
+
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
 
     # --------------------------------------------------------
     # SEND TO ALL ADMIN REPORT DESTINATIONS (queued + tracked)
@@ -3783,7 +3790,6 @@ async def submit_report(
 # CALLBACK ROUTER
 # ============================================================
 
-@safe_handler
 async def callback_router(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -3794,101 +3800,143 @@ async def callback_router(
     if query is None:
         return
 
-    try:
-        await query.answer()
-    except TelegramError:
-        pass
-
     data_value = query.data or ""
 
-    if data_value == "today":
+    try:
 
-        await show_today(update, context)
+        if data_value == "today":
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            await show_today(update, context)
 
-    elif data_value == "show_checklist":
+        elif data_value == "show_checklist":
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            await show_checklist(update, context)
 
-        await show_checklist(update, context)
+        elif data_value == "daily_report":
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            await show_daily_report(update, context)
 
-    elif data_value == "daily_report":
+        elif data_value == "submit_report":
+            await submit_report(update, context)
 
-        await show_daily_report(update, context)
-
-    elif data_value == "submit_report":
-
-        await submit_report(update, context)
-
-    elif data_value == "main_menu":
-
-        await safe_edit_or_reply(
-            update,
-            "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
-            "از گزینه‌های زیر استفاده کن 👇",
-            main_menu_keyboard(),
-        )
-
-    elif data_value.startswith("habit:"):
-
-        await toggle_habit_callback(
-            update,
-            context,
-        )
-
-    elif data_value.startswith("delete:"):
-
-        await delete_habit_callback(
-            update,
-            context,
-        )
-
-    elif data_value.startswith("check:"):
-
-        await toggle_checklist_callback(
-            update,
-            context,
-        )
-
-    elif data_value.startswith("history:"):
-        await show_historical_day(update, context, data_value.split(":", 1)[1])
-
-    elif data_value == "profile":
-        user = update.effective_user
-        if user is not None:
-            result = evaluate_user_gamification(user.id)
-            profile = result["profile"]
-            checkin = result["checkin"]
-            perfect = result["perfect"]
-            bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
-            text = (
-                f"🎖 <b>پروفایل HabitFlow</b>\n\n"
-                f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
-                f"⚡ {profile['xp_total']} XP\n{bars}\n"
-                f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
-                f"💯 روزهای کامل: {perfect['total']}\n"
-                f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
-                f"برای جزئیات کامل /stats را بزن."
+        elif data_value == "main_menu":
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            await safe_edit_or_reply(
+                update,
+                "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+                "از گزینه‌های زیر استفاده کن 👇",
+                main_menu_keyboard(),
             )
-            await safe_edit_or_reply(update, text)
 
-    elif data_value.startswith("gcheckin:"):
-        await checkin_button(update, context)
+        elif data_value.startswith("habit:"):
+            await toggle_habit_callback(
+                update,
+                context,
+            )
 
-    elif data_value.startswith("gjoin:"):
-        await group_join(update, context)
+        elif data_value.startswith("delete:"):
+            await delete_habit_callback(
+                update,
+                context,
+            )
 
-    elif data_value.startswith("glb:"):
-        await leaderboard_button(update, context)
+        elif data_value.startswith("check:"):
+            await toggle_checklist_callback(
+                update,
+                context,
+            )
 
-    elif data_value.startswith("gset:"):
-        await group_setting_button(update, context)
+        elif data_value.startswith("history:"):
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            await show_historical_day(update, context, data_value.split(":", 1)[1])
 
-    elif data_value.startswith("gsetw:"):
-        await group_welcome_toggle(update, context)
+        elif data_value == "profile":
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            user = update.effective_user
+            if user is not None:
+                result = evaluate_user_gamification(user.id)
+                profile = result["profile"]
+                checkin = result["checkin"]
+                perfect = result["perfect"]
+                bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
+                text = (
+                    f"🎖 <b>پروفایل HabitFlow</b>\n\n"
+                    f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
+                    f"⚡ {profile['xp_total']} XP\n{bars}\n"
+                    f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
+                    f"💯 روزهای کامل: {perfect['total']}\n"
+                    f"🏅 دستاوردها: {len(get_user(user.id).get('achievements', {}))}\n\n"
+                    f"برای جزئیات کامل /stats را بزن."
+                )
+                await safe_edit_or_reply(update, text)
 
-    elif data_value == "tutorial_done":
-        await tutorial_done_callback(update, context)
+        elif data_value.startswith("gcheckin:"):
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            await checkin_button(update, context)
 
-    else:
-        logger.warning("[BOT] Unhandled callback data: %s", data_value)
+        elif data_value.startswith("gjoin:"):
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            await group_join(update, context)
+
+        elif data_value.startswith("glb:"):
+            await leaderboard_button(update, context)
+
+        elif data_value.startswith("gset:"):
+            await group_setting_button(update, context)
+
+        elif data_value.startswith("gsetw:"):
+            await group_welcome_toggle(update, context)
+
+        elif data_value == "tutorial_done":
+            await tutorial_done_callback(update, context)
+
+        else:
+            try:
+                await query.answer()
+            except TelegramError:
+                pass
+            logger.warning("[BOT] Unhandled callback data: %s", data_value)
+
+    except NetworkError as error:
+        logger.error(
+            "[BOT] Network error in callback router: user=%s callback=%s error=%s",
+            update.effective_user.id if update.effective_user else "unknown",
+            data_value,
+            error,
+        )
+
+    except Exception as error:
+        logger.error(
+            "[BOT] Handler error in callback router: user=%s callback=%s error=%s",
+            update.effective_user.id if update.effective_user else "unknown",
+            data_value,
+            error,
+            exc_info=True,
+        )
 
 
 # ============================================================
