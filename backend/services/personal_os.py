@@ -114,9 +114,11 @@ def create_goal(user: dict[str, Any], *, title: str, description: str = "",
                 target_value: float = 100.0, unit: str = "", category: str = "other",
                 target_date: str | None = None, habit_ids: list[str] | None = None,
                 progress_source: str = "manual", start_date: str | None = None,
-                now_iso: str | None = None) -> dict[str, Any]:
+                now_iso: str | None = None, checklist: list[str] | None = None,
+                icon: str = "🎯", color: str = "") -> dict[str, Any]:
     goals: dict[str, Any] = user.setdefault("goals", {})
     gid = uuid.uuid4().hex[:12]
+    clean_checklist = [str(i)[:120] for i in (checklist or []) if str(i).strip()]
     goal = {
         "id": gid,
         "title": str(title)[:140],
@@ -129,6 +131,9 @@ def create_goal(user: dict[str, Any], *, title: str, description: str = "",
         "target_date": target_date,
         "habit_ids": [str(h) for h in (habit_ids or [])],
         "progress_source": progress_source if progress_source in ("manual", "habit") else "manual",
+        "checklist": [{"text": t, "done": False} for t in clean_checklist],
+        "icon": str(icon)[:32] or "🎯",
+        "color": str(color)[:16],
         "created_at": now_iso or datetime.now().isoformat(),
         "completed_at": None,
         "milestones_awarded": [],
@@ -137,16 +142,65 @@ def create_goal(user: dict[str, Any], *, title: str, description: str = "",
     return goal
 
 
+def _checklist_stats(goal: dict[str, Any]) -> tuple[int, int]:
+    """Return (completed_count, total_count) for checklist-based goals."""
+    items = goal.get("checklist") or []
+    if not isinstance(items, list) or not items:
+        return 0, 0
+    total = 0
+    done = 0
+    for it in items:
+        if isinstance(it, dict):
+            total += 1
+            if it.get("done"):
+                done += 1
+    return done, total
+
+
 def list_goals(user: dict[str, Any]) -> list[dict[str, Any]]:
     rows = []
     for goal in user.get("goals", {}).values():
         row = dict(goal)
-        target = float(goal.get("target_value") or 1)
-        row["progress_pct"] = min(100, round(float(goal.get("current_value", 0)) / target * 100)) if target else 0
-        row["done"] = bool(goal.get("completed_at"))
+        done_count, total_count = _checklist_stats(goal)
+        if total_count:
+            row["checklist_done"] = done_count
+            row["checklist_total"] = total_count
+            pct = min(100, round(done_count / total_count * 100)) if total_count else 0
+        else:
+            row["checklist_done"] = 0
+            row["checklist_total"] = 0
+            target = float(goal.get("target_value") or 1)
+            pct = min(100, round(float(goal.get("current_value", 0)) / target * 100)) if target else 0
+        row["progress_pct"] = pct
+        row["done"] = bool(goal.get("completed_at")) or (total_count > 0 and done_count >= total_count)
         rows.append(row)
     rows.sort(key=lambda r: (r.get("completed_at") is not None, r.get("created_at") or ""))
     return rows
+
+
+def toggle_goal_checklist_item(user: dict[str, Any], goal_id: str, index: int,
+                               save: Any = None) -> dict[str, Any] | None:
+    goal = user.get("goals", {}).get(goal_id)
+    if goal is None:
+        return None
+    items = goal.get("checklist") or []
+    if not isinstance(items, list) or index < 0 or index >= len(items):
+        return None
+    item = items[index]
+    if not isinstance(item, dict):
+        return None
+    item["done"] = not bool(item.get("done"))
+    done_count, total_count = _checklist_stats(goal)
+    if done_count >= total_count and not goal.get("completed_at"):
+        goal["completed_at"] = datetime.now().isoformat()
+    elif done_count < total_count:
+        goal["completed_at"] = None
+    return {
+        "progress_pct": min(100, round(done_count / total_count * 100)) if total_count else 0,
+        "done": bool(goal.get("completed_at")),
+        "checklist_done": done_count,
+        "checklist_total": total_count,
+    }
 
 
 def update_goal_value(user: dict[str, Any], goal_id: str, value: float,

@@ -280,3 +280,28 @@ def test_group_listing_shows_features_and_stats(client, monkeypatch):
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body["groups"], list)
+
+
+def test_linked_admin_retains_access_via_email_login(client, monkeypatch):
+    """A super admin who linked Telegram to an email login must still reach
+    the admin panel when authenticated via that email account."""
+    monkeypatch.setenv("SUPER_ADMIN_IDS", "777")
+    import backend.main as habitflow
+    from backend.services import telegram_linking as tlink
+
+    reg = client.post("/api/auth/register",
+                      json={"email": "admin@example.com", "password": "strongpass123"})
+    assert reg.status_code == 200
+
+    started = tlink.start_link_request(habitflow.data, "email:admin@example.com")
+    status, _ = tlink.complete_link(habitflow.data, started["code"], 777,
+                                    telegram_username="admin")
+    assert status == "linked"
+
+    login = client.post("/api/auth/email-login",
+                        json={"email": "admin@example.com", "password": "strongpass123"})
+    assert login.status_code == 200
+
+    overview = client.get("/api/admin/overview")
+    assert overview.status_code == 200
+    assert "total_users" in overview.json()

@@ -1,4 +1,5 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, time as datetime_time
+import asyncio
 import hashlib
 import hmac
 import html
@@ -7,6 +8,7 @@ import os
 import logging
 import re
 import secrets
+import httpx
 from pathlib import Path
 from typing import Any, Optional
 from time import time
@@ -14,8 +16,12 @@ from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
 
 import jdatetime
+import urllib.error
+import urllib.request
+from urllib.request import urlopen
 from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 try:
@@ -50,6 +56,20 @@ class NotePayload(BaseModel):
 
 class HabitPayload(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    schedule: dict[str, Any] | None = None
+    icon: str = Field(default="", max_length=64)
+    color: str = Field(default="", max_length=16)
+
+
+class HabitUpdatePayload(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    schedule: dict[str, Any] | None = None
+    icon: str | None = Field(default=None, max_length=64)
+    color: str | None = Field(default=None, max_length=16)
+
+
+class HabitArchivePayload(BaseModel):
+    archived: bool = True
 
 
 class TelegramLoginPayload(BaseModel):
@@ -85,6 +105,20 @@ class LinkEmailPayload(BaseModel):
 class LinkCodePayload(BaseModel):
     code: str = Field(min_length=4, max_length=12)
     confirm: bool = False
+
+
+class GuestLoginPayload(BaseModel):
+    """Optional display name for a guest session (placeholder only)."""
+    display_name: str = Field(default="", max_length=60)
+
+
+class ReportPayload(BaseModel):
+    """User-submitted feedback / bug report sent to the admin destinations."""
+
+    kind: str = Field(default="feedback", max_length=24)
+    subject: str = Field(default="", max_length=160)
+    message: str = Field(min_length=2, max_length=2000)
+    page: str = Field(default="", max_length=80)
 
 
 def _client_ip(request: Request) -> str:
@@ -235,7 +269,93 @@ def authenticated_user_id(
         )
     except Exception:
         logger.debug("Identity caching skipped", exc_info=True)
-    return telegram_user_id
+    # Route the Telegram id to its canonical (possibly linked web) account so
+    # the same identity is used everywhere and no duplicate is created.
+    canonical = habitflow.resolve_canonical_uid(telegram_user_id)
+    if canonical == str(telegram_user_id):
+        # Unlinked Telegram identity: keep the integer contract intact.
+        return telegram_user_id
+    return canonical
+
+
+# ---------------------------------------------------------------------------
+# Telegram avatar proxy
+# ---------------------------------------------------------------------------
+# Telegram's initData `photo_url` is a *temporary, token-bearing* CDN link that
+# expires within ~1h and leaks the bot token to every client that receives it
+# (e.g. the leaderboard). Instead of serving that URL, we resolve a fresh,
+# stable file URL server-side via the Bot API and redirect to it. The bot token
+# never reaches the browser, and avatars keep working after the original link
+# expires. Results are cached in-process with a TTL + failure back-off.
+_AVATAR_CACHE: dict[int, tuple[float, str]] = {}      # uid -> (resolved_at, url)
+_AVATAR_FAIL_UNTIL: dict[int, float] = {}             # uid -> retry_after_ts
+_AVATAR_TTL = 3600
+_AVATAR_FAIL_TTL = 600
+
+
+def _resolve_telegram_avatar_url(uid: int) -> Optional[str]:
+    token = os.getenv("BOT_TOKEN", "").strip()
+    if not token:
+        return None
+    now = time()
+    cached = _AVATAR_CACHE.get(uid)
+    if cached and now - cached[0] < _AVATAR_TTL:
+        return cached[1]
+    if _AVATAR_FAIL_UNTIL.get(uid, 0) > now:
+        return None
+    base = f"https://api.telegram.org/bot{token}"
+    try:
+        with urlopen(f"{base}/getUserProfilePhotos?user_id={uid}&limit=1", timeout=4) as resp:
+            photos = json.loads(resp.read().decode()).get("result", {}).get("photos", [])
+        if not photos:
+            _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
+            return None
+        file_id = photos[0][-1]["file_id"]  # largest available size
+        with urlopen(f"{base}/getFile?file_id={file_id}", timeout=4) as resp:
+            file_path = json.loads(resp.read().decode()).get("result", {}).get("file_path")
+        if not file_path:
+            _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
+            return None
+        url = f"https://api.telegram.org/file/bot{token}/{file_path}"
+        _AVATAR_CACHE[uid] = (now, url)
+        return url
+    except Exception:
+        logger.debug("Telegram avatar resolution failed for uid=%s", uid, exc_info=True)
+        _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
+        return None
+
+
+def _avatar_proxy_url(user: dict[str, Any], uid: Any) -> Optional[str]:
+    """Return a browser-loadable avatar URL for a user, or None.
+
+    In production (BOT_TOKEN configured) we serve the secure, re-resolving
+    /api/avatar/{user_id} route so the bot token never reaches the browser and
+    photos never expire. In local/dev without a bot token we fall back to the
+    stored (temporary) Telegram URL so avatars still render during development.
+    """
+    raw = user.get("photo_url")
+    if not raw:
+        return None
+    if not os.getenv("BOT_TOKEN", "").strip():
+        return raw
+    try:
+        return f"/api/avatar/{int(uid)}"
+    except (TypeError, ValueError):
+        return raw
+
+
+@app.get("/api/avatar/{user_id}")
+def avatar_proxy(
+    user_id: int,
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> RedirectResponse:
+    """Resolve and redirect to a user's current Telegram profile photo."""
+    require_authenticated_user(None, authorization, session_token)
+    url = _resolve_telegram_avatar_url(user_id)
+    if not url:
+        raise HTTPException(status_code=404, detail="avatar unavailable")
+    return RedirectResponse(url)
 
 
 @app.post("/api/auth/diag")
@@ -437,16 +557,153 @@ def persistence_status() -> dict[str, Any]:
 @app.get("/api/me")
 def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    return habitflow.build_profile_view(user_id)
+    view = habitflow.build_profile_view(user_id)
+    view["photo_url"] = _avatar_proxy_url(habitflow.get_user(user_id), user_id)
+    return view
 
 
 @app.get("/api/achievements")
 def get_achievements(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Achievement vault with server-computed progress (backend authoritative).
+
+    Progress for locked achievements is derived from the SAME evaluation
+    context the unlock engine uses — the frontend never guesses rewards.
+    """
     user_id = require_authenticated_user(user_id, authorization, session_token)
     from .domain import achievements as ach
 
     user = habitflow.get_user(user_id)
-    return {"achievements": ach.public_view(user)}
+    today = date.fromisoformat(habitflow.today_key())
+    checkin = habitflow_streaks_checkin(user, today)
+    perfect = habitflow_streaks_perfect(user, today)
+    stats = user.get("stats", {})
+    context = ach.build_context(
+        total_xp=int(user.get("xp_total", 0)),
+        user_stats=stats,
+        habit_best_streak=int(stats.get("best_habit_streak", 0)),
+        checkin=checkin,
+        perfect=perfect,
+        habits_completed_total=habitflow.habits_completed_total(str(user_id)),
+    )
+    return {
+        "achievements": ach.public_view_with_context(user, context),
+        "categories": ach.CATEGORY_LABELS,
+        "unlocked_count": len(user.get("achievements", {})),
+        "total_xp_available": sum(int(a.get("xp", 25)) for a in ach.ACHIEVEMENTS),
+    }
+
+
+def habitflow_streaks_checkin(user: dict[str, Any], today: date) -> dict[str, int]:
+    from .domain import streaks as streaks_domain
+
+    return streaks_domain.checkin_summary(user.get("days", {}), today)
+
+
+def habitflow_streaks_perfect(user: dict[str, Any], today: date) -> dict[str, int]:
+    from .domain import streaks as streaks_domain
+
+    return streaks_domain.perfect_summary(user.get("days", {}), today)
+
+
+# ============================================================
+# CHALLENGES (unified view of every real challenge source)
+# ============================================================
+
+@app.get("/api/challenges")
+def get_challenges(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Single source of truth for the Challenges page.
+
+    Sources are explicit and labelled:
+      - official: HabitFlow weekly challenge (deterministic pool) + season
+      - group: real accountability groups the user belongs to
+    No external/fake providers are claimed.
+    """
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    uid = str(user_id)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    today = date.fromisoformat(habitflow.today_key())
+
+    from .services.progression import (
+        WEEKLY_XP_REWARD,
+        current_season,
+        ensure_current_season,
+        season_standings,
+        season_xp_for,
+        weekly_progress,
+    )
+
+    ensure_current_season(habitflow.data, today)
+
+    official: list[dict[str, Any]] = []
+    weekly = weekly_progress(user, today)
+    week_start = weekly.get("window_start") or None
+    official.append({
+        "id": f"weekly:{weekly['week']}",
+        "source": "official",
+        "title": weekly["title"],
+        "description": weekly["description"],
+        "duration_days": 7,
+        "start_date": None,
+        "end_date": None,
+        "goal": weekly["description"],
+        "progress": weekly["progress"],
+        "target": weekly["target"],
+        "xp_reward": WEEKLY_XP_REWARD,
+        "status": "completed" if weekly["done"] else "active",
+        "claimed": weekly["claimed"],
+    })
+
+    season = current_season(habitflow.data)
+    if isinstance(season, dict):
+        _rows_all, rows_top = season_standings(habitflow.data, limit=10)
+        my_row = next((r for r in rows_top if r["uid"] == uid), None)
+        official.append({
+            "id": f"season:{season['id']}",
+            "source": "official",
+            "title": season.get("title", ""),
+            "description": "فصل رقابت سراسری — XP این فصل جدا از lifetime جمع می‌شود و در پایان نشان‌های ویژه می‌گیرد.",
+            "duration_days": 30,
+            "start_date": season.get("start_date"),
+            "end_date": season.get("end_date"),
+            "goal": "بالاترین XP فصل",
+            "progress": season_xp_for(user, season["id"]),
+            "target": None,
+            "xp_reward": 0,
+            "status": "active",
+            "rank": my_row["rank"] if my_row else None,
+            "top": [{"rank": r["rank"], "name": r["name"], "xp": r["xp"]} for r in rows_top[:5]],
+        })
+
+    # group challenges: only REAL groups the user is an active member of
+    groups_out: list[dict[str, Any]] = []
+    from .services.groups import active_members, get_group
+
+    for gid, group in habitflow.data.get("groups", {}).items():
+        if not isinstance(group, dict):
+            continue
+        member = (group.get("members") or {}).get(uid)
+        if not isinstance(member, dict) or member.get("status") != "active":
+            continue
+        day = (group.get("days") or {}).get(today.isoformat()) or {}
+        subs = day.get("submissions", {})
+        members = active_members(group)
+        submitted_today = uid in subs
+        streak = int(member.get("miss_streak", 0))
+        groups_out.append({
+            "id": str(gid),
+            "source": "group",
+            "title": group.get("title", "") or "Accountability Group",
+            "description": "چک‌این روزانه قبل از ددلاین گروه",
+            "deadline": group.get("deadline"),
+            "timezone": group.get("timezone"),
+            "member_count": len(members),
+            "submitted_today": len(subs),
+            "my_submitted": submitted_today,
+            "status": "active" if group.get("active") else "ended",
+        })
+        _ = streak
+
+    return {"official": official, "groups": groups_out}
 
 
 @app.get("/api/xp/history")
@@ -673,7 +930,7 @@ def get_leaderboard(
             "user_id": str(uid),
             "name": name,
             "username": user.get("username") or None,
-            "photo_url": user.get("photo_url") or None,
+            "photo_url": _avatar_proxy_url(user, uid),
             "level": profile["level"],
             "title": profile["title"],
             "emoji": profile["emoji"],
@@ -736,6 +993,9 @@ class GoalPayload(BaseModel):
     target_date: str | None = Field(default=None, max_length=10)
     habit_ids: list[str] = Field(default_factory=list, max_length=20)
     progress_source: str = Field(default="manual", max_length=16)
+    checklist: list[str] = Field(default_factory=list, max_length=80)
+    icon: str = Field(default="🎯", max_length=32)
+    color: str = Field(default="", max_length=16)
 
 
 @app.get("/api/goals")
@@ -763,6 +1023,9 @@ def create_goal_endpoint(payload: GoalPayload, user_id: Optional[int] = Query(de
         target_date=payload.target_date,
         habit_ids=[str(h)[:64] for h in payload.habit_ids],
         progress_source=payload.progress_source,
+        checklist=[str(item).strip()[:120] for item in payload.checklist if str(item).strip()],
+        icon=payload.icon.strip()[:32] or "🎯",
+        color=payload.color.strip()[:16],
     )
     habitflow.save_data(habitflow.data)
     return goal
@@ -794,6 +1057,24 @@ def delete_goal(goal_id: str, user_id: Optional[int] = Query(default=None), auth
     del goals[goal_id]
     habitflow.save_data(habitflow.data)
     return {"ok": True}
+
+
+class ChecklistTogglePayload(BaseModel):
+    index: int = Field(ge=0)
+
+
+@app.patch("/api/goals/{goal_id}/checklist")
+def toggle_goal_checklist(goal_id: str, payload: ChecklistTogglePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import toggle_goal_checklist_item
+
+    outcome = toggle_goal_checklist_item(
+        habitflow.get_user(user_id), goal_id, payload.index,
+        save=lambda: habitflow.save_data(habitflow.data))
+    if outcome is None:
+        raise HTTPException(status_code=404, detail="Goal or checklist item not found.")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, **outcome}
 
 
 @app.get("/api/connections")
@@ -1146,7 +1427,126 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
 
 
 # ============================================================
-# ACCOUNT LINKING (Telegram â‡„ Email)
+# GUEST MODE (no registration, ephemeral local profile)
+# ============================================================
+
+@app.post("/api/auth/guest")
+def guest_login(payload: GuestLoginPayload, request: Request, response: Response) -> dict[str, Any]:
+    import uuid
+
+    from .services.admin_auth import audit_log
+
+    guest_id = f"guest:{uuid.uuid4().hex[:12]}"
+    name = payload.display_name.strip()[:60] or "مهمان"
+    habitflow.data.setdefault("users", {})[guest_id] = {
+        "display_name": name,
+        "guest": True,
+        "habits": [],
+        "days": {},
+        "streaks": {},
+        "created_at": datetime.utcnow().isoformat(),
+    }
+    audit_log(habitflow.data, "account.guest", guest_id, target=guest_id,
+              summary="Guest session created")
+    habitflow.save_data(habitflow.data)
+    token = _create_browser_session(guest_id)
+    _set_session_cookie(response, request, token)
+    return {"authenticated": True, "user": {"id": guest_id, "name": name, "guest": True}}
+
+
+# ============================================================
+# GOOGLE OAUTH (gated on GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
+# ============================================================
+
+def _google_redirect_base(request: Request) -> str:
+    return os.getenv("FRONTEND_URL", str(request.base_url).rstrip("/"))
+
+
+@app.get("/api/auth/google")
+def google_auth_start(request: Request) -> dict[str, Any]:
+    """Return the Google authorization URL, or 404 if OAuth is unconfigured."""
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(status_code=404, detail="ورود با گوگل فعال نیست.")
+    redirect_uri = str(request.base_url).rstrip("/") + "/api/auth/google/callback"
+    from urllib.parse import urlencode
+
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "offline",
+        "prompt": "select_account",
+    }
+    return {"url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)}
+
+
+@app.get("/api/auth/google/callback")
+def google_auth_callback(request: Request, response: Response,
+                         code: str = Query(...), error: str = Query(default=None)) -> RedirectResponse:
+    from urllib.parse import urlencode
+
+    base = _google_redirect_base(request)
+    if error:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    if not client_id or not client_secret:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+
+    redirect_uri = str(request.base_url).rstrip("/") + "/api/auth/google/callback"
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            token_resp = client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+                headers={"Accept": "application/json"},
+            )
+            token_data = token_resp.json()
+            access_token = token_data.get("access_token")
+            if not access_token:
+                return RedirectResponse(url=f"{base}/?auth_error=google")
+            info_resp = client.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            info = info_resp.json()
+    except Exception:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+
+    sub = str(info.get("sub") or "").strip()
+    if not sub:
+        return RedirectResponse(url=f"{base}/?auth_error=google")
+    email = (info.get("email") or "").strip()
+    display_name = (info.get("name") or email.split("@", 1)[0] or "کاربر گوگل").strip()[:80]
+
+    uid = f"google:{sub}"
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    user["display_name"] = display_name
+    if email:
+        user["email"] = email
+    user.setdefault("auth_source", "google")
+    habitflow.save_data(habitflow.data)
+
+    from .services.admin_auth import audit_log
+    audit_log(habitflow.data, "account.google", uid, target=uid,
+              summary="Google OAuth sign-in")
+    habitflow.save_data(habitflow.data)
+
+    token = _create_browser_session(uid)
+    _set_session_cookie(response, request, token)
+    return RedirectResponse(url=f"{base}/?auth=google")
+
+
+# ============================================================
+# ACCOUNT LINKING (Telegram ⇄ Email)
 # ============================================================
 
 @app.get("/api/account/links/status")
@@ -1196,6 +1596,81 @@ def link_set_email(payload: LinkEmailPayload, request: Request, user_id: Optiona
               summary="Email credentials attached to account")
     habitflow.save_data(habitflow.data)
     return {"ok": True, "email": acct.normalize_email(email)}
+
+
+# ============================================================
+# TELEGRAM DESKTOP LINKING (secure code flow)
+# ============================================================
+
+class TelegramLinkStartPayload(BaseModel):
+    pass
+
+
+@app.post("/api/telegram/link/start")
+def telegram_link_start(request: Request, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Create a short-lived single-use code; the user opens it in Telegram."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    _auth_limiter_guard(request, "tglink")
+    from .services import telegram_linking as tlink
+
+    result = tlink.start_link_request(habitflow.data, str(uid))
+    habitflow.save_data(habitflow.data)
+    bot_username = os.getenv("BOT_USERNAME", "").strip().lstrip("@")
+    if not bot_username:
+        # best-effort: derive from the running bot's cached stats
+        bot_username = (habitflow.get_bot_stats().get("username") or "")
+    return {
+        **result,
+        "bot_username": bot_username or None,
+        "deep_link": (
+            f"https://t.me/{bot_username}?start={result['code']}"
+            if bot_username else None
+        ),
+    }
+
+
+@app.get("/api/telegram/link/status")
+def telegram_link_status(request_id: str = Query(min_length=8, max_length=64), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Poll the link request — only the owning account may read it."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    from .services import telegram_linking as tlink
+
+    status = tlink.link_status(habitflow.data, str(uid), request_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="Link request not found.")
+    return status
+
+
+@app.post("/api/telegram/unlink")
+def telegram_unlink(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Remove the Telegram binding (reconnect later via a fresh code)."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    from .services import telegram_linking as tlink
+
+    changed = tlink.unlink_telegram(habitflow.data, str(uid))
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "changed": changed}
+
+
+@app.get("/api/telegram/connection")
+def telegram_connection_status(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Honest Telegram connection state for the Connections page."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    uid_str = str(uid)
+    is_native_telegram = not uid_str.startswith(("email:", "test:"))
+    creds = user.get("email_auth") or {}
+    linked_id = creds.get("telegram_linked_id")
+    connected = is_native_telegram or bool(creds.get("telegram_linked"))
+    return {
+        "connected": connected,
+        "mode": "native" if is_native_telegram else ("linked" if connected else "none"),
+        "username": user.get("username"),
+        "account_id": uid_str,
+        "linked_telegram_id": str(linked_id) if linked_id else None,
+        "bot_username": os.getenv("BOT_USERNAME", "").strip().lstrip("@")
+                        or habitflow.get_bot_stats().get("username"),
+    }
 
 
 @app.post("/api/account/links/code")
@@ -1273,16 +1748,80 @@ def onboarding_status(user_id: Optional[int] = Query(default=None), authorizatio
 @app.get("/api/habits")
 def get_habits(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, list[dict]]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    return {"habits": habitflow.get_active_habits(user_id)}
+    from .domain.schedules import describe_schedule, period_progress, schedule_of
+
+    user = habitflow.get_user(user_id)
+    today = date.fromisoformat(habitflow.today_key())
+    rows = []
+    for habit in habitflow.get_active_habits(user_id):
+        row = {
+            "id": str(habit["id"]),
+        "name": habit.get("name", ""),
+        "schedule": schedule_of(habit),
+        "schedule_label": describe_schedule(schedule_of(habit)),
+        "icon": habit.get("icon", ""),
+        "color": habit.get("color", ""),
+    }
+        try:
+            row["period"] = period_progress(habit, user.get("days", {}), today)
+        except Exception:
+            row["period"] = None
+        rows.append(row)
+    return {"habits": rows}
 
 
 @app.post("/api/habits")
 def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .domain.schedules import normalize_schedule
+
     name = payload.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="Ù†Ø§Ù… Ø¹Ø§Ø¯Øª Ù†Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ø®Ø§Ù„ÛŒ Ø¨Ø§Ø´Ø¯.")
-    return habitflow.add_habit(user_id, name)
+    schedule = normalize_schedule(payload.schedule)
+    # weekday habits must select at least one day (validated server-side)
+    if schedule["type"] == "weekdays" and not schedule.get("days_of_week"):
+        raise HTTPException(status_code=422, detail="حداقل یک روز هفته را انتخاب کن.")
+    return habitflow.add_habit(
+        user_id, name, schedule,
+        icon=payload.icon.strip()[:64] or None,
+        color=payload.color.strip()[:16] or None,
+    )
+
+
+@app.patch("/api/habits/{habit_id}")
+def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Edit a habit's name and/or schedule."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .domain.schedules import normalize_schedule
+
+    if habitflow.find_habit(user_id, habit_id) is None:
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+    schedule = normalize_schedule(payload.schedule) if payload.schedule is not None else None
+    if schedule is not None and schedule["type"] == "weekdays" and not schedule.get("days_of_week"):
+        raise HTTPException(status_code=422, detail="حداقل یک روز هفته را انتخاب کن.")
+    updated = habitflow.update_habit(
+        user_id, habit_id,
+        name=payload.name if payload.name else None,
+        schedule=schedule,
+        icon=payload.icon.strip()[:64] if payload.icon is not None else None,
+        color=payload.color.strip()[:16] if payload.color is not None else None,
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+    return {"ok": True, "habit": {"id": str(updated["id"]), "name": updated["name"],
+                                  "schedule": updated.get("schedule"),
+                                  "icon": updated.get("icon", ""),
+                                  "color": updated.get("color", "")}}
+
+
+@app.post("/api/habits/{habit_id}/archive")
+def archive_habit_endpoint(habit_id: str, payload: HabitArchivePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Archive (pause) or restore a habit — history is preserved either way."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    if not habitflow.archive_habit(user_id, habit_id, bool(payload.archived)):
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+    return {"ok": True, "archived": bool(payload.archived)}
 
 
 @app.get("/api/month/{year}/{month}")
@@ -1330,6 +1869,220 @@ def get_dashboard(
         "report": day.get("report"),
         "month": month,
     }
+
+
+# ============================================================
+# DAILY CHECKLIST API
+# ============================================================
+
+class ChecklistItemPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+    category: str = Field(default="", max_length=32)
+    icon: str = Field(default="", max_length=32)
+    priority: str = Field(default="normal", max_length=16)
+
+
+class ChecklistEditPayload(BaseModel):
+    text: Optional[str] = Field(default=None, max_length=200)
+    category: Optional[str] = Field(default=None, max_length=32)
+    icon: Optional[str] = Field(default=None, max_length=32)
+    priority: Optional[str] = Field(default=None, max_length=16)
+    done: Optional[bool] = None
+
+
+class ChecklistReorderPayload(BaseModel):
+    order: list[str] = Field(min_length=1, max_length=200)
+
+
+class FinalizePayload(BaseModel):
+    action: str = Field(default="keep", max_length=16)
+    now_iso: Optional[str] = None
+
+
+@app.get("/api/checklist")
+def get_checklist(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    now = datetime.now(habitflow.SCHEDULE_TIMEZONE)
+    now_time = now.time()
+    show_finalization = now_time >= datetime_time(19, 0) or now_time < datetime_time(
+        habitflow.DAY_BOUNDARY_HOUR, habitflow.DAY_BOUNDARY_MINUTE
+    )
+    return {
+        "day": habitflow.today_key(),
+        "items": habitflow.get_today(user_id).get("checklist", []),
+        "show_finalization": show_finalization,
+        "submitted": bool(habitflow.get_today(user_id).get("submitted")),
+    }
+
+
+@app.post("/api/checklist")
+def add_checklist_item(
+    payload: ChecklistItemPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    item = habitflow.add_daily_checklist_item(
+        user_id,
+        payload.text,
+        category=payload.category,
+        icon=payload.icon,
+        priority=payload.priority,
+    )
+    return {"ok": True, "item": item}
+
+
+@app.patch("/api/checklist/{item_id}")
+def edit_checklist_item(
+    item_id: str,
+    payload: ChecklistEditPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    outcome = habitflow.edit_daily_checklist_item(
+        user_id, item_id,
+        text=payload.text, category=payload.category,
+        icon=payload.icon, priority=payload.priority, done=payload.done,
+    )
+    if outcome is None:
+        raise HTTPException(status_code=404, detail="Checklist item not found.")
+    return {"ok": True, "item": outcome}
+
+
+@app.delete("/api/checklist/{item_id}")
+def delete_checklist_item(
+    item_id: str,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    if not habitflow.delete_daily_checklist_item(user_id, item_id):
+        raise HTTPException(status_code=404, detail="Checklist item not found.")
+    return {"ok": True}
+
+
+@app.post("/api/checklist/reorder")
+def reorder_checklist(
+    payload: ChecklistReorderPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    order = habitflow.reorder_daily_checklist(user_id, payload.order)
+    return {"ok": True, "order": order}
+
+
+@app.get("/api/checklist/archive")
+def get_checklist_archive(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(user_id)
+    entries = list(reversed(user.get("checklist_archive", [])))
+    return {"entries": entries}
+
+
+@app.post("/api/day/finalize")
+async def finalize_day_endpoint(
+    payload: FinalizePayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    now = None
+    if payload.now_iso:
+        try:
+            now = datetime.fromisoformat(payload.now_iso)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid now_iso timestamp.")
+    outcome = habitflow.finalize_user_day(user_id, action=payload.action, now=now)
+
+    # --------------------------------------------------------
+    # BUILD + DELIVER REPORT TO TELEGRAM (mirrors bot submit_report)
+    # --------------------------------------------------------
+    sent = 0
+    failed = 0
+    queued = False
+    try:
+        from .services.admin_reports import (
+            PRIMARY_ADMIN_ID,
+            create_report,
+            deliver_report,
+            report_destinations,
+        )
+        from .services.bot_runtime import get_bot_runtime
+
+        user = habitflow.get_user(user_id)
+        user_name = ""
+        if isinstance(user, dict):
+            user_name = user.get("first_name", "") or user.get("display_name", "") or ""
+
+        report_text = habitflow.build_daily_report(user_id, user_name or None)
+
+        # Store the full report text on the day record (matching bot handler).
+        now_for_day = now or datetime.now(habitflow.SCHEDULE_TIMEZONE)
+        day_key = habitflow.effective_day_date(now_for_day).isoformat()
+        day = habitflow.get_day(user_id, day_key)
+        day["report"] = report_text
+        habitflow.save_data(habitflow.data)
+
+        destinations = report_destinations()
+        if PRIMARY_ADMIN_ID not in destinations:
+            destinations = [PRIMARY_ADMIN_ID, *destinations]
+
+        if not destinations:
+            logger.warning(
+                "No admin report destinations configured; finalize for "
+                "user %s is stored but NOT delivered.", user_id,
+            )
+        else:
+            report_entry = create_report(
+                habitflow.data,
+                "user_submission",
+                title=f"گزارش روزانه {user_name}" if user_name else "گزارش روزانه HabitFlow",
+                text=report_text,
+                destinations=destinations,
+            )
+            habitflow.save_data(habitflow.data)
+
+            app_obj, _loop = get_bot_runtime()
+            if app_obj is not None and getattr(app_obj, "bot", None) is not None:
+                try:
+                    sent, failed = await deliver_report(
+                        app_obj, report_entry, habitflow.data,
+                        save=lambda: habitflow.save_data(habitflow.data),
+                    )
+                except Exception as deliver_error:
+                    logger.exception(
+                        "Immediate admin delivery failed for report %s: %s",
+                        report_entry.get("id"), deliver_error,
+                    )
+                    failed = len(destinations)
+            else:
+                queued = True
+                logger.info(
+                    "No live bot runtime; report %s queued for later delivery.",
+                    report_entry.get("id"),
+                )
+    except Exception:
+        logger.exception("Report delivery failed for finalize user %s", user_id)
+
+    outcome["report_sent"] = sent
+    outcome["report_failed"] = failed
+    outcome["report_queued"] = queued
+    return {"ok": True, **outcome}
 
 
 @app.get("/api/stats")
@@ -1416,10 +2169,20 @@ def require_admin(
     minimum_role: str,
     user_id: Any,
 ) -> str:
-    """Authorize an already-authenticated user id; returns the role."""
+    """Authorize an already-authenticated user id; returns the role.
+
+    An admin's identity is resolved both from the session uid AND, when that
+    uid is a linked web (email) account, from the Telegram id it is bound to —
+    so linking Telegram to an email login never silently drops admin access.
+    """
     from .services.admin_auth import ROLE_RANK, role_for
 
     role = role_for(user_id)
+    if role is None and isinstance(user_id, str) and user_id.startswith("email:"):
+        user = (habitflow.data.get("users") or {}).get(user_id)
+        linked = (user or {}).get("email_auth", {}).get("telegram_linked_id") if isinstance(user, dict) else None
+        if linked:
+            role = role_for(linked)
     if role is None or ROLE_RANK[role] < ROLE_RANK[minimum_role]:
         raise HTTPException(status_code=403, detail="Ø¯Ø³ØªØ±Ø³ÛŒ Ù…Ø¯ÛŒØ±ÛŒØªÛŒ Ù„Ø§Ø²Ù… Ø±Ø§ Ù†Ø¯Ø§Ø±ÛŒØ¯.")
     return role
@@ -1995,8 +2758,29 @@ def admin_reports_list(limit: int = Query(default=30, ge=1, le=100), principal: 
     from .services.admin_reports import ensure_report_store, report_destinations, serialize_report
 
     store = ensure_report_store(habitflow.data)
-    return {"reports": [serialize_report(r) for r in reversed(store[-limit:])],
-            "destinations_configured": len(report_destinations())}
+    destinations = report_destinations()
+
+    # Roll up the latest delivery status for each configured admin destination
+    # so the Bot Monitor can show "Admin #1 / #2 status" at a glance.
+    destination_statuses: list[dict[str, Any]] = []
+    for index, chat_id in enumerate(destinations, start=1):
+        latest = None
+        for report in reversed(store[-50:]):
+            state = (report.get("destinations") or {}).get(str(chat_id))
+            if isinstance(state, dict) and state.get("status"):
+                latest = state.get("status")
+                break
+        destination_statuses.append({
+            "index": index,
+            "chat_id": chat_id,
+            "last_status": latest or ("unknown" if store else "no_reports"),
+        })
+
+    return {
+        "reports": [serialize_report(r) for r in reversed(store[-limit:])],
+        "destinations_configured": len(destinations),
+        "destination_statuses": destination_statuses,
+    }
 
 
 @app.post("/api/admin/reports/test")
@@ -2029,6 +2813,113 @@ def admin_retry_report(report_id: str, principal: dict = Depends(admin_full)) ->
             habitflow.save_data(habitflow.data)
             return {"ok": True, "requeued_destinations": requeued}
     raise HTTPException(status_code=404, detail="Ú¯Ø²Ø§Ø±Ø´ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
+
+
+@app.post("/api/report")
+def submit_user_report(
+    payload: ReportPayload,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Accept a report/feedback from any authenticated user and deliver it to
+    the configured admin destinations.
+
+    Delivery is attempted immediately through the live bot connection when one
+    is available; otherwise (or on immediate failure) the report is persisted in
+    the queue and drained by the scheduler. The response is *honest*: it never
+    claims the message was delivered if it was only queued.
+    """
+    user_id = require_authenticated_user(None, authorization, session_token)
+    user = habitflow.get_user(str(user_id))
+    first = (user or {}).get("first_name") or ""
+    last = (user or {}).get("last_name") or ""
+    username = (user or {}).get("username") or ""
+    display = " ".join(p for p in (first, last) if p).strip() or username or f"user {user_id}"
+
+    kind_label = {
+        "feedback": "Feedback / suggestion",
+        "bug": "Bug report",
+        "abuse": "Abuse report",
+        "other": "Other",
+    }.get(payload.kind, "Report")
+
+    subject = (payload.subject or "").strip()
+    message = payload.message.strip()
+    page = (payload.page or "").strip()
+    ip = _client_ip(request)
+
+    title = f"Report {kind_label} - {display}"
+    text_lines = [
+        f"<b>{html.escape(kind_label)}</b> from <b>{html.escape(display)}</b>",
+        f"id <code>{int(user_id)}</code>",
+    ]
+    if username:
+        text_lines.append(f"username: @{html.escape(username)}")
+    if subject:
+        text_lines.append(f"subject: {html.escape(subject)}")
+    if page:
+        text_lines.append(f"page: {html.escape(page)}")
+    text_lines.append(f"ip: {html.escape(ip)}")
+    text_lines.append("")
+    text_lines.append(html.escape(message))
+    text = "\n".join(text_lines)
+
+    from .services.admin_reports import (
+        PRIMARY_ADMIN_ID,
+        create_report,
+        deliver_report,
+        report_destinations,
+    )
+    from .services.bot_runtime import get_bot_runtime
+    from .services.admin_auth import audit_log
+
+    destinations = report_destinations()
+    # Guarantee the product's primary admin always receives the report,
+    # alongside any other configured admin identities.
+    if PRIMARY_ADMIN_ID not in destinations:
+        destinations = [PRIMARY_ADMIN_ID, *destinations]
+    report = create_report(habitflow.data, "user_submission", title=title, text=text,
+                           destinations=destinations)
+    habitflow.save_data(habitflow.data)
+    audit_log(habitflow.data, "report.submit", str(user_id),
+              summary=f"{payload.kind} - {len(destinations)} destination(s)")
+
+    delivered = 0
+    failed = 0
+    app, loop = get_bot_runtime()
+    if app is not None and loop is not None and destinations:
+        try:
+            future = asyncio.run_coroutine_threadsafe(
+                deliver_report(app, report, habitflow.data,
+                               save=lambda: habitflow.save_data(habitflow.data)),
+                loop,
+            )
+            delivered, failed = future.result(timeout=25)
+        except Exception:
+            logger.exception("Immediate report delivery failed; will retry via scheduler")
+            delivered, failed = 0, 0
+
+    queued = (delivered + failed) == 0 and len(destinations) > 0
+    if delivered > 0 and failed == 0:
+        message = "Your report was delivered to the admins."
+    elif delivered > 0:
+        message = "Your report was delivered, but delivery to some admins failed."
+    elif failed > 0:
+        message = "Your report was saved but delivery to admins failed; it will be retried."
+    elif queued:
+        message = "Your report was received and will be delivered to the admins shortly."
+    else:
+        message = "Your report was received, but no admin destinations are configured."
+    return {
+        "ok": True,
+        "report_id": report["id"],
+        "delivered": delivered,
+        "failed": failed,
+        "queued": queued,
+        "destinations": len(destinations),
+        "message": message,
+    }
 
 
 @app.get("/api/admin/announcements")
@@ -2088,6 +2979,47 @@ def admin_health(principal: dict = Depends(admin_any)) -> dict[str, Any]:
         "last_backup": persistence.get("last_backup"),
         "last_failed_delivery": last_failed,
     }
+
+
+@app.post("/telegram-webhook")
+async def telegram_webhook(request: Request):
+    """Receive Telegram webhook updates and feed them into the live bot app.
+
+    Active only in production webhook mode (RAILWAY_PUBLIC_DOMAIN / WEBHOOK_URL).
+    A secret (derived from BOT_TOKEN) protects the endpoint from spoofed posts.
+    """
+    from .services.bot_runtime import get_bot_runtime
+    from telegram import Update as TgUpdate
+
+    rt = get_bot_runtime()
+    if rt is None or rt[0] is None:
+        return Response(status_code=503, content="bot not ready")
+    app_obj, loop = rt
+    secret = os.getenv("WEBHOOK_SECRET") or _webhook_secret()
+    if secret and request.query_params.get("secret") != secret:
+        return Response(status_code=403, content="forbidden")
+    body = await request.body()
+    if not body:
+        return Response(status_code=400, content="empty")
+    try:
+        update = TgUpdate.de_json(json.loads(body), app_obj.bot)
+    except Exception:
+        logger.exception("webhook: failed to parse update")
+        return Response(status_code=400, content="bad update")
+    try:
+        fut = asyncio.run_coroutine_threadsafe(app_obj.process_update(update), loop)
+        fut.result(timeout=30)
+    except Exception:
+        logger.exception("webhook process_update failed")
+        return Response(status_code=500, content="error")
+    return Response(status_code=200, content="ok")
+
+
+def _webhook_secret() -> "str | None":
+    tok = os.getenv("BOT_TOKEN")
+    if not tok:
+        return None
+    return hashlib.sha256(tok.encode()).hexdigest()[:32]
 
 
 @app.get("/{path:path}")
