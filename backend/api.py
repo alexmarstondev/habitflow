@@ -3002,8 +3002,9 @@ async def telegram_webhook(request: Request):
     if not body:
         return Response(status_code=400, content="empty")
     try:
-        update = TgUpdate.de_json(body.decode("utf-8"), app_obj.bot)
+        update = TgUpdate.de_json(json.loads(body), app_obj.bot)
     except Exception:
+        logger.exception("webhook: failed to parse update")
         return Response(status_code=400, content="bad update")
     try:
         fut = asyncio.run_coroutine_threadsafe(app_obj.process_update(update), loop)
