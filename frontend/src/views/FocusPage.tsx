@@ -118,7 +118,17 @@ export default function FocusPage() {
   const [muted, setMuted] = useState(false)
 
   const intervalRef = useRef<number | null>(null)
-  const startedRef = useRef<number>(0)
+  // Timestamp-based timer state: the remaining time is ALWAYS derived from
+  // deadlineRef instead of being decremented once per tick. Browser/JS timers
+  // are throttled or suspended when the phone screen locks or the tab is
+  // backgrounded, so per-tick decrementing freezes the timer (user report).
+  // With a deadline, any recompute — next tick, tab refocus, visibility
+  // change — yields the correct remaining time regardless of how long the
+  // process was suspended.
+  const deadlineRef = useRef<number>(0)
+  const pausedRemainingRef = useRef<number>(0)
+  const activeMinutesRef = useRef<number>(0)
+  const phaseRef = useRef<Phase>('idle')
   const audioRef = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode } | null>(null)
 
   useEffect(() => { void loadHistory(); return () => { clearInterval(intervalRef.current!); stopAudio() } }, [])
@@ -181,26 +191,72 @@ export default function FocusPage() {
     const mins = minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset)
     if (mins < 1) return
     setPreset(mins); setRemaining(mins * 60)
-    startedRef.current = Date.now()
+    activeMinutesRef.current = mins
+    deadlineRef.current = Date.now() + mins * 60_000
+    phaseRef.current = 'running'
     setPhase('running')
     clearInterval(intervalRef.current!)
-    intervalRef.current = window.setInterval(() => {
-      setRemaining((r) => { if (r <= 1) { finish(mins); return 0 }; return r - 1 })
-    }, 1000)
+    intervalRef.current = window.setInterval(tick, 1000)
   }
 
-  function pause() { if (phase === 'running') { clearInterval(intervalRef.current!); setPhase('paused') } }
+  function tick() {
+    if (phaseRef.current !== 'running') return
+    const remainingSec = Math.round((deadlineRef.current - Date.now()) / 1000)
+    if (remainingSec <= 0) {
+      setRemaining(0)
+      void finish()
+      return
+    }
+    setRemaining(remainingSec)
+  }
+
+  function pause() {
+    if (phase !== 'running') return
+    clearInterval(intervalRef.current!)
+    // Snapshot the remaining time at pause; resume re-derives a new deadline.
+    pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
+    phaseRef.current = 'paused'
+    setPhase('paused')
+  }
+
   function resume() {
     if (phase !== 'paused') return
+    const remainingSec = pausedRemainingRef.current
+    if (remainingSec <= 0) { void finish(); return }
+    deadlineRef.current = Date.now() + remainingSec * 1000
+    phaseRef.current = 'running'
     setPhase('running')
-    intervalRef.current = window.setInterval(() => {
-      setRemaining((r) => { if (r <= 1) { finish(preset); return 0 }; return r - 1 })
-    }, 1000)
+    clearInterval(intervalRef.current!)
+    intervalRef.current = window.setInterval(tick, 1000)
+    // Recompute immediately so the display is correct without waiting 1s.
+    tick()
   }
 
-  async function finish(autoMinutes?: number) {
+  // When the phone screen locks or the tab is backgrounded, setInterval is
+  // throttled/suspended, but wall-clock keeps running. On return to the app,
+  // recompute the remaining time from the deadline so the timer "catches up"
+  // instead of appearing frozen (user report #2).
+  useEffect(() => {
+    function onVisible() {
+      if (document.visibilityState === 'visible' && phaseRef.current === 'running') tick()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
+  }, [])
+
+  async function finish() {
+    // Elapsed ACTIVE time (excludes paused time), derived from timestamps.
+    const wasRunning = phaseRef.current === 'running'
+    const notElapsedSec = wasRunning
+      ? Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
+      : pausedRemainingRef.current
     clearInterval(intervalRef.current!)
-    const elapsedSec = autoMinutes ? autoMinutes * 60 : Math.round((Date.now() - startedRef.current) / 1000)
+    phaseRef.current = 'idle'
+    const elapsedSec = Math.max(60, (activeMinutesRef.current || preset) * 60 - notElapsedSec)
     const minutes = Math.max(1, Math.round(elapsedSec / 60))
     setPhase('idle'); setRemaining(preset * 60)
     try {
@@ -214,7 +270,12 @@ export default function FocusPage() {
     } catch { setToast('ثبت جلسه ناموفق بود.') }
   }
 
-  function abort() { clearInterval(intervalRef.current!); setPhase('idle'); setRemaining(preset * 60) }
+  function abort() {
+    clearInterval(intervalRef.current!)
+    phaseRef.current = 'idle'
+    deadlineRef.current = 0
+    setPhase('idle'); setRemaining(preset * 60)
+  }
 
   const mm = String(Math.floor(remaining / 60)).padStart(2, '0')
   const ss = String(remaining % 60).padStart(2, '0')

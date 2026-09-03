@@ -42,6 +42,13 @@ async def run_bot() -> None:
         if application.post_init is not None:
             await application.post_init(application)
         logger.info("[BOT] Starting Telegram polling")
+        # Polling is the canonical production update mechanism. A leftover
+        # webhook (e.g. from an earlier experiment) would make getUpdates
+        # fail with 409 Conflict, so always clear it before polling.
+        try:
+            await application.bot.delete_webhook(drop_pending_updates=False)
+        except Exception:
+            logger.warning("[BOT] Could not clear webhook (may not be set)")
         await application.updater.start_polling(
             allowed_updates=Update.ALL_TYPES,
             drop_pending_updates=False,

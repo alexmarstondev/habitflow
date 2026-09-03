@@ -180,6 +180,11 @@ MAX_HABIT_NAME_LENGTH = 25
 TEXT_FILTER = (
     filters.TEXT
     & ~filters.COMMAND
+    # PTB's COMMAND filter relies on bot_command ENTITIES, which real Telegram
+    # clients attach but bridged/synthetic messages may omit. Exclude any
+    # "/"-prefixed text as well so a command can never be captured as a habit
+    # name, checklist item or daily note (and /cancel always hits the fallback).
+    & ~filters.Regex(r"^/")
 )
 
 # ============================================================
@@ -4658,9 +4663,24 @@ def create_application() -> Application:
                 "cancel",
                 cancel_command,
             ),
+            # PTB's CommandHandler requires bot_command entities, which real
+            # Telegram clients always attach but bridged/synthetic messages
+            # may omit. Accept a bare "/cancel" text as well.
+            MessageHandler(
+                filters.Regex(r"^/cancel\s*$"),
+                cancel_command,
+            ),
         ],
         conversation_timeout=600,
-        per_message=True,
+        # NOTE: do NOT set per_message=True here. With per_message=True PTB
+        # rebuilds the conversation key from the *message id*, and – more
+        # importantly – `check_update` returns None for every plain TEXT
+        # update (only callback_query updates carry a message context). That
+        # made the ADD_HABIT conversation "swallow" the user's habit name:
+        # the reply was routed to unknown_text ("از دکمه‌های زیر استفاده کن")
+        # instead of receive_habit_name. per_user+per_chat (the defaults)
+        # keep one conversation per user/chat and accept normal text input.
+        per_message=False,
         name="habitflow_conversation",
         persistent=False,
     )
