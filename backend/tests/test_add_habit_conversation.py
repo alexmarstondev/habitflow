@@ -160,29 +160,35 @@ def _handle(conv, app, update) -> RecordingBot:
 class TestAddHabitConversation:
     def test_full_user_flow_creates_habit(self, conv, app, fresh_data):
         """1) tap add_habit  2) bot asks name  3) user sends text
-        4) habit created  5) confirmation shown  6) conversation closed."""
+        4) bot shows schedule keyboard  5) user picks daily
+        6) habit created  7) confirmation shown  8) conversation closed."""
         uid = 777
 
         # 1-2. Tap "افزودن عادت" → conversation opens, bot asks for the name.
         bot1 = _handle(conv, app, _callback_update(uid, "add_habit"))
         assert "اسم عادتی" in " ".join(c[2] for c in bot1.calls if c[0] == "send")
 
-        # 3-6. User sends the habit name.
+        # 3-4. User sends the habit name → bot shows the schedule keyboard.
         bot2 = _handle(conv, app, _text_update(uid, "Read 20 pages", message_id=11))
+        joined2 = " ".join(c[2] for c in bot2.calls if c[0] == "send")
+        assert "تناوب عادت" in joined2 or "روزانه" in joined2  # schedule prompt shown
+        # Habit NOT yet created — user must still pick a schedule.
+        assert not any(h["name"] == "Read 20 pages" for h in habitflow.get_active_habits(uid))
 
-        # Habit really exists in persisted user data.
+        # 5-8. User picks "daily" → habit created, confirmation shown.
+        bot3 = _handle(conv, app, _callback_update(uid, "sched:daily"))
         habits = habitflow.get_active_habits(uid)
         assert any(h["name"] == "Read 20 pages" for h in habits)
-
-        # User got the confirmation — NOT the generic fallback text.
-        joined = " ".join(c[2] for c in bot2.calls if c[0] == "send")
-        assert "اضافه شد" in joined
-        assert "از دکمه‌های زیر استفاده" not in joined
+        # Verify the habit has the correct schedule.
+        habit = next(h for h in habits if h["name"] == "Read 20 pages")
+        assert habit.get("schedule", {}).get("type") == "daily"
 
     def test_second_user_independent(self, conv, app, fresh_data):
         for uid in (777, 888):
             _handle(conv, app, _callback_update(uid, "add_habit"))
             _handle(conv, app, _text_update(uid, f"Habit of {uid}", message_id=20))
+            # New flow: name → schedule keyboard → pick "daily" → habit created.
+            _handle(conv, app, _callback_update(uid, "sched:daily"))
         names_777 = {h["name"] for h in habitflow.get_active_habits(777)}
         names_888 = {h["name"] for h in habitflow.get_active_habits(888)}
         assert "Habit of 777" in names_777

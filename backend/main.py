@@ -21,6 +21,9 @@ from telegram import (
     WebAppInfo,
 )
 from telegram.constants import ParseMode
+
+# Structured habit schedules (domain is the single source of truth).
+from .domain import schedules as _schedules
 from telegram.error import (
     BadRequest,
     InvalidToken,
@@ -173,6 +176,12 @@ if not WEBAPP_URL:
 ADD_HABIT = 1
 ADD_CHECKLIST = 2
 ADD_NOTE = 3
+
+# Schedule selection sub-states for the add-habit conversation.
+ADD_HABIT_SCHEDULE = 4    # choose a schedule type (inline keyboard)
+ADD_HABIT_INTERVAL = 5    # awaiting interval-day count (text)
+ADD_HABIT_TIMES = 6       # awaiting times-per-week/month count (text)
+ADD_HABIT_WEEKDAYS = 7    # awaiting weekday selection (inline keyboard)
 
 # حداکثر طول اسم عادت
 MAX_HABIT_NAME_LENGTH = 25
@@ -3536,23 +3545,289 @@ async def receive_habit_name(
         )
         return ADD_HABIT
 
-    habit = add_habit(
-        user.id,
-        name,
-    )
+    # Stash the validated name and move into schedule selection.
+    context.user_data["habit_name"] = name
+    context.user_data["habit_weekdays"] = []
 
     await update.effective_message.reply_text(
-        f"✅ عادت «{habit['name']}» اضافه شد.",
+        f"✅ اسم عادت: «{name}»\n\n"
+        "حالا تناوب عادت رو انتخاب کن (یا هر روز ثابت بمونه):",
+        reply_markup=_habit_schedule_type_keyboard(),
+        parse_mode=ParseMode.HTML,
     )
 
+    return ADD_HABIT_SCHEDULE
+
+
+# ---------------------------------------------------------------------------
+# Schedule selection helpers & handlers (single source of truth:
+# backend/domain/schedules.py normalization).
+# ---------------------------------------------------------------------------
+
+# Persian weekday labels (Python ISO: Mon=0 .. Sun=6).
+# Persian week ordering: Saturday first.
+_HABIT_WEEKDAY_ORDER = [5, 6, 0, 1, 2, 3, 4]
+_HABIT_WEEKDAY_LABELS = {
+    0: "دوشنبه", 1: "سه‌شنبه", 2: "چهارشنبه",
+    3: "پنج‌شنبه", 4: "جمعه", 5: "شنبه", 6: "یکشنبه",
+}
+
+
+def _habit_schedule_type_keyboard() -> InlineKeyboardMarkup:
+    keyboard = [
+        [
+            InlineKeyboardButton("📅 روزانه (هر روز)", callback_data="sched:daily"),
+            InlineKeyboardButton("📆 روزهای مشخص", callback_data="sched:weekdays"),
+        ],
+        [
+            InlineKeyboardButton("🔁 X بار در هفته", callback_data="sched:times_per_week"),
+            InlineKeyboardButton("📅 X بار در ماه", callback_data="sched:times_per_month"),
+        ],
+        [
+            InlineKeyboardButton("⏱ فاصلهٔ دلخواه", callback_data="sched:interval"),
+            InlineKeyboardButton("✖ لغو", callback_data="sched:cancel"),
+        ],
+    ]
+    return InlineKeyboardMarkup(keyboard)
+
+
+def _weekday_picker_keyboard(selected: list[int]) -> InlineKeyboardMarkup:
+    sel = set(selected)
+    rows = []
+    row = []
+    for day in _HABIT_WEEKDAY_ORDER:
+        mark = "✅ " if day in sel else ""
+        row.append(InlineKeyboardButton(
+            f"{mark}{_HABIT_WEEKDAY_LABELS[day]}",
+            callback_data=f"wd:{day}",
+        ))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    rows.append([
+        InlineKeyboardButton("✅ تایید", callback_data="wd:done"),
+        InlineKeyboardButton("✖ لغو", callback_data="sched:cancel"),
+    ])
+    return InlineKeyboardMarkup(rows)
+
+
+async def _create_habit_with_schedule(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    schedule: dict,
+) -> None:
+    """Persist a habit using the validated schedule, answer once, show today."""
+    user = update.effective_user
+    query = update.callback_query
+    name = str(context.user_data.get("habit_name", ""))
+
+    try:
+        habit = add_habit(user.id, name, schedule=schedule)
+    except Exception:
+        logger.exception("Failed to persist scheduled habit for user=%s", user.id)
+        try:
+            await query.answer(
+                "خطا در ذختره‌سازی عادت. دوباره امتحان کن.",
+                show_alert=True,
+            )
+        except TelegramError:
+            pass
+        return
+
+    label = _schedules.describe_schedule(_schedules.normalize_schedule(schedule))
+    try:
+        await query.answer(f"✅ عادت «{habit['name']}» ({label}) اضافه شد.")
+    except TelegramError:
+        pass
     await show_today(update, context)
 
+
+@safe_handler
+async def schedule_type_callback(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+) -> int:
+    """Handle schedule-type selection from the inline keyboard."""
+
+    query = update.callback_query
+    if query is None:
+        return ConversationHandler.END
+
+    data_value = query.data or ""
+    # Answer exactly once for this callback path.
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
+
+    if data_value == "sched:cancel":
+        context.user_data.clear()
+        await safe_edit_or_reply(
+            update,
+            "🏠 <b>منوی اصلی HabitFlow</b>\n\nاز گزینه‌های زیر استفاده کن 👇",
+            main_menu_keyboard(),
+        )
+        return ConversationHandler.END
+
+    stype = data_value.removeprefix("sched:")
+
+    if stype == "daily":
+        await _create_habit_with_schedule(update, context, {"type": "daily"})
+        return ConversationHandler.END
+
+    if stype == "weekdays":
+        selected = list(context.user_data.get("habit_weekdays", []))
+        await query.edit_message_text(
+            "روزهای هفته که می‌خوای انجام بدی رو انتخاب کن (چندتا می‌تونه باشه):",
+            reply_markup=_weekday_picker_keyboard(selected),
+        )
+        return ADD_HABIT_WEEKDAYS
+
+    if stype in ("times_per_week", "times_per_month"):
+        context.user_data["schedule_type"] = stype
+        unit = "هر هفته" if stype == "times_per_week" else "هر ماه"
+        await query.edit_message_text(
+            f"چند بار {unit}؟ عدد وارد کن (مثلاً ۳):",
+            reply_markup=InlineKeyboardMarkup(
+                [[InlineKeyboardButton("✖ لغو", callback_data="sched:cancel")]]
+            ),
+        )
+        return ADD_HABIT_TIMES
+
+    if stype == "interval":
+        context.user_data["schedule_type"] = "interval"
+        await query.edit_message_text(
+            "هر چند روز یک‌بار؟ عدد وارد کن (مثلاً ۲ برای هر ۲ روز):",
+            reply_markup=InlineKeyboardMarkup(
+                [[InlineKeyboardButton("✖ لغو", callback_data="sched:cancel")]]
+            ),
+        )
+        return ADD_HABIT_INTERVAL
+
+    # Unknown schedule type: bail out cleanly.
+    try:
+        await query.answer("نوع تناوب ناشناخته.", show_alert=True)
+    except TelegramError:
+        pass
     return ConversationHandler.END
 
 
-# ============================================================
-# CONVERSATION: ADD CHECKLIST
-# ============================================================
+@safe_handler
+async def weekday_toggle_callback(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+) -> int:
+    """Toggle a day or confirm the weekday selection."""
+
+    query = update.callback_query
+    if query is None:
+        return ConversationHandler.END
+
+    data_value = query.data or ""
+
+    if data_value == "wd:done":
+        selected = list(dict.fromkeys(context.user_data.get("habit_weekdays", [])))
+        if not selected:
+            try:
+                await query.answer(
+                    "حداقل یک روز انتخاب کن.", show_alert=True,
+                )
+            except TelegramError:
+                pass
+            return ADD_HABIT_WEEKDAYS
+        schedule = {"type": "weekdays", "days_of_week": sorted(selected)}
+        await _create_habit_with_schedule(update, context, schedule)
+        return ConversationHandler.END
+
+    # toggle:wd:N
+    try:
+        day = int(data_value.split(":")[1])
+    except (ValueError, IndexError):
+        try:
+            await query.answer("روز نامعتبر.", show_alert=True)
+        except TelegramError:
+            pass
+        return ADD_HABIT_WEEKDAYS
+
+    try:
+        await query.answer()
+    except TelegramError:
+        pass
+
+    selected = list(context.user_data.get("habit_weekdays", []))
+    if day in selected:
+        selected.remove(day)
+    else:
+        selected.append(day)
+    context.user_data["habit_weekdays"] = selected
+
+    await query.edit_message_text(
+        "روزهای هفته که می‌خوای انجام بدی رو انتخاب کن (✅ نهایی):",
+        reply_markup=_weekday_picker_keyboard(selected),
+    )
+    return ADD_HABIT_WEEKDAYS
+
+
+@safe_handler
+async def schedule_count_handler(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+) -> int:
+    """Handle a numeric reply for times_per_week / times_per_month / interval."""
+
+    user = update.effective_user
+    if user is None:
+        return ConversationHandler.END
+
+    raw = (update.effective_message.text or "").strip()
+    try:
+        count = int(raw)
+    except ValueError:
+        await update.effective_message.reply_text("عدد نامعتبر. دوباره وارد کن (مثلاً ۳):")
+        stype = context.user_data.get("schedule_type", "")
+        if stype in ("times_per_week", "times_per_month"):
+            return ADD_HABIT_TIMES
+        return ADD_HABIT_INTERVAL
+
+    if context.user_data.get("habit_name") is None:
+        await update.effective_message.reply_text("جلسه منقضی شد. دوباره از منو شروع کن.")
+        return ConversationHandler.END
+
+    stype = context.user_data.get("schedule_type", "")
+    name = str(context.user_data["habit_name"])
+
+    if stype == "times_per_week":
+        schedule = {"type": "times_per_week", "target_count": count}
+    elif stype == "times_per_month":
+        schedule = {"type": "times_per_month", "target_count": count}
+    else:
+        schedule = {"type": "interval", "interval_days": count}
+
+    normalized = _schedules.normalize_schedule(schedule)
+    if normalized.get("type") != schedule["type"]:
+        await update.effective_message.reply_text(
+            "مقدار خارج از بازه یا نامعتبر. دوباره از منو عادت بساز رو بزن."
+        )
+        return ConversationHandler.END
+
+    try:
+        habit = add_habit(user.id, name, schedule=normalized)
+    except Exception:
+        logger.exception("Failed to persist scheduled habit user=%s", user.id)
+        await update.effective_message.reply_text(
+            "خطا در ذختره‌سازی عادت. دوباره سعی کن یا بعداً اقدام کن."
+        )
+        return ConversationHandler.END
+
+    label = _schedules.describe_schedule(normalized)
+    await update.effective_message.reply_text(
+        f"✅ عادت «{habit['name']}» ({label}) اضافه شد.",
+    )
+    await show_today(update, context)
+    return ConversationHandler.END
+
 
 @safe_handler
 async def ask_checklist_item(
@@ -4637,6 +4912,30 @@ def create_application() -> Application:
                 MessageHandler(
                     TEXT_FILTER,
                     receive_habit_name,
+                ),
+            ],
+            ADD_HABIT_SCHEDULE: [
+                CallbackQueryHandler(
+                    schedule_type_callback,
+                    pattern=r"^sched:(daily|weekdays|times_per_week|times_per_month|interval|cancel)$",
+                ),
+            ],
+            ADD_HABIT_WEEKDAYS: [
+                CallbackQueryHandler(
+                    weekday_toggle_callback,
+                    pattern=r"^wd:(done|\d+)$",
+                ),
+            ],
+            ADD_HABIT_TIMES: [
+                MessageHandler(
+                    TEXT_FILTER,
+                    schedule_count_handler,
+                ),
+            ],
+            ADD_HABIT_INTERVAL: [
+                MessageHandler(
+                    TEXT_FILTER,
+                    schedule_count_handler,
                 ),
             ],
             ADD_CHECKLIST: [
