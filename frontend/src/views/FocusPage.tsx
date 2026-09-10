@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CloudRain, Coffee, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
 import { completeFocus, getFocusHistory, type FocusSession } from '../api'
 import Illustration from '../components/Illustration'
@@ -8,6 +8,16 @@ type Phase = 'idle' | 'running' | 'paused'
 type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard'
 
 const PRESETS = [25, 50, 90]
+const FOCUS_STORAGE_KEY = 'habitflow-focus-session-v1'
+
+type PersistedFocusState = {
+  status: Phase
+  preset: number
+  label: string
+  activeMinutes: number
+  deadlineMs: number | null
+  remainingSec: number
+}
 
 const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
   { key: 'rain', label: 'باران', icon: CloudRain },
@@ -129,7 +139,95 @@ export default function FocusPage() {
   const pausedRemainingRef = useRef<number>(0)
   const activeMinutesRef = useRef<number>(0)
   const phaseRef = useRef<Phase>('idle')
+  const tickRef = useRef<() => void>(() => undefined)
   const audioRef = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode } | null>(null)
+
+  const persistFocusState = useCallback(() => {
+    const snapshot: PersistedFocusState | null = (() => {
+      if (phaseRef.current === 'running') {
+        const active = activeMinutesRef.current || preset
+        return {
+          status: 'running',
+          preset,
+          label,
+          activeMinutes: active,
+          deadlineMs: deadlineRef.current || null,
+          remainingSec: Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000)),
+        }
+      }
+      if (phaseRef.current === 'paused') {
+        const remainingAtPause = Math.max(0, Math.round(pausedRemainingRef.current || remaining))
+        return {
+          status: 'paused',
+          preset,
+          label,
+          activeMinutes: activeMinutesRef.current || preset,
+          deadlineMs: null,
+          remainingSec: remainingAtPause,
+        }
+      }
+      if (phaseRef.current === 'idle') {
+        return null
+      }
+      return null
+    })()
+
+    if (!snapshot) {
+      window.localStorage.removeItem(FOCUS_STORAGE_KEY)
+      return
+    }
+    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify(snapshot))
+  }, [label, preset, remaining])
+
+  useEffect(() => {
+    let cancelled = false
+    const restore = window.setTimeout(() => {
+      if (cancelled) return
+    try {
+      const raw = window.localStorage.getItem(FOCUS_STORAGE_KEY)
+      if (!raw) return
+      const state = JSON.parse(raw) as Partial<PersistedFocusState>
+      if (!state || typeof state !== 'object') return
+      const restoredPreset = Number(state.preset) || 25
+      const restoredMinutes = Number(state.activeMinutes) || restoredPreset
+      setPreset(restoredPreset)
+      setCustomMinutes(restoredPreset)
+      setLabel(typeof state.label === 'string' ? state.label : '')
+      activeMinutesRef.current = restoredMinutes
+      const safeRemaining = Math.max(0, Number(state.remainingSec) || 0)
+
+      if (state.status === 'running' && typeof state.deadlineMs === 'number') {
+        deadlineRef.current = state.deadlineMs
+        phaseRef.current = 'running'
+        setPhase('running')
+        setRemaining(Math.max(0, Math.round((state.deadlineMs - Date.now()) / 1000)))
+      } else if (state.status === 'paused') {
+        pausedRemainingRef.current = safeRemaining
+        phaseRef.current = 'paused'
+        setPhase('paused')
+        setRemaining(safeRemaining)
+      } else {
+        phaseRef.current = 'idle'
+        setPhase('idle')
+        setRemaining(restoredPreset * 60)
+      }
+    } catch {
+      window.localStorage.removeItem(FOCUS_STORAGE_KEY)
+    }
+    }, 0)
+    return () => {
+      cancelled = true
+      window.clearTimeout(restore)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (phaseRef.current !== 'running' && phaseRef.current !== 'paused') {
+      window.localStorage.removeItem(FOCUS_STORAGE_KEY)
+      return
+    }
+    persistFocusState()
+  }, [phase, persistFocusState])
 
   useEffect(() => { void loadHistory(); return () => { clearInterval(intervalRef.current!); stopAudio() } }, [])
 
@@ -210,6 +308,8 @@ export default function FocusPage() {
     setRemaining(remainingSec)
   }
 
+  tickRef.current = tick
+
   function pause() {
     if (phase !== 'running') return
     clearInterval(intervalRef.current!)
@@ -238,7 +338,7 @@ export default function FocusPage() {
   // instead of appearing frozen (user report #2).
   useEffect(() => {
     function onVisible() {
-      if (document.visibilityState === 'visible' && phaseRef.current === 'running') tick()
+      if (document.visibilityState === 'visible' && phaseRef.current === 'running') tickRef.current()
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)

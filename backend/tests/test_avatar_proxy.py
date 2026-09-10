@@ -46,8 +46,9 @@ def client(monkeypatch):
 
 
 class _FakeResp:
-    def __init__(self, payload: str):
-        self._payload = payload.encode()
+    def __init__(self, payload: str | bytes, content_type: str = "application/json"):
+        self._payload = payload.encode() if isinstance(payload, str) else payload
+        self.headers = type("Headers", (), {"get_content_type": lambda _self: content_type})()
 
     def read(self):
         return self._payload
@@ -64,6 +65,8 @@ def _urlopen_with_photo(url: str, timeout=None):
         return _FakeResp(json.dumps({"ok": True, "result": {"photos": [[{"file_id": "F1"}]]}}))
     if "getFile" in url:
         return _FakeResp(json.dumps({"ok": True, "result": {"file_path": "photos/F1.jpg"}}))
+    if "file/" in url:
+        return _FakeResp(b"image-bytes", content_type="image/jpeg")
     raise AssertionError(f"unexpected url {url}")
 
 
@@ -73,7 +76,7 @@ def _urlopen_without_photo(url: str, timeout=None):
     raise AssertionError(f"unexpected url {url}")
 
 
-def test_avatar_proxy_redirects_to_fresh_resolved_url(client):
+def test_avatar_proxy_streams_fresh_image_without_token_url(client):
     import backend.api as api_module
     import backend.main as habitflow
 
@@ -87,12 +90,11 @@ def test_avatar_proxy_redirects_to_fresh_resolved_url(client):
     with patch("backend.api.urlopen", _urlopen_with_photo):
         r = client.get("/api/avatar/123", headers=_tg(client, 123), follow_redirects=False)
 
-    assert r.status_code in (302, 307)
-    location = r.headers["location"]
-    assert "api.telegram.org/file/bot" in location
-    assert "photos/F1.jpg" in location
-    # The leaked/expired token from the stored photo_url must NOT be forwarded.
-    assert "EXPIRED" not in location
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/jpeg"
+    assert r.content == b"image-bytes"
+    assert "location" not in r.headers
+    assert TEST_BOT_TOKEN not in str(r.headers)
 
 
 def test_avatar_proxy_returns_404_when_telegram_has_no_photo(client):

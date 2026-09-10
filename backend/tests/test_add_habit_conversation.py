@@ -73,6 +73,9 @@ class RecordingBot:
 def fresh_data():
     saved = habitflow.data
     habitflow.data = habitflow.load_data()
+    # Conversation tests must not depend on users left in the development
+    # data file by another test run.
+    habitflow.data["users"] = {}
     try:
         yield habitflow.data
     finally:
@@ -212,6 +215,29 @@ class TestAddHabitConversation:
         assert habitflow.get_active_habits(uid) == []
         assert any("لغو" in c[2] for c in bot.calls if c[0] == "send")
 
+        # After cancellation the next ordinary message must not be consumed
+        # by the old conversation state.
+        next_update = _text_update(uid, "This is a normal message", message_id=33)
+        assert conv.check_update(next_update) is None
+
+    def test_cancel_then_restart_creates_habit(self, conv, app, fresh_data):
+        uid = 558
+        _handle(conv, app, _callback_update(uid, "add_habit"))
+        _handle(conv, app, _text_update(uid, "/cancel", message_id=34))
+
+        # A fresh Add Habit action starts a new conversation cleanly.
+        _handle(conv, app, _callback_update(uid, "add_habit"))
+        _handle(conv, app, _text_update(uid, "Restarted habit", message_id=35))
+        _handle(conv, app, _callback_update(uid, "sched:daily"))
+
+        assert any(h["name"] == "Restarted habit" for h in habitflow.get_active_habits(uid))
+
+    def test_unexpected_message_does_not_create_habit(self, conv, app, fresh_data):
+        uid = 559
+        update = _text_update(uid, "Unexpected text", message_id=36)
+        assert conv.check_update(update) is None
+        assert habitflow.get_active_habits(uid) == []
+
     def test_add_checklist_flow(self, conv, app, fresh_data):
         uid = 557
         _handle(conv, app, _callback_update(uid, "add_checklist"))
@@ -220,4 +246,3 @@ class TestAddHabitConversation:
         assert any(i["text"] == "Buy groceries" for i in today["checklist"])
         joined = " ".join(c[2] for c in bot.calls if c[0] == "send")
         assert "چک‌لیست امروز اضافه شد" in joined
-

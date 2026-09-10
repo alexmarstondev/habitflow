@@ -96,12 +96,12 @@ export default function ConnectionsPage() {
           <b>Telegram</b>
           {telegram?.connected
             ? <i className="chip-on"><Check size={11} /> متصل ({telegram.mode === 'native' ? 'حساب اصلی' : 'linked'})</i>
-            : <i className="chip-off">وصل نیست</i>}
+            : <i className="chip-off">Telegram disconnected</i>}
         </div>
         <p>
           {telegram?.connected
             ? `حساب تلگرام: ${telegram.username ? `@${telegram.username}` : telegram.account_id}`
-            : 'با یک کد یک‌بارمصرف، تلگرامت را به همین حساب وب وصل کن؛ Mini App هم همچنان کار می‌کند.'}
+            : 'Telegram disconnected — با یک کد امن، دوباره به حساب وب وصل شو؛ Mini App هم همچنان کار می‌کند.'}
         </p>
         <div className="conn-actions">
           {telegram?.connected && telegram.mode !== 'native' && (
@@ -114,7 +114,7 @@ export default function ConnectionsPage() {
           )}
           {!telegram?.connected && (
             <button className="primary" onClick={() => void doTelegramLink()} disabled={busy === 'telegram:link'}>
-              <Link2 size={13} /> اتصال تلگرام
+              <Link2 size={13} /> {telegram ? 'Reconnect Telegram' : 'Connect Telegram'}
             </button>
           )}
         </div>

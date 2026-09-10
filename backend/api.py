@@ -141,6 +141,8 @@ def _auth_limiter_guard(request: Request, bucket: str) -> None:
 
 SESSION_COOKIE = "habitflow_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
+GOOGLE_STATE_COOKIE = "habitflow_google_state"
+GOOGLE_STATE_TTL_SECONDS = 600
 
 
 def _session_store() -> dict[str, dict[str, Any]]:
@@ -287,20 +289,20 @@ def authenticated_user_id(
 # stable file URL server-side via the Bot API and redirect to it. The bot token
 # never reaches the browser, and avatars keep working after the original link
 # expires. Results are cached in-process with a TTL + failure back-off.
-_AVATAR_CACHE: dict[int, tuple[float, str]] = {}      # uid -> (resolved_at, url)
+_AVATAR_CACHE: dict[int, tuple[float, bytes, str]] = {}  # uid -> (resolved_at, body, content_type)
 _AVATAR_FAIL_UNTIL: dict[int, float] = {}             # uid -> retry_after_ts
 _AVATAR_TTL = 3600
 _AVATAR_FAIL_TTL = 600
 
 
-def _resolve_telegram_avatar_url(uid: int) -> Optional[str]:
+def _resolve_telegram_avatar(uid: int) -> Optional[tuple[bytes, str]]:
     token = os.getenv("BOT_TOKEN", "").strip()
     if not token:
         return None
     now = time()
     cached = _AVATAR_CACHE.get(uid)
     if cached and now - cached[0] < _AVATAR_TTL:
-        return cached[1]
+        return cached[1], cached[2]
     if _AVATAR_FAIL_UNTIL.get(uid, 0) > now:
         return None
     base = f"https://api.telegram.org/bot{token}"
@@ -316,9 +318,11 @@ def _resolve_telegram_avatar_url(uid: int) -> Optional[str]:
         if not file_path:
             _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
             return None
-        url = f"https://api.telegram.org/file/bot{token}/{file_path}"
-        _AVATAR_CACHE[uid] = (now, url)
-        return url
+        with urlopen(f"https://api.telegram.org/file/bot{token}/{file_path}", timeout=4) as resp:
+            body = resp.read()
+            content_type = resp.headers.get_content_type() or "image/jpeg"
+        _AVATAR_CACHE[uid] = (now, body, content_type)
+        return body, content_type
     except Exception:
         logger.debug("Telegram avatar resolution failed for uid=%s", uid, exc_info=True)
         _AVATAR_FAIL_UNTIL[uid] = now + _AVATAR_FAIL_TTL
@@ -334,14 +338,12 @@ def _avatar_proxy_url(user: dict[str, Any], uid: Any) -> Optional[str]:
     stored (temporary) Telegram URL so avatars still render during development.
     """
     raw = user.get("photo_url")
-    if not raw:
+    if not raw or not os.getenv("BOT_TOKEN", "").strip():
         return None
-    if not os.getenv("BOT_TOKEN", "").strip():
-        return raw
     try:
         return f"/api/avatar/{int(uid)}"
     except (TypeError, ValueError):
-        return raw
+        return None
 
 
 @app.get("/api/avatar/{user_id}")
@@ -349,13 +351,22 @@ def avatar_proxy(
     user_id: int,
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
-) -> RedirectResponse:
-    """Resolve and redirect to a user's current Telegram profile photo."""
+) -> Response:
+    """Resolve and stream a user's current Telegram profile photo.
+
+    The Telegram Bot API URL contains the bot token, so it must never be sent
+    to the browser in a redirect or JSON response.
+    """
     require_authenticated_user(None, authorization, session_token)
-    url = _resolve_telegram_avatar_url(user_id)
-    if not url:
+    avatar = _resolve_telegram_avatar(user_id)
+    if not avatar:
         raise HTTPException(status_code=404, detail="avatar unavailable")
-    return RedirectResponse(url)
+    body, content_type = avatar
+    return Response(
+        content=body,
+        media_type=content_type,
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
 
 
 @app.post("/api/auth/diag")
@@ -1466,7 +1477,7 @@ def _google_redirect_base(request: Request) -> str:
 
 
 @app.get("/api/auth/google")
-def google_auth_start(request: Request) -> dict[str, Any]:
+def google_auth_start(request: Request) -> Response:
     """Return the Google authorization URL, or 404 if OAuth is unconfigured."""
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     if not client_id:
@@ -1474,6 +1485,7 @@ def google_auth_start(request: Request) -> dict[str, Any]:
     redirect_uri = str(request.base_url).rstrip("/") + "/api/auth/google/callback"
     from urllib.parse import urlencode
 
+    state = secrets.token_urlsafe(32)
     params = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
@@ -1481,16 +1493,38 @@ def google_auth_start(request: Request) -> dict[str, Any]:
         "scope": "openid email profile",
         "access_type": "offline",
         "prompt": "select_account",
+        "state": state,
     }
-    return {"url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)}
+    response = Response(
+        content=json.dumps({"url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)}),
+        media_type="application/json",
+    )
+    response.set_cookie(
+        GOOGLE_STATE_COOKIE,
+        state,
+        max_age=GOOGLE_STATE_TTL_SECONDS,
+        httponly=True,
+        secure=_secure_cookie_for_request(request),
+        samesite="lax",
+        path="/",
+    )
+    return response
 
 
 @app.get("/api/auth/google/callback")
 def google_auth_callback(request: Request, response: Response,
-                         code: str = Query(...), error: str = Query(default=None)) -> RedirectResponse:
+                         code: str = Query(default=""), state: str = Query(default=""),
+                         error: str = Query(default=None)) -> RedirectResponse:
     from urllib.parse import urlencode
 
     base = _google_redirect_base(request)
+    expected_state = request.cookies.get(GOOGLE_STATE_COOKIE, "")
+    if (
+        not state
+        or not expected_state
+        or not hmac.compare_digest(state, expected_state)
+    ):
+        return RedirectResponse(url=f"{base}/?auth_error=google_state")
     if error:
         return RedirectResponse(url=f"{base}/?auth_error=google")
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
@@ -1544,8 +1578,10 @@ def google_auth_callback(request: Request, response: Response,
     habitflow.save_data(habitflow.data)
 
     token = _create_browser_session(uid)
-    _set_session_cookie(response, request, token)
-    return RedirectResponse(url=f"{base}/?auth=google")
+    redirect = RedirectResponse(url=f"{base}/?auth=google")
+    _set_session_cookie(redirect, request, token)
+    redirect.delete_cookie(GOOGLE_STATE_COOKIE, path="/")
+    return redirect
 
 
 # ============================================================

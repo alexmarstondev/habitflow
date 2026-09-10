@@ -109,6 +109,41 @@ def test_day_boundary_at_0200():
     assert effective_day_date(after1).isoformat() == "2026-08-29"
 
 
+def test_timezone_boundary_does_not_roll_day_at_midnight():
+    """The working day remains the previous day until 02:00 local time."""
+    late_evening = _dt(2026, 8, 28, 23, 59)
+    after_midnight = _dt(2026, 8, 29, 0, 30)
+    assert effective_day_date(late_evening).isoformat() == "2026-08-28"
+    assert effective_day_date(after_midnight).isoformat() == "2026-08-28"
+
+
+def test_missed_day_is_not_marked_submitted_or_completed(authed):
+    uid = 1
+    habit = habitflow.add_habit(uid, "Read", {"type": "daily"})
+    habit_id = str(habit["id"])
+    habitflow.get_day(uid, "2026-08-28")
+
+    # Opening the next working day must not retroactively submit the missed day.
+    current = habitflow.get_day(uid, "2026-08-29")
+    assert current["submitted"] is False
+    assert habitflow.get_day(uid, "2026-08-28")["submitted"] is False
+    assert habitflow.habit_streaks(uid, habit_id)["current"] == 0
+
+
+def test_finalizing_after_report_is_idempotent(authed):
+    uid = 1
+    add_daily_checklist_item(uid, "Write report")
+    now = _dt(2026, 8, 29, 21, 0)
+
+    first = finalize_user_day(uid, action="keep", now=now)
+    second = finalize_user_day(uid, action="keep", now=now)
+
+    assert first["submitted"] is True
+    assert second["submitted"] is True
+    assert habitflow.get_day(uid, "2026-08-29")["submitted"] is True
+    assert habitflow.get_user(uid).get("checklist_archive", []) == []
+
+
 def test_habits_and_streaks_unaffected(authed):
     uid = 1
     habit = habitflow.add_habit(uid, "Meditate", {"type": "daily"})

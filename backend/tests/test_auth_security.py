@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import json
 import time
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import pytest
 
@@ -119,3 +119,108 @@ def test_diag_endpoint_never_echoes_secrets(monkeypatch):
     assert "TESTTOKEN" not in raw
     for key in ("telegram_webapp_detected", "session_active"):
         assert key in body
+
+
+def test_google_oauth_start_uses_browser_bound_state(monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend.api import GOOGLE_STATE_COOKIE, app
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
+    client = TestClient(app)
+    response = client.get("/api/auth/google")
+    assert response.status_code == 200
+    url = response.json()["url"]
+    state = parse_qs(urlparse(url).query)["state"][0]
+    assert state
+    assert client.cookies.get(GOOGLE_STATE_COOKIE) == state
+
+    callback = client.get(
+        "/api/auth/google/callback",
+        params={"code": "attacker-code", "state": "wrong-state"},
+        follow_redirects=False,
+    )
+    assert callback.status_code == 307
+    assert "auth_error=google_state" in callback.headers["location"]
+
+
+def test_google_oauth_callback_sets_session_on_returned_redirect(monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend import api
+    from backend.api import GOOGLE_STATE_COOKIE, app
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
+    client = TestClient(app)
+    start = client.get("/api/auth/google")
+    state = parse_qs(urlparse(start.json()["url"]).query)["state"][0]
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def post(self, *_args, **_kwargs):
+            return FakeResponse({"access_token": "access-token"})
+
+        def get(self, *_args, **_kwargs):
+            return FakeResponse({"sub": "123", "email": "google@example.com", "name": "Google User"})
+
+    monkeypatch.setattr(api.httpx, "Client", lambda **_kwargs: FakeClient())
+    callback = client.get(
+        "/api/auth/google/callback",
+        params={"code": "valid-code", "state": state},
+        follow_redirects=False,
+    )
+    assert callback.status_code == 307
+    assert "auth=google" in callback.headers["location"]
+    assert "habitflow_session=" in callback.headers["set-cookie"]
+    assert f"{GOOGLE_STATE_COOKIE}=" in callback.headers["set-cookie"]
+
+
+def test_avatar_proxy_cache_contains_bytes_not_token_url(monkeypatch):
+    from backend import api
+
+    token = "7000000001:TESTTOKEN-fake"
+    monkeypatch.setenv("BOT_TOKEN", token)
+    api._AVATAR_CACHE.clear()
+    api._AVATAR_FAIL_UNTIL.clear()
+
+    class FakeHeaders:
+        def get_content_type(self):
+            return "image/png"
+
+    class FakeResponse:
+        headers = FakeHeaders()
+
+        def __init__(self, body):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return self.body
+
+    responses = iter([
+        FakeResponse(json.dumps({"result": {"photos": [[{"file_id": "file-id"}]]}}).encode()),
+        FakeResponse(json.dumps({"result": {"file_path": "photos/avatar.png"}}).encode()),
+        FakeResponse(b"png-bytes"),
+    ])
+    monkeypatch.setattr(api, "urlopen", lambda *_args, **_kwargs: next(responses))
+
+    avatar = api._resolve_telegram_avatar(42)
+    assert avatar == (b"png-bytes", "image/png")
+    assert token.encode() not in avatar[0]
+    assert all(token not in str(value) for value in api._AVATAR_CACHE[42][1:])

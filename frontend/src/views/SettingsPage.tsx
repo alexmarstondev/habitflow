@@ -72,8 +72,15 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
             className={`theme-card ${theme === meta.id ? 'active' : ''}`}
             onClick={() => pickTheme(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
-              <i className="tp-sidebar" style={{ background: meta.swatch.surface }} />
-              <i className="tp-chart">
+            <span className="theme-preview-top">
+              <span className="theme-preview-dot" style={{ background: meta.swatch.accent }} />
+              <span className="theme-preview-lines">
+                <i style={{ background: meta.swatch.ink }} />
+                <i style={{ background: meta.swatch.ink }} />
+              </span>
+            </span>
+            <i className="tp-sidebar" style={{ background: meta.swatch.surface }} />
+            <i className="tp-chart">
                 {[0.35, 0.6, 0.85, 0.5].map((alpha, index) => (
                   <em key={index} style={{
                     background: meta.swatch.accent,
@@ -86,7 +93,11 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
               <i className="tp-card" style={{ background: meta.swatch.surface }} />
             </span>
             <div className="theme-card-info">
-              <b>{meta.label}</b>
+              <div className="theme-card-title">
+                <b>{meta.label}</b>
+                <small>{meta.kind === 'dark' ? 'DARK' : 'LIGHT'}</small>
+              </div>
+              <span className="theme-card-hint">{meta.hint}</span>
               <div className="theme-swatches">
                 <span style={{ background: meta.swatch.bg }} title="Background" />
                 <span style={{ background: meta.swatch.surface }} title="Surface" />
