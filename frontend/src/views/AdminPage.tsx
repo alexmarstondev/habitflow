@@ -38,7 +38,7 @@ const FEATURE_LABELS: Record<string, string> = {
   daily_summary: 'Daily Summary',
   leaderboard: 'Leaderboard',
   weekly_challenge: 'Weekly Challenge',
-  xp: 'XP',
+  xp: 'Growth Points',
   streak: 'Streak',
   miss_penalty: 'Miss Penalty',
   streak_freeze: 'Streak Freeze',
@@ -407,7 +407,7 @@ function MembersPane({ detail }: { detail: GroupDetail | null }) {
   if (!detail) return <ViewSkeleton />
   if (!detail.members.length) return <div className="empty-state">هنوز عضوی ثبت نشده.</div>
   return <table className="admin-table">
-    <thead><tr><th>عضو</th><th>وضعیت</th><th>منبع</th><th>miss</th><th>XP</th><th>Streak</th></tr></thead>
+    <thead><tr><th>عضو</th><th>وضعیت</th><th>منبع</th><th>miss</th><th>امتیاز</th><th>Streak</th></tr></thead>
     <tbody>
       {detail.members.map((member) => (
         <tr key={member.uid}>
@@ -437,7 +437,7 @@ function GroupLeaderboardPane({ detail, recentDays }: { detail: GroupDetail | nu
       ))}
     </div>
     <table className="admin-table">
-      <thead><tr><th>#</th><th>عضو</th><th>XP دوره</th><th>Streak</th></tr></thead>
+      <thead><tr><th>#</th><th>عضو</th><th>امتیاز دوره</th><th>Streak</th></tr></thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.rank}>
@@ -480,7 +480,7 @@ function UsersTab() {
     <input className="admin-search" placeholder="جستجوی نام، یوزرنیم یا ایمیل…" value={query}
       onChange={(e) => setQuery(e.target.value)} />
     {!rows ? <ViewSkeleton /> : <table className="admin-table">
-      <thead><tr><th>کاربر</th><th>نوع</th><th>ایمیل</th><th>Lv</th><th>XP</th><th>Streak</th></tr></thead>
+      <thead><tr><th>کاربر</th><th>نوع</th><th>ایمیل</th><th>Lv</th><th>امتیاز</th><th>Streak</th></tr></thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.id}>
@@ -937,7 +937,7 @@ function AnalyticsTab() {
     { label: 'Active Users Today', value: a.today_active_users },
     { label: 'New Users', value: a.new_users },
     { label: 'Completions Today', value: a.completions_today },
-    { label: 'XP Today', value: a.xp_today },
+    { label: 'Growth Points Today', value: a.xp_today },
     { label: 'Active Groups', value: `${a.active_groups}/${a.total_groups}` },
     { label: 'Moderation Events', value: a.moderation_events },
     { label: 'Welcome Messages', value: a.welcome_messages },
@@ -959,7 +959,7 @@ function AnalyticsTab() {
           ))}
         </div>}
     </section>
-    <section className="settings-card"><b>برترین کاربران (XP)</b>
+    <section className="settings-card"><b>برترین کاربران (امتیاز رشد)</b>
       {a.top_users.length === 0 ? <div className="empty-state">داده‌ای نیست.</div> :
         <div className="bar-list">
           {a.top_users.map((u) => (

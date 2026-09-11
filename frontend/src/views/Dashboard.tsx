@@ -100,7 +100,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
       <div className="stagger">
         <header className="dash-hero">
           <div className="dash-greet">
-            <span className="eyebrow">PERSONAL GROWTH OS</span>
+            <span className="eyebrow">HABITFLOW</span>
             <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
             <p className="dash-sub">
               {jalali && <>امروز <b>{jalali}</b> · </>}
@@ -164,7 +164,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
         <section className="dash-quick" aria-label="دسترسی سریع">
           <QuickCard icon={Flame} label="عادت‌ها" hint="روزتو بساز" onClick={() => onNavigate('habits')} />
           <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
-          <QuickCard icon={Timer} label="تمرکز" hint="Focus Mode" onClick={() => onNavigate('focus')} />
+          <QuickCard icon={Timer} label="تمرکز" hint="تمرکز عمیق" onClick={() => onNavigate('focus')} />
           <QuickCard icon={BarChart3} label="پیشرفت" hint="گزارش ماه" onClick={() => onNavigate('progress')} />
         </section>
 

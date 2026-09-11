@@ -103,7 +103,7 @@ export default function Onboarding({ onDone }: {
         <span className="section-label">STEP 3</span>
         <h2><Link size={20} className="inline-icon" /> حسابت رو وصل کن</h2>
         <p className="onboard-p">
-          می‌تونی تلگرام رو از داخل Settings → Connections به همین حساب وصل کنی تا XP، استریک و داده ربات
+          می‌تونی تلگرام رو از داخل Settings → Connections به همین حساب وصل کنی تا امتیاز رشد، استریک و داده ربات
           همه یکجا بشن.
         </p>
         <div className="onboard-links">

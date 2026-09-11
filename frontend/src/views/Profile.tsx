@@ -82,14 +82,14 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
         <Avatar photoUrl={profile.photo_url} name={displayName} size={104} ring />
       </div>
       <div className="profile-hero__id">
-        <span className="section-label">OPERATOR PROFILE</span>
+        <span className="section-label">PROFILE</span>
         <h1 className="profile-hero__name">{displayName}</h1>
         {handle && <p className="profile-hero__handle">@{handle}</p>}
       </div>
       <div className="profile-hero__xp"><XPRing level={level} /></div>
     </section>
     <ProgressLine value={level.progress} />
-    <p className="profile-hero__sub">{level.xp_total.toLocaleString()} XP · تا سطح بعدی {level.xp_for_next} XP ({level.next_emoji} {level.next_title})</p>
+    <p className="profile-hero__sub">{level.xp_total.toLocaleString()} امتیاز رشد · تا سطح بعدی {level.xp_for_next} امتیاز ({level.next_emoji} {level.next_title})</p>
 
     {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
       <div className="milestone-banner" role="status">
@@ -101,7 +101,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
       <div className="stat-tile"><Flame size={17} /><b>{checkin_streak.current}</b><small>استریک چک‌این</small><span>رکورد: {checkin_streak.best}</span></div>
       <div className="stat-tile"><Star size={17} /><b>{perfect_days.total}</b><small>روز کامل</small><span>رکورد: {perfect_days.best}</span></div>
       <div className="stat-tile"><Medal size={17} /><b>{profile.achievements_unlocked}</b><small>دستاورد</small><span>از {achievements.length}</span></div>
-      <div className="stat-tile freeze-tile"><Snowflake size={17} /><b>{profile.streak_freezes ?? 0}</b><small>Streak Freeze</small><span>محافظ استریک</span></div>
+      <div className="stat-tile freeze-tile"><Snowflake size={17} /><b>{profile.streak_freezes ?? 0}</b><small>یخ استریک</small><span>محافظ استریک</span></div>
     </div>
 
     <section className="account-card">
@@ -128,7 +128,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
         {season.rank && <b className="season-rank">رتبه #{season.rank}</b>}
       </div>
       <b>{season.title}</b>
-      <p>{season.xp.toLocaleString()} XP در این سیزن{season.ends_at ? ` · تا ${season.ends_at}` : ''}</p>
+      <p>{season.xp.toLocaleString()} امتیاز رشد در این فصل{season.ends_at ? ` · تا ${season.ends_at}` : ''}</p>
       {season.top && season.top.length > 0 && (
         <div className="season-top">
           {season.top.map((row) => (
@@ -147,7 +147,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
       </div>
     </>}
 
-    <div className="section-head"><div><span className="section-label">CONSISTENCY MAP / 180 DAYS</span><h2>نقشه فعالیت</h2></div></div>
+    <div className="section-head"><div><span className="section-label">ACTIVITY CALENDAR / 180 DAYS</span><h2>نقشه فعالیت</h2></div></div>
     <Heatmap days={analytics?.days ?? []} />
 
     <div className="section-head"><div><span className="section-label">ACHIEVEMENT VAULT</span><h2>دستاوردها</h2></div></div>

@@ -72,7 +72,7 @@ export default function AnalyticsPage() {
             if (delta == null || !isFinite(delta)) return null
             const labels: Record<string, string> = {
               submitted: 'تحویل', perfect: 'روز کامل', active_days: 'روز فعال',
-              xp: 'XP', focus_minutes: 'فوکوس',
+              xp: 'امتیاز رشد', focus_minutes: 'تمرکز',
             }
             const positive = field === 'submitted' || field === 'perfect' || field === 'active_days' || field === 'xp' || field === 'focus_minutes'
             const good = delta >= 0
@@ -88,7 +88,7 @@ export default function AnalyticsPage() {
 
     {!days && <div className="skeleton-view"><div className="skel skel-card tall" /></div>}
     {days && <>
-      <div className="section-head"><div><span className="section-label">XP EARNED / DAILY</span><h2>رشد XP</h2></div></div>
+      <div className="section-head"><div><span className="section-label">GROWTH POINTS / DAILY</span><h2>امتیاز رشد</h2></div></div>
       <Bars rows={days.slice(-Math.min(range, 60))} field="xp" />
 
       <div className="section-head"><div><span className="section-label">FOCUS MINUTES / DAILY</span><h2>زمان فوکوس</h2></div></div>

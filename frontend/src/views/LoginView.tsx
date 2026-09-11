@@ -121,9 +121,9 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <p className="auth-tagline">عادت بساز. پیشرفت کن.<br />رشدت رو ببین.</p>
       <ul className="auth-points">
         <li>استریک روزانه و انگیزه پایدار</li>
-        <li>XP، سطح و دستاوردها</li>
-        <li>رقابت گروهی accountability</li>
-        <li>Contribution Graph و تحلیل پیشرفت</li>
+        <li>امتیاز رشد، سطح و دستاوردها</li>
+        <li>رقابت گروهی و استمرار</li>
+        <li>تقویم فعالیت و تحلیل پیشرفت</li>
       </ul>
       <div className="auth-theme-strip">
         {THEMES.slice(0, 8).map((theme) => (

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Archive, Check, Flame, Pencil, Plus, X } from 'lucide-react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { Archive, BookOpen, Check, Dumbbell, Flame, Flower2, Heart, Pencil, Plus, Star, X, Zap } from 'lucide-react'
 import {
   archiveHabit, createHabit, getDashboard, getHabits, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
@@ -29,6 +29,45 @@ function defaultSchedule(type: ScheduleType): HabitSchedule {
     case 'interval': return { type, interval_days: 2 }
     default: return { type: 'daily' }
   }
+}
+
+/* ============================================================
+   HABIT CATEGORIES — client-persisted (the backend stores
+   habits without a category field yet, so this lives on-device
+   keyed by habit id and degrades gracefully).
+   ============================================================ */
+
+export const HABIT_CATEGORIES: {
+  value: string; label: string; color: string; icon: typeof Star; hint: string
+}[] = [
+  { value: 'health', label: 'سلامتی', color: '#ef4444', icon: Heart, hint: 'خواب، تغذیه، آب' },
+  { value: 'learning', label: 'یادگیری', color: '#4aa8ff', icon: BookOpen, hint: 'مطالعه، زبان، مهارت' },
+  { value: 'fitness', label: 'تناسب اندام', color: '#34d399', icon: Dumbbell, hint: 'ورزش، پیاده‌روی' },
+  { value: 'mindfulness', label: 'ذهن‌آگاهی', color: '#a78bfa', icon: Flower2, hint: 'مدیتیشن، تنفس' },
+  { value: 'productivity', label: 'بهره‌وری', color: '#e6a23c', icon: Zap, hint: 'تمرکز، برنامه‌ریزی' },
+  { value: 'custom', label: 'سایر', color: '#9a98a6', icon: Star, hint: 'هر عادت دیگری' },
+]
+
+const CATEGORIES_KEY = 'habitflow-habit-categories-v1'
+type CategoryMap = Record<string, string>
+
+function loadCategories(): CategoryMap {
+  try {
+    const raw = localStorage.getItem(CATEGORIES_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as CategoryMap
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function persistCategories(map: CategoryMap) {
+  try { localStorage.setItem(CATEGORIES_KEY, JSON.stringify(map)) } catch { /* quota / private mode */ }
+}
+
+function categoryInfo(value: string | undefined | null): typeof HABIT_CATEGORIES[number] | undefined {
+  return HABIT_CATEGORIES.find((c) => c.value === value)
 }
 
 /** Compact dynamic schedule editor — only the relevant controls are revealed. */
@@ -140,16 +179,22 @@ export default function HabitsToday() {
   const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
   const [icon, setIcon] = useState('')
   const [color, setColor] = useState('')
+  const [category, setCategory] = useState('custom')
+  const [categories, setCategories] = useState<CategoryMap>(loadCategories)
+  const [filter, setFilter] = useState('all')
+  const [justDone, setJustDone] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editSchedule, setEditSchedule] = useState<HabitSchedule>({ type: 'daily' })
   const [editIcon, setEditIcon] = useState('')
   const [editColor, setEditColor] = useState('')
+  const [editCategory, setEditCategory] = useState('custom')
   const [toast, setToast] = useState('')
 
   function load() {
     getDashboard().then(setDashboard).catch(() => undefined)
     getHabits().then((r) => setHabits(r.habits)).catch(() => undefined)
+    setCategories(loadCategories())
   }
   useEffect(() => { load() }, [])
 
@@ -175,7 +220,9 @@ export default function HabitsToday() {
       if (result.completed) {
         const habit = dashboard.habits.find((h) => h.id === id)
         setToast(`«${habit?.name ?? 'عادت'}» انجام شد!`)
-        spawnXpFloat()
+        setJustDone(id)
+        window.setTimeout(() => setJustDone(null), 800)
+        spawnGrowthFloat()
         window.setTimeout(() => setToast(''), 2500)
       }
       void load()
@@ -186,8 +233,13 @@ export default function HabitsToday() {
 
   async function add() {
     if (!name.trim()) return
-    await createHabit(name.trim(), schedule, icon || undefined, color || undefined)
-    setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setAddOpen(false); load()
+    const created = await createHabit(name.trim(), schedule, icon || undefined, color || undefined)
+    if (created && created.id) {
+      const nextCategories = { ...loadCategories(), [created.id]: category }
+      persistCategories(nextCategories)
+      setCategories(nextCategories)
+    }
+    setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setCategory('custom'); setAddOpen(false); load()
   }
 
   function startEdit(habit: HabitWithSchedule) {
@@ -196,6 +248,7 @@ export default function HabitsToday() {
     setEditSchedule(habit.schedule)
     setEditIcon(habit.icon ?? '')
     setEditColor(habit.color ?? '')
+    setEditCategory(categories[habit.id] ?? 'custom')
   }
 
   async function saveEdit() {
@@ -204,6 +257,9 @@ export default function HabitsToday() {
       name: editName.trim(), schedule: editSchedule,
       icon: editIcon || undefined, color: editColor || undefined,
     })
+    const nextCategories = { ...categories, [editingId]: editCategory }
+    persistCategories(nextCategories)
+    setCategories(nextCategories)
     setEditingId(null)
     load()
   }
@@ -219,11 +275,36 @@ export default function HabitsToday() {
   const stats = dashboard?.stats
   const isToday = dashboard?.selected_date === dashboard?.today
 
+  const categoryOf = (id: string): typeof HABIT_CATEGORIES[number] | undefined => categoryInfo(categories[id])
+  const visibleHabits = filter === 'all'
+    ? habits
+    : habits.filter((h) => (categories[h.id] ?? 'custom') === filter)
+
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">DAILY COMMANDS</span><h1>عادت‌های <em>امروز</em></h1></div>
       <button className="btn primary" onClick={() => setAddOpen(true)}><Plus size={15} /> عادت جدید</button>
     </header>
+
+    {dashboard && habits.length > 0 && (
+      <div className="habit-filters" role="group" aria-label="فیلتر دسته">
+        <button className={`${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
+          همه {toFa(habits.length)}
+        </button>
+        {HABIT_CATEGORIES.map((c) => {
+          const count = habits.filter((h) => (categories[h.id] ?? 'custom') === c.value).length
+          if (count === 0) return null
+          return (
+            <button key={c.value}
+              className={`${filter === c.value ? 'active' : ''}`}
+              style={{ '--cat-color': c.color } as CSSProperties}
+              onClick={() => setFilter(c.value)}>
+              <c.icon size={13} /> {c.label} {toFa(count)}
+            </button>
+          )
+        })}
+      </div>
+    )}
 
     {stats && <div className="today-progress-line">
       <i style={{ width: `${stats.progress}%` }} />
@@ -234,15 +315,22 @@ export default function HabitsToday() {
     {dashboard && habits.length === 0 && <div className="empty-state illustrated">
       <Illustration kind="growth" />
       <b>هنوز عادتی نساخته‌ای</b>
-      <p>اولین عادتت را اضافه کن؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی.</p>
+      <p>اولین عادتت را بساز و به آن دسته‌بندی بده؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی.</p>
+      <button className="btn primary" onClick={() => setAddOpen(true)}><Plus size={15} /> ساخت اولین عادت</button>
     </div>}
+    {dashboard && habits.length > 0 && visibleHabits.length === 0 && (
+      <div className="empty-state inline calm">
+        عادتی در این دسته نیست — با «عادت جدید» یکی بساز یا دسته را عوض کن.
+      </div>
+    )}
 
     <div className="habit-cards stagger">
-      {habits.map((habit, index) => {
+      {visibleHabits.map((habit, index) => {
         const dashHabit = dashboard?.habits.find((h) => h.id === habit.id)
         const completed = Boolean(dashHabit?.completed)
         const info = getScheduleInfo(habit.schedule)
         const streak = dashHabit?.streak
+        const cat = categoryOf(habit.id)
         const periodLabel = habit.period && habit.period.target > 1
           ? `${toFa(Math.min(habit.period.completed, habit.period.target))}/${toFa(habit.period.target)} این دوره`
           : null
@@ -255,6 +343,7 @@ export default function HabitsToday() {
               <span>آیکون</span><IconPicker value={editIcon} onPick={setEditIcon} />
               <span>رنگ</span><ColorPicker value={editColor} onPick={setEditColor} />
             </div>
+            <CategoryPicker value={editCategory} onChange={setEditCategory} />
             <div className="habit-edit-actions">
               <button className="btn primary small" onClick={() => void saveEdit()}><Check size={14} /> ذخیره</button>
               <button className="btn small" onClick={() => setEditingId(null)}><X size={14} /> انصراف</button>
@@ -263,7 +352,7 @@ export default function HabitsToday() {
         ) : (
           <article
             key={habit.id}
-            className={`habit-card card ${completed ? 'is-done' : ''} ${!isToday ? 'is-locked' : ''} hover-lift`}
+            className={`habit-card card ${completed ? 'is-done' : ''} ${!isToday ? 'is-locked' : ''} ${justDone === habit.id ? 'flash' : ''} hover-lift`}
             role="button"
             tabIndex={isToday && busy !== habit.id ? 0 : -1}
             aria-disabled={!isToday || busy === habit.id}
@@ -288,6 +377,9 @@ export default function HabitsToday() {
                 <span className="habit-index font-num">{toFa(index + 1)}</span>
               </div>
               <div className="habit-meta">
+                {cat && <span className="habit-cat" style={{ '--cat-color': cat.color } as CSSProperties}>
+                  <cat.icon size={11} /> {cat.label}
+                </span>}
                 <span className="habit-sched">{info.label}</span>
                 {streak && streak.current > 0
                   ? <span className="habit-streak"><Flame size={13} /> {toFa(streak.current)} روز</span>
@@ -321,6 +413,7 @@ export default function HabitsToday() {
           <span>آیکون</span><IconPicker value={icon} onPick={setIcon} />
           <span>رنگ</span><ColorPicker value={color} onPick={setColor} />
         </div>
+        <CategoryPicker value={category} onChange={setCategory} />
         <button className="btn primary" onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن</button>
       </div>
     </div>}
@@ -333,11 +426,37 @@ function RefreshSpinner() {
   return <span className="mini-spinner" aria-label="…" />
 }
 
-function spawnXpFloat() {
+function categoryStyle(color: string): CSSProperties {
+  return { '--cat-color': color } as CSSProperties
+}
+
+export function CategoryPicker({ value, onChange }: {
+  value: string
+  onChange: (next: string) => void
+}) {
+  return (
+    <div className="category-field">
+      <span className="section-label">دسته‌بندی</span>
+      <div className="category-chips" role="radiogroup" aria-label="دسته‌بندی عادت">
+        {HABIT_CATEGORIES.map((c) => (
+          <button key={c.value} type="button" role="radio" aria-checked={value === c.value}
+            title={c.hint}
+            className={`category-chip ${value === c.value ? 'active' : ''}`}
+            style={categoryStyle(c.color)}
+            onClick={() => onChange(c.value)}>
+            <c.icon size={13} /> {c.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function spawnGrowthFloat() {
   if (document.documentElement.dataset.motion === 'reduced') return
   const float = document.createElement('span')
   float.className = 'xp-float'
-  float.textContent = '+XP'
+  float.textContent = '+امتیاز رشد'
   float.style.left = `${window.innerWidth / 2 - 20}px`
   float.style.top = `${window.innerHeight - 180}px`
   document.body.appendChild(float)

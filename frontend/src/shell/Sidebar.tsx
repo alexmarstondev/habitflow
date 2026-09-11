@@ -63,7 +63,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       {!collapsed && (
         <div className="brand-copy">
           <b>HABIT<b className="accent">FLOW</b></b>
-          <small>Growth OS</small>
+          <small>Productivity OS</small>
         </div>
       )}
       <button className="collapse-btn" onClick={onToggleCollapse}

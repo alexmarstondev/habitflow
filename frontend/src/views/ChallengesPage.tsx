@@ -94,7 +94,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
       {c.my_submitted != null && (c.my_submitted
         ? <span className="ok">✓ امروز تحویل دادی</span>
         : <span>امروز هنوز تحویل ندادی</span>)}
-      {!!c.xp_reward && <span className="reward">پاداش: <Star size={12} /> +{c.xp_reward} XP</span>}
+      {!!c.xp_reward && <span className="reward">پاداش: <Star size={12} /> +{c.xp_reward} امتیاز</span>}
       {c.rank != null && <span><Crown size={12} /> رتبه #{c.rank}</span>}
     </div>
 
@@ -104,14 +104,14 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
           <li key={row.rank}>
             <span>{[<Medal size={14} key="1" />, <Medal size={14} key="2" />, <Medal size={14} key="3" />][row.rank - 1] ?? `#${row.rank}`}</span>
             {row.name}
-            <i>{row.xp.toLocaleString('fa-IR')} XP</i>
+            <i>{row.xp.toLocaleString('fa-IR')} امتیاز</i>
           </li>
         ))}
       </ol>
     )}
 
     {c.source === 'official' && !featured && c.id.startsWith('season:') && (
-      <small className="season-note"><Trophy size={11} /> پایان فصل فقط رتبه‌بندی را ریست می‌کند؛ XP lifetime و نشان‌ها می‌مانند.</small>
+      <small className="season-note"><Trophy size={11} /> پایان فصل فقط رتبه‌بندی را ریست می‌کند؛ امتیاز رشد lifetime و نشان‌ها می‌مانند.</small>
     )}
   </section>
 }

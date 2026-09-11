@@ -39,7 +39,7 @@ export default function AchievementsPage() {
       </div>
       <div>
         <b>{unlockedCount} از {total} دستاورد باز شده</b>
-        <p><Zap size={12} /> مجموع پاداش قابل کسب: {data.total_xp_available.toLocaleString('fa-IR')} XP — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
+        <p><Zap size={12} /> مجموع پاداش قابل کسب: {data.total_xp_available.toLocaleString('fa-IR')} امتیاز — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
       </div>
     </section>
 
@@ -75,7 +75,7 @@ function AchievementCard({ a }: { a: AchievementView }) {
     )}
 
     <div className="ach-foot">
-      <span className="ach-xp-chip"><Zap size={12} /> +{a.xp ?? 25} XP</span>
+      <span className="ach-xp-chip"><Zap size={12} /> +{a.xp ?? 25} امتیاز</span>
       {a.unlocked
         ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString('fa-IR') : ''}</time>
         : <i className="locked-tag"><Lock size={10} /> قفل</i>}

@@ -109,10 +109,10 @@ export default function ActivityPage() {
               const lvl = levelOf(row)
               const tip = row
                 ? metric === 'focus'
-                  ? `${row.date} · فوکوس: ${row.focus_minutes} دقیقه · +${row.xp} XP`
+                  ? `${row.date} · فوکوس: ${row.focus_minutes} دقیقه · +${row.xp} امتیاز رشد`
                   : metric === 'habits'
-                    ? `${row.date} · ${row.completed}/${row.total_habits} عادت انجام‌شده · +${row.xp} XP`
-                    : `${row.date} · امتیاز ${row.score} · ${row.completed} عادت · +${row.xp} XP${row.perfect ? ' · عالی' : ''}`
+                    ? `${row.date} · ${row.completed}/${row.total_habits} عادت انجام‌شده · +${row.xp} امتیاز رشد`
+                    : `${row.date} · امتیاز ${row.score} · ${row.completed} عادت · +${row.xp} امتیاز رشد${row.perfect ? ' · عالی' : ''}`
                 : ''
               return <span key={di}
                 tabIndex={0}
@@ -138,7 +138,7 @@ export default function ActivityPage() {
       {summary && <section className="stat-strip">
         <div className="stat-chip"><b></b><div><small>استریک فعالیت</small><b>{summary.current_streak} روز</b></div></div>
         <div className="stat-chip"><b></b><div><small>روزهای فعال</small><b>{summary.active_days}</b></div></div>
-        <div className="stat-chip"><b></b><div><small>مجموع XP</small><b>{summary.total_xp.toLocaleString()}</b></div></div>
+        <div className="stat-chip"><b></b><div><small>مجموع امتیاز رشد</small><b>{summary.total_xp.toLocaleString()}</b></div></div>
         <div className="stat-chip"><b></b><div><small>فوکوس کل</small><b>{Math.round(summary.total_focus_minutes / 60 * 10) / 10} ساعت</b></div></div>
         <div className="stat-chip"><b></b><div><small>روزهای عالی</small><b>{summary.perfect_days}</b></div></div>
         {summary.best_day && <div className="stat-chip"><b></b><div><small>بهترین روز</small><b>{summary.best_day.date}</b></div></div>}
