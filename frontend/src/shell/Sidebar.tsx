@@ -16,6 +16,7 @@ export type NavSection = { title?: string; view?: View; items: NavItem[] }
 
 export const NAV_SECTIONS: NavSection[] = [
   {
+    title: 'TRACK',
     items: [
       { view: 'dashboard', icon: LayoutDashboard, label: 'خانه', shortcut: 'G D' },
       { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
@@ -24,7 +25,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'رفتار',
+    title: 'INSIGHTS',
     items: [
       { view: 'progress', icon: BarChart3, label: 'پیشرفت', shortcut: 'G N' },
       { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
@@ -32,7 +33,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'حساب',
+    title: 'ACCOUNT',
     items: [
       { view: 'profile', icon: User, label: 'پروفایل', shortcut: 'G P' },
     ],

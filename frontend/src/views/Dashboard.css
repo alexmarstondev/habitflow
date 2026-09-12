@@ -97,6 +97,38 @@
   .dt-stats{justify-content:center}
   .dash-quick{grid-template-columns:1fr 1fr}
 }
+
+/* Dashboard follows the shared shell: quiet surfaces, one primary action,
+   and restrained status color instead of decorative gradients. */
+.dash-view .stagger{gap:20px}
+.dash-hero{gap:28px}
+.dash-greet .eyebrow{color:var(--accent-bright);letter-spacing:1.6px}
+.dash-greet h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em}
+.dash-sub{font-size:13px}
+.dash-level{min-width:320px;padding:14px 18px}
+.dl-emoji{filter:none}
+.dl-xp-bar{height:6px;border-radius:99px;box-shadow:none}
+.dl-xp-bar i{background:var(--accent-bright);box-shadow:none}
+.dash-unread{border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-color:color-mix(in srgb,var(--accent) 28%,var(--line))}
+.dash-today{padding:24px}
+.dt-next{background:var(--surface-2);border-color:var(--line)}
+.dt-next:hover{box-shadow:none;border-color:var(--accent)}
+.dt-next-check{background:var(--accent);box-shadow:none}
+.ring-fg{filter:none}
+.dash-quick{gap:10px}
+.dquick{padding:15px 14px;border-radius:var(--radius);background:var(--surface)}
+.dquick:hover{transform:translateY(-1px);background:var(--surface-2)}
+.dq-ico{width:34px;height:34px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
+.dash-week{padding:20px}
+.week-bars{height:104px;gap:8px}
+.week-bar i{border-radius:5px 5px 3px 3px;box-shadow:none;background:var(--accent)}
+.week-bar.l1 i,.week-bar.l2 i,.week-bar.l3 i,.week-bar.l4 i{background:var(--accent-bright);box-shadow:none}
+.week-bar.l0 i{background:var(--surface-2)}
+
+@media (max-width:760px){
+  .dash-level{min-width:0}
+  .dash-today{padding:18px}
+}
 @media (max-width:420px){
   .dash-quick{grid-template-columns:1fr}
 }
