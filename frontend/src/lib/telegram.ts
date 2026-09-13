@@ -14,12 +14,22 @@ export function getTelegramWebApp(): TelegramWebApp | undefined {
   return telegram?.WebApp
 }
 
+export function getTelegramInitData(): string {
+  const webApp = getTelegramWebApp()
+  return webApp?.initData || ''
+}
+
 export function initializeTelegram(): TelegramWebApp | undefined {
   const webApp = getTelegramWebApp()
   webApp?.ready?.()
   webApp?.expand?.()
-  if (webApp?.colorScheme) {
-    document.documentElement.dataset.telegramTheme = webApp.colorScheme
+
+  const theme = webApp?.colorScheme === 'light' ? 'light' : 'dark'
+  document.documentElement.dataset.theme = theme
+  document.documentElement.dataset.telegramTheme = theme
+
+  if (webApp?.themeParams?.bg_color) {
+    document.documentElement.style.setProperty('--tg-bg', webApp.themeParams.bg_color)
   }
   if (webApp?.viewportStableHeight) {
     document.documentElement.style.setProperty('--telegram-viewport-height', `${webApp.viewportStableHeight}px`)

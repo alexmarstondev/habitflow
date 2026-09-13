@@ -46,6 +46,10 @@ class NotePayload(BaseModel):
     note: str = Field(default="", max_length=4000)
 
 
+class HabitPayload(BaseModel):
+    name: str = Field(default="", min_length=1, max_length=60)
+
+
 def authenticated_user_id(
     user_id: int,
     telegram_init_data: Optional[str],
@@ -220,6 +224,18 @@ def health() -> dict[str, str]:
 def get_habits(user_id: int = Query(...), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, list[dict]]:
     require_authenticated_user(user_id, telegram_init_data)
     return {"habits": habitflow.get_active_habits(user_id)}
+
+
+@app.post("/api/habits")
+def create_habit(payload: HabitPayload, user_id: int = Query(...), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, Any]:
+    require_authenticated_user(user_id, telegram_init_data)
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="نام عادت نمی‌تواند خالی باشد.")
+    if len(name) > 25:
+        raise HTTPException(status_code=400, detail="نام عادت باید کوتاه‌تر از 25 حرف باشد.")
+    habit = habitflow.add_habit(user_id, name)
+    return {"habit": habit}
 
 
 @app.get("/api/month/{year}/{month}")
