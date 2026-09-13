@@ -1,0 +1,38 @@
+<!--
+  HabitFlow official logo — original abstract mark.
+
+  Design: a flowing loop forming a forward check/progress arrow, subtle green
+  accent on a deep surface. Works at 16px favicon size and as a circular
+  Telegram bot avatar (the mark is centered in a 512x512 canvas).
+
+  ┌ HOW TO REPLACE WITH YOUR OWN BRAND ────────────────────────────────┐
+  │ 1. Drop your file in this folder as habitflow-logo.svg             │
+  │    (or habitflow-avatar.png for a raster avatar).                  │
+  │ 2. Keep the same filename — no code changes needed.                │
+  │ 3. For the Telegram bot profile photo, upload the same asset via   │
+  │    @BotFather → /setuserpic (use the 512x512 export).              │
+  └────────────────────────────────────────────────────────────────────┘
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="HabitFlow">
+  <defs>
+    <linearGradient id="hf-flow" x1="8" y1="52" x2="56" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="0.55" stop-color="#10b981"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="hf-surface" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#101614"/>
+      <stop offset="1" stop-color="#0a0f0d"/>
+    </linearGradient>
+  </defs>
+  <!-- rounded-square app surface -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#hf-surface)"/>
+  <!-- flow loop: an open ring sweeping into a forward check -->
+  <path d="M46 18a19 19 0 1 0 4.5 20.5"
+        fill="none" stroke="url(#hf-flow)" stroke-width="7"
+        stroke-linecap="round"/>
+  <!-- forward progress tick emerging from the flow -->
+  <path d="M28 33.5l9 9L55 24"
+        fill="none" stroke="#eafff5" stroke-width="7"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

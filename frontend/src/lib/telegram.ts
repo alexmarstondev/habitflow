@@ -1,42 +1,87 @@
 export type TelegramWebApp = {
   initData: string
-  initDataUnsafe?: { user?: { id?: number } }
+  initDataUnsafe?: {
+    user?: {
+      id?: number
+      first_name?: string
+      last_name?: string
+      username?: string
+      photo_url?: string
+    }
+  }
   colorScheme?: 'light' | 'dark'
   themeParams?: Record<string, string>
   viewportHeight?: number
   viewportStableHeight?: number
   ready?: () => void
   expand?: () => void
+  viewport?: {
+    height?: number
+    stableHeight?: number
+  }
+}
+
+declare global {
+  interface Window {
+    Telegram?: {
+      WebApp?: TelegramWebApp
+    }
+  }
 }
 
 export function getTelegramWebApp(): TelegramWebApp | undefined {
-  const telegram = (window as Window & { Telegram?: { WebApp?: TelegramWebApp } }).Telegram
-  return telegram?.WebApp
+  return window.Telegram?.WebApp
+}
+
+export function isTelegramWebApp(): boolean {
+  return Boolean(getTelegramWebApp())
 }
 
 export function getTelegramInitData(): string {
-  const webApp = getTelegramWebApp()
-  return webApp?.initData || ''
+  return getTelegramWebApp()?.initData ?? ''
 }
 
 export function initializeTelegram(): TelegramWebApp | undefined {
   const webApp = getTelegramWebApp()
-  webApp?.ready?.()
-  webApp?.expand?.()
+  const initData = getTelegramInitData()
 
-  const theme = webApp?.colorScheme === 'light' ? 'light' : 'dark'
-  document.documentElement.dataset.theme = theme
-  document.documentElement.dataset.telegramTheme = theme
+  if (import.meta.env.PROD) {
+    console.log('[HabitFlow] Telegram WebApp:', Boolean(webApp), 'initData present:', Boolean(initData))
+  }
 
-  if (webApp?.themeParams?.bg_color) {
-    document.documentElement.style.setProperty('--tg-bg', webApp.themeParams.bg_color)
+  if (!webApp) {
+    return undefined
   }
-  if (webApp?.viewportStableHeight) {
-    document.documentElement.style.setProperty('--telegram-viewport-height', `${webApp.viewportStableHeight}px`)
+
+  try {
+    webApp.ready?.()
+    webApp.expand?.()
+    // Match the Telegram chrome (header + viewport background) to the app's
+    // surface so no white strip is visible above/below the content.
+    const tg = webApp as TelegramWebApp & {
+      setHeaderColor?: (color: string) => void
+      setBackgroundColor?: (color: string) => void
+    }
+    const surface =
+      getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0b0b0d'
+    tg.setHeaderColor?.(surface)
+    tg.setBackgroundColor?.(surface)
+  } catch (error) {
+    console.warn('[HabitFlow] Telegram WebApp initialization failed.', error)
   }
+
+  if (webApp.colorScheme) {
+    document.documentElement.dataset.telegramTheme = webApp.colorScheme
+  }
+
+  const viewportStableHeight = webApp.viewportStableHeight ?? webApp.viewport?.stableHeight
+  if (viewportStableHeight) {
+    document.documentElement.style.setProperty('--telegram-viewport-height', `${viewportStableHeight}px`)
+  }
+
   return webApp
 }
 
 export function resolveUserId(): number {
-  return getTelegramWebApp()?.initDataUnsafe?.user?.id || Number(import.meta.env.VITE_DEV_USER_ID || 1538326285)
+  return getTelegramWebApp()?.initDataUnsafe?.user?.id ?? Number(import.meta.env.VITE_DEV_USER_ID || 1538326285)
 }

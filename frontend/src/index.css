@@ -1,9 +1,67 @@
-@import url('https://fonts.googleapis.com/css2?family=Estedad:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
-:root { font-family: 'Estedad', Tahoma, sans-serif; color: #f1eee8; background: #0b0b0d; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+@import url('https://fonts.googleapis.com/css2?family=Estedad:wght@400;500;600;700;800&family=Vazirmatn:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --font-body: var(--font-sans);
+  --font-display: 'Estedad', 'Vazirmatn', Tahoma, sans-serif;
+  --font-num: 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-sans);
+  color: #f1eee8;
+  background: #0b0b0d;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; background: #0b0b0d; }
-button, textarea { font: inherit; }
+html, body { margin: 0; }
+/* Paint the document root too: in the Telegram Mini App webview an unpainted
+   <html> shows through as a WHITE strip (overscroll / viewport gutter),
+   especially around the Progress/Activity views. Uses the active theme's
+   background with a dark fallback. */
+html {
+  background: var(--bg, #0b0b0d);
+  overscroll-behavior: none;
+}
+body {
+  min-width: 320px;
+  background: #0b0b0d;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.75;
+  font-weight: 400;
+}
+
+button, textarea, input, select { font: inherit; }
 button { border: 0; cursor: pointer; }
+
+/* ---- typographic scale ---- */
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  color: var(--ink);
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  margin: 0;
+  font-weight: 700;
+}
+h1 { font-size: clamp(26px, 3.4vw, 34px); }
+h2 { font-size: clamp(19px, 2.4vw, 23px); }
+h3 { font-size: 16px; letter-spacing: -0.01em; }
+p { margin: 0 0 10px; }
+a { color: var(--accent-bright); text-decoration: none; }
+
+::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--ink); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; border-radius: 4px; }
+
+/* numeric / technical text renders with tabular mono */
+.num, .stat b, .mono, .lb-xp, .lb-streak, .xp-emoji {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
 #root { min-height: 100vh; }
+
 .bottom-nav { padding-bottom: env(safe-area-inset-bottom); height: calc(78px + env(safe-area-inset-bottom)); }
 #root .bottom-nav { padding-bottom: env(safe-area-inset-bottom) !important; height: calc(78px + env(safe-area-inset-bottom)) !important; }

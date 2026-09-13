@@ -1,0 +1,94 @@
+/* ===================== FOCUS MODE — immersive Deep Work ===================== */
+.focus-view{display:block}
+.focus-head{margin-bottom:16px}
+
+.focus-stage{
+  display:grid;gap:18px;align-items:stretch;
+  grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);
+  margin-bottom:26px;
+}
+@media (max-width:880px){.focus-stage{grid-template-columns:1fr}}
+
+.focus-timer-card{
+  position:relative;display:grid;justify-items:center;gap:20px;
+  padding:34px 28px 28px;text-align:center;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--surface) 80%,transparent),color-mix(in srgb,var(--surface-2) 60%,transparent));
+  border:1px solid var(--line);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card);
+  transition:border-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard);
+}
+.focus-timer-card.is-running{
+  border-color:color-mix(in srgb,var(--accent) 40%,var(--line));
+  animation:focus-card-breathe 4s var(--ease-in-out) infinite;
+}
+.focus-timer-card.is-paused{border-color:color-mix(in srgb,var(--warning) 40%,var(--line))}
+
+@keyframes focus-card-breathe{
+  0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 18%,transparent)}
+  50%{box-shadow:0 0 56px 8px color-mix(in srgb,var(--accent) 30%,transparent)}
+}
+
+.focus-ring-wrap{position:relative;display:grid;place-items:center;width:min(280px,72vw);aspect-ratio:1}
+.focus-ring{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.focus-ring-bg{fill:none;stroke:var(--line);stroke-width:10;opacity:0.4}
+.focus-ring-fg{
+  fill:none;stroke:var(--accent-bright);stroke-width:10;stroke-linecap:round;
+  stroke-dasharray:691.15;transition:stroke-dashoffset 1s var(--ease-out-quint);
+  filter:drop-shadow(0 0 14px var(--accent-glow));
+}
+
+.timer-display{
+  position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:4px;
+  font-family:var(--font-num);font-weight:600;font-size:clamp(54px,11vw,88px);line-height:1;letter-spacing:2px;
+}
+.timer-display .tick{display:inline-block}
+.timer-display .tick-colon{opacity:.5;animation:colon-blink 2s steps(1) infinite}
+@keyframes colon-blink{0%,50%{opacity:.55}51%,100%{opacity:.18}}
+.timer-display small{width:100%;color:var(--muted);font-size:12px;letter-spacing:2px;font-family:var(--font-sans);margin-top:6px}
+
+.presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.presets input{width:74px;padding:9px 12px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;text-align:center;transition:border-color var(--motion-fast) var(--ease-standard)}
+.presets input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
+.preset-tab{padding:9px 16px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),background-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
+.preset-tab:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--ink);box-shadow:0 4px 12px -4px var(--accent-glow)}
+.preset-tab:active{transform:translateY(1px)}
+.preset-tab.active{color:var(--on-accent);background:linear-gradient(135deg,var(--accent-bright),var(--accent));border-color:transparent;box-shadow:0 4px 14px -4px var(--accent-glow)}
+
+.focus-label{width:min(420px,90%);padding:12px 16px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;text-align:center;transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
+.focus-label:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
+
+.focus-controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.focus-controls .btn{min-width:120px}
+
+.focus-note{display:flex;align-items:center;gap:6px;margin:0;color:var(--muted);font-size:10.5px}
+
+/* soundscape panel */
+.focus-soundscape{display:grid;gap:14px;padding:24px;align-content:start;border-radius:var(--radius-lg)}
+.fs-head{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.fs-head b{font-family:var(--font-display)}
+.fs-sub{margin:0;color:var(--muted);font-size:11.5px;line-height:1.8}
+.fs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fs-tile{
+  position:relative;display:grid;justify-items:center;gap:8px;padding:16px 10px;
+  color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);
+  font-size:12px;cursor:pointer;overflow:hidden;
+  transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard),background-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard);
+}
+.fs-tile:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--ink);box-shadow:0 8px 20px -10px var(--accent-glow)}
+.fs-tile:active{transform:translateY(0)}
+.fs-tile.active{color:var(--ink);border-color:color-mix(in srgb,var(--accent-bright) 65%,transparent);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-bright) 40%,transparent)}
+.fs-eq{position:absolute;top:8px;inset-inline-end:8px;display:flex;align-items:flex-end;gap:2px;height:12px}
+.fs-eq i{width:3px;height:100%;background:var(--accent-bright);border-radius:2px;animation:eq 0.9s ease-in-out infinite}
+.fs-eq i:nth-child(2){animation-delay:.2s}.fs-eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+
+.fs-volume{display:flex;align-items:center;gap:12px;padding-top:4px}
+.fs-mute{display:grid;place-items:center;width:36px;height:36px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;cursor:pointer;flex:none;transition:color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
+.fs-mute:hover{color:var(--ink);border-color:var(--accent)}
+.fs-volume input[type=range]{flex:1;accent-color:var(--accent-bright);height:4px}
+
+@media (max-width:560px){
+  .focus-timer-card{padding:24px 16px 20px}
+  .fs-grid{grid-template-columns:1fr 1fr}
+  .focus-controls .btn{min-width:0;flex:1}
+}

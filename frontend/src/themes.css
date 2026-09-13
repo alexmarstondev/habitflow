@@ -1,0 +1,485 @@
+/* ===========================================================================
+   HabitFlow — Theme engine
+   Every theme supplies the same semantic tokens so components never hard-code
+   colours. Dark + light + VS Code-inspired + Duolingo-inspired palettes.
+   =========================================================================== */
+
+:root,
+[data-theme] {
+  /* --- surfaces --- */
+  --bg: #0d1118;
+  --surface: #131a24;
+  --surface-2: #192230;
+  --elevated: #202b3a;
+  --line: #293647;
+  --line-soft: #1c2734;
+
+  /* --- text --- */
+  --ink: #f1eee8;
+  --muted: #9a98a6;
+
+  /* --- accent --- */
+  --accent: #4775e8;
+  --accent-bright: #6f96ff;
+  --accent-soft: #1e315b;
+  --accent-glow: rgba(71, 117, 232, 0.32);
+  --on-accent: #fff;
+
+  /* --- status --- */
+  --success: #36c08a;
+  --warning: #e6a23c;
+  --danger: #e5484d;
+  --info: #4aa8ff;
+
+  /* --- contribution graph --- */
+  --heat-0: #1b1b1e;
+  --heat-1: #2f4a3a;
+  --heat-2: #3f7d5b;
+  --heat-3: #57b98a;
+  --heat-4: #7df0b8;
+  --heat-perfect: #ffd166;
+
+  /* --- charts --- */
+  --chart-1: #c1494c;
+  --chart-2: #4aa8ff;
+  --chart-3: #e6a23c;
+
+  /* --- depth / shape --- */
+  --shadow-card: 0 16px 36px -28px rgba(0, 0, 0, 0.68), 0 2px 8px -4px rgba(0, 0, 0, 0.28);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 16px 34px -18px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 32px 70px -32px rgba(0, 0, 0, 0.6);
+  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --ring: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  /* --- type --- */
+  --font-sans: 'Vazirmatn', 'Inter', 'Estedad', Tahoma, system-ui, sans-serif;
+  --font-display: 'Estedad', 'Inter', 'Vazirmatn', Tahoma, sans-serif;
+  --font-mono: 'Geist Mono', 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --mono: var(--font-mono);
+  --sans: var(--font-sans);
+  --red: var(--accent);
+  --red-bright: var(--accent-bright);
+  --red-soft: var(--accent-soft);
+
+  /* legacy aliases */
+  --red: var(--accent);
+  --red-bright: var(--accent-bright);
+  --red-soft: var(--accent-soft);
+
+  /* --- motion tokens (single source of truth) --- */
+  --motion-xs: 90ms;
+  --motion-fast: 140ms;
+  --motion-normal: 240ms;
+  --motion-slow: 420ms;
+  --motion-slower: 620ms;
+  --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0.9, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --stagger-1: 60ms;
+  --stagger-2: 120ms;
+  --stagger-3: 180ms;
+  --blur-glass: blur(18px) saturate(1.4);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px -16px rgba(0, 0, 0, 0.5);
+  --shadow-tactile: 0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 26px -16px rgba(0, 0, 0, 0.55);
+  --highlight-sheen: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.16) 48%, transparent 60%);
+}
+
+/* ----------------------------- Midnight (brand) ----------------------------- */
+[data-theme='midnight'] {
+  --bg: #0b0b0d;
+  --surface: #161618;
+  --surface-2: #1d1d20;
+  --elevated: #232327;
+  --line: #2c2c31;
+  --line-soft: #202024;
+  --ink: #f1eee8;
+  --muted: #9a98a6;
+  --accent: #c1494c;
+  --accent-bright: #e05b5e;
+  --accent-soft: #3a2326;
+  --accent-glow: rgba(193, 73, 76, 0.45);
+  --heat-0: #1b1b1e; --heat-1: #2f4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #7df0b8;
+}
+
+/* ----------------------------- Dracula ------------------------------------- */
+[data-theme='dracula'] {
+  --bg: #1e1f29;
+  --surface: #282a36;
+  --surface-2: #343746;
+  --elevated: #3b3f52;
+  --line: #44475a;
+  --line-soft: #2f3140;
+  --ink: #f8f8f2;
+  --muted: #9aa0bd;
+  --accent: #bd93f9;
+  --accent-bright: #d6b6ff;
+  --accent-soft: #3a2f57;
+  --accent-glow: rgba(189, 147, 249, 0.45);
+  --success: #50fa7b; --warning: #f1fa8c; --danger: #ff5555; --info: #8be9fd;
+  --heat-0: #282a36; --heat-1: #3b4a52; --heat-2: #4e8e7a; --heat-3: #45d6a0; --heat-4: #50fa7b;
+  --chart-1: #bd93f9; --chart-2: #8be9fd; --chart-3: #ff79c6;
+}
+
+/* ----------------------------- One Dark ------------------------------------ */
+[data-theme='onedark'] {
+  --bg: #14161b;
+  --surface: #1c1f26;
+  --surface-2: #232730;
+  --elevated: #2a2f3a;
+  --line: #313640;
+  --line-soft: #20242c;
+  --ink: #e6e6e6;
+  --muted: #8b93a1;
+  --accent: #61afef;
+  --accent-bright: #82c5ff;
+  --accent-soft: #1f3650;
+  --accent-glow: rgba(97, 175, 239, 0.4);
+  --success: #98c379; --warning: #e5c07b; --danger: #e06c75; --info: #56b6c2;
+  --heat-0: #1c1f26; --heat-1: #294055; --heat-2: #2f6f8f; --heat-3: #4aa0c4; --heat-4: #7fd1e8;
+  --chart-1: #61afef; --chart-2: #98c379; --chart-3: #e5c07b;
+}
+
+/* ----------------------------- GitHub Dark --------------------------------- */
+[data-theme='github-dark'] {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #1c2330;
+  --elevated: #212834;
+  --line: #30363d;
+  --line-soft: #1b2027;
+  --ink: #e6edf3;
+  --muted: #8b949e;
+  --accent: #2f81f7;
+  --accent-bright: #58a6ff;
+  --accent-soft: #143055;
+  --accent-glow: rgba(47, 129, 247, 0.4);
+  --success: #3fb950; --warning: #d29922; --danger: #f85149; --info: #58a6ff;
+  --heat-0: #161b22; --heat-1: #0e4429; --heat-2: #006d32; --heat-3: #26a641; --heat-4: #39d353;
+  --chart-1: #2f81f7; --chart-2: #3fb950; --chart-3: #d29922;
+}
+
+/* ----------------------------- Monokai ------------------------------------- */
+[data-theme='monokai'] {
+  --bg: #1e1f1c;
+  --surface: #272822;
+  --surface-2: #2f312b;
+  --elevated: #3a3c33;
+  --line: #494b40;
+  --line-soft: #2a2c26;
+  --ink: #f8f8f2;
+  --muted: #a4a79c;
+  --accent: #f92672;
+  --accent-bright: #ff5c9a;
+  --accent-soft: #4a1730;
+  --accent-glow: rgba(249, 38, 114, 0.4);
+  --success: #a6e22e; --warning: #e6db74; --danger: #f92672; --info: #66d9ef;
+  --heat-0: #272822; --heat-1: #3a4a2f; --heat-2: #5c7a2f; --heat-3: #8fbf3f; --heat-4: #c6f25a;
+  --chart-1: #f92672; --chart-2: #66d9ef; --chart-3: #a6e22e;
+}
+
+/* ----------------------------- Nord --------------------------------------- */
+[data-theme='nord'] {
+  --bg: #1b1f2a;
+  --surface: #242933;
+  --surface-2: #2e3440;
+  --elevated: #353c4a;
+  --line: #3b4252;
+  --line-soft: #222730;
+  --ink: #eceff4;
+  --muted: #8a93a6;
+  --accent: #88c0d0;
+  --accent-bright: #a8d8e6;
+  --accent-soft: #2c3e48;
+  --accent-glow: rgba(136, 192, 208, 0.4);
+  --success: #a3be8c; --warning: #ebcb8b; --danger: #bf616a; --info: #81a1c1;
+  --heat-0: #242933; --heat-1: #2f3e46; --heat-2: #3b5160; --heat-3: #4f7e94; --heat-4: #88c0d0;
+  --chart-1: #88c0d0; --chart-2: #a3be8c; --chart-3: #ebcb8b;
+}
+
+/* ----------------------------- Tokyo Night --------------------------------- */
+[data-theme='tokyo-night'] {
+  --bg: #16161e;
+  --surface: #1a1b26;
+  --surface-2: #222433;
+  --elevated: #2a2e40;
+  --line: #34384c;
+  --line-soft: #1d1f2c;
+  --ink: #c0caf5;
+  --muted: #7a82a0;
+  --accent: #7aa2f7;
+  --accent-bright: #9ec0ff;
+  --accent-soft: #283255;
+  --accent-glow: rgba(122, 162, 247, 0.42);
+  --success: #9ece6a; --warning: #e0af68; --danger: #f7768e; --info: #7dcfff;
+  --heat-0: #1a1b26; --heat-1: #2a3550; --heat-2: #3350a0; --heat-3: #3f73d6; --heat-4: #7aa2f7;
+  --chart-1: #7aa2f7; --chart-2: #9ece6a; --chart-3: #bb9af7;
+}
+
+/* ----------------------------- Catppuccin (Mocha) -------------------------- */
+[data-theme='catppuccin'] {
+  --bg: #1e1e2e;
+  --surface: #24273a;
+  --surface-2: #2b2e44;
+  --elevated: #31344b;
+  --line: #3a3e5a;
+  --line-soft: #232539;
+  --ink: #cad3f5;
+  --muted: #8b93b8;
+  --accent: #cba6f7;
+  --accent-bright: #e0c0ff;
+  --accent-soft: #3c2f57;
+  --accent-glow: rgba(203, 166, 247, 0.42);
+  --success: #a6e3a1; --warning: #f9e2af; --danger: #f38ba8; --info: #89b4fa;
+  --heat-0: #24273a; --heat-1: #2f4a4a; --heat-2: #3a7d6e; --heat-3: #57c9a0; --heat-4: #a6e3a1;
+  --chart-1: #cba6f7; --chart-2: #89b4fa; --chart-3: #fab387;
+}
+
+/* ----------------------------- Solarized (Light) --------------------------- */
+[data-theme='solarized'] {
+  --bg: #fdf6e3;
+  --surface: #eee8d5;
+  --surface-2: #e4dcc3;
+  --elevated: #f7f1de;
+  --line: #d3c9a8;
+  --line-soft: #e8e0c8;
+  --ink: #073642;
+  --muted: #657b83;
+  --accent: #cb4b16;
+  --accent-bright: #e86a2c;
+  --accent-soft: #f3ddc8;
+  --accent-glow: rgba(203, 75, 22, 0.28);
+  --success: #859900; --warning: #b58900; --danger: #dc322f; --info: #268bd2;
+  --heat-0: #eee8d5; --heat-1: #d9e8c5; --heat-2: #a8d8a0; --heat-3: #5faf6a; --heat-4: #2aa198;
+  --on-accent: #fff;
+  --chart-1: #cb4b16; --chart-2: #268bd2; --chart-3: #6c71c4;
+  --shadow-card: 0 10px 30px -20px rgba(60, 50, 20, 0.4);
+}
+
+/* ----------------------------- Light --------------------------------------- */
+[data-theme='light'] {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f0f1f4;
+  --elevated: #ffffff;
+  --line: #e3e5ea;
+  --line-soft: #eef0f3;
+  --ink: #1b1d23;
+  --muted: #6b7180;
+  --accent: #d23b50;
+  --accent-bright: #ef5266;
+  --accent-soft: #fbe6e9;
+  --accent-glow: rgba(210, 59, 80, 0.22);
+  --success: #1f9d6b; --warning: #c8821a; --danger: #d23b50; --info: #2f7de0;
+  --heat-0: #eef0f3; --heat-1: #d6ead9; --heat-2: #9fd3b0; --heat-3: #57b98a; --heat-4: #2f9d6b;
+  --heat-perfect: #d99a00;
+  --chart-1: #d23b50; --chart-2: #2f7de0; --chart-3: #c8821a;
+  --shadow-card: 0 12px 30px -18px rgba(20, 25, 40, 0.28);
+  --shadow-1: 0 1px 2px rgba(20, 25, 40, 0.1);
+  --shadow-2: 0 10px 26px -14px rgba(20, 25, 40, 0.22);
+  --shadow-3: 0 18px 50px -22px rgba(20, 25, 40, 0.26);
+}
+
+/* ----------------------------- GitHub Light ------------------------------- */
+[data-theme='github-light'] {
+  --bg: #ffffff;
+  --surface: #f6f8fa;
+  --surface-2: #eef1f4;
+  --elevated: #ffffff;
+  --line: #d0d7de;
+  --line-soft: #eaeef2;
+  --ink: #1f2328;
+  --muted: #656d76;
+  --accent: #0969da;
+  --accent-bright: #218bff;
+  --accent-soft: #ddedff;
+  --accent-glow: rgba(9, 105, 218, 0.22);
+  --success: #1a7f37; --warning: #9a6700; --danger: #cf222e; --info: #0969da;
+  --heat-0: #ebedf0; --heat-1: #9be9a8; --heat-2: #40c463; --heat-3: #30a14e; --heat-4: #216e39;
+  --chart-1: #0969da; --chart-2: #1a7f37; --chart-3: #9a6700;
+  --shadow-card: 0 10px 26px -18px rgba(20, 30, 50, 0.2);
+}
+
+/* ----------------------------- Duolingo (playful, energetic, tactile) ------ */
+[data-theme='duolingo'] {
+  --bg: #f7fbf4;
+  --surface: #ffffff;
+  --surface-2: #f1f9ea;
+  --elevated: #ffffff;
+  --line: #d3e8c8;
+  --line-soft: #e9f4e1;
+  --ink: #1a2a12;
+  --muted: #5a7a4d;
+  --accent: #58cc02;
+  --accent-bright: #6fd400;
+  --accent-soft: #e4f8d4;
+  --accent-glow: rgba(88, 204, 2, 0.3);
+  --on-accent: #1a2a12;
+  --success: #58cc02; --warning: #ffb020; --danger: #ff4b4b; --info: #1cb0f6;
+  --heat-0: #e9f4e1; --heat-1: #cdeeb0; --heat-2: #a6e06a; --heat-3: #7bd13a; --heat-4: #58cc02;
+  --heat-perfect: #ffc800;
+  --chart-1: #58cc02; --chart-2: #1cb0f6; --chart-3: #ffb020;
+  --shadow-card: 0 18px 36px -22px rgba(40, 90, 20, 0.25);
+  --radius: 18px;
+  --radius-lg: 26px;
+  --radius-sm: 13px;
+}
+
+/* ----------------------------- VS Code (dark) ----------------------------- */
+[data-theme='vscode'] {
+  --bg: #1e1e1e;
+  --surface: #252526;
+  --surface-2: #2d2d30;
+  --elevated: #333333;
+  --line: #3c3c3c;
+  --line-soft: #2a2a2b;
+  --ink: #cccccc;
+  --muted: #9a9a9a;
+  --accent: #0e639c;
+  --accent-bright: #1f9cf0;
+  --accent-soft: #14344d;
+  --accent-glow: rgba(14, 99, 156, 0.4);
+  --success: #4ec9b0; --warning: #d7ba7d; --danger: #f48771; --info: #3794ff;
+
+  --heat-0: #252526; --heat-1: #2d4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #4ec9b0;
+  --chart-1: #0e639c; --chart-2: #4ec9b0; --chart-3: #d7ba7d;
+}
+
+/* ----------------------------- Ocean --------------------------------------- */
+[data-theme='ocean'] {
+  --bg: #0a1628;
+  --surface: #10233f;
+  --surface-2: #162c4d;
+  --elevated: #1b3356;
+  --line: #24405f;
+  --line-soft: #132540;
+  --ink: #e2ecf7;
+  --muted: #8aa3c0;
+  --accent: #38bdf8;
+  --accent-bright: #67d0ff;
+  --accent-soft: #0f3552;
+  --accent-glow: rgba(56, 189, 248, 0.42);
+  --success: #22c6a0; --warning: #e6b04c; --danger: #fb7185; --info: #60a5fa;
+  --heat-0: #10233f; --heat-1: #1d4b6e; --heat-2: #157a9e; --heat-3: #22c6a0; --heat-4: #5eead4;
+  --chart-1: #38bdf8; --chart-2: #22c6a0; --chart-3: #a78bfa;
+}
+[data-theme='ocean'] .os-shell {
+  background:
+    radial-gradient(ellipse at 85% -5%, rgba(56, 189, 248, 0.16), transparent 40%),
+    radial-gradient(ellipse at -10% 20%, rgba(34, 198, 160, 0.1), transparent 42%), var(--bg);
+}
+
+/* ----------------------------- Forest -------------------------------------- */
+[data-theme='forest'] {
+  --bg: #0c1712;
+  --surface: #12241b;
+  --surface-2: #18301f;
+  --elevated: #1d3a27;
+  --line: #295638;
+  --line-soft: #14271d;
+  --ink: #e8f5ef;
+  --muted: #86a392;
+  --accent: #34d399;
+  --accent-bright: #5ee7b0;
+  --accent-soft: #123a2b;
+  --accent-glow: rgba(52, 211, 153, 0.4);
+  --success: #34d399; --warning: #d9b24a; --danger: #fb7185; --info: #7dd3fc;
+  --heat-0: #12241b; --heat-1: #1b4531; --heat-2: #1f6a44; --heat-3: #2f9d68; --heat-4: #4ade80;
+  --chart-1: #34d399; --chart-2: #7dd3fc; --chart-3: #d9b24a;
+}
+[data-theme='forest'] .os-shell {
+  background:
+    radial-gradient(ellipse at 85% -5%, rgba(52, 211, 153, 0.16), transparent 40%),
+    radial-gradient(ellipse at -10% 20%, rgba(125, 211, 252, 0.08), transparent 42%), var(--bg);
+}
+
+/* ----------------------------- Aurora -------------------------------------- */
+[data-theme='aurora'] {
+  --bg: #0d0a1e;
+  --surface: #171235;
+  --surface-2: #1f1940;
+  --elevated: #28204d;
+  --line: #373065;
+  --line-soft: #1c1738;
+  --ink: #e9e3ff;
+  --muted: #9a8fd4;
+  --accent: #a78bfa;
+  --accent-bright: #c4b0ff;
+  --accent-soft: #2c2350;
+  --accent-glow: rgba(167, 139, 250, 0.45);
+  --success: #6ee7b7; --warning: #f5d76e; --danger: #f472b6; --info: #67e8f9;
+  --heat-0: #171235; --heat-1: #3a2d6b; --heat-2: #5b3fa0; --heat-3: #8b6fe0; --heat-4: #c4b0ff;
+  --chart-1: #a78bfa; --chart-2: #6ee7b7; --chart-3: #f472b6;
+}
+[data-theme='aurora'] .os-shell {
+  background:
+    radial-gradient(ellipse at 90% -8%, rgba(167, 139, 250, 0.2), transparent 40%),
+    radial-gradient(ellipse at 0% 30%, rgba(244, 114, 182, 0.1), transparent 44%), var(--bg);
+}
+
+/* ----------------------------- Minimal (light, neutral) -------------------- */
+[data-theme='minimal'] {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --elevated: #ffffff;
+  --line: #e4e4e7;
+  --line-soft: #f1f1f2;
+  --ink: #111827;
+  --muted: #6b7280;
+  --accent: #111827;
+  --accent-bright: #374151;
+  --accent-soft: #ececee;
+  --accent-glow: rgba(17, 24, 39, 0.16);
+  --on-accent: #ffffff;
+  --success: #15803d; --warning: #b45309; --danger: #dc2626; --info: #2563eb;
+  --heat-0: #f1f1f2; --heat-1: #d6f5e3; --heat-2: #9be0b4; --heat-3: #54c88a; --heat-4: #16a34a;
+  --heat-perfect: #d99a00;
+  --chart-1: #111827; --chart-2: #2563eb; --chart-3: #b45309;
+  --shadow-card: 0 12px 28px -18px rgba(20, 25, 40, 0.24);
+  --shadow-2: 0 10px 26px -14px rgba(20, 25, 40, 0.2);
+  --shadow-3: 0 18px 50px -22px rgba(20, 25, 40, 0.24);
+}
+
+/* ----------------------------- Duolingo tactile overrides ------------------- */
+[data-theme='duolingo'] .os-shell {
+  background:
+    radial-gradient(ellipse at 88% -8%, rgba(124, 217, 47, 0.18), transparent 38%),
+    radial-gradient(ellipse at -10% 12%, rgba(28, 176, 246, 0.12), transparent 40%),
+    var(--bg);
+}
+[data-theme='duolingo'] .btn3d,
+[data-theme='duolingo'] .btn.primary {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-bottom: 4px solid color-mix(in srgb, var(--accent) 55%, #1d3b00);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 45%, #1d3b00), 0 14px 22px -10px var(--accent-glow);
+  font-weight: 800;
+}
+[data-theme='duolingo'] .btn3d:hover,
+[data-theme='duolingo'] .btn.primary:hover { transform: translateY(-2px); }
+[data-theme='duolingo'] .btn3d:active,
+[data-theme='duolingo'] .btn.primary:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 45%, #1d3b00), 0 4px 10px -8px var(--accent-glow);
+}
+[data-theme='duolingo'] .card,
+[data-theme='duolingo'] .surface,
+[data-theme='duolingo'] .settings-card,
+[data-theme='duolingo'] .nextup-card,
+[data-theme='duolingo'] .stat-tile { border-radius: 20px; }
+[data-theme='duolingo'] .heat-cell { border-radius: 6px; }
+[data-theme='duolingo'] .bottom-nav {
+  border-top: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: color-mix(in srgb, #ffffff 92%, transparent);
+  box-shadow: 0 -8px 24px -16px var(--accent-glow);
+}
+[data-theme='duolingo'] .bottom-nav button.active svg { color: var(--accent); }
+[data-theme='duolingo'] .bottom-nav button.active:before { background: var(--accent); }

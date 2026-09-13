@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react'
+import { Crown, Flame, Swords, Users, Zap } from 'lucide-react'
+import {
+  getGroupLeaderboard, getMyGroups,
+  type GroupSummary, type LeaderboardRow,
+} from '../api'
+
+const periods = [
+  ['today', 'امروز'],
+  ['week', 'هفته'],
+  ['month', 'ماه'],
+  ['all', 'همیشه'],
+] as const
+
+export function GroupsView({ telegramName }: { telegramName?: string }) {
+  const [groups, setGroups] = useState<GroupSummary[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
+  const [period, setPeriod] = useState<string>('today')
+  const [rows, setRows] = useState<LeaderboardRow[]>([])
+  const [title, setTitle] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    getMyGroups()
+      .then(({ groups }) => { setGroups(groups); setSelected(groups[0]?.id ?? null) })
+      .catch(() => setError('بارگذاری گروه‌ها انجام نشد.'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (!selected) return
+    getGroupLeaderboard(selected, period)
+      .then((data) => { setRows(data.rows); setTitle(data.title) })
+      .catch(() => setError('بارگذاری لیدربورد انجام نشد.'))
+  }, [selected, period])
+
+  if (loading) return <div className="loading-inline">در حال بارگذاری…</div>
+  if (error && !rows.length) return <div className="empty-state">{error}</div>
+  if (!groups.length) return (
+    <div className="empty-state groups-empty">
+      <Swords size={26} />
+      <b>هنوز در هیچ چالش گروهی نیستی</b>
+      <p>ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده.</p>
+      {telegramName && <small>شناسه تلگرام: {telegramName}</small>}
+    </div>
+  )
+
+  const group = groups.find((g) => g.id === selected)
+  const hoursLeft = group ? Math.max(0, Math.round(group.minutes_left / 60)) : 0
+  const submitted = group?.my_submitted
+
+  return <div className="groups-view">
+    <div className="page-title"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div></div>
+
+    <div className="group-tabs">
+      {groups.map((g) => (
+        <button key={g.id} className={'group-tab ' + (g.id === selected ? 'active' : '')} onClick={() => setSelected(g.id)}>
+          <Users size={14} /> {g.title}
+        </button>
+      ))}
+    </div>
+
+    {group && <section className={'group-status ' + (submitted ? 'done' : '')}>
+      <div className="gs-main">
+        <span className="section-label">{submitted ? 'CHECKED IN ✓' : 'PENDING CHECK-IN'}</span>
+        <b>{submitted ? 'امروز ثبت کردی' : 'امروز هنوز ثبت نکردی'}</b>
+        <p>{hoursLeft > 0 ? hoursLeft + ' ساعت تا ددلاین (' + group.deadline + ')' : 'ددلاین گذشته — گزارش شبانه در راه است'}</p>
+      </div>
+      <span className="gs-count">{group.today.filter((m) => m.submitted).length}/{group.member_count}</span>
+    </section>}
+
+    {group && <section className="participation-list">
+      <span className="section-label">TODAY'S SQUAD</span>
+      {group.today.map((m) => (
+        <div key={m.uid} className={'participation-row' + (m.is_me ? ' me' : '')}>
+          <b>{m.name || 'عضو گروه'}{m.is_me ? ' (شما)' : ''}</b>
+          <span>{m.submitted ? (m.early ? 'زودهنگام' : 'ثبت شد') : 'منتظر'}</span>
+        </div>
+      ))}
+    </section>}
+
+    <div className="section-head"><div><span className="section-label">LEADERBOARD / {title}</span><h2>جدول قهرمانان</h2></div></div>
+    <div className="period-tabs">
+      {periods.map(([key, label]) => (
+        <button key={key} className={period === key ? 'active' : ''} onClick={() => setPeriod(key)}>{label}</button>
+      ))}
+    </div>
+    <div className="leaderboard">
+      {rows.length === 0 && <div className="empty-state">هنوز امتیازی ثبت نشده.</div>}
+      {rows.map((row) => (
+        <div key={row.rank} className={'lb-row r' + row.rank}>
+          <span className="lb-rank">{row.rank <= 3 ? `#${row.rank}` : row.rank}</span>
+          <span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span>
+          <span className="lb-xp"><Zap size={12} /> {row.xp_gained.toLocaleString()}</span>
+          <span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {row.streak}</>}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+}

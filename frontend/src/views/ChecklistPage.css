@@ -1,0 +1,385 @@
+/* ============================================================
+   CHECKLIST PAGE — Premium daily task system
+   ============================================================ */
+
+.checklist-view {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.checklist-date {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-family: var(--mono);
+}
+
+.checklist-submitted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---- progress ---- */
+.checklist-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.checklist-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--line-soft);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.checklist-progress-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+  border-radius: 999px;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.checklist-progress-text {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---- items ---- */
+.checklist-items {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.checklist-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.checklist-empty svg {
+  color: var(--accent);
+  opacity: 0.5;
+}
+
+.checklist-empty b {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.checklist-empty p {
+  max-width: 320px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: 13px;
+  transition:
+    transform var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard),
+    background-color var(--motion-normal) var(--ease-standard);
+  cursor: grab;
+}
+
+.checklist-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  box-shadow: 0 8px 24px -16px var(--accent-glow);
+}
+
+.checklist-item:active {
+  cursor: grabbing;
+}
+
+.checklist-item.done {
+  background: color-mix(in srgb, var(--success) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--success) 25%, var(--line));
+}
+
+.checklist-item.dragging {
+  opacity: 0.5;
+  transform: scale(0.98);
+}
+
+/* ---- checkbox ---- */
+.checklist-checkbox {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1.6px solid var(--line);
+  background: var(--surface-2);
+  color: transparent;
+  cursor: pointer;
+  transition:
+    all 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  box-shadow: 0 0 0 0 var(--accent-glow);
+}
+
+.checklist-checkbox:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.checklist-checkbox.checked {
+  background: linear-gradient(135deg, var(--accent), var(--accent-bright));
+  border-color: var(--accent);
+  color: #fff;
+  animation: cl-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.checklist-checkbox.checked path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: cl-draw 0.3s 0.05s linear forwards;
+}
+
+@keyframes cl-pop {
+  0% { transform: scale(0.6); box-shadow: 0 0 0 0 var(--accent-glow); }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); box-shadow: 0 0 0 6px transparent; }
+}
+
+@keyframes cl-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---- text ---- */
+.checklist-text {
+  flex: 1;
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.5;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+
+.checklist-text.done {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--line);
+}
+
+.checklist-edit-input {
+  flex: 1;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+/* ---- item actions ---- */
+.checklist-item-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.checklist-item:hover .checklist-item-actions {
+  opacity: 1;
+}
+
+.cl-action {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard);
+}
+
+.cl-action:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.cl-action.danger:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.cl-action:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* ---- add row ---- */
+.checklist-add-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.checklist-add-input {
+  flex: 1;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13.5px;
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.checklist-add-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.checklist-add-input::placeholder {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* ---- finalize section ---- */
+.checklist-finalize-section {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 20px;
+}
+
+.finalize-btn {
+  min-width: 200px;
+  padding: 13px 24px;
+  font-size: 14px;
+}
+
+/* ---- confirmation modal ---- */
+.finalize-modal {
+  padding: 30px;
+  text-align: center;
+}
+
+.finalize-modal .modal-mark.warning {
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
+}
+
+.finalize-modal h2 {
+  font-size: 20px;
+}
+
+.finalize-warning-text {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  margin-bottom: 16px;
+}
+
+.finalize-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.finalize-options {
+  display: grid;
+  gap: 8px;
+  text-align: right;
+}
+
+.finalize-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  cursor: pointer;
+  text-align: right;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.finalize-option:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+  transform: translateY(-1px);
+}
+
+.finalize-option.secondary {
+  border-style: dashed;
+}
+
+.finalize-option svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.finalize-option div {
+  display: grid;
+  gap: 2px;
+}
+
+.finalize-option b {
+  font-size: 13.5px;
+}
+
+.finalize-option span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* ---- responsive ---- */
+@media (max-width: 640px) {
+  .checklist-item-actions {
+    opacity: 1;
+  }
+
+  .finalize-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checklist-item,
+  .checklist-checkbox,
+  .checklist-progress-fill,
+  .finalize-option {
+    animation: none !important;
+    transition: none !important;
+  }
+}

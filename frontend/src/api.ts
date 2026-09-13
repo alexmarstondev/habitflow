@@ -1,5 +1,4 @@
-import { USER_ID } from './config/user'
-import { getTelegramInitData, resolveUserId } from './lib/telegram'
+import { getTelegramInitData } from './lib/telegram'
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim()
 const isLocalApiUrl = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
@@ -13,21 +12,57 @@ function apiPath(path: string): string {
   return API_URL.endsWith('/api') && path.startsWith('/api/') ? path.slice(4) : path
 }
 
-function withUser(path: string): string {
-  const userId = import.meta.env.DEV ? USER_ID : resolveUserId()
-  return `${path}${path.includes('?') ? '&' : '?'}user_id=${encodeURIComponent(userId)}`
+function getRequestHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+
+  const initData = getTelegramInitData()
+  if (initData) {
+    headers.Authorization = `tma ${initData}`
+  }
+
+  return headers
 }
 
 export type Habit = {
   id: string
   name: string
   active?: boolean
+  completed?: boolean
+  completed_at?: string | null
+  streak?: { current: number; best: number }
+  icon?: string
+  color?: string
+}
+
+export type HabitSchedule = {
+  type: 'daily' | 'weekdays' | 'times_per_week' | 'times_per_month' | 'interval'
+  days_of_week?: number[]
+  target_count?: number
+  interval_days?: number
+}
+
+export type HabitPeriod = {
+  completed: number
+  target: number
+  due_today?: boolean
+  done_today?: boolean
+  window_start?: string
+  window_end?: string
+}
+
+export type HabitWithSchedule = Habit & {
+  schedule: HabitSchedule
+  schedule_label: string
+  period?: HabitPeriod | null
 }
 
 export type Day = {
   date: string
   day: number
   weekday: number
+  empty?: boolean
 }
 
 export type MonthHabit = Habit & {
@@ -57,7 +92,18 @@ export type DashboardResponse = {
   jalali_today: string
   stats: DailyStats
   habits: Habit[]
+  selected_date: string
+  selected_jalali_date: string
+  checklist: ChecklistItem[]
+  note: string
+  report: unknown
   month: MonthResponse
+}
+
+export type ChecklistItem = {
+  id: string
+  text: string
+  done: boolean
 }
 
 export type MonthlyStats = {
@@ -77,54 +123,864 @@ export type NotesResponse = {
   notes?: Record<string, string>
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const headers = new Headers(options?.headers)
-  headers.set('Content-Type', 'application/json')
-  headers.set('X-Telegram-Init-Data', getTelegramInitData())
+export type ApiError = Error & { status?: number; code?: 'auth' | 'network' | 'server' | 'client' }
 
-  const response = await fetch(`${API_URL}${apiPath(path)}`, {
-    ...options,
-    headers,
-  })
-  if (!response.ok) {
-    throw new Error(`API error ${response.status}`)
-  }
-  return response.json() as Promise<T>
+export type ReportKind = 'feedback' | 'bug' | 'abuse' | 'other'
+
+export type ReportResponse = {
+  ok: boolean
+  report_id: string
+  delivered: number
+  failed: number
+  queued: boolean
+  destinations: number
+  message: string
 }
 
-export function getDashboard() {
-  return request<DashboardResponse>(withUser('/api/dashboard'))
-}
-
-export function createHabit(name: string) {
-  return request<{ habit: Habit }>(withUser('/api/habits'), {
+export async function submitReport(payload: {
+  kind?: ReportKind
+  subject?: string
+  message: string
+  page?: string
+}): Promise<ReportResponse> {
+  return request<ReportResponse>('/api/report', {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(payload),
   })
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const url = `${API_URL}${apiPath(path)}`
+  let response: Response
+  try {
+    response = await fetch(url, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        ...getRequestHeaders(),
+        ...(options?.headers && typeof options.headers === 'object' ? options.headers as Record<string, string> : {}),
+      },
+    })
+  } catch {
+    const error = new Error('Network request failed.') as ApiError
+    error.code = 'network'
+    throw error
+  }
+
+  const bodyText = await response.text()
+  let errorBody: unknown
+  try {
+    errorBody = bodyText ? JSON.parse(bodyText) : null
+  } catch {
+    errorBody = bodyText || null
+  }
+
+  if (!response.ok) {
+    const errorDetail = typeof errorBody === 'object' && errorBody && 'detail' in errorBody
+      ? String((errorBody as { detail?: unknown }).detail ?? '')
+      : bodyText || 'No response body'
+
+    console.error('API request failed', {
+      url,
+      status: response.status,
+      detail: errorDetail,
+      body: errorBody,
+      authHeaderPresent: Boolean(getTelegramInitData()),
+    })
+
+    const error = new Error(`API error ${response.status}${errorDetail ? `: ${errorDetail}` : ''}`) as ApiError
+    error.status = response.status
+    error.code = response.status === 401 || response.status === 403 ? 'auth' : response.status >= 500 ? 'server' : 'client'
+    throw error
+  }
+
+  if (!bodyText) {
+    return {} as T
+  }
+
+  return JSON.parse(bodyText) as T
+}
+
+export function authenticateTelegram(payload: Record<string, unknown>) {
+  return request<{ authenticated: boolean; user: { id: number; name: string } }>('/api/auth/telegram', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function getSession() {
+  return request<{ authenticated: boolean; user: { id: number; name: string } }>('/api/auth/session')
+}
+
+export function testLogin(identifier: string) {
+  return request<{ authenticated: boolean; user: { id: string; name: string } }>('/api/auth/test-login', {
+    method: 'POST',
+    body: JSON.stringify({ identifier }),
+  })
+}
+
+export function logout() {
+  return request<{ authenticated: false }>('/api/auth/logout', { method: 'POST' })
+}
+
+export function guestLogin(displayName = '') {
+  return request<{ authenticated: boolean; user: { id: string; name: string; guest: boolean } }>(
+    '/api/auth/guest',
+    { method: 'POST', body: JSON.stringify({ display_name: displayName }) },
+  )
+}
+
+export async function getGoogleAuthUrl(): Promise<string | null> {
+  try {
+    const res = await request<{ url: string }>('/api/auth/google')
+    return res.url || null
+  } catch {
+    return null
+  }
+}
+
+export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string) {
+  return request<Habit>('/api/habits', {
+    method: 'POST',
+    body: JSON.stringify({ name, schedule: schedule ?? null, icon: icon ?? '', color: color ?? '' }),
+  })
+}
+
+export const getHabits = () =>
+  request<{ habits: HabitWithSchedule[] }>('/api/habits')
+
+export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string }) =>
+  request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string } }>(
+    `/api/habits/${encodeURIComponent(habitId)}`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+  )
+
+export const archiveHabit = (habitId: string, archived: boolean) =>
+  request<{ ok: boolean; archived: boolean }>(
+    `/api/habits/${encodeURIComponent(habitId)}/archive`,
+    { method: 'POST', body: JSON.stringify({ archived }) },
+  )
+
+export function getDashboard(date?: string) {
+  const query = date ? `?date=${encodeURIComponent(date)}` : ''
+  return request<DashboardResponse>(`/api/dashboard${query}`)
 }
 
 export function getMonth(year: number, month: number) {
-  return request<MonthResponse>(withUser(`/api/month/${year}/${month}`))
+  return request<MonthResponse>(`/api/month/${year}/${month}`)
 }
 
 export function getStats(year: number, month: number) {
-  return request<MonthlyStats>(withUser(`/api/stats?year=${year}&month=${month}`))
+  return request<MonthlyStats>(`/api/stats?year=${year}&month=${month}`)
 }
 
 export function getNotes(year: number, month: number) {
-  return request<NotesResponse>(withUser(`/api/notes?year=${year}&month=${month}`))
+  return request<NotesResponse>(`/api/notes?year=${year}&month=${month}`)
 }
 
 export function toggleHabit(habitId: string, date: string) {
   return request<{ completed: boolean }>(
-    withUser(`/api/habits/${encodeURIComponent(habitId)}/toggle?date=${date}`),
+    `/api/habits/${encodeURIComponent(habitId)}/toggle?date=${date}`,
     { method: 'POST' },
   )
 }
 
 export function saveNote(date: string, note: string) {
   return request<{ date: string; note: string }>(
-    withUser(`/api/notes?date=${date}`),
+    `/api/notes?date=${date}`,
     { method: 'POST', body: JSON.stringify({ note }) },
   )
 }
+
+// ============================================================
+// GAMIFICATION / GROUPS
+// ============================================================
+
+export type LevelInfo = {
+  level: number; title: string; emoji: string
+  xp_total: number; xp_into_level: number; xp_for_next: number
+  progress: number; next_title: string; next_emoji: string
+}
+
+export type AchievementView = {
+  key: string; title: string; emoji: string; description: string
+  category?: string
+  xp?: number
+  unlocked: boolean; unlocked_at?: string | null
+  progress?: { current: number; target: number; percent: number } | null
+}
+
+export type AchievementsResponse = {
+  achievements: AchievementView[]
+  categories: Record<string, string>
+  unlocked_count: number
+  total_xp_available: number
+}
+
+export type ProfileResponse = {
+  user_id: string
+  display_name: string
+  username?: string
+  first_name?: string
+  last_name?: string
+  photo_url?: string | null
+  level: LevelInfo
+  checkin_streak: { current: number; best: number; total: number }
+  perfect_days: { current: number; best: number; total: number }
+  achievements: AchievementView[]
+  achievements_unlocked: number
+  groups: { id: string; title: string; role: string }[]
+  streak_freezes?: number
+  badges?: { key: string; title: string; season_id?: string; earned_at?: string }[]
+  season?: {
+    id: string; title: string; number?: number
+    xp: number; rank: number | null; ends_at?: string
+    top?: { rank: number; name: string; xp: number }[]
+  } | null
+  weekly_challenge?: { key: string; title: string; description: string; progress: number; target: number; done: boolean }
+  longest_streak?: number
+  habits_count?: number
+  joined_at?: string | null
+  provider?: string
+  today: { date: string; submitted: boolean; progress: number }
+}
+
+export const getMe = () => request<ProfileResponse>('/api/me')
+
+export type GlobalLeaderboardRow = {
+  user_id: string
+  name: string
+  username?: string | null
+  photo_url?: string | null
+  level: number
+  title: string
+  emoji: string
+  xp: number
+  total_xp: number
+  streak: number
+  rank: number
+}
+export type LeaderboardResponse = { period: string; leaderboard: GlobalLeaderboardRow[] }
+export const getLeaderboard = (period = 'all', limit = 50) =>
+  request<LeaderboardResponse>(`/api/leaderboard?period=${period}&limit=${limit}`)
+
+export type AuthDiag = {
+  telegram_webapp_detected: boolean
+  init_data_present: boolean
+  init_data_valid: boolean
+  authenticated: boolean
+  user_id_present: boolean
+  session_active: boolean
+  bot_configured: boolean
+}
+
+export const postAuthDiag = (hasWebapp: boolean, initData: string) =>
+  request<AuthDiag>('/api/auth/diag', {
+    method: 'POST',
+    body: JSON.stringify({ has_webapp: hasWebapp, init_data: initData }),
+  })
+
+export const getAchievements = () =>
+  request<AchievementsResponse>('/api/achievements')
+
+// ============================================================
+// CHALLENGES (unified official + group view)
+// ============================================================
+
+export type ChallengeItem = {
+  id: string
+  source: 'official' | 'group'
+  title: string
+  description: string
+  duration_days?: number
+  start_date?: string | null
+  end_date?: string | null
+  goal?: string
+  progress?: number
+  target?: number | null
+  xp_reward?: number
+  status: 'active' | 'completed' | 'ended'
+  claimed?: boolean
+  rank?: number | null
+  top?: { rank: number; name: string; xp: number }[]
+  deadline?: string | null
+  timezone?: string | null
+  member_count?: number
+  submitted_today?: number
+  my_submitted?: boolean
+}
+
+export const getChallenges = () =>
+  request<{ official: ChallengeItem[]; groups: ChallengeItem[] }>('/api/challenges')
+
+export type AnalyticsDay = {
+  date: string; completed: number; total: number
+  checklist_done: number; checklist_total: number
+  perfect: boolean; submitted: boolean; xp_gained: number
+}
+
+export type AnalyticsHabit = {
+  id: string; name: string; relevant_days: number; completed: number
+  rate: number; streak_current: number; streak_best: number
+}
+
+export type AnalyticsResponse = {
+  days: AnalyticsDay[]
+  habits: AnalyticsHabit[]
+  summary: { best_habit: string | null; worst_habit: string | null; active_streak: number; submission_rate: number }
+}
+
+export const getAnalytics = (days = 180) =>
+  request<AnalyticsResponse>(`/api/analytics?days=${days}`)
+
+export type GroupSummary = {
+  id: string; title: string; timezone?: string; deadline?: string
+  minutes_left: number; my_submitted: boolean; member_count: number
+  today: { name: string; uid: string; submitted: boolean; early: boolean; at?: string | null; is_me: boolean }[]
+}
+
+export const getMyGroups = () => request<{ groups: GroupSummary[] }>('/api/groups')
+
+export type LeaderboardRow = {
+  rank: number; name: string; xp_gained: number; xp_total: number; streak: number
+}
+
+export const getGroupLeaderboard = (chatId: string, period: string) =>
+  request<{ period: string; title: string; rows: LeaderboardRow[]; text: string }>(
+    `/api/groups/${encodeURIComponent(chatId)}/leaderboard?period=${period}`,
+  )
+
+// ============================================================
+// PERSONAL GROWTH OS API
+// ============================================================
+
+export type ActivityRow = {
+  date: string; completed: number; total_habits: number
+  checklist_done: number; checklist_total: number
+  submitted: boolean; freeze_used: boolean; perfect: boolean
+  xp: number; focus_minutes: number; external_events: number
+  score: number; level: number
+}
+
+export type ActivitySummary = {
+  current_streak: number; active_days: number
+  best_day: { date: string; score: number } | null
+  most_active_week: string | null
+  best_weekday: number | null
+  total_xp: number; total_focus_minutes: number; perfect_days: number
+}
+
+export const getActivity = (days = 365) =>
+  request<{ days: ActivityRow[]; summary: ActivitySummary; today: ActivityRow | null }>(
+    `/api/activity?days=${days}`,
+  )
+
+export type FocusSession = {
+  id: string; minutes: number; label?: string; category?: string | null
+  goal_id?: string | null; date: string; at: string; xp: number
+}
+
+export type FocusSummary = {
+  today_minutes: number; week_minutes: number; total_minutes: number; sessions_count: number
+}
+
+export const completeFocus = (payload: { minutes: number; session_id: string; label?: string; category?: string }) =>
+  request<{ session: FocusSession; xp_awarded: boolean; duplicate: boolean }>('/api/focus/complete', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+
+export const getFocusHistory = (limit = 30) =>
+  request<{ sessions: FocusSession[]; summary: FocusSummary }>(`/api/focus/history?limit=${limit}`)
+
+export type Goal = {
+  id: string; title: string; description: string; category: string
+  target_value: number; current_value: number; unit: string
+  start_date?: string; target_date?: string | null
+  progress_source: string; habit_ids: string[]
+  progress_pct: number; done: boolean; created_at?: string
+  checklist?: { text: string; done: boolean }[]
+  checklist_done?: number; checklist_total?: number
+  icon?: string; color?: string
+}
+
+export type GoalCreatePayload = Partial<Omit<Goal, 'checklist'>> & {
+  checklist?: string[]
+}
+
+export const getGoals = () => request<{ goals: Goal[] }>('/api/goals')
+
+export const createGoal = (payload: GoalCreatePayload) =>
+  request<Goal>('/api/goals', { method: 'POST', body: JSON.stringify(payload) })
+
+export const updateGoal = (goalId: string, value: number) =>
+  request<{ ok: boolean }>(`/api/goals/${encodeURIComponent(goalId)}`, {
+    method: 'PATCH', body: JSON.stringify({ value }),
+  })
+
+export const toggleGoalChecklistItem = (goalId: string, index: number) =>
+  request<{ ok: boolean; progress_pct: number; done: boolean; checklist_done: number; checklist_total: number }>(
+    `/api/goals/${encodeURIComponent(goalId)}/checklist`, {
+      method: 'PATCH', body: JSON.stringify({ index }),
+    })
+
+export const deleteGoal = (goalId: string) =>
+  request<{ ok: boolean }>(`/api/goals/${encodeURIComponent(goalId)}`, { method: 'DELETE' })
+
+export type ProviderInfo = {
+  provider: string; title: string; emoji: string; status: 'available' | 'upcoming'
+  description: string
+  connection: {
+    username?: string; status?: string; connected_at?: string
+    last_synced_at?: string; sync_status?: string; sync_error?: string
+    snapshot?: Record<string, unknown>
+  } | null
+}
+
+export const getConnections = () => request<{ providers: ProviderInfo[] }>('/api/connections')
+
+export const connectProvider = (provider: string, username: string) =>
+  request<{ ok: boolean }>(`/api/connections/${provider}/connect`, {
+    method: 'POST', body: JSON.stringify({ username }),
+  })
+
+export const disconnectProvider = (provider: string) =>
+  request<{ ok: boolean }>(`/api/connections/${provider}/disconnect`, { method: 'POST' })
+
+export const syncProvider = (provider: string) =>
+  request<{ ok: boolean; merged_days?: number }>(`/api/connections/${provider}/sync`, { method: 'POST' })
+
+export type NotificationItem = {
+  id: string; kind: string; title: string; text: string
+  at: string; read: boolean
+}
+
+export const getNotifications = () =>
+  request<{ notifications: NotificationItem[]; unread: number }>('/api/notifications')
+
+export const markNotificationsRead = (ids?: string[], all = false) =>
+  request<{ ok: boolean }>('/api/notifications/read', {
+    method: 'POST', body: JSON.stringify({ ids: ids ?? [], all }),
+  })
+
+export const dismissNotification = (id: string) =>
+  request<{ ok: boolean }>(`/api/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+export const getReview = (date: string) =>
+  request<{ date: string; good: string; improve: string }>(`/api/review/${date}`)
+
+export const saveReview = (date: string, good: string, improve: string) =>
+  request<{ ok: boolean }>(`/api/review/${date}`, {
+    method: 'POST', body: JSON.stringify({ good, improve }),
+  })
+
+export type WeeklyReviewResponse = {
+  week_start: string
+  current: { submitted: number; perfect: number; active_days: number; xp: number; focus_minutes: number }
+  previous: { submitted: number; perfect: number; active_days: number; xp: number; focus_minutes: number }
+  comparison: Record<string, number | null> | null
+}
+
+export const getWeeklyReview = () => request<WeeklyReviewResponse>('/api/weekly-review')
+
+export type OverviewResponse = {
+  profile: ProfileResponse
+  week_activity: ActivityRow[]
+  focus: FocusSummary
+  unread_notifications: number
+  group_rank: number | null
+  jalali_today?: string
+}
+
+export const getOverview = () => request<OverviewResponse>('/api/overview')
+
+// ============================================================
+// EMAIL AUTH
+// ============================================================
+
+export function registerEmail(payload: { email: string; password: string; display_name?: string }) {
+  return request<{ authenticated: boolean; user: { id: string; name: string } }>('/api/auth/register', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+
+export function loginEmail(payload: { email: string; password: string }) {
+  return request<{ authenticated: boolean; user: { id: string; name: string } }>('/api/auth/email-login', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+
+// ============================================================
+// ACCOUNT LINKING (Telegram ⇄ Email)
+// ============================================================
+
+export type LinkStatus = {
+  telegram: { connected: boolean; username?: string | null; account_id: string }
+  email: { connected: boolean; email?: string | null }
+}
+
+export const getLinkStatus = () => request<LinkStatus>('/api/account/links/status')
+
+// ============================================================
+// TELEGRAM DESKTOP LINKING (secure code flow)
+// ============================================================
+
+export type TelegramLinkStart = {
+  request_id: string
+  code: string
+  deep_link_template: string
+  expires_in_seconds: number
+  bot_username: string | null
+  deep_link: string | null
+}
+
+export type TelegramLinkStatus = {
+  status: 'pending' | 'linked' | 'expired' | 'conflict'
+  expires_at?: string
+  telegram_username?: string | null
+}
+
+export type TelegramConnection = {
+  connected: boolean
+  mode: 'native' | 'linked' | 'none'
+  username?: string | null
+  account_id: string
+  linked_telegram_id?: string | null
+  bot_username?: string | null
+}
+
+export const startTelegramLink = () =>
+  request<TelegramLinkStart>('/api/telegram/link/start', { method: 'POST' })
+
+export const getTelegramLinkStatus = (requestId: string) =>
+  request<TelegramLinkStatus>(`/api/telegram/link/status?request_id=${encodeURIComponent(requestId)}`)
+
+export const unlinkTelegram = () =>
+  request<{ ok: boolean }>('/api/telegram/unlink', { method: 'POST' })
+
+export const getTelegramConnection = () =>
+  request<TelegramConnection>('/api/telegram/connection')
+
+export const completeOnboarding = (goal: string | null) =>
+  request<{ ok: boolean }>('/api/onboarding/complete', {
+    method: 'POST', body: JSON.stringify({ goal: goal ?? '' }),
+  })
+
+export const getOnboardingStatus = () =>
+  request<{ done: boolean; goal?: string | null }>('/api/onboarding/status')
+
+export const attachEmail = (payload: { email: string; password: string }) =>
+  request<{ ok: boolean; email: string }>('/api/account/links/email', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+
+export const createLinkCode = () =>
+  request<{ code: string; expires_in_seconds: number }>('/api/account/links/code', { method: 'POST' })
+
+export type MergePreviewResponse = {
+  preview: true
+  target: string
+  source: string
+  will_move: { habits: number; day_records: number; focus_sessions: number; goals: number; achievements: number }
+  xp: { target: number; source: number; combined: number }
+}
+
+export const mergeLinkPreview = (code: string) =>
+  request<MergePreviewResponse>('/api/account/links/merge', {
+    method: 'POST', body: JSON.stringify({ code, confirm: false }),
+  })
+
+export const mergeLinkConfirm = (code: string) =>
+  request<{ ok: boolean; merged_from: string; xp_total: number }>('/api/account/links/merge', {
+    method: 'POST', body: JSON.stringify({ code, confirm: true }),
+  })
+
+// ============================================================
+// ADMIN CONTROL CENTER
+// ============================================================
+
+export type AdminSession = { role: 'super_admin' | 'admin' | 'moderator'; uid: string }
+
+export const getAdminSession = () => request<AdminSession>('/api/admin/session')
+
+export type AdminOverview = {
+  total_users: number
+  active_today: number
+  telegram_users: number
+  email_users: number
+  connected_telegram_users: number
+  groups_total: number
+  groups_active: number
+  bot_status: { configured: boolean; started: boolean | null; last_error: string | null }
+  failed_report_destinations: number
+  pending_reports: number
+}
+
+export const getAdminOverview = () => request<AdminOverview>('/api/admin/overview')
+
+export type GroupFeatureState = {
+  override: boolean | null
+  enabled: boolean
+  inherited: boolean
+}
+
+export type AdminGroup = {
+  id: string
+  title: string
+  type: string
+  active: boolean
+  chat_id: string
+  member_count: number
+  known_members: number
+  participants_today: number
+  missed_today: number
+  timezone?: string
+  deadline?: string
+  welcome_enabled: boolean
+  auto_delete_seconds: number
+  champion?: string | null
+  last_activity?: string | null
+  last_summary_date?: string | null
+  features: Record<string, GroupFeatureState>
+}
+
+export const getAdminGroups = () => request<{ groups: AdminGroup[] }>('/api/admin/groups')
+
+export type GroupSettingsPatchPayload = {
+  deadline?: string
+  timezone?: string
+  summary_hour?: string
+  reminder_minutes_before?: number[]
+  welcome_enabled?: boolean
+  welcome_text?: string
+  welcome_auto_delete?: boolean
+  delete_after_seconds?: number
+  features?: Record<string, boolean | null>
+  moderation?: Record<string, unknown>
+  goodbye_enabled?: boolean
+  goodbye_text?: string
+  goodbye_auto_delete?: boolean
+  goodbye_delete_after_seconds?: number
+  tag_mention_new_member?: boolean
+  tag_delete_after_seconds?: number
+}
+
+export const updateAdminGroup = (chatId: string, payload: GroupSettingsPatchPayload) =>
+  request<{ ok: boolean; changed: string[] }>(`/api/admin/groups/${encodeURIComponent(chatId)}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  })
+
+export type GroupDetail = {
+  members: {
+    uid: string; name: string; status: string; source: string
+    miss_streak: number; total_misses: number; xp: number; streak: number
+  }[]
+  leaderboard: Record<string, { rank: number; name: string; xp_gained: number; streak: number }[]>
+  recent_days: { date: string; submitted: number; champion?: string | null }[]
+  welcome: { enabled: boolean; auto_delete: boolean; delete_after_seconds: number; custom_text?: string | null }
+  moderation: {
+    enabled: boolean; action: string; threshold: number; window: number
+    spam: boolean; flood: boolean; link_filter: boolean; mention_spam: boolean
+    caps_spam: boolean; repeated: boolean; cleanup: boolean; auto_warn: boolean
+  }
+  goodbye: { enabled: boolean; auto_delete: boolean; delete_after_seconds: number; text?: string | null }
+  tag: {
+    mention_new_member: boolean; delete_after_seconds: number; cooldown_seconds: number
+    last_tag_at: string | null; feature_enabled: boolean | null
+  }
+}
+
+export const getAdminGroupDetail = (chatId: string) =>
+  request<GroupDetail>(`/api/admin/groups/${encodeURIComponent(chatId)}/detail`)
+
+export const queueTestWelcome = (chatId: string) =>
+  request<{ queued: boolean }>(`/api/admin/groups/${encodeURIComponent(chatId)}/test-welcome`, { method: 'POST' })
+
+export const tagEveryone = (chatId: string, message: string) =>
+  request<{ queued: boolean; estimated_members: number; messages: number }>(
+    `/api/admin/groups/${encodeURIComponent(chatId)}/tag-everyone`,
+    { method: 'POST', body: JSON.stringify({ message }) },
+  )
+
+export type AdminBot = {
+  bot_started: boolean
+  username: string | null
+  connected_groups: number
+  active_users_today: number
+  messages_processed: number
+  commands_processed: number
+  errors: number
+  uptime_seconds: number | null
+  today_completions: number
+  today_group_submissions: number
+}
+
+export const getAdminBot = () => request<AdminBot>('/api/admin/bot')
+
+export type AdminAnalytics = {
+  today_active_users: number
+  new_users: number
+  completions_today: number
+  xp_today: number
+  active_groups: number
+  total_groups: number
+  top_groups: { id: string; title: string; submissions_today: number }[]
+  top_users: { uid: string; name: string; xp: number }[]
+  moderation_events: number
+  welcome_messages: number
+  tag_operations: number
+  season_standings: { name?: string; xp?: number; id?: string }[]
+}
+
+export const getAdminAnalytics = () => request<AdminAnalytics>('/api/admin/analytics')
+
+export type AdminSettings = {
+  global_features: Record<string, boolean>
+  report_destinations_count: number
+}
+
+export const getAdminSettings = () => request<AdminSettings>('/api/admin/settings')
+
+export const updateAdminSettings = (features: Record<string, boolean>) =>
+  request<{ ok: boolean; changed: string[] }>('/api/admin/settings', {
+    method: 'PATCH', body: JSON.stringify({ features }),
+  })
+
+export type AdminUserRow = {
+  id: string
+  name: string
+  username: string
+  email?: string | null
+  kind: 'telegram' | 'email'
+  level: number
+  xp: number
+  streak: number
+  created_at?: string
+}
+
+export const getAdminUsers = (q = '') =>
+  request<{ users: AdminUserRow[]; total: number }>(
+    `/api/admin/users?q=${encodeURIComponent(q)}`)
+
+export type AdminReportView = {
+  id: string
+  kind: string
+  title: string
+  created_at?: string
+  done_at?: string | null
+  destinations: Record<string, { status: string; attempts: number; error: string; sent_at: string | null }>
+  sent_count: number
+  failed_destinations: string[]
+  resend_allowed: boolean
+}
+
+export const getAdminReports = () =>
+  request<{ reports: AdminReportView[]; destinations_configured: number }>('/api/admin/reports')
+
+export const retryAdminReport = (id: string) =>
+  request<{ ok: boolean; requeued_destinations: number }>(
+    `/api/admin/reports/${encodeURIComponent(id)}/retry`, { method: 'POST' })
+
+export const sendTestAdminReport = () =>
+  request<{ queued: boolean; report: AdminReportView }>('/api/admin/reports/test', { method: 'POST' })
+
+export type AnnouncementStateView = {
+  id: string
+  completed_at?: string | null
+  sent_users: number
+  sent_groups: number
+  pending_users: number
+  pending_groups: number
+}
+
+export const getAdminAnnouncements = () =>
+  request<{ announcements: AnnouncementStateView[] }>('/api/admin/announcements')
+
+export type AuditEntry = {
+  id: string
+  action: string
+  actor: string
+  target: string
+  summary: string
+  at: string
+}
+
+export const getAuditLog = (limit = 100) =>
+  request<{ entries: AuditEntry[] }>(`/api/admin/audit-log?limit=${limit}`)
+
+export type AdminHealth = {
+  bot: { configured: boolean; started: boolean | null; stopped: boolean | null; last_error: string | null }
+  scheduler: { engine: string; active: boolean | null }
+  persistence: {
+    status: string
+    data_exists: boolean
+    data_size: number
+    users_count: number
+    habits_count: number
+    last_save: string | null
+    last_backup: string | null
+    integrity: string
+  }
+  last_backup: string | null
+  last_failed_delivery: { report_id: string; destination: string; error: string } | null
+}
+
+export const getAdminHealth = () => request<AdminHealth>('/api/admin/health')
+
+// ---- Daily Checklist API ----
+
+export type DailyChecklistItem = {
+  id: string
+  text: string
+  done: boolean
+  category?: string
+  icon?: string
+  priority?: string
+}
+
+export type ChecklistResponse = {
+  day: string
+  items: DailyChecklistItem[]
+  show_finalization: boolean
+  submitted: boolean
+}
+
+export const getChecklist = () =>
+  request<ChecklistResponse>('/api/checklist')
+
+export const addChecklistItem = (text: string, opts?: { category?: string; icon?: string; priority?: string }) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>('/api/checklist', {
+    method: 'POST', body: JSON.stringify({ text, ...opts }),
+  })
+
+export const editChecklistItem = (itemId: string, patch: Partial<DailyChecklistItem>) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist/${encodeURIComponent(itemId)}`, {
+    method: 'PATCH', body: JSON.stringify(patch),
+  })
+
+export const deleteChecklistItem = (itemId: string) =>
+  request<{ ok: boolean }>(`/api/checklist/${encodeURIComponent(itemId)}`, { method: 'DELETE' })
+
+export const reorderChecklist = (order: string[]) =>
+  request<{ ok: boolean; order: string[] }>('/api/checklist/reorder', {
+    method: 'POST', body: JSON.stringify({ order }),
+  })
+
+export const getChecklistArchive = () =>
+  request<{ entries: Array<{ date: string; completed_items: string[]; unfinished_items: string[]; created_at: string }> }>('/api/checklist/archive')
+
+export type FinalizeResponse = {
+  submitted: boolean
+  submitted_at: string
+  show_checklist_finalization: boolean
+  archived: boolean
+  archived_entry: unknown
+  action: string
+  report_sent?: number
+  report_failed?: number
+  report_queued?: boolean
+}
+
+export const finalizeDay = (action: 'keep' | 'archive', nowIso?: string) =>
+  request<FinalizeResponse>('/api/day/finalize', {
+    method: 'POST', body: JSON.stringify({ action, now_iso: nowIso }),
+  })

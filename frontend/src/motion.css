@@ -1,0 +1,416 @@
+/* ===========================================================================
+   HabitFlow — Motion System (coherent, single source of truth)
+   ===========================================================================
+   Tokens (defined in :root via themes.css):
+     --motion-fast:    140ms   micro interactions (hover, press, toggle)
+     --motion-normal:  220ms   standard (modal, card, input focus)
+     --motion-slow:    360ms   page transitions, shell boot
+     --ease-standard:  standard easing
+     --ease-emphasized: emphasized easing
+     --ease-spring:    spring easing
+
+   All animations respect prefers-reduced-motion.
+   =========================================================================== */
+
+/* ----------------------------- Buttons ------------------------------------ */
+/* Premium tactile buttons (Linear / Arc / Apple feel).
+   - Normal: clean surface, soft layered shadow, subtle top highlight.
+   - Hover: border warms to accent, a light sheen sweeps across, slight lift.
+   - Active: realistic press — shadow compresses, surface nudges down.
+   Motion uses smooth cubic-bezier easing throughout. */
+.btn {
+  --btn-bg: var(--surface);
+  --btn-ink: var(--ink);
+  --btn-line: color-mix(in srgb, var(--line) 80%, var(--accent) 10%);
+  --btn-glow: transparent;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  font: 600 13.5px/1 var(--font-sans);
+  letter-spacing: 0.1px;
+  color: var(--btn-ink);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--btn-bg) 100%, #fff 6%),
+    var(--btn-bg));
+  border: 1px solid var(--btn-line);
+  border-radius: var(--radius);
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translateY(0) translateZ(0);
+  box-shadow: var(--shadow-tactile),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  transition:
+    transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard),
+    background var(--motion-normal) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    filter var(--motion-normal) var(--ease-standard);
+}
+/* sweeping sheen on hover */
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--highlight-sheen);
+  transform: translateX(-120%);
+  transition: transform var(--motion-slow) var(--ease-out-quint);
+  pointer-events: none;
+}
+.btn:hover::after { transform: translateX(120%); }
+.btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  transform: translateY(-2px) translateZ(0);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 12px -4px rgba(0, 0, 0, 0.3),
+    0 16px 36px -18px rgba(0, 0, 0, 0.5),
+    0 0 0 1px color-mix(in srgb, var(--btn-glow) 20%, transparent);
+  filter: brightness(1.04);
+}
+.btn:active {
+  transform: translateY(1px) translateZ(0) scale(0.98);
+  transition-duration: var(--motion-xs);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+  filter: brightness(0.97);
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    var(--ring);
+}
+.btn:disabled,
+.btn[disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
+.btn.primary {
+  --btn-bg: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  --btn-ink: var(--on-accent);
+  --btn-line: color-mix(in srgb, var(--accent-bright) 55%, transparent);
+  --btn-glow: var(--accent-glow);
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+}
+.btn.primary:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 30px -14px var(--accent-glow),
+    0 0 22px -8px var(--accent-glow);
+}
+
+.btn.secondary {
+  --btn-bg: var(--surface-2);
+}
+.btn.ghost {
+  --btn-bg: transparent;
+  --btn-line: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+.btn.ghost:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: none;
+  transform: none;
+}
+.btn.ghost:active { transform: translateY(1px); }
+.btn.danger {
+  --btn-bg: linear-gradient(180deg, color-mix(in srgb, var(--danger) 100%, #fff 12%), var(--danger));
+  --btn-ink: #fff;
+  --btn-line: color-mix(in srgb, var(--danger) 60%, transparent);
+  --btn-glow: var(--danger);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--danger) 100%, #fff 12%), var(--danger));
+}
+.btn.success {
+  --btn-bg: linear-gradient(180deg, color-mix(in srgb, var(--success) 100%, #fff 10%), var(--success));
+  --btn-ink: #04231a;
+  --btn-line: color-mix(in srgb, var(--success) 60%, transparent);
+}
+.btn.icon-only {
+  padding: 10px;
+  border-radius: var(--radius-pill);
+}
+.btn.fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(78px + env(safe-area-inset-bottom) + 14px);
+  z-index: 40;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  font-size: 22px;
+  box-shadow: 0 12px 28px -10px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.btn.loading { color: transparent; pointer-events: none; }
+.btn.loading::after { display: none; }
+.btn.loading::before {
+  content: "";
+  position: absolute;
+  width: 16px; height: 16px;
+  border: 2px solid color-mix(in srgb, var(--btn-ink) 40%, transparent);
+  border-top-color: var(--btn-ink);
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+
+/* ----------------------------- Cards / surfaces --------------------------- */
+.card,
+.settings-card,
+.surface {
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 94%, #000 6%));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  transition: transform var(--motion-normal) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+.elevated {
+  background: var(--elevated);
+  border-color: color-mix(in srgb, var(--line) 80%, var(--accent) 8%);
+  box-shadow: var(--shadow-2);
+}
+.hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-3);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+
+/* glassmorphism (used sparingly) */
+.glass {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, #fff 8%);
+}
+
+/* ----------------------------- Inputs ------------------------------------- */
+input, select, textarea {
+  font: 500 13.5px var(--font-sans);
+}
+.field input, .field textarea, .field select,
+.modal input, .modal textarea {
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+.field input:focus, .field textarea:focus,
+.modal input:focus, .modal textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--accent);
+  width: 16px; height: 16px;
+}
+
+/* ----------------------------- Switches / toggles -------------------------- */
+.switch {
+  position: relative;
+  width: 44px; height: 25px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background var(--motion-normal) var(--ease-standard),
+    border-color var(--motion-normal) var(--ease-standard);
+  flex-shrink: 0;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 19px; height: 19px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform var(--motion-normal) var(--ease-spring),
+    background var(--motion-fast) var(--ease-standard);
+}
+.switch[aria-checked="true"] {
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  border-color: transparent;
+}
+.switch[aria-checked="true"]::after {
+  transform: translateX(19px);
+  background: var(--on-accent);
+}
+.switch:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* ----------------------------- Progress rings/bars ------------------------- */
+.xp-ring-fg, .progress-fill, .bar-fill {
+  transition: stroke-dashoffset var(--motion-slow) var(--ease-standard),
+    width var(--motion-slow) var(--ease-standard);
+}
+
+/* ----------------------------- Modal --------------------------------------- */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--bg) 64%, #000 30%);
+  backdrop-filter: blur(4px);
+  animation: fade-in var(--motion-fast) var(--ease-standard);
+}
+.modal {
+  width: min(100%, 460px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  animation: modal-pop var(--motion-normal) var(--ease-spring);
+}
+@keyframes modal-pop {
+  from { transform: translateY(12px) scale(0.97); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ----------------------------- Toasts / celebrations ----------------------- */
+.toast {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+  z-index: 90;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-2);
+  font-size: 13px;
+  animation: toast-in var(--motion-normal) var(--ease-standard);
+}
+.toast.ok { border-color: color-mix(in srgb, var(--success) 50%, var(--line)); }
+.toast.err { border-color: color-mix(in srgb, var(--danger) 50%, var(--line)); }
+@keyframes toast-in {
+  from { transform: translate(-50%, 14px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+.celebrate { animation: pop 0.5s var(--ease-spring); }
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+/* ----------------------------- Page/view transitions ---------------------- */
+.view-enter {
+  animation: view-in var(--motion-slow) var(--ease-out-quint) both;
+}
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.992); }
+  to { opacity: 1; transform: none; }
+}
+
+/* staggered children for dashboards / lists (add .stagger to a container) */
+.stagger > * {
+  animation: rise-in var(--motion-slow) var(--ease-out-quint) both;
+}
+.stagger > *:nth-child(1) { animation-delay: var(--stagger-1); }
+.stagger > *:nth-child(2) { animation-delay: var(--stagger-2); }
+.stagger > *:nth-child(3) { animation-delay: var(--stagger-3); }
+.stagger > *:nth-child(4) { animation-delay: 240ms; }
+.stagger > *:nth-child(5) { animation-delay: 300ms; }
+.stagger > *:nth-child(n+6) { animation-delay: 360ms; }
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ----------------------------- Cards / surfaces (premium tactile) ---------- */
+.card,
+.settings-card,
+.surface {
+  transition: transform var(--motion-normal) var(--ease-out-quint),
+    box-shadow var(--motion-normal) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-normal) var(--ease-standard);
+}
+.card:hover,
+.settings-card:hover,
+.surface:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  box-shadow: var(--shadow-2);
+}
+
+/* ----------------------------- Tabs / segmented controls ------------------- */
+.range-tabs button,
+.preset-tab {
+  position: relative;
+  overflow: hidden;
+  transition: color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-normal) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+.range-tabs button:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.range-tabs button:active { transform: translateY(1px); }
+.range-tabs button.active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent-bright) 60%, transparent);
+  color: var(--ink);
+}
+
+/* number tick used by the focus timer (slide + blur swap) */
+.tick {
+  display: inline-block;
+  animation: tick-in var(--motion-normal) var(--ease-out-quint) both;
+}
+@keyframes tick-in {
+  from { opacity: 0; transform: translateY(0.42em) scale(0.94); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+.tick.out { animation: tick-out var(--motion-fast) var(--ease-in-out-soft) both; }
+@keyframes tick-out {
+  to { opacity: 0; transform: translateY(-0.42em) scale(0.94); filter: blur(3px); }
+}
+
+/* ----------------------------- Sidebar ------------------------------------- */
+.sidebar {
+  transition: width var(--motion-normal) var(--ease-standard),
+    transform var(--motion-normal) var(--ease-standard);
+}
+
+/* ----------------------------- Contribution cells -------------------------- */
+.heat-cell {
+  transition: transform var(--motion-fast) var(--ease-standard),
+    filter var(--motion-fast) var(--ease-standard);
+}
+.heat-cell:hover { transform: scale(1.18); filter: brightness(1.15); }
+
+/* ----------------------------- Theme transition --------------------------- */
+.theme-switching,
+.theme-switching * {
+  transition: background-color var(--motion-slow) var(--ease-standard),
+    border-color var(--motion-slow) var(--ease-standard),
+    color var(--motion-slow) var(--ease-standard),
+    fill var(--motion-slow) var(--ease-standard),
+    box-shadow var(--motion-slow) var(--ease-standard) !important;
+}
+
+/* ----------------------------- Respect reduced motion ---------------------- */
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
+}

@@ -1,0 +1,474 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { CloudRain, Coffee, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
+import { completeFocus, getFocusHistory, type FocusSession } from '../api'
+import Illustration from '../components/Illustration'
+import './FocusPage.css'
+
+type Phase = 'idle' | 'running' | 'paused'
+type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard'
+
+const PRESETS = [25, 50, 90]
+const FOCUS_STORAGE_KEY = 'habitflow-focus-session-v1'
+
+type PersistedFocusState = {
+  status: Phase
+  preset: number
+  label: string
+  activeMinutes: number
+  deadlineMs: number | null
+  remainingSec: number
+}
+
+const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
+  { key: 'rain', label: 'باران', icon: CloudRain },
+  { key: 'cafe', label: 'کافه', icon: Coffee },
+  { key: 'forest', label: 'جنگل', icon: Trees },
+  { key: 'ocean', label: 'اقیانوس', icon: Waves },
+  { key: 'brown', label: 'نویز قهوه‌ای', icon: Volume2 },
+  { key: 'keyboard', label: 'کیبورد', icon: Keyboard },
+]
+
+/* ---- Web Audio soundscape (generated, no asset files) ---- */
+function makeNoiseBuffer(ctx: AudioContext, kind: 'white' | 'brown') {
+  const len = ctx.sampleRate * 2
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  if (kind === 'white') {
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
+  } else {
+    let last = 0
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1
+      last = (last + 0.02 * white) / 1.02
+      data[i] = last * 3.2
+    }
+  }
+  return buffer
+}
+
+function makeClickBuffer(ctx: AudioContext) {
+  const len = Math.floor(ctx.sampleRate * 0.06)
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    const env = Math.pow(1 - i / len, 3.2)
+    data[i] = (Math.random() * 2 - 1) * env
+  }
+  return buffer
+}
+
+function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
+  const src = ctx.createBufferSource()
+  const brown = key === 'brown' || key === 'cafe' || key === 'ocean'
+  src.buffer = makeNoiseBuffer(ctx, brown ? 'brown' : 'white')
+  src.loop = true
+
+  const out = ctx.createGain()
+  out.gain.value = 1
+  let node: AudioNode = src
+
+  const connect = (n: AudioNode) => { node.connect(n); node = n }
+
+  if (key === 'rain') {
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8200
+    connect(hp); connect(lp)
+  } else if (key === 'cafe') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 0.6
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180
+    connect(hp); connect(lp)
+  } else if (key === 'forest') {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.7
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200
+    connect(bp); connect(lp)
+  } else if (key === 'ocean') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480; lp.Q.value = 0.8
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 260
+    lfo.connect(lfoGain); lfoGain.connect(lp.frequency); lfo.start()
+    connect(lp)
+    ;(src as unknown as { _lfo?: OscillatorNode })._lfo = lfo
+  } else if (key === 'keyboard') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400
+    connect(lp)
+    const click = makeClickBuffer(ctx)
+    const playClick = (at?: number) => {
+      const c = ctx.createBufferSource(); c.buffer = click
+      const g = ctx.createGain(); g.gain.value = 0.55
+      c.connect(g); g.connect(dest)
+      c.start(at)
+    }
+    const ticker = window.setInterval(() => {
+      playClick()
+      if (Math.random() < 0.45) window.setTimeout(playClick, 120)
+    }, 260)
+    ;(src as unknown as { _ticker?: number })._ticker = ticker as unknown as number
+  } else {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460
+    connect(lp)
+  }
+
+  node.connect(out); out.connect(dest)
+  src.start()
+  return src
+}
+
+export default function FocusPage() {
+  const [preset, setPreset] = useState(25)
+  const [customMinutes, setCustomMinutes] = useState<number | ''>(25)
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [remaining, setRemaining] = useState(25 * 60)
+  const [label, setLabel] = useState('')
+  const [history, setHistory] = useState<FocusSession[]>([])
+  const [todayMinutes, setTodayMinutes] = useState(0)
+  const [toast, setToast] = useState('')
+
+  const [sound, setSound] = useState<SoundKey | null>(null)
+  const [volume, setVolume] = useState(0.5)
+  const [muted, setMuted] = useState(false)
+
+  const intervalRef = useRef<number | null>(null)
+  // Timestamp-based timer state: the remaining time is ALWAYS derived from
+  // deadlineRef instead of being decremented once per tick. Browser/JS timers
+  // are throttled or suspended when the phone screen locks or the tab is
+  // backgrounded, so per-tick decrementing freezes the timer (user report).
+  // With a deadline, any recompute — next tick, tab refocus, visibility
+  // change — yields the correct remaining time regardless of how long the
+  // process was suspended.
+  const deadlineRef = useRef<number>(0)
+  const pausedRemainingRef = useRef<number>(0)
+  const activeMinutesRef = useRef<number>(0)
+  const phaseRef = useRef<Phase>('idle')
+  const tickRef = useRef<() => void>(() => undefined)
+  const audioRef = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode } | null>(null)
+
+  const persistFocusState = useCallback(() => {
+    const snapshot: PersistedFocusState | null = (() => {
+      if (phaseRef.current === 'running') {
+        const active = activeMinutesRef.current || preset
+        return {
+          status: 'running',
+          preset,
+          label,
+          activeMinutes: active,
+          deadlineMs: deadlineRef.current || null,
+          remainingSec: Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000)),
+        }
+      }
+      if (phaseRef.current === 'paused') {
+        const remainingAtPause = Math.max(0, Math.round(pausedRemainingRef.current || remaining))
+        return {
+          status: 'paused',
+          preset,
+          label,
+          activeMinutes: activeMinutesRef.current || preset,
+          deadlineMs: null,
+          remainingSec: remainingAtPause,
+        }
+      }
+      if (phaseRef.current === 'idle') {
+        return null
+      }
+      return null
+    })()
+
+    if (!snapshot) {
+      window.localStorage.removeItem(FOCUS_STORAGE_KEY)
+      return
+    }
+    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify(snapshot))
+  }, [label, preset, remaining])
+
+  useEffect(() => {
+    let cancelled = false
+    const restore = window.setTimeout(() => {
+      if (cancelled) return
+    try {
+      const raw = window.localStorage.getItem(FOCUS_STORAGE_KEY)
+      if (!raw) return
+      const state = JSON.parse(raw) as Partial<PersistedFocusState>
+      if (!state || typeof state !== 'object') return
+      const restoredPreset = Number(state.preset) || 25
+      const restoredMinutes = Number(state.activeMinutes) || restoredPreset
+      setPreset(restoredPreset)
+      setCustomMinutes(restoredPreset)
+      setLabel(typeof state.label === 'string' ? state.label : '')
+      activeMinutesRef.current = restoredMinutes
+      const safeRemaining = Math.max(0, Number(state.remainingSec) || 0)
+
+      if (state.status === 'running' && typeof state.deadlineMs === 'number') {
+        deadlineRef.current = state.deadlineMs
+        phaseRef.current = 'running'
+        setPhase('running')
+        setRemaining(Math.max(0, Math.round((state.deadlineMs - Date.now()) / 1000)))
+      } else if (state.status === 'paused') {
+        pausedRemainingRef.current = safeRemaining
+        phaseRef.current = 'paused'
+        setPhase('paused')
+        setRemaining(safeRemaining)
+      } else {
+        phaseRef.current = 'idle'
+        setPhase('idle')
+        setRemaining(restoredPreset * 60)
+      }
+    } catch {
+      window.localStorage.removeItem(FOCUS_STORAGE_KEY)
+    }
+    }, 0)
+    return () => {
+      cancelled = true
+      window.clearTimeout(restore)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (phaseRef.current !== 'running' && phaseRef.current !== 'paused') {
+      window.localStorage.removeItem(FOCUS_STORAGE_KEY)
+      return
+    }
+    persistFocusState()
+  }, [phase, persistFocusState])
+
+  useEffect(() => { void loadHistory(); return () => { clearInterval(intervalRef.current!); stopAudio() } }, [])
+
+  async function loadHistory() {
+    try {
+      const data = await getFocusHistory(20)
+      setHistory(data.sessions); setTodayMinutes(data.summary.today_minutes)
+    } catch { /* silent */ }
+  }
+
+  function stopAudio() {
+    const a = audioRef.current
+    if (a) {
+    try { a.src.stop() } catch { /* */ }
+    const lfo = (a.src as unknown as { _lfo?: OscillatorNode })._lfo
+    try { lfo?.stop() } catch { /* */ }
+    const ticker = (a.src as unknown as { _ticker?: number })._ticker
+    if (ticker) window.clearInterval(ticker)
+    a.ctx.close()
+      audioRef.current = null
+    }
+  }
+
+  async function toggleSound(key: SoundKey) {
+    if (sound === key && audioRef.current) { stopAudio(); setSound(null); return }
+    stopAudio()
+    try {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      const ctx = new Ctx()
+      await ctx.resume()
+      const master = ctx.createGain()
+      master.gain.value = muted ? 0 : volume
+      master.connect(ctx.destination)
+      const src = buildGraph(ctx, key, master)
+      audioRef.current = { ctx, src, master }
+      setSound(key)
+    } catch { /* audio unavailable */ }
+  }
+
+  useEffect(() => {
+    const a = audioRef.current
+    if (a) a.master.gain.value = muted ? 0 : volume
+  }, [volume, muted])
+
+  function applyVolume(v: number) {
+    setVolume(v)
+    setMuted(false)
+    const a = audioRef.current
+    if (a) a.master.gain.value = v
+  }
+
+  function applyMute(m: boolean) {
+    setMuted(m)
+    const a = audioRef.current
+    if (a) a.master.gain.value = m ? 0 : volume
+  }
+
+  function start(minutes?: number) {
+    const mins = minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset)
+    if (mins < 1) return
+    setPreset(mins); setRemaining(mins * 60)
+    activeMinutesRef.current = mins
+    deadlineRef.current = Date.now() + mins * 60_000
+    phaseRef.current = 'running'
+    setPhase('running')
+    clearInterval(intervalRef.current!)
+    intervalRef.current = window.setInterval(tick, 1000)
+  }
+
+  function tick() {
+    if (phaseRef.current !== 'running') return
+    const remainingSec = Math.round((deadlineRef.current - Date.now()) / 1000)
+    if (remainingSec <= 0) {
+      setRemaining(0)
+      void finish()
+      return
+    }
+    setRemaining(remainingSec)
+  }
+
+  tickRef.current = tick
+
+  function pause() {
+    if (phase !== 'running') return
+    clearInterval(intervalRef.current!)
+    // Snapshot the remaining time at pause; resume re-derives a new deadline.
+    pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
+    phaseRef.current = 'paused'
+    setPhase('paused')
+  }
+
+  function resume() {
+    if (phase !== 'paused') return
+    const remainingSec = pausedRemainingRef.current
+    if (remainingSec <= 0) { void finish(); return }
+    deadlineRef.current = Date.now() + remainingSec * 1000
+    phaseRef.current = 'running'
+    setPhase('running')
+    clearInterval(intervalRef.current!)
+    intervalRef.current = window.setInterval(tick, 1000)
+    // Recompute immediately so the display is correct without waiting 1s.
+    tick()
+  }
+
+  // When the phone screen locks or the tab is backgrounded, setInterval is
+  // throttled/suspended, but wall-clock keeps running. On return to the app,
+  // recompute the remaining time from the deadline so the timer "catches up"
+  // instead of appearing frozen (user report #2).
+  useEffect(() => {
+    function onVisible() {
+      if (document.visibilityState === 'visible' && phaseRef.current === 'running') tickRef.current()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
+  }, [])
+
+  async function finish() {
+    // Elapsed ACTIVE time (excludes paused time), derived from timestamps.
+    const wasRunning = phaseRef.current === 'running'
+    const notElapsedSec = wasRunning
+      ? Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
+      : pausedRemainingRef.current
+    clearInterval(intervalRef.current!)
+    phaseRef.current = 'idle'
+    const elapsedSec = Math.max(60, (activeMinutesRef.current || preset) * 60 - notElapsedSec)
+    const minutes = Math.max(1, Math.round(elapsedSec / 60))
+    setPhase('idle'); setRemaining(preset * 60)
+    try {
+      const result = await completeFocus({
+        minutes, session_id: `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+        label: label || 'Focus session', category: 'focus',
+      })
+      setToast(`جلسه تمرکز کامل شد · ${minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
+      window.setTimeout(() => setToast(''), 4000)
+      void loadHistory()
+    } catch { setToast('ثبت جلسه ناموفق بود.') }
+  }
+
+  function abort() {
+    clearInterval(intervalRef.current!)
+    phaseRef.current = 'idle'
+    deadlineRef.current = 0
+    setPhase('idle'); setRemaining(preset * 60)
+  }
+
+  const mm = String(Math.floor(remaining / 60)).padStart(2, '0')
+  const ss = String(remaining % 60).padStart(2, '0')
+  const total = preset * 60
+  const progress = phase === 'idle' ? 0 : 1 - remaining / total
+
+  return <div className="page-view focus-view">
+    <header className="page-header focus-head">
+      <div><span className="section-label">DEEP WORK</span><h1>تمرکز <em>عمیق</em></h1></div>
+      <div className="focus-today">امروز: <b>{todayMinutes}</b> دقیقه</div>
+    </header>
+
+    <div className="focus-stage">
+      <section className={`focus-timer-card glass is-${phase}`}>
+        <div className="focus-ring-wrap">
+          <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
+            <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
+            <circle className="focus-ring-fg" cx="120" cy="120" r="110"
+              style={{ strokeDashoffset: 691.15 * (1 - progress) }} />
+          </svg>
+          <div className="timer-display" role="timer" aria-live="off">
+            <span key={mm} className="tick num">{mm}</span>
+            <span className="tick-colon">:</span>
+            <span key={ss} className="tick num">{ss}</span>
+            <small>{phase === 'running' ? 'در حال اجرا' : phase === 'paused' ? 'متوقف' : 'آماده'}</small>
+          </div>
+        </div>
+
+        <div className="presets">
+          {PRESETS.map((m) => (
+            <button key={m} className={`preset-tab ${preset === m && phase === 'idle' ? 'active' : ''}`}
+              disabled={phase !== 'idle'} onClick={() => { setPreset(m); setCustomMinutes(m); setRemaining(m * 60) }}>
+              {m}
+            </button>
+          ))}
+          {phase === 'idle' && <>
+            <input type="number" min={1} max={480} value={customMinutes}
+              onChange={(e) => setCustomMinutes(e.target.value === '' ? '' : Number(e.target.value))}
+              aria-label="مدت دلخواه (دقیقه)" />
+          </>}
+        </div>
+
+        <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
+          maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />
+
+        <div className="focus-controls">
+          {phase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}
+          {phase === 'running' && <button className="btn" onClick={pause}><Pause size={16} /> توقف</button>}
+          {phase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه</button>}
+          {phase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
+          {phase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
+        </div>
+        <p className="focus-note">پایان جلسه خودکار ثبت و امتیاز رشد می‌گیرد. رفرش صفحه جلسه را می‌بَرَد.</p>
+      </section>
+
+      <aside className="focus-soundscape glass">
+        <div className="fs-head"><Waves size={16} /> <b>محیط صوتی</b></div>
+        <p className="fs-sub">با نویز سفیدِ تولید‌شده تمرکز کن — بدون فایل صوتی.</p>
+        <div className="fs-grid">
+          {SOUNDS.map((s) => (
+            <button key={s.key} className={`fs-tile ${sound === s.key ? 'active' : ''}`} onClick={() => void toggleSound(s.key)}>
+              <s.icon size={18} />
+              <span>{s.label}</span>
+              {sound === s.key && <span className="fs-eq"><i /><i /><i /></span>}
+            </button>
+          ))}
+        </div>
+        <div className="fs-volume">
+          <button className="fs-mute" onClick={() => applyMute(!muted)} aria-label="بی‌صدا">
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
+          <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume}
+            onChange={(e) => applyVolume(Number(e.target.value))} aria-label="میزان صدا" />
+        </div>
+      </aside>
+    </div>
+
+    {toast && <div className="xp-toast">{toast}</div>}
+
+    <div className="section-head"><div><span className="section-label">SESSION HISTORY</span><h2>تاریخچه جلسات</h2></div></div>
+    <div className="focus-history">
+      {history.length === 0 && <div className="empty-state illustrated calm">
+        <Illustration kind="focus" />
+        <p>هنوز جلسه‌ای ثبت نشده. اولین جلسه تمرکز عمیق را شروع کن.</p>
+      </div>}
+      {history.map((s) => (
+        <div key={s.id} className="focus-row">
+          <b>{s.minutes} دقیقه</b>
+          <span>{s.label || 'Focus session'}</span>
+          <time>{new Date(s.at).toLocaleDateString('fa-IR')}</time>
+          <i>+{s.xp} امتیاز</i>
+        </div>
+      ))}
+    </div>
+  </div>
+}
