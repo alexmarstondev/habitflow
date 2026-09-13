@@ -68,6 +68,10 @@ function formatShortDate(value: string) {
   }).format(date)
 }
 
+function persianWeekdayIndex(weekday: number) {
+  return (weekday + 2) % 7
+}
+
 function getDayState(date: string, total: number, completed: number, today: string): DayState {
   if (date > today) return 'future'
   if (date === today) return completed >= total ? 'completed' : 'pending'
@@ -101,16 +105,12 @@ function App() {
     setMonth(nextMonth)
     setStats(nextStats)
     setNotes(nextNotes.notes || {})
-    setSelectedDate((current) => {
-      if (!current || !nextMonth.days.some((day) => day.date === current)) {
-        return nextMonth.days.find((day) => day.date === dashboard?.today)?.date || nextMonth.days[0]?.date || ''
-      }
-      return current
-    })
-    setNoteDraft((current) => {
-      const target = selectedDate || dashboard?.today || nextMonth.days[0]?.date || ''
-      return notes[target] || nextNotes.notes?.[target] || current
-    })
+    const nextSelectedDate =
+      selectedDate && nextMonth.days.some((day) => day.date === selectedDate)
+        ? selectedDate
+        : nextMonth.days.find((day) => day.date === dashboard?.today)?.date || nextMonth.days[0]?.date || ''
+    setSelectedDate(nextSelectedDate)
+    setNoteDraft(nextNotes.notes?.[nextSelectedDate] || '')
   }
 
   const load = async () => {
@@ -200,14 +200,7 @@ function App() {
     const monthNumber = nextMonth === 0 ? 12 : nextMonth === 13 ? 1 : nextMonth
 
     setLoading(true)
-    Promise.all([getMonth(year, monthNumber), getStats(year, monthNumber), getNotes(year, monthNumber)])
-      .then(([m, s, n]) => {
-        setMonth(m)
-        setStats(s)
-        setNotes(n.notes || {})
-        setSelectedDate(m.days[0]?.date || '')
-        setNoteDraft(n.notes?.[m.days[0]?.date || ''] || '')
-      })
+    loadMonth(year, monthNumber)
       .catch(() => setError('بارگذاری ماه انجام نشد.'))
       .finally(() => setLoading(false))
   }
@@ -591,6 +584,9 @@ function Calendar({
           </div>
 
           <div className="calendar-grid">
+            {Array.from({ length: persianWeekdayIndex(month.days[0]?.weekday ?? 5) }).map((_, index) => (
+              <span className="calendar-placeholder" aria-hidden="true" key={`placeholder-${index}`} />
+            ))}
             {month.days.map((day) => {
               const completed = month.habits.filter((habit) => habit.days[String(day.day)]).length
               const state = getDayState(day.date, month.habits.length, completed, today)
@@ -622,7 +618,7 @@ function Calendar({
                 className={`week-card ${day.date === selectedDate ? 'selected' : ''} ${state}`}
                 onClick={() => onSelect(day.date)}
               >
-                <small>{weekDays[day.weekday]}</small>
+                <small>{weekDays[persianWeekdayIndex(day.weekday)]}</small>
                 <b>{String(day.day).padStart(2, '0')}</b>
                 <span>{completed}/{month.habits.length || 0}</span>
               </button>
@@ -789,7 +785,7 @@ function Notes({
       <div className="date-strip">
         {month.days.map((day) => (
           <button className={day.date === selectedDate ? 'selected' : ''} key={day.date} onClick={() => onSelect(day.date)}>
-            <small>{weekDays[day.weekday]}</small>
+            <small>{weekDays[persianWeekdayIndex(day.weekday)]}</small>
             <b>{String(day.day).padStart(2, '0')}</b>
           </button>
         ))}
@@ -811,6 +807,7 @@ function Notes({
           value={draft}
           onChange={(event) => onDraft(event.target.value)}
           placeholder="ثبت روزانه را آغاز کنید..."
+          maxLength={4000}
         />
 
         <button onClick={onSave}>

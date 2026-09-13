@@ -537,6 +537,11 @@ button {
   font: 500 12px var(--mono);
 }
 
+.calendar-placeholder {
+  min-height: 68px;
+  border: 1px solid transparent;
+}
+
 .calendar-grid button.selected,
 .week-card.selected {
   border-color: rgba(142, 168, 255, 0.7);

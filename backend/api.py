@@ -228,12 +228,17 @@ def get_habits(user_id: int = Query(...), telegram_init_data: Optional[str] = He
 
 @app.post("/api/habits")
 def create_habit(payload: HabitPayload, user_id: int = Query(...), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, Any]:
-    require_authenticated_user(user_id, telegram_init_data)
+    user = require_authenticated_user(user_id, telegram_init_data)
     name = payload.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="نام عادت نمی‌تواند خالی باشد.")
     if len(name) > 25:
         raise HTTPException(status_code=400, detail="نام عادت باید کوتاه‌تر از 25 حرف باشد.")
+    if any(
+        habit.get("active", True) and str(habit.get("name", "")).casefold() == name.casefold()
+        for habit in user.get("habits", [])
+    ):
+        raise HTTPException(status_code=409, detail="این عادت قبلاً ثبت شده است.")
     habit = habitflow.add_habit(user_id, name)
     return {"habit": habit}
 
@@ -309,7 +314,10 @@ def get_notes(
 def toggle_habit(habit_id: str, user_id: int = Query(...), target_date: str = Query(..., alias="date"), telegram_init_data: Optional[str] = Header(default=None, alias="X-Telegram-Init-Data")) -> dict[str, Any]:
     require_authenticated_user(user_id, telegram_init_data)
     parsed_date = parse_date(target_date)
-    if habitflow.find_habit(user_id, habit_id) is None:
+    if parsed_date > date.today():
+        raise HTTPException(status_code=400, detail="ثبت عادت برای روزهای آینده ممکن نیست.")
+    habit = habitflow.find_habit(user_id, habit_id)
+    if habit is None or not habit.get("active", True):
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
     day = habitflow.get_day(user_id, parsed_date.isoformat())
     completed = {str(item) for item in day.get("completed_habits", [])}
