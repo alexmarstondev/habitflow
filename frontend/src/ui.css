@@ -543,6 +543,27 @@ html.theme-switching .daily-progress-panel{
   transition:background .28s ease,color .28s ease,border-color .28s ease;
 }
 
+/* Desktop theme changes spread from the appearance control like a soft wave. */
+@media (min-width:901px) and (prefers-reduced-motion:no-preference){
+  html.theme-switching::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:9999;
+    pointer-events:none;
+    background:
+      radial-gradient(circle at 100% 0, color-mix(in srgb,var(--accent-bright) 72%,transparent) 0 3%, transparent 17%),
+      radial-gradient(circle at 100% 0, var(--bg) 0 70%, color-mix(in srgb,var(--accent) 45%,var(--bg)) 100%);
+    clip-path:circle(0 at 100% 0);
+    animation:theme-virus-spread .68s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  @keyframes theme-virus-spread{
+    0%{clip-path:circle(0 at 100% 0);opacity:.9}
+    68%{opacity:1}
+    100%{clip-path:circle(145% at 100% 0);opacity:0}
+  }
+}
+
 /* ---------- illustrated empty states ---------- */
 .empty-state.illustrated{display:grid;justify-items:center;gap:8px;padding:34px 22px;text-align:center}
 .empty-state.illustrated.calm p{margin:0}
