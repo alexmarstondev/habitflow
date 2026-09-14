@@ -18,6 +18,7 @@ from telegram import (
     Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    MenuButtonWebApp,
     WebAppInfo,
 )
 from telegram.constants import ParseMode
@@ -1671,7 +1672,7 @@ def build_daily_report(
 
     lines = []
 
-    lines.append("📊 <b>گزارش روزانه HabitFlow</b>")
+    lines.append("📊 <b>گزارش روزانه Zentra</b>")
     lines.append("")
     lines.append(f"📅 <b>تاریخ:</b> {today_key()}")
 
@@ -1816,7 +1817,7 @@ def build_admin_daily_report(day_key: Optional[str] = None) -> str:
             no_report.append(entry)
 
     lines = [
-        "📊 <b>گزارش نهایی HabitFlow</b>",
+        "📊 <b>گزارش نهایی Zentra</b>",
         f"📅 تاریخ: {day_key}",
         f"👥 کاربران فعال: {len(records)}",
         f"🏆 تکمیل کامل: {len(complete)}",
@@ -1904,7 +1905,7 @@ async def finalize_day(context: ContextTypes.DEFAULT_TYPE) -> None:
 
     create_report(
         data, "daily_finalization",
-        title=f"گزارش نهایی HabitFlow — {day_key}",
+        title=f"گزارش نهایی Zentra — {day_key}",
         text=report,
     )
     save_data(data)
@@ -2017,9 +2018,13 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
 
     if WEBAPP_URL:
         keyboard.insert(0, [InlineKeyboardButton(
-            "📊 باز کردن HabitFlow",
+            "🚀 باز کردن Zentra",
             web_app=WebAppInfo(url=WEBAPP_URL),
         )])
+        keyboard.insert(5, [
+            InlineKeyboardButton("🎯 تمرکز", web_app=WebAppInfo(url=f"{WEBAPP_URL}/focus")),
+            InlineKeyboardButton("🏆 دستاوردها", web_app=WebAppInfo(url=f"{WEBAPP_URL}/achievements")),
+        ])
 
     return InlineKeyboardMarkup(keyboard)
 
@@ -2249,7 +2254,7 @@ async def show_today(
     stats = get_day_statistics(user.id)
 
     text = (
-        f"🌱 <b>HabitFlow — امروز</b>\n\n"
+        f"🌱 <b>Zentra — امروز</b>\n\n"
         f"📅 {today_key()}\n"
         f"👤 {user.first_name}\n\n"
         f"📈 <b>{stats['progress']}%</b>\n"
@@ -2604,7 +2609,7 @@ async def _send_group_welcome(context: ContextTypes.DEFAULT_TYPE, group: dict, m
             pass
 
     keyboard = InlineKeyboardMarkup([[
-        InlineKeyboardButton("🚀 ورود به HabitFlow", url=BOT_URL),
+        InlineKeyboardButton("🚀 ورود به Zentra", url=BOT_URL),
     ]])
     try:
         sent = await context.bot.send_message(
@@ -2686,7 +2691,7 @@ async def group_membership_changed(update: Update, context: ContextTypes.DEFAULT
             await context.bot.send_message(
                 chat_id=chat.id,
                 text=(
-                    "🌱 <b>HabitFlow activated!</b>\n\n"
+                    "🌱 <b>Zentra activated!</b>\n\n"
                     "Turn this group into an accountability arena:\n"
                     "1️⃣ Everyone joins with <b>/join</b>\n"
                     "2️⃣ Admin sets the deadline with <b>/group</b>\n"
@@ -3483,7 +3488,7 @@ async def start(
     text = (
         f"👋 <b>سلام {user.first_name}!</b>\n"
         f"{level_line}\n"
-        "به HabitFlow خوش اومدی؛ جایی برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. 🔥\n\n"
+        "به Zentra خوش اومدی؛ جایی برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. 🔥\n\n"
         "از دکمه‌های زیر شروع کن 👇"
     )
 
@@ -3496,7 +3501,7 @@ async def start(
 
 
 TUTORIAL_TEXT = (
-    "👋 به <b>HabitFlow</b> خوش اومدی!\n\n"
+    "👋 به <b>Zentra</b> خوش اومدی!\n\n"
     "این ربات بهت کمک می‌کنه عادت‌هات رو ثبت کنی، استریکت بسازی و پیشرفتت رو دنبال کنی.\n\n"
     "چند قدم ساده تا شروع مونده.\n\n"
     "<b>مرحله ۱ — ساخت عادت 🎯</b>\n"
@@ -3527,7 +3532,7 @@ async def tutorial_done_callback(update: Update, context: ContextTypes.DEFAULT_T
         pass
     await safe_edit_or_reply(
         update,
-        "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+        "🏠 <b>منوی اصلی Zentra</b>\n\n"
         "همه‌چیز آماده‌ست. از گزینه‌های زیر استفاده کن 👇",
         main_menu_keyboard(),
     )
@@ -3743,7 +3748,7 @@ async def schedule_type_callback(
         context.user_data.clear()
         await safe_edit_or_reply(
             update,
-            "🏠 <b>منوی اصلی HabitFlow</b>\n\nاز گزینه‌های زیر استفاده کن 👇",
+            "🏠 <b>منوی اصلی Zentra</b>\n\nاز گزینه‌های زیر استفاده کن 👇",
             main_menu_keyboard(),
         )
         return ConversationHandler.END
@@ -4189,7 +4194,7 @@ async def delete_habit_callback(
     stats = get_day_statistics(user.id)
 
     text = (
-        f"🌱 <b>HabitFlow — امروز</b>\n\n"
+        f"🌱 <b>Zentra — امروز</b>\n\n"
         f"📅 {today_key()}\n"
         f"👤 {user.first_name}\n\n"
         f"📈 <b>{stats['progress']}%</b>\n"
@@ -4385,7 +4390,7 @@ async def callback_router(
                 pass
             await safe_edit_or_reply(
                 update,
-                "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+                "🏠 <b>منوی اصلی Zentra</b>\n\n"
                 "از گزینه‌های زیر استفاده کن 👇",
                 main_menu_keyboard(),
             )
@@ -4428,7 +4433,7 @@ async def callback_router(
                 perfect = result["perfect"]
                 bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
                 text = (
-                    f"🎖 <b>پروفایل HabitFlow</b>\n\n"
+                    f"🎖 <b>پروفایل Zentra</b>\n\n"
                     f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
                     f"⚡ {profile['xp_total']} XP\n{bars}\n"
                     f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
@@ -4578,10 +4583,10 @@ async def error_handler(
 # ============================================================
 
 async def configure_bot_ui(application: Application) -> None:
-    """One-time Bot API surface setup: command lists.
+    """One-time Bot API surface setup: commands and the Zentra chat menu.
 
-    The single WebApp entry point lives in main_menu_keyboard(), so there's
-    only one "Open HabitFlow" button regardless of context.
+    The main menu remains available in chat while the persistent menu button
+    gives users a fast path into the web app.
     """
     try:
         # User-facing commands (visible to everyone, in private + groups).
@@ -4599,6 +4604,13 @@ async def configure_bot_ui(application: Application) -> None:
             BotCommand("rules", "قوانین گروه"),
             BotCommand("cancel", "لغو عملیات"),
         ], scope=BotCommandScopeDefault())
+        if WEBAPP_URL:
+            await application.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="🚀 باز کردن Zentra",
+                    web_app=WebAppInfo(url=WEBAPP_URL),
+                )
+            )
         # Admin-only commands: shown to group administrators (not regular users).
         from telegram import BotCommandScopeAllChatAdministrators
 
@@ -4761,7 +4773,7 @@ async def post_init(
         BOT_STATS["username"] = me.username
 
         logger.info(
-            "HabitFlow is ready."
+            "Zentra is ready."
         )
 
         await configure_bot_ui(application)

@@ -277,6 +277,23 @@
 [data-theme='pixel'] input{border-radius:var(--radius)!important}
 [data-theme='pixel'] .os-shell{background:linear-gradient(180deg,#171329 0,#241b3d 100%)}
 [data-theme='pixel'] .btn.primary{border-bottom:4px solid #a8751c;box-shadow:0 4px 0 #a8751c;font-weight:800}
+[data-theme='pixel'] .card,
+[data-theme='pixel'] .btn,
+[data-theme='pixel'] button,
+[data-theme='pixel'] input,
+[data-theme='pixel'] .side-item,
+[data-theme='pixel'] .habit-card {
+  border: 3px solid #ffcc4d !important;
+  border-radius: 2px !important;
+  box-shadow: 5px 5px 0 #8d5f17 !important;
+  image-rendering: pixelated;
+}
+[data-theme='pixel'] .btn:hover,
+[data-theme='pixel'] button:hover,
+[data-theme='pixel'] .habit-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 #8d5f17 !important;
+}
 
 [data-theme='pastel'] {
   --bg:#fff7fb;--surface:#fff;--surface-2:#fff0f7;--elevated:#fff;
