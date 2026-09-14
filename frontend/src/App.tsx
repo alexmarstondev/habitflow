@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Bell, Check, Command, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
+import { Bell, Check, Command, Ellipsis, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse, type HabitSchedule,
@@ -67,6 +67,7 @@ function App() {
   const [addOpen, setAddOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
@@ -334,12 +335,17 @@ function App() {
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
-      {[...MOBILE_NAV, ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
+      {[...MOBILE_NAV.slice(0, 5), { view: '__more' as View, icon: Ellipsis, label: 'بیشتر' }].map(({ view: key, icon: Icon, label }) => (
+        <button key={key} className={view === key ? 'active' : ''} onClick={() => label === 'بیشتر' ? setMobileMoreOpen((open) => !open) : setView(key)}>
           <Icon size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}
     </nav>
+    {mobileMoreOpen && <div className="mobile-more-menu mobile-only">
+      {[...MOBILE_NAV.slice(5), ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
+        <button key={key} onClick={() => { setView(key); setMobileMoreOpen(false) }}><Icon size={17} />{label}</button>
+      ))}
+    </div>}
 
     <button className="btn fab mobile-only" aria-label="افزودن عادت" onClick={() => setAddOpen(true)}>
       <Plus size={22} />

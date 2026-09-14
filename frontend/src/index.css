@@ -64,4 +64,4 @@ html { scroll-behavior: smooth; }
 #root { min-height: 100vh; }
 
 .bottom-nav { padding-bottom: env(safe-area-inset-bottom); height: calc(78px + env(safe-area-inset-bottom)); }
-#root .bottom-nav { padding-bottom: env(safe-area-inset-bottom) !important; height: calc(78px + env(safe-area-inset-bottom)) !important; }
+#root .bottom-nav { padding-bottom: env(safe-area-inset-bottom) !important; height: calc(70px + env(safe-area-inset-bottom)) !important; }
