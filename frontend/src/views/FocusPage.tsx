@@ -59,6 +59,7 @@ function makeClickBuffer(ctx: AudioContext) {
 
 function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   const src = ctx.createBufferSource()
+  const delayedTimers: number[] = []
   const brown = key === 'brown' || key === 'cafe' || key === 'ocean'
   src.buffer = makeNoiseBuffer(ctx, brown ? 'brown' : 'white')
   src.loop = true
@@ -96,11 +97,13 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
       const c = ctx.createBufferSource(); c.buffer = click
       const g = ctx.createGain(); g.gain.value = 0.55
       c.connect(g); g.connect(dest)
-      c.start(at)
+      try { c.start(at) } catch { /* context was closed between ticks */ }
     }
     const ticker = window.setInterval(() => {
       playClick()
-      if (Math.random() < 0.45) window.setTimeout(playClick, 120)
+      if (Math.random() < 0.45) {
+        delayedTimers.push(window.setTimeout(() => playClick(), 120))
+      }
     }, 260)
     ;(src as unknown as { _ticker?: number })._ticker = ticker as unknown as number
   } else {
@@ -110,6 +113,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
 
   node.connect(out); out.connect(dest)
   src.start()
+  ;(src as unknown as { _delayedTimers?: number[] })._delayedTimers = delayedTimers
   return src
 }
 
@@ -126,6 +130,7 @@ export default function FocusPage() {
   const [sound, setSound] = useState<SoundKey | null>(null)
   const [volume, setVolume] = useState(0.5)
   const [muted, setMuted] = useState(false)
+  const [audioError, setAudioError] = useState('')
 
   const intervalRef = useRef<number | null>(null)
   // Timestamp-based timer state: the remaining time is ALWAYS derived from
@@ -241,12 +246,17 @@ export default function FocusPage() {
   function stopAudio() {
     const a = audioRef.current
     if (a) {
-    try { a.src.stop() } catch { /* */ }
-    const lfo = (a.src as unknown as { _lfo?: OscillatorNode })._lfo
-    try { lfo?.stop() } catch { /* */ }
-    const ticker = (a.src as unknown as { _ticker?: number })._ticker
-    if (ticker) window.clearInterval(ticker)
-    a.ctx.close()
+      try { a.src.stop() } catch { /* source may already be stopped */ }
+      const sourceMeta = a.src as unknown as {
+        _lfo?: OscillatorNode
+        _ticker?: number
+        _delayedTimers?: number[]
+      }
+      try { sourceMeta._lfo?.stop() } catch { /* oscillator may already be stopped */ }
+      if (sourceMeta._ticker) window.clearInterval(sourceMeta._ticker)
+      sourceMeta._delayedTimers?.forEach((timer) => window.clearTimeout(timer))
+      try { a.src.disconnect() } catch { /* graph may already be disconnected */ }
+      void a.ctx.close()
       audioRef.current = null
     }
   }
@@ -254,9 +264,15 @@ export default function FocusPage() {
   async function toggleSound(key: SoundKey) {
     if (sound === key && audioRef.current) { stopAudio(); setSound(null); return }
     stopAudio()
+    setSound(null)
+    setAudioError('')
+    let ctx: AudioContext | null = null
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      const ctx = new Ctx()
+      const Ctx = window.AudioContext ?? (window as unknown as {
+        webkitAudioContext?: typeof AudioContext
+      }).webkitAudioContext
+      if (!Ctx) throw new Error('Web Audio API is unavailable')
+      ctx = new Ctx()
       await ctx.resume()
       const master = ctx.createGain()
       master.gain.value = muted ? 0 : volume
@@ -264,7 +280,10 @@ export default function FocusPage() {
       const src = buildGraph(ctx, key, master)
       audioRef.current = { ctx, src, master }
       setSound(key)
-    } catch { /* audio unavailable */ }
+    } catch {
+      if (ctx) void ctx.close()
+      setAudioError('پخش صدا در این مرورگر در دسترس نیست. یک‌بار دیگر امتحان کن.')
+    }
   }
 
   useEffect(() => {
@@ -390,7 +409,7 @@ export default function FocusPage() {
 
     <div className="focus-stage">
       <section className={`focus-timer-card glass is-${phase}`}>
-        <div className="focus-ring-wrap">
+        <div className="focus-ring-wrap" aria-label={`زمان باقی‌مانده ${mm}:${ss}`}>
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
             <circle className="focus-ring-fg" cx="120" cy="120" r="110"
@@ -450,6 +469,7 @@ export default function FocusPage() {
           <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume}
             onChange={(e) => applyVolume(Number(e.target.value))} aria-label="میزان صدا" />
         </div>
+        {audioError && <p className="fs-error" role="status">{audioError}</p>}
       </aside>
     </div>
 
