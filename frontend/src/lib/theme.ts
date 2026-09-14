@@ -1,5 +1,6 @@
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest' | 'light'
+  | 'tokyo-night' | 'pixel' | 'pastel'
 
 export type ThemeMeta = {
   id: ThemeId
@@ -34,6 +35,18 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'forest', emoji: '🌲', label: 'Forest', hint: 'سبزِ جنگل، طبیعی و آرام‌بخش', kind: 'dark',
     swatch: { bg: '#0c1712', surface: '#12241b', accent: '#34d399', ink: '#e8f5ef' },
+  },
+  {
+    id: 'tokyo-night', emoji: '🌃', label: 'Tokyo Night', hint: 'شب شهری، آبی و بنفش', kind: 'dark',
+    swatch: { bg: '#16161e', surface: '#1a1b26', accent: '#7aa2f7', ink: '#c0caf5' },
+  },
+  {
+    id: 'pixel', emoji: '🕹️', label: 'Pixel Quest', hint: 'بازی‌وار، رترو و پرانرژی', kind: 'dark',
+    swatch: { bg: '#171329', surface: '#241b3d', accent: '#ffcc4d', ink: '#fff4c2' },
+  },
+  {
+    id: 'pastel', emoji: '🌸', label: 'Pastel Bloom', hint: 'پاستلی، لطیف و دخترانه', kind: 'light',
+    swatch: { bg: '#fff7fb', surface: '#ffffff', accent: '#ef82b7', ink: '#4a3045' },
   },
 ]
 

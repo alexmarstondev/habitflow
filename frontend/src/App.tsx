@@ -320,6 +320,9 @@ function App() {
                     </button>
                   ))}
                 </div>
+                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); setView('settings') }}>
+                  تم‌های بیشتر <span>←</span>
+                </button>
                 <label className="reduce-motion-row">
                   کاهش انیمیشن‌ها
                   <input type="checkbox" checked={getReduceMotion()}

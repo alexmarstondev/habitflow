@@ -251,6 +251,31 @@
   --chart-1: #7aa2f7; --chart-2: #9ece6a; --chart-3: #bb9af7;
 }
 
+[data-theme='pixel'] {
+  --bg:#171329;--surface:#241b3d;--surface-2:#30234e;--elevated:#3b2b5f;
+  --line:#594578;--line-soft:#2b2050;--ink:#fff4c2;--muted:#b9a8d1;
+  --accent:#ffcc4d;--accent-bright:#ffe27a;--accent-soft:#594518;--accent-glow:rgba(255,204,77,.4);
+  --on-accent:#241b3d;--success:#68e0a0;--warning:#ff9966;--danger:#ff6b81;--info:#6edbff;
+  --heat-0:#30234e;--heat-1:#594518;--heat-2:#a8751c;--heat-3:#d6a62f;--heat-4:#ffe27a;
+  --chart-1:#ffcc4d;--chart-2:#68e0a0;--chart-3:#c59cff;--radius:5px;--radius-lg:7px;--radius-sm:3px;
+  --font-sans:'Courier New',monospace;--font-display:'Courier New',monospace;
+}
+[data-theme='pixel'] .card,[data-theme='pixel'] .btn,[data-theme='pixel'] button,
+[data-theme='pixel'] input{border-radius:var(--radius)!important}
+[data-theme='pixel'] .os-shell{background:linear-gradient(180deg,#171329 0,#241b3d 100%)}
+[data-theme='pixel'] .btn.primary{border-bottom:4px solid #a8751c;box-shadow:0 4px 0 #a8751c;font-weight:800}
+
+[data-theme='pastel'] {
+  --bg:#fff7fb;--surface:#fff;--surface-2:#fff0f7;--elevated:#fff;
+  --line:#f0cddd;--line-soft:#f9e5ef;--ink:#4a3045;--muted:#97778d;
+  --accent:#ef82b7;--accent-bright:#f59ac6;--accent-soft:#f9d8e8;--accent-glow:rgba(239,130,183,.3);
+  --on-accent:#fff;--success:#82cfa2;--warning:#f5bd6b;--danger:#e77b8b;--info:#82c4e8;
+  --heat-0:#f9e5ef;--heat-1:#f5c8dd;--heat-2:#eea9cb;--heat-3:#e98dbb;--heat-4:#df6ea8;
+  --chart-1:#ef82b7;--chart-2:#9f9bea;--chart-3:#f5bd6b;--radius:18px;--radius-lg:26px;--radius-sm:12px;
+}
+[data-theme='pastel'] .os-shell{background:radial-gradient(circle at 10% 0,#ffe5f1,transparent 34%),var(--bg)}
+[data-theme='pastel'] .card,[data-theme='pastel'] .habit-card{box-shadow:0 5px 0 #f0cddd,0 16px 30px -25px rgba(164,76,122,.35)}
+
 /* ----------------------------- Catppuccin (Mocha) -------------------------- */
 [data-theme='catppuccin'] {
   --bg: #1e1e2e;

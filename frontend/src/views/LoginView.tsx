@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Sparkles, Target, Timer } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Moon, Sparkles, Sun, Target, Timer } from 'lucide-react'
 import {
   getGoogleAuthUrl, getTelegramLinkStatus, guestLogin, loginEmail,
   registerEmail, startTelegramLink,
   type ApiError, type TelegramLinkStart,
 } from '../api'
 import { BrandMark } from '../components/Brand'
+import { applyTheme, getStoredTheme } from '../lib/theme'
 
 const BOT_URL = 'https://t.me/Streak_counteralbot'
 
@@ -20,6 +21,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [slide, setSlide] = useState(0)
+  const [loginTheme, setLoginTheme] = useState(() => getStoredTheme() === 'duolingo' ? 'light' : 'dark')
 
   const slides = [
     { icon: Target, eyebrow: 'مسیر روشن', title: 'هر روز فقط یک قدم بهتر', text: 'عادت‌هایت را ساده و قابل‌دیدن کن؛ زنترا کمک می‌کند بدون فشار، پیشرفتت را ادامه بدهی.' },
@@ -28,6 +30,12 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   ]
   const currentSlide = slides[slide]
   const SlideIcon = currentSlide.icon
+
+  function toggleLoginTheme() {
+    const next = loginTheme === 'dark' ? 'light' : 'dark'
+    setLoginTheme(next)
+    applyTheme(next === 'dark' ? 'midnight' : 'duolingo')
+  }
 
   // ---- desktop Telegram linking (secure single-use code flow) ----
   const [link, setLink] = useState<TelegramLinkStart | null>(null)
@@ -115,6 +123,10 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   }
 
   return <main className="auth-page" dir="rtl">
+    <button className="login-theme-toggle" type="button" onClick={toggleLoginTheme}
+      aria-label={loginTheme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}>
+      {loginTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+    </button>
     <div className="auth-visual">
       <div className="auth-glow" />
       <div className="auth-brand">
