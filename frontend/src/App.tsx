@@ -291,14 +291,18 @@ function App() {
             {themeMenuOpen && <>
               <button className="menu-backdrop" aria-label="بستن" onClick={() => setThemeMenuOpen(false)} />
               <div className="quick-theme-menu" role="menu">
-                <b>تم</b>
+                <div className="theme-menu-heading">
+                  <div><b>ظاهر زنترا</b><small>رنگی که با حال امروزت هماهنگ است</small></div>
+                  <span className="theme-current-dot" style={{ background: THEMES.find((item) => item.id === theme)?.swatch.accent }} />
+                </div>
                 <div className="quick-theme-grid">
                   {THEMES.map((meta) => (
                     <button key={meta.id} role="menuitemradio" aria-checked={theme === meta.id}
                       className={theme === meta.id ? 'active' : ''} title={meta.label}
                       onClick={() => pickTheme(meta.id)}>
-                      <span style={{ background: `linear-gradient(135deg, ${meta.swatch.accent}, ${meta.swatch.surface})` }} />
-                      {meta.label}
+                      <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${meta.swatch.accent} 0 42%, ${meta.swatch.surface} 43% 100%)` }} />
+                      <span className="theme-copy"><b>{meta.emoji} {meta.label}</b><small>{meta.hint}</small></span>
+                      {theme === meta.id && <Check size={14} />}
                     </button>
                   ))}
                 </div>
