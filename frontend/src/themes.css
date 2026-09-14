@@ -483,6 +483,74 @@
     radial-gradient(ellipse at -10% 12%, rgba(28, 176, 246, 0.12), transparent 40%),
     var(--bg);
 }
+[data-theme='duolingo'] .sidebar {
+  background: linear-gradient(180deg, #ffffff, #f1f9ea);
+  border-left-color: #d3e8c8;
+  box-shadow: 8px 0 28px -24px rgba(49, 112, 20, .45);
+}
+[data-theme='duolingo'] .brand-mark {
+  background: linear-gradient(180deg, #7bdc2b, #58cc02);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #3d9900, 0 10px 18px -10px rgba(88, 204, 2, .7);
+}
+[data-theme='duolingo'] .sidebar-level {
+  background: #fff;
+  border-color: #d3e8c8;
+  box-shadow: 0 3px 0 #d3e8c8;
+}
+[data-theme='duolingo'] .side-item {
+  border-radius: 14px;
+}
+[data-theme='duolingo'] .side-item.active {
+  color: #3d8f00;
+  background: #e4f8d4;
+  box-shadow: inset -4px 0 0 #58cc02;
+}
+[data-theme='duolingo'] .side-item::before {
+  display: none;
+}
+[data-theme='duolingo'] .os-topbar {
+  background: rgba(247, 251, 244, .88);
+  border-bottom-color: #d3e8c8;
+}
+[data-theme='duolingo'] .card,
+[data-theme='duolingo'] .habit-card,
+[data-theme='duolingo'] .control-panel,
+[data-theme='duolingo'] .focus-card {
+  border-color: #d3e8c8;
+  box-shadow: 0 4px 0 #d3e8c8, 0 14px 28px -22px rgba(49, 112, 20, .4);
+}
+[data-theme='duolingo'] .auth-page {
+  background: #f7fbf4;
+}
+[data-theme='duolingo'] .auth-visual {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(28, 176, 246, .16), transparent 26%),
+    radial-gradient(circle at 80% 75%, rgba(255, 200, 0, .17), transparent 24%),
+    #f7fbf4;
+}
+[data-theme='duolingo'] .auth-panel {
+  background: #ffffff;
+  border-inline-start-color: #d3e8c8;
+}
+[data-theme='duolingo'] .auth-panel h1,
+[data-theme='duolingo'] .auth-hero-copy h2 {
+  color: #23314d;
+}
+[data-theme='duolingo'] .auth-visual .auth-brand {
+  border-color: #d3e8c8;
+  box-shadow: 0 4px 0 #d3e8c8;
+}
+[data-theme='duolingo'] .habit-create-modal {
+  border-color: #d3e8c8;
+  box-shadow: 0 7px 0 #d3e8c8, 0 30px 60px -28px rgba(49, 112, 20, .45);
+}
+[data-theme='duolingo'] .habit-create-submit {
+  min-height: 50px;
+  border-bottom: 4px solid #3d9900;
+  box-shadow: 0 4px 0 #3d9900;
+  font-weight: 800;
+}
 [data-theme='duolingo'] .btn3d,
 [data-theme='duolingo'] .btn.primary {
   border-radius: 16px;
