@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Check, ClipboardCheck, GripVertical, Pencil, Plus, Trash2, CalendarClock, Archive,
+  Check, ChevronLeft, ChevronRight, ClipboardCheck, GripVertical, Pencil, Plus, Trash2, CalendarClock, Archive,
 } from 'lucide-react'
 import {
   addChecklistItem, deleteChecklistItem, editChecklistItem, getChecklist,
@@ -8,7 +8,13 @@ import {
 } from '../api'
 import './ChecklistPage.css'
 
-export default function ChecklistPage() {
+function addDays(date: string | undefined, amount: number): string {
+  const value = new Date(`${date ?? new Date().toISOString().slice(0, 10)}T12:00:00`)
+  value.setDate(value.getDate() + amount)
+  return value.toISOString().slice(0, 10)
+}
+
+export default function ChecklistPage({ selectedDate, onDateChange }: { selectedDate?: string; onDateChange?: (date: string) => void }) {
   const [items, setItems] = useState<DailyChecklistItem[]>([])
   const [day, setDay] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -26,13 +32,13 @@ export default function ChecklistPage() {
   const finalizingRef = useRef(false)
 
   const load = useCallback(() => {
-    getChecklist().then((r) => {
+    getChecklist(selectedDate).then((r) => {
       setItems(r.items)
       setDay(r.day)
       setSubmitted(r.submitted)
       setShowFinalization(r.show_finalization)
     }).catch(() => setToast('بارگذاری چک‌لیست انجام نشد'))
-  }, [])
+  }, [selectedDate])
 
   useEffect(() => { load() }, [load])
 
@@ -44,7 +50,7 @@ export default function ChecklistPage() {
     if (!newText.trim() || busy) return
     setBusy(true)
     try {
-      const r = await addChecklistItem(newText.trim())
+      const r = await addChecklistItem(newText.trim(), undefined, selectedDate)
       setItems((prev) => [...prev, r.item])
       setNewText('')
       inputRef.current?.focus()
@@ -57,7 +63,7 @@ export default function ChecklistPage() {
     // optimistic
     setItems((prev) => prev.map((i) => i.id === item.id ? { ...i, done: !i.done } : i))
     try {
-      await editChecklistItem(item.id, { done: !item.done })
+      await editChecklistItem(item.id, { done: !item.done }, selectedDate)
     } catch {
       setToast('تغییر وضعیت ذخیره نشد')
       load()
@@ -67,7 +73,7 @@ export default function ChecklistPage() {
   async function removeItem(id: string) {
     setItems((prev) => prev.filter((i) => i.id !== id))
     try {
-      await deleteChecklistItem(id)
+      await deleteChecklistItem(id, selectedDate)
     } catch {
       setToast('حذف مورد انجام نشد')
       load()
@@ -84,7 +90,7 @@ export default function ChecklistPage() {
     setItems((prev) => prev.map((i) => i.id === editingId ? { ...i, text: editText.trim() } : i))
     setEditingId(null)
     try {
-      await editChecklistItem(editingId, { text: editText.trim() })
+      await editChecklistItem(editingId, { text: editText.trim() }, selectedDate)
     } catch {
       setToast('ویرایش مورد انجام نشد')
       load()
@@ -101,7 +107,7 @@ export default function ChecklistPage() {
     newItems.splice(newIdx, 0, moved)
     setItems(newItems)
     try {
-      await reorderChecklist(newItems.map((i) => i.id))
+      await reorderChecklist(newItems.map((i) => i.id), selectedDate)
     } catch {
       setToast('ترتیب موارد ذخیره نشد')
       load()
@@ -145,9 +151,13 @@ export default function ChecklistPage() {
       <header className="page-header">
         <div>
           <span className="section-label">DAILY TASKS</span>
-          <h1>چک‌لیست <em>امروز</em></h1>
+          <h1>چک‌لیست <em>{selectedDate ? day : 'امروز'}</em></h1>
           {day && <p className="checklist-date">{day}</p>}
         </div>
+        {onDateChange && <div className="date-stepper">
+          <button aria-label="روز بعد" onClick={() => onDateChange(addDays(selectedDate, 1))}><ChevronRight size={16} /></button>
+          <button aria-label="روز قبل" onClick={() => onDateChange(addDays(selectedDate, -1))}><ChevronLeft size={16} /></button>
+        </div>}
         {submitted && (
           <span className="checklist-submitted-badge">
             <Check size={14} /> ثبت شده

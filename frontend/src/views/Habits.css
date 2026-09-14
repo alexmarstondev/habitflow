@@ -61,7 +61,11 @@
 .icon-ghost.-archive:hover::before{
   background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--danger) 22%,transparent),transparent 70%);
 }
-.habit-card.editing{grid-template-columns:1fr;gap:14px;cursor:default}
+.habit-card.editing{grid-template-columns:1fr;gap:14px;cursor:default;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--accent) 5%,var(--surface)));border-color:color-mix(in srgb,var(--accent) 24%,var(--line))}
+.schedule-editor{display:grid;gap:10px;padding:14px;background:color-mix(in srgb,var(--accent) 4%,var(--surface));border:1px solid var(--line-soft);border-radius:14px}
+.schedule-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.schedule-options button{padding:9px 8px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:11px}
+.schedule-options button.active{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
 .habit-edit-name{width:100%;padding:11px 14px;font-size:14px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
 .habit-edit-name:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 .habit-edit-actions{display:flex;gap:8px;justify-content:flex-end}

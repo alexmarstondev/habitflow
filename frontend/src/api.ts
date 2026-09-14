@@ -944,24 +944,24 @@ export type ChecklistResponse = {
   submitted: boolean
 }
 
-export const getChecklist = () =>
-  request<ChecklistResponse>('/api/checklist')
+export const getChecklist = (date?: string) =>
+  request<ChecklistResponse>(`/api/checklist${date ? `?date=${encodeURIComponent(date)}` : ''}`)
 
-export const addChecklistItem = (text: string, opts?: { category?: string; icon?: string; priority?: string }) =>
-  request<{ ok: boolean; item: DailyChecklistItem }>('/api/checklist', {
+export const addChecklistItem = (text: string, opts?: { category?: string; icon?: string; priority?: string }, date?: string) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist${date ? `?date=${encodeURIComponent(date)}` : ''}`, {
     method: 'POST', body: JSON.stringify({ text, ...opts }),
   })
 
-export const editChecklistItem = (itemId: string, patch: Partial<DailyChecklistItem>) =>
-  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist/${encodeURIComponent(itemId)}`, {
+export const editChecklistItem = (itemId: string, patch: Partial<DailyChecklistItem>, date?: string) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist/${encodeURIComponent(itemId)}${date ? `?date=${encodeURIComponent(date)}` : ''}`, {
     method: 'PATCH', body: JSON.stringify(patch),
   })
 
-export const deleteChecklistItem = (itemId: string) =>
-  request<{ ok: boolean }>(`/api/checklist/${encodeURIComponent(itemId)}`, { method: 'DELETE' })
+export const deleteChecklistItem = (itemId: string, date?: string) =>
+  request<{ ok: boolean }>(`/api/checklist/${encodeURIComponent(itemId)}${date ? `?date=${encodeURIComponent(date)}` : ''}`, { method: 'DELETE' })
 
-export const reorderChecklist = (order: string[]) =>
-  request<{ ok: boolean; order: string[] }>('/api/checklist/reorder', {
+export const reorderChecklist = (order: string[], date?: string) =>
+  request<{ ok: boolean; order: string[] }>(`/api/checklist/reorder${date ? `?date=${encodeURIComponent(date)}` : ''}`, {
     method: 'POST', body: JSON.stringify({ order }),
   })
 

@@ -60,6 +60,7 @@ function ViewSkeleton() {
 
 function App() {
   const [view, setView] = useState<View>(() => viewFromPath())
+  const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined)
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -143,7 +144,7 @@ function App() {
   const load = useCallback(async () => {
     setLoading(true); setError('')
     try {
-      const data = await getDashboard()
+      const data = await getDashboard(selectedDate)
       setDashboard(data)
     } catch (loadError) {
       const apiError = loadError as ApiError
@@ -155,7 +156,7 @@ function App() {
           : 'بارگذاری داشبورد ناموفق بود.')
       }
     } finally { setLoading(false) }
-  }, [telegramStatus])
+  }, [telegramStatus, selectedDate])
 
   useEffect(() => {
     if (telegramStatus === 'inside' && !dashboard) { void load(); return }
@@ -172,6 +173,10 @@ function App() {
       return () => { cancelled = true; window.clearTimeout(timeout) }
     }
   }, [telegramStatus, browserAuth, dashboard, load])
+
+  useEffect(() => {
+    if (selectedDate && dashboard && dashboard.selected_date !== selectedDate) void load()
+  }, [selectedDate, dashboard, load])
 
   // ---- global shortcuts ----
   useEffect(() => {
@@ -247,12 +252,13 @@ function App() {
 
   const currentView = () => {
     switch (view) {
-      case 'dashboard': return <Dashboard onNavigate={(v) => setView(v)} data={dashboard} loading={loading} unread={unread} />
+      case 'dashboard': return <Dashboard onNavigate={(v) => setView(v)} data={dashboard} loading={loading} unread={unread}
+        selectedDate={selectedDate} onDateChange={setSelectedDate} />
       case 'habits': return <HabitsToday />
       case 'activity': return <ActivityPage />
       case 'leaderboard': return <LeaderboardPage />
       case 'analytics': return <AnalyticsPage />
-      case 'checklist': return <ChecklistPage />
+      case 'checklist': return <ChecklistPage selectedDate={selectedDate} onDateChange={setSelectedDate} />
       case 'focus': return <FocusPage />
       case 'challenges': return <ChallengesPage />
       case 'achievements': return <AchievementsPage />

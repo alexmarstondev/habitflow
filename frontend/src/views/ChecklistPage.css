@@ -13,6 +13,9 @@
   font-size: 12px;
   font-family: var(--mono);
 }
+.date-stepper{display:flex;gap:6px}
+.date-stepper button{display:grid;place-items:center;width:34px;height:34px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
+.date-stepper button:hover{color:var(--accent-bright);border-color:var(--accent)}
 
 .checklist-submitted-badge {
   display: inline-flex;

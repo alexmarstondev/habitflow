@@ -1325,9 +1325,10 @@ def add_daily_checklist_item(
     category: str = "",
     icon: str = "",
     priority: str = "normal",
+    day_key: Optional[str] = None,
 ) -> dict:
 
-    today = get_today(user_id)
+    today = get_day(user_id, day_key)
 
     item = {
         "id": make_id("check"),
@@ -1353,9 +1354,10 @@ def edit_daily_checklist_item(
     icon: Optional[str] = None,
     priority: Optional[str] = None,
     done: Optional[bool] = None,
+    day_key: Optional[str] = None,
 ) -> Optional[dict]:
     item_id = str(item_id)
-    today = get_today(user_id)
+    today = get_day(user_id, day_key)
 
     for item in today["checklist"]:
         if str(item.get("id")) != item_id:
@@ -1380,9 +1382,9 @@ def edit_daily_checklist_item(
 
 
 @synchronized
-def delete_daily_checklist_item(user_id: int, item_id: str) -> bool:
+def delete_daily_checklist_item(user_id: int, item_id: str, day_key: Optional[str] = None) -> bool:
     item_id = str(item_id)
-    today = get_today(user_id)
+    today = get_day(user_id, day_key)
     original_count = len(today["checklist"])
     today["checklist"] = [
         item for item in today["checklist"]
@@ -1395,8 +1397,8 @@ def delete_daily_checklist_item(user_id: int, item_id: str) -> bool:
 
 
 @synchronized
-def reorder_daily_checklist(user_id: int, order: list[str]) -> list[str]:
-    today = get_today(user_id)
+def reorder_daily_checklist(user_id: int, order: list[str], day_key: Optional[str] = None) -> list[str]:
+    today = get_day(user_id, day_key)
     items_by_id = {str(item.get("id")): item for item in today["checklist"]}
     requested_ids = [str(item_id) for item_id in order]
     ordered_items = [

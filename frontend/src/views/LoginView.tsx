@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ExternalLink, Lock, Mail, ShieldCheck, Zap } from 'lucide-react'
+import { ArrowLeftRight, Check, ExternalLink, Lock, Mail } from 'lucide-react'
 import {
   getGoogleAuthUrl, getTelegramLinkStatus, guestLogin, loginEmail,
   registerEmail, startTelegramLink,
   type ApiError, type TelegramLinkStart,
 } from '../api'
-import { THEMES } from '../lib/theme'
 import { BrandMark } from '../components/Brand'
 
 const BOT_URL = 'https://t.me/Streak_counteralbot'
@@ -116,21 +115,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <div className="auth-glow" />
       <div className="auth-brand">
         <BrandMark size={44} />
-        <b>HABIT<b className="accent">FLOW</b></b>
-      </div>
-      <p className="auth-tagline">عادت بساز. پیشرفت کن.<br />رشدت رو ببین.</p>
-      <ul className="auth-points">
-        <li>استریک روزانه و انگیزه پایدار</li>
-        <li>امتیاز رشد، سطح و دستاوردها</li>
-        <li>رقابت گروهی و استمرار</li>
-        <li>تقویم فعالیت و تحلیل پیشرفت</li>
-      </ul>
-      <div className="auth-theme-strip">
-        {THEMES.slice(0, 8).map((theme) => (
-          <span key={theme.id} style={{
-            background: `linear-gradient(135deg, ${theme.swatch.accent}, ${theme.swatch.surface})`,
-          }} />
-        ))}
+        <b>ZENTRA</b>
       </div>
     </div>
 
@@ -220,20 +205,6 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
         ادامه بدون ورود (مهمان)
       </button>
-      <details className="guest-limits">
-        <summary>حالت مهمان چه محدودیت‌هایی دارد؟</summary>
-        <ul>
-          <li>داده‌ها فقط روی همین دستگاه ذخیره می‌شوند.</li>
-          <li>همگام‌سازی تلگرام و ربات در دسترس نیست.</li>
-          <li>گروه‌ها، لیدربرد و چالش‌های گروهی غیرفعال‌اند.</li>
-          <li>برای داشتن اکانت دائمی با تلگرام یا گوگل وارد شو.</li>
-        </ul>
-      </details>
-
-      <small className="auth-footnote">
-        <ShieldCheck size={12} /> رمزها با PBKDF2 هش می‌شوند · تلگرام با HMAC رسمی تأیید می‌شود
-      </small>
-      <small className="auth-footnote muted-row"><Zap size={11} /> داخل Mini App تلگرام هم بدون فرم وارد می‌شوی</small>
     </div>
   </main>
 }

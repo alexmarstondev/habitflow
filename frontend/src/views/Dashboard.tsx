@@ -14,6 +14,14 @@ type Props = {
   data: DashboardResponse | null
   loading: boolean
   unread: number
+  selectedDate?: string
+  onDateChange?: (date: string) => void
+}
+
+function shiftDate(date: string, amount: number): string {
+  const value = new Date(`${date}T12:00:00`)
+  value.setDate(value.getDate() + amount)
+  return value.toISOString().slice(0, 10)
 }
 
 /* A small rotating set of Farsi "mottos" so the home screen feels alive
@@ -34,7 +42,7 @@ function dayMotto(): { text: string } {
 }
 const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
 
-export default function Dashboard({ onNavigate, data, loading, unread }: Props) {
+export default function Dashboard({ onNavigate, data, loading, unread, onDateChange }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [error, setError] = useState('')
@@ -94,6 +102,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
   const hour = new Date().getHours()
   const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
   const motto = dayMotto()
+  const viewingToday = board.selected_date === board.today
 
   return (
     <div className="dash-view">
@@ -106,6 +115,11 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
               {jalali && <>امروز <b>{jalali}</b> · </>}
               <span className="dash-motto">{motto.text}</span>
             </p>
+          </div>
+          <div className="dash-date-nav" aria-label="انتخاب روز">
+            <button aria-label="روز بعد" onClick={() => onDateChange?.(shiftDate(board.selected_date, 1))}><ChevronRightIcon /></button>
+            <b>{viewingToday ? 'امروز' : board.selected_date}</b>
+            <button aria-label="روز قبل" onClick={() => onDateChange?.(shiftDate(board.selected_date, -1))}><ChevronLeftIcon /></button>
           </div>
 
           <div className="dash-level card hover-lift">
@@ -154,7 +168,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
             </div>
           </div>
           {nextHabit && (
-            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing}>
+            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing || !viewingToday}>
               <span className="dt-next-check">{completing ? '…' : <Check size={15} strokeWidth={3} />}</span>
               <span className="dt-next-copy"><small>گام بعدی</small><b>{nextHabit.name}</b></span>
             </button>
@@ -190,6 +204,9 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
     </div>
   )
 }
+
+function ChevronLeftIcon() { return <span aria-hidden="true">‹</span> }
+function ChevronRightIcon() { return <span aria-hidden="true">›</span> }
 
 function QuickCard({ icon: Icon, label, hint, onClick }: {
   icon: typeof Flame

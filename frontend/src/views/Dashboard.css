@@ -97,6 +97,10 @@
   .dt-stats{justify-content:center}
   .dash-quick{grid-template-columns:1fr 1fr}
 }
+.dash-date-nav{display:flex;align-items:center;gap:10px;padding:6px 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:11px}
+.dash-date-nav b{min-width:58px;text-align:center;color:var(--ink);font-size:12px}
+.dash-date-nav button{display:grid;place-items:center;width:28px;height:28px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:8px;font-size:22px;line-height:1}
+.dash-date-nav button:hover{color:var(--accent-bright);border-color:var(--accent)}
 
 /* Dashboard follows the shared shell: quiet surfaces, one primary action,
    and restrained status color instead of decorative gradients. */

@@ -1940,19 +1940,22 @@ class FinalizePayload(BaseModel):
 
 @app.get("/api/checklist")
 def get_checklist(
+    target_date: Optional[str] = Query(default=None, alias="date"),
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
+    selected_date = parse_date(target_date) if target_date else date.fromisoformat(habitflow.today_key())
+    selected_key = selected_date.isoformat()
     now = datetime.now(habitflow.SCHEDULE_TIMEZONE)
     now_time = now.time()
     show_finalization = now_time >= datetime_time(19, 0) or now_time < datetime_time(
         habitflow.DAY_BOUNDARY_HOUR, habitflow.DAY_BOUNDARY_MINUTE
     )
     return {
-        "day": habitflow.today_key(),
-        "items": habitflow.get_today(user_id).get("checklist", []),
+        "day": selected_key,
+        "items": habitflow.get_day(user_id, selected_key).get("checklist", []),
         "show_finalization": show_finalization,
         "submitted": bool(habitflow.get_today(user_id).get("submitted")),
     }
@@ -1961,17 +1964,20 @@ def get_checklist(
 @app.post("/api/checklist")
 def add_checklist_item(
     payload: ChecklistItemPayload,
+    target_date: Optional[str] = Query(default=None, alias="date"),
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
+    selected_key = parse_date(target_date).isoformat() if target_date else None
     item = habitflow.add_daily_checklist_item(
         user_id,
         payload.text,
         category=payload.category,
         icon=payload.icon,
         priority=payload.priority,
+        day_key=selected_key,
     )
     return {"ok": True, "item": item}
 
@@ -1980,15 +1986,18 @@ def add_checklist_item(
 def edit_checklist_item(
     item_id: str,
     payload: ChecklistEditPayload,
+    target_date: Optional[str] = Query(default=None, alias="date"),
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
+    selected_key = parse_date(target_date).isoformat() if target_date else None
     outcome = habitflow.edit_daily_checklist_item(
         user_id, item_id,
         text=payload.text, category=payload.category,
         icon=payload.icon, priority=payload.priority, done=payload.done,
+        day_key=selected_key,
     )
     if outcome is None:
         raise HTTPException(status_code=404, detail="Checklist item not found.")
@@ -1998,12 +2007,14 @@ def edit_checklist_item(
 @app.delete("/api/checklist/{item_id}")
 def delete_checklist_item(
     item_id: str,
+    target_date: Optional[str] = Query(default=None, alias="date"),
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    if not habitflow.delete_daily_checklist_item(user_id, item_id):
+    selected_key = parse_date(target_date).isoformat() if target_date else None
+    if not habitflow.delete_daily_checklist_item(user_id, item_id, selected_key):
         raise HTTPException(status_code=404, detail="Checklist item not found.")
     return {"ok": True}
 
@@ -2011,12 +2022,14 @@ def delete_checklist_item(
 @app.post("/api/checklist/reorder")
 def reorder_checklist(
     payload: ChecklistReorderPayload,
+    target_date: Optional[str] = Query(default=None, alias="date"),
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    order = habitflow.reorder_daily_checklist(user_id, payload.order)
+    selected_key = parse_date(target_date).isoformat() if target_date else None
+    order = habitflow.reorder_daily_checklist(user_id, payload.order, selected_key)
     return {"ok": True, "order": order}
 
 

@@ -127,5 +127,8 @@ export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'habits', icon: Flame, label: 'عادت‌ها' },
   { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست' },
   { view: 'focus', icon: Timer, label: 'تمرکز' },
+  { view: 'progress', icon: BarChart3, label: 'پیشرفت' },
+  { view: 'groups', icon: Users, label: 'گروه‌ها' },
+  { view: 'calendar', icon: CalendarDays, label: 'تقویم' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]
