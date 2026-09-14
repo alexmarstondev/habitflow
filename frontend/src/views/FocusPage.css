@@ -51,7 +51,8 @@
 .presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .presets input{width:74px;padding:9px 12px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;text-align:center;transition:border-color var(--motion-fast) var(--ease-standard)}
 .preset-step{display:grid;place-items:center;width:32px;height:32px;padding:0;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:50%;font-size:20px;line-height:1;cursor:pointer}
-.preset-step:hover{color:var(--accent-bright);border-color:var(--accent)}
+.preset-step:hover{color:var(--on-accent);background:var(--accent);border-color:var(--accent);transform:translateY(-1px)}
+.preset-step:active{transform:translateY(1px)}
 .presets input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 .preset-tab{padding:9px 16px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),background-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
 .preset-tab:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--ink);box-shadow:0 4px 12px -4px var(--accent-glow)}

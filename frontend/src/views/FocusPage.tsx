@@ -69,7 +69,9 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   src.loop = true
 
   const out = ctx.createGain()
-  out.gain.value = key === 'cafe' ? 0.08 : key === 'forest' ? 0.12 : key === 'library' ? 0.035 : key === 'fire' ? 0.2 : 1
+  // These soundscapes use their own tone layers; leaving the generic noise
+  // connected made cafe, library and fire all sound like wind.
+  out.gain.value = key === 'cafe' || key === 'forest' || key === 'library' || key === 'fire' ? 0 : 1
   let node: AudioNode = src
 
   const connect = (n: AudioNode) => { node.connect(n); node = n }
@@ -135,6 +137,10 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 620
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90
     connect(hp); connect(lp)
+    const libraryTicker = window.setInterval(() => {
+      playTone(420 + Math.random() * 80, 0.04, 0.012, 'sine')
+    }, 5200)
+    extraTimers.push(libraryTicker)
   } else if (key === 'fire') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.8
     connect(bp)

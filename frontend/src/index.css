@@ -65,3 +65,4 @@ html { scroll-behavior: smooth; }
 
 .bottom-nav { padding-bottom: env(safe-area-inset-bottom); height: calc(78px + env(safe-area-inset-bottom)); }
 #root .bottom-nav { padding-bottom: env(safe-area-inset-bottom) !important; height: calc(70px + env(safe-area-inset-bottom)) !important; }
+@media (min-width: 901px) { #root .bottom-nav { display: none !important; } }

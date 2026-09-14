@@ -543,7 +543,7 @@ html.theme-switching .daily-progress-panel{
   transition:background .28s ease,color .28s ease,border-color .28s ease;
 }
 
-/* Desktop theme changes spread from the appearance control like a soft wave. */
+/* Desktop theme changes use a short, polished landing pulse. */
 @media (min-width:901px) and (prefers-reduced-motion:no-preference){
   html.theme-switching::before{
     content:"";
@@ -551,16 +551,24 @@ html.theme-switching .daily-progress-panel{
     inset:0;
     z-index:9999;
     pointer-events:none;
-    background:
-      radial-gradient(circle at 100% 0, color-mix(in srgb,var(--accent-bright) 72%,transparent) 0 3%, transparent 17%),
-      radial-gradient(circle at 100% 0, var(--bg) 0 70%, color-mix(in srgb,var(--accent) 45%,var(--bg)) 100%);
-    clip-path:circle(0 at 100% 0);
-    animation:theme-virus-spread .68s cubic-bezier(.2,.8,.2,1) forwards;
+    background:radial-gradient(circle at 50% 45%, transparent 0 22%, color-mix(in srgb,var(--accent-bright) 34%,transparent) 23% 24%, transparent 25%);
+    opacity:0;
+    transform:scale(.72);
+    animation:theme-landing-pulse .72s cubic-bezier(.2,.75,.25,1) forwards;
   }
-  @keyframes theme-virus-spread{
-    0%{clip-path:circle(0 at 100% 0);opacity:.9}
-    68%{opacity:1}
-    100%{clip-path:circle(145% at 100% 0);opacity:0}
+  html.theme-switching .os-shell{
+    animation:theme-shell-settle .72s cubic-bezier(.2,.75,.25,1);
+  }
+  @keyframes theme-landing-pulse{
+    0%{opacity:0;transform:scale(.72)}
+    22%{opacity:.9}
+    65%{opacity:.35}
+    100%{opacity:0;transform:scale(1.15)}
+  }
+  @keyframes theme-shell-settle{
+    0%{filter:saturate(.75) brightness(1.06)}
+    45%{filter:saturate(1.12) brightness(1.02)}
+    100%{filter:none}
   }
 }
 

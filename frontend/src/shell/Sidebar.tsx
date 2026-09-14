@@ -1,5 +1,5 @@
 import {
-  BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users, Apple,
+  BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users, Apple, Palette,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
@@ -37,6 +37,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'ACCOUNT',
     items: [
       { view: 'profile', icon: User, label: 'پروفایل', shortcut: 'G P' },
+      { view: 'settings', icon: Palette, label: 'ظاهر و تنظیمات', shortcut: 'G S' },
     ],
   },
 ]
@@ -133,4 +134,5 @@ export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'calendar', icon: CalendarDays, label: 'تقویم' },
   { view: 'calories', icon: Apple, label: 'کالری‌شمار' },
   { view: 'profile', icon: User, label: 'پروفایل' },
+  { view: 'settings', icon: Palette, label: 'ظاهر و تنظیمات' },
 ]

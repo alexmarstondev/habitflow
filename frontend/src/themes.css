@@ -395,6 +395,24 @@
   --radius-lg: 26px;
   --radius-sm: 13px;
 }
+[data-theme='duolingo-dark'] {
+  --bg:#142018;--surface:#1d2d20;--surface-2:#243a27;--elevated:#2b472e;
+  --line:#3d6540;--line-soft:#29452c;--ink:#f2ffe9;--muted:#a8c99d;
+  --accent:#78d63a;--accent-bright:#a2ed63;--accent-soft:#315728;--accent-glow:rgba(120,214,58,.34);
+  --on-accent:#10200e;--success:#78d63a;--warning:#ffc94d;--danger:#ff7676;--info:#42c8f5;
+  --heat-0:#243a27;--heat-1:#315728;--heat-2:#4a8a38;--heat-3:#69b944;--heat-4:#a2ed63;
+  --chart-1:#78d63a;--chart-2:#42c8f5;--chart-3:#ffc94d;
+  --shadow-card:0 18px 36px -22px rgba(79,180,40,.32);--radius:18px;--radius-lg:26px;--radius-sm:13px;
+}
+[data-theme='duolingo-dark'] .btn.primary,
+[data-theme='duolingo-dark'] .btn3d{
+  border-bottom:4px solid #4b9822;
+  box-shadow:0 5px 0 #4b9822,0 14px 22px -10px var(--accent-glow);
+  font-weight:800;
+}
+[data-theme='duolingo-dark'] .card,
+[data-theme='duolingo-dark'] .settings-card,
+[data-theme='duolingo-dark'] .focus-timer-card{border-radius:20px}
 
 /* ----------------------------- VS Code (dark) ----------------------------- */
 [data-theme='vscode'] {

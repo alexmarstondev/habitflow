@@ -1,6 +1,6 @@
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest' | 'light'
-  | 'tokyo-night' | 'pixel' | 'pastel'
+  | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
   | 'rose-quartz'
 
 export type ThemeMeta = {
@@ -28,6 +28,10 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'duolingo', emoji: '🟨', label: 'Duolingo', hint: 'زنده، انگیزشی، حرفه‌ای', kind: 'light',
     swatch: { bg: '#f7fbf4', surface: '#ffffff', accent: '#58cc02', ink: '#23314d' },
+  },
+  {
+    id: 'duolingo-dark', emoji: '🌙', label: 'Duolingo Dark', hint: 'انرژی دولینگو در شب', kind: 'dark',
+    swatch: { bg: '#142018', surface: '#1d2d20', accent: '#78d63a', ink: '#f2ffe9' },
   },
   {
     id: 'ocean', emoji: '🌊', label: 'Ocean', hint: 'عمق اقیانوس، آرام و آبی', kind: 'dark',
