@@ -91,6 +91,19 @@
     0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 26px -16px rgba(0, 0, 0, 0.55);
   --highlight-sheen: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.16) 48%, transparent 60%);
 }
+[data-theme='duolingo'] .os-shell {
+  background:
+    radial-gradient(circle at 8% 8%, rgba(255,200,0,.13) 0 5px, transparent 6px),
+    radial-gradient(circle at 93% 18%, rgba(28,176,246,.13) 0 7px, transparent 8px),
+    linear-gradient(135deg, rgba(88,204,2,.04), transparent 42%), var(--bg);
+}
+[data-theme='duolingo'] .card,
+[data-theme='duolingo'] .settings-card,
+[data-theme='duolingo'] .focus-timer-card {
+  box-shadow: 0 5px 0 #d3e8c8, 0 20px 36px -28px rgba(52,120,24,.45);
+}
+[data-theme='duolingo'] .page-header h1,
+[data-theme='duolingo'] .dash-hero h1 { text-shadow: 0 2px 0 #dff1d2; }
 
 /* ----------------------------- Midnight (brand) ----------------------------- */
 [data-theme='midnight'] {
@@ -275,6 +288,12 @@
 }
 [data-theme='pastel'] .os-shell{background:radial-gradient(circle at 10% 0,#ffe5f1,transparent 34%),var(--bg)}
 [data-theme='pastel'] .card,[data-theme='pastel'] .habit-card{box-shadow:0 5px 0 #f0cddd,0 16px 30px -25px rgba(164,76,122,.35)}
+[data-theme='pastel'] .os-shell {
+  background:
+    radial-gradient(circle at 8% 12%, #ffd9e9 0 16px, transparent 17px),
+    radial-gradient(circle at 91% 22%, #e7d7ff 0 12px, transparent 13px),
+    radial-gradient(circle at 78% 86%, #ffe7c7 0 20px, transparent 21px), var(--bg);
+}
 
 [data-theme='rose-quartz'] {
   --bg:#fff4f8;--surface:#fff;--surface-2:#fff0f7;--elevated:#fff;
@@ -286,6 +305,12 @@
 }
 [data-theme='rose-quartz'] .os-shell{background:radial-gradient(circle at 90% 0,#f2ddff,transparent 35%),var(--bg)}
 [data-theme='rose-quartz'] .card,[data-theme='rose-quartz'] .habit-card{box-shadow:0 5px 0 #e8c9eb,0 16px 30px -25px rgba(126,72,150,.3)}
+[data-theme='rose-quartz'] .os-shell {
+  background:
+    radial-gradient(circle at 9% 15%, #ffd7e8 0 14px, transparent 15px),
+    radial-gradient(circle at 88% 12%, #e2d3ff 0 18px, transparent 19px),
+    linear-gradient(145deg, rgba(199,125,255,.08), transparent 48%), var(--bg);
+}
 
 /* ----------------------------- Catppuccin (Mocha) -------------------------- */
 [data-theme='catppuccin'] {
@@ -679,4 +704,24 @@
   background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
   background-size: 8px 8px;
+}
+
+/* Decorative theme layers stay above the base palette overrides. */
+[data-theme='duolingo'] .os-shell {
+  background:
+    radial-gradient(circle at 8% 8%, rgba(255,200,0,.13) 0 5px, transparent 6px),
+    radial-gradient(circle at 93% 18%, rgba(28,176,246,.13) 0 7px, transparent 8px),
+    linear-gradient(135deg, rgba(88,204,2,.04), transparent 42%), var(--bg) !important;
+}
+[data-theme='pastel'] .os-shell {
+  background:
+    radial-gradient(circle at 8% 12%, #ffd9e9 0 16px, transparent 17px),
+    radial-gradient(circle at 91% 22%, #e7d7ff 0 12px, transparent 13px),
+    radial-gradient(circle at 78% 86%, #ffe7c7 0 20px, transparent 21px), var(--bg) !important;
+}
+[data-theme='rose-quartz'] .os-shell {
+  background:
+    radial-gradient(circle at 9% 15%, #ffd7e8 0 14px, transparent 15px),
+    radial-gradient(circle at 88% 12%, #e2d3ff 0 18px, transparent 19px),
+    linear-gradient(145deg, rgba(199,125,255,.08), transparent 48%), var(--bg) !important;
 }

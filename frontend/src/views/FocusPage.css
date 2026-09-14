@@ -50,7 +50,7 @@
 
 .presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .presets input{width:74px;padding:9px 12px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;text-align:center;transition:border-color var(--motion-fast) var(--ease-standard)}
-.preset-step{display:grid;place-items:center;width:32px;height:32px;padding:0;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:50%;font-size:20px;line-height:1;cursor:pointer}
+.preset-step{display:grid;place-items:center;width:32px;height:32px;padding:0;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:50%;font-size:20px;line-height:1;cursor:pointer;transition:transform .18s var(--ease-out-back),background-color .18s ease,color .18s ease,box-shadow .18s ease}
 .preset-step:hover{color:var(--on-accent);background:var(--accent);border-color:var(--accent);transform:translateY(-1px)}
 .preset-step:active{transform:translateY(1px)}
 .presets input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}

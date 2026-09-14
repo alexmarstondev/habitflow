@@ -64,6 +64,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   const delayedTimers: number[] = []
   const extraSources: AudioScheduledSourceNode[] = []
   const extraTimers: number[] = []
+  const usesNoise = key === 'rain' || key === 'ocean' || key === 'brown'
   const brown = key === 'brown' || key === 'ocean'
   src.buffer = makeNoiseBuffer(ctx, brown ? 'brown' : 'white')
   src.loop = true
@@ -71,7 +72,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   const out = ctx.createGain()
   // These soundscapes use their own tone layers; leaving the generic noise
   // connected made cafe, library and fire all sound like wind.
-  out.gain.value = key === 'cafe' || key === 'forest' || key === 'library' || key === 'fire' ? 0 : 1
+  out.gain.value = usesNoise ? 1 : 0
   let node: AudioNode = src
 
   const connect = (n: AudioNode) => { node.connect(n); node = n }
@@ -88,6 +89,20 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     extraSources.push(tone)
   }
 
+  const playNoiseTone = (frequency: number, duration: number, level: number) => {
+    const tone = ctx.createBufferSource()
+    tone.buffer = makeClickBuffer(ctx)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = frequency
+    filter.Q.value = 1.2
+    const gain = ctx.createGain()
+    gain.gain.value = level
+    tone.connect(filter); filter.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + duration)
+    extraSources.push(tone)
+  }
+
   if (key === 'rain') {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8200
@@ -97,7 +112,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600
     connect(bp); connect(lp)
     const cafeTicker = window.setInterval(() => {
-      playTone(180 + Math.random() * 150, 0.09, 0.018, 'triangle')
+      playNoiseTone(240 + Math.random() * 500, 0.11, 0.045)
       if (Math.random() > 0.5) playTone(620 + Math.random() * 400, 0.05, 0.012, 'sine')
     }, 420)
     extraTimers.push(cafeTicker)
@@ -106,7 +121,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200
     connect(bp); connect(lp)
     const forestTicker = window.setInterval(() => {
-      playTone(1500 + Math.random() * 900, 0.12, 0.035, 'sine')
+      playTone(1200 + Math.random() * 700, 0.16, 0.035, 'sine')
     }, 3200 + Math.random() * 2400)
     extraTimers.push(forestTicker)
   } else if (key === 'ocean') {
@@ -138,14 +153,14 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90
     connect(hp); connect(lp)
     const libraryTicker = window.setInterval(() => {
-      playTone(420 + Math.random() * 80, 0.04, 0.012, 'sine')
+      playNoiseTone(700 + Math.random() * 300, 0.045, 0.025)
     }, 5200)
     extraTimers.push(libraryTicker)
   } else if (key === 'fire') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.8
     connect(bp)
     const fireTicker = window.setInterval(() => {
-      playTone(90 + Math.random() * 180, 0.06, 0.05, 'triangle')
+      playNoiseTone(120 + Math.random() * 220, 0.07, 0.06)
       if (Math.random() > 0.6) playTone(500 + Math.random() * 1000, 0.025, 0.03, 'square')
     }, 180)
     extraTimers.push(fireTicker)
