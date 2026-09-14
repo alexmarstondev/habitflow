@@ -115,6 +115,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
       playNoiseTone(240 + Math.random() * 500, 0.11, 0.045)
       if (Math.random() > 0.5) playTone(620 + Math.random() * 400, 0.05, 0.012, 'sine')
     }, 420)
+    playNoiseTone(480, 0.16, 0.045)
     extraTimers.push(cafeTicker)
   } else if (key === 'forest') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.7
@@ -123,6 +124,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     const forestTicker = window.setInterval(() => {
       playTone(1200 + Math.random() * 700, 0.16, 0.035, 'sine')
     }, 3200 + Math.random() * 2400)
+    playTone(1680, 0.16, 0.035, 'sine')
     extraTimers.push(forestTicker)
   } else if (key === 'ocean') {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480; lp.Q.value = 0.8
@@ -155,6 +157,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     const libraryTicker = window.setInterval(() => {
       playNoiseTone(700 + Math.random() * 300, 0.045, 0.025)
     }, 5200)
+    playNoiseTone(760, 0.05, 0.025)
     extraTimers.push(libraryTicker)
   } else if (key === 'fire') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.8
@@ -163,6 +166,7 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
       playNoiseTone(120 + Math.random() * 220, 0.07, 0.06)
       if (Math.random() > 0.6) playTone(500 + Math.random() * 1000, 0.025, 0.03, 'square')
     }, 180)
+    playNoiseTone(180, 0.08, 0.06)
     extraTimers.push(fireTicker)
   } else {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460
@@ -517,12 +521,12 @@ export default function FocusPage() {
           ))}
           {phase === 'idle' && <>
             <button className="preset-step" type="button" aria-label="کاهش پنج دقیقه"
-              onClick={() => updateCustomMinutes(Math.max(1, (typeof customMinutes === 'number' ? customMinutes : preset) - 5))}>−</button>
+              onClick={() => updateCustomMinutes(Math.max(1, (typeof customMinutes === 'number' ? customMinutes : preset) - 1))}>−</button>
             <input type="number" min={1} max={480} step={5} value={customMinutes}
               onChange={(e) => updateCustomMinutes(e.target.value === '' ? '' : Number(e.target.value))}
               aria-label="مدت دلخواه (دقیقه)" />
             <button className="preset-step" type="button" aria-label="افزایش پنج دقیقه"
-              onClick={() => updateCustomMinutes(Math.min(480, (typeof customMinutes === 'number' ? customMinutes : preset) + 5))}>+</button>
+              onClick={() => updateCustomMinutes(Math.min(480, (typeof customMinutes === 'number' ? customMinutes : preset) + 1))}>+</button>
           </>}
         </div>
 

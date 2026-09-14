@@ -385,6 +385,9 @@ export default function HabitsToday() {
                   ? <span className="habit-streak"><Flame size={13} /> {toFa(streak.current)} روز</span>
                   : <span className="habit-streak muted">بدون رشته</span>}
                 {periodLabel && <span className="habit-period">{periodLabel}</span>}
+                {habit.period && <span className="habit-activity-mini" title="فعالیت این عادت در دوره">
+                  فعالیت: {toFa(habit.period.completed)}/{toFa(habit.period.target)}
+                </span>}
               </div>
               {info.days && <WeekdayChips days={info.days} />}
             </div>

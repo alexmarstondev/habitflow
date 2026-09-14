@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import {
   getDashboard, getOverview, toggleHabit,
-  type ActivityRow, type DashboardResponse, type LevelInfo, type OverviewResponse,
+  getActivity, type ActivityRow, type ActivitySummary, type DashboardResponse, type LevelInfo, type OverviewResponse,
 } from '../api'
 import type { View } from '../shell/Sidebar'
 import './Dashboard.css'
@@ -48,11 +48,13 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const [error, setError] = useState('')
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
+  const [activity, setActivity] = useState<{ days: ActivityRow[]; summary: ActivitySummary } | null>(null)
 
   useEffect(() => { if (data) setBoard(data) }, [data])
 
   useEffect(() => {
     getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
+    getActivity(30).then(({ days, summary }) => setActivity({ days, summary })).catch(() => undefined)
   }, [])
 
   const nextHabit = board?.habits.find((h) => !h.completed) ?? null
@@ -200,6 +202,24 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             {groupRank != null && <span><Flame size={13} /> رتبه گروه #{groupRank}</span>}
           </div>
         </section>
+
+        {activity && <section className="dash-activity card">
+          <div className="dw-head">
+            <div><span className="section-label">MY ACTIVITY · 30 DAYS</span><h2>فعالیت من</h2></div>
+            <button className="dash-link" onClick={() => onNavigate('activity')}>جزئیات ←</button>
+          </div>
+          <div className="dash-activity-grid">
+            {activity.days.slice(-30).map((row) => (
+              <span key={row.date} className={`activity-dot l${Math.min(4, Math.max(0, Math.ceil(row.score / 25)))}`}
+                title={`${row.date} · ${row.score}%`} aria-label={`${row.date} · ${row.score}%`} />
+            ))}
+          </div>
+          <div className="dash-activity-foot">
+            <span>{activity.summary.active_days} روز فعال</span>
+            <span>{activity.summary.total_xp.toLocaleString('fa-IR')} XP</span>
+            <span>{activity.summary.total_focus_minutes} دقیقه تمرکز</span>
+          </div>
+        </section>}
       </div>
     </div>
   )

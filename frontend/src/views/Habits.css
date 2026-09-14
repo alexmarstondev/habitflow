@@ -137,3 +137,4 @@
   .habit-main{grid-area:main}
   .habit-tools{grid-area:tools;justify-content:flex-end;align-self:auto}
 }
+.habit-activity-mini{color:var(--accent-bright);font-size:10px;font-family:var(--font-num);font-weight:700}
