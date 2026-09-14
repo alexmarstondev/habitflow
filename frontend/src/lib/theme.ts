@@ -1,6 +1,7 @@
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest' | 'light'
   | 'tokyo-night' | 'pixel' | 'pastel'
+  | 'rose-quartz'
 
 export type ThemeMeta = {
   id: ThemeId
@@ -47,6 +48,10 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'pastel', emoji: '🌸', label: 'Pastel Bloom', hint: 'پاستلی، لطیف و دخترانه', kind: 'light',
     swatch: { bg: '#fff7fb', surface: '#ffffff', accent: '#ef82b7', ink: '#4a3045' },
+  },
+  {
+    id: 'rose-quartz', emoji: '🦋', label: 'Rose Quartz', hint: 'رز، یاسی و لطیف', kind: 'light',
+    swatch: { bg: '#fff4f8', surface: '#ffffff', accent: '#c77dff', ink: '#432d50' },
   },
 ]
 

@@ -62,28 +62,51 @@ function makeClickBuffer(ctx: AudioContext) {
 function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   const src = ctx.createBufferSource()
   const delayedTimers: number[] = []
+  const extraSources: AudioScheduledSourceNode[] = []
+  const extraTimers: number[] = []
   const brown = key === 'brown' || key === 'ocean'
   src.buffer = makeNoiseBuffer(ctx, brown ? 'brown' : 'white')
   src.loop = true
 
   const out = ctx.createGain()
-  out.gain.value = 1
+  out.gain.value = key === 'cafe' ? 0.08 : key === 'forest' ? 0.12 : key === 'library' ? 0.035 : key === 'fire' ? 0.2 : 1
   let node: AudioNode = src
 
   const connect = (n: AudioNode) => { node.connect(n); node = n }
+  const playTone = (frequency: number, duration: number, level: number, type: OscillatorType = 'sine') => {
+    const tone = ctx.createOscillator()
+    const gain = ctx.createGain()
+    tone.type = type
+    tone.frequency.value = frequency
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(level, ctx.currentTime + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration)
+    tone.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + duration + 0.03)
+    extraSources.push(tone)
+  }
 
   if (key === 'rain') {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8200
     connect(hp); connect(lp)
   } else if (key === 'cafe') {
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1050; bp.Q.value = 0.45
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600
     connect(bp); connect(lp)
+    const cafeTicker = window.setInterval(() => {
+      playTone(180 + Math.random() * 150, 0.09, 0.018, 'triangle')
+      if (Math.random() > 0.5) playTone(620 + Math.random() * 400, 0.05, 0.012, 'sine')
+    }, 420)
+    extraTimers.push(cafeTicker)
   } else if (key === 'forest') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.7
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200
     connect(bp); connect(lp)
+    const forestTicker = window.setInterval(() => {
+      playTone(1500 + Math.random() * 900, 0.12, 0.035, 'sine')
+    }, 3200 + Math.random() * 2400)
+    extraTimers.push(forestTicker)
   } else if (key === 'ocean') {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480; lp.Q.value = 0.8
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09
@@ -115,6 +138,11 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   } else if (key === 'fire') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.8
     connect(bp)
+    const fireTicker = window.setInterval(() => {
+      playTone(90 + Math.random() * 180, 0.06, 0.05, 'triangle')
+      if (Math.random() > 0.6) playTone(500 + Math.random() * 1000, 0.025, 0.03, 'square')
+    }, 180)
+    extraTimers.push(fireTicker)
   } else {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460
     connect(lp)
@@ -123,6 +151,8 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   node.connect(out); out.connect(dest)
   src.start()
   ;(src as unknown as { _delayedTimers?: number[] })._delayedTimers = delayedTimers
+  ;(src as unknown as { _extraSources?: AudioScheduledSourceNode[]; _extraTimers?: number[] })._extraSources = extraSources
+  ;(src as unknown as { _extraSources?: AudioScheduledSourceNode[]; _extraTimers?: number[] })._extraTimers = extraTimers
   return src
 }
 
@@ -262,10 +292,14 @@ export default function FocusPage() {
         _lfo?: OscillatorNode
         _ticker?: number
         _delayedTimers?: number[]
+        _extraSources?: AudioScheduledSourceNode[]
+        _extraTimers?: number[]
       }
       try { sourceMeta._lfo?.stop() } catch { /* oscillator may already be stopped */ }
       if (sourceMeta._ticker) window.clearInterval(sourceMeta._ticker)
       sourceMeta._delayedTimers?.forEach((timer) => window.clearTimeout(timer))
+      sourceMeta._extraTimers?.forEach((timer) => window.clearInterval(timer))
+      sourceMeta._extraSources?.forEach((source) => { try { source.stop() } catch { /* already stopped */ } })
       try { a.src.disconnect() } catch { /* graph may already be disconnected */ }
       void a.ctx.close()
       audioRef.current = null
