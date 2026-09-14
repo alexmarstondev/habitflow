@@ -105,7 +105,7 @@ if not WEBAPP_URL:
     if _railway_domain:
         WEBAPP_URL = f"https://{_railway_domain}"
 if not WEBAPP_URL:
-    WEBAPP_URL = "https://habitflow-production-ec72.up.railway.app"
+    WEBAPP_URL = "https://zentraa.up.railway.app"
 WEBAPP_URL = WEBAPP_URL.strip()
 
 # Admin identities & report destinations resolve from env ONLY:
@@ -155,7 +155,7 @@ logging.basicConfig(
     ],
 )
 
-logger = logging.getLogger("HabitFlow")
+logger = logging.getLogger("Zentra")
 
 if WEBAPP_URL:
     parsed_webapp_url = urlparse(WEBAPP_URL)
@@ -2715,7 +2715,7 @@ async def group_membership_changed(update: Update, context: ContextTypes.DEFAULT
 
 @safe_handler
 async def group_presence_touch(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Auto-participation: any message from a KNOWN HabitFlow user inside a
+    """Auto-participation: any message from a KNOWN Zentra user inside a
     group registers their presence — no /join required.
 
     Unknown strangers are deliberately ignored so they can never be unfairly
@@ -2890,7 +2890,7 @@ async def perform_checkin(user: Any, group: dict, source: str = "command") -> tu
     """Shared check-in path used by command + button. Returns (message, result).
 
     No /join required: any group member can check in; doing so registers them
-    explicitly and creates their HabitFlow account if it didn't exist yet.
+    explicitly and creates their Zentra account if it didn't exist yet.
     """
     from .services.groups import submit_checkin, now_in_group
 
@@ -3028,7 +3028,7 @@ async def checkin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     group = _group_or_none(chat.id)
     if group is None or not group.get("active"):
         await update.effective_message.reply_text(
-            "This group hasn't activated HabitFlow yet."
+            "This group hasn't activated Zentra yet."
         )
         return
 
@@ -3079,7 +3079,7 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
     if chat.type in ("group", "supergroup"):
         group = get_group(data, chat.id)
         if group is None:
-            await update.effective_message.reply_text("No HabitFlow challenge in this group yet.")
+            await update.effective_message.reply_text("No Zentra challenge in this group yet.")
             return
         text = format_leaderboard(data, group, "today", today_key=today_key())
         await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML,
@@ -4807,7 +4807,7 @@ async def _is_group_admin(context: ContextTypes.DEFAULT_TYPE, chat_id: int, user
 
 @safe_handler
 async def bot_admin_panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Open the web Bot Management Center (HabitFlow admins only)."""
+    """Open the web Bot Management Center (Zentra admins only)."""
     record_bot_stat("commands_processed")
     from .services.admin_auth import role_for
 
