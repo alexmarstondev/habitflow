@@ -136,7 +136,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
 
     <div className="auth-panel">
       <span className="section-label">{mode === 'login' ? 'WELCOME BACK' : 'CREATE ACCOUNT'}</span>
-      <h1>{mode === 'login' ? 'ورود به HabitFlow' : 'ساخت حساب جدید'}</h1>
+      <h1>{mode === 'login' ? 'ورود به زنترا' : 'ساخت حساب جدید'}</h1>
 
       <button type="button" className="btn telegram-btn" onClick={() => void beginTelegramConnect()}
         disabled={linkState === 'waiting'}>

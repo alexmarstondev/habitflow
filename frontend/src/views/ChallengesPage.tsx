@@ -23,7 +23,7 @@ export default function ChallengesPage() {
     <header className="page-header">
       <div><span className="section-label">COMPETE & WIN</span><h1>چالش‌ها <em>و رقابت</em></h1></div>
     </header>
-    <p className="page-sub">چالش‌های رسمی HabitFlow و رقابت گروه‌های واقعی خودت — همه از یک منبع مشخص.</p>
+    <p className="page-sub">چالش‌های رسمی زنترا و رقابت گروه‌های واقعی خودت — همه از یک منبع مشخص.</p>
 
     {/* ---- Featured challenge ---- */}
     {featured && <ChallengeCard challenge={featured} featured />}
@@ -38,7 +38,7 @@ export default function ChallengesPage() {
 
     {/* ---- Official challenges ---- */}
     {restOfficial.length > 0 && <>
-      <div className="section-head"><div><span className="section-label">OFFICIAL</span><h2><Globe size={14} /> چالش‌های رسمی HabitFlow</h2></div></div>
+      <div className="section-head"><div><span className="section-label">OFFICIAL</span><h2><Globe size={14} /> چالش‌های رسمی زنترا</h2></div></div>
       <div className="challenge-grid">
         {restOfficial.map((c) => <ChallengeCard key={c.id} challenge={c} />)}
       </div>

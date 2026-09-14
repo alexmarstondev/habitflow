@@ -78,7 +78,7 @@ export default function AdminPage() {
     <header className="page-header">
       <div>
         <span className="section-label">ADMIN CONTROL CENTER</span>
-        <h1>پنل مدیریت <em>HabitFlow</em></h1>
+        <h1>پنل مدیریت <em>Zentra</em></h1>
       </div>
       <i className="chip-on">{session.role === 'super_admin' ? 'SUPER ADMIN' : session.role.toUpperCase()}</i>
     </header>

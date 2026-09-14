@@ -73,7 +73,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   const displayName =
     profile.display_name ||
     [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ') ||
-    'کاربر HabitFlow'
+    'کاربر زنترا'
   const handle = profile.username || (tgUser?.username ? `@${tgUser.username}` : '') || ''
 
   return <div className="profile-view">

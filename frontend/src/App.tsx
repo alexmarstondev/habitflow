@@ -16,7 +16,7 @@ import './App.css'
 import { MagneticButton } from './components/MagneticButton'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
-const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات HabitFlow باز کنید.'
+const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات زنترا باز کنید.'
 
 // Lightweight URL <-> view sync so direct links and refreshes land on the
 // right screen (the backend SPA fallback always serves index.html).
@@ -151,7 +151,7 @@ function App() {
         setError(TELEGRAM_AUTH_ERROR)
       } else if (apiError.code !== 'auth') {
         setError(apiError.code === 'network'
-          ? 'نتوانستیم به HabitFlow وصل شویم.'
+          ? 'نتوانستیم به زنترا وصل شویم.'
           : 'بارگذاری داشبورد ناموفق بود.')
       }
     } finally { setLoading(false) }
@@ -353,7 +353,7 @@ const LoginView = lazy(() => import('./views/LoginView'))
 
 function LazyLogin({ onDone }: { onDone: () => void }) {
   return <Suspense fallback={
-    <main className="loading-screen"><div className="loading-seal"><Zap size={22} /></div><span>HabitFlow…</span><div className="loading-bar" /></main>
+    <main className="loading-screen"><div className="loading-seal"><Zap size={22} /></div><span>Zentra…</span><div className="loading-bar" /></main>
   }>
     <LoginView onDone={onDone} />
   </Suspense>

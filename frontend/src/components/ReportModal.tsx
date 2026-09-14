@@ -41,7 +41,7 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
         <button className="modal-close" aria-label="بستن" onClick={onClose}><X size={16} /></button>
         <span className="section-label">CONTACT ADMINS</span>
         <h2>گزارش مشکل یا پیشنهاد</h2>
-        <p>پیامت مستقیماً برای مدیران HabitFlow ارسال می‌شود.</p>
+        <p>پیامت مستقیماً برای مدیران زنترا ارسال می‌شود.</p>
 
         {result ? (
           <div className={`report-result ${result.ok ? 'ok' : 'err'}`}>

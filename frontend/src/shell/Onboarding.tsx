@@ -55,7 +55,7 @@ export default function Onboarding({ onDone }: {
         <div className="onboard-emoji badge-unlock"><Hand size={32} /></div>
         <h2>خوش اومدی{name ? `، ${name.split(' ')[0]}` : ''}!</h2>
         <p className="onboard-p">
-          HabitFlow جاییه برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. <Flame size={16} className="inline-icon" />
+          زنترا جاییه برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. <Flame size={16} className="inline-icon" />
         </p>
         <button className="btn primary onboard-next" onClick={() => setStep(1)}>
           بزن بریم <ChevronLeft size={15} />

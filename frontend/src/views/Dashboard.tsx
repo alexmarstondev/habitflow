@@ -100,7 +100,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
       <div className="stagger">
         <header className="dash-hero">
           <div className="dash-greet">
-            <span className="eyebrow">HABITFLOW</span>
+            <span className="eyebrow">ZENTRA</span>
             <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
             <p className="dash-sub">
               {jalali && <>امروز <b>{jalali}</b> · </>}

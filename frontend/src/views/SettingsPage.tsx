@@ -156,7 +156,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
             <Link2 size={13} /> اتصال ایمیل
           </button>
         </div>
-        <small className="settings-hint">با این کار می‌توانی بدون تلگرام، با ایمیل وارد HabitFlow شوی؛ داده‌ها همان حساب می‌مانند.</small>
+        <small className="settings-hint">با این کار می‌توانی بدون تلگرام، با ایمیل وارد زنترا شوی؛ داده‌ها همان حساب می‌مانند.</small>
       </>}
 
       {linkToast && <div className={`inline-toast ${linkToast.kind}`}>{linkToast.text}</div>}
@@ -181,7 +181,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
 
     {!section && <section className="settings-card">
       <b><Info size={14} /> درباره</b>
-      <p className="settings-p">HabitFlow — Personal Growth OS<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
+      <p className="settings-p">Zentra — Personal Growth OS<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
     </section>}
   </div>
 }

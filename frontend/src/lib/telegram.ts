@@ -46,7 +46,7 @@ export function initializeTelegram(): TelegramWebApp | undefined {
   const initData = getTelegramInitData()
 
   if (import.meta.env.PROD) {
-    console.log('[HabitFlow] Telegram WebApp:', Boolean(webApp), 'initData present:', Boolean(initData))
+    console.log('[Zentra] Telegram WebApp:', Boolean(webApp), 'initData present:', Boolean(initData))
   }
 
   if (!webApp) {
@@ -67,7 +67,7 @@ export function initializeTelegram(): TelegramWebApp | undefined {
     tg.setHeaderColor?.(surface)
     tg.setBackgroundColor?.(surface)
   } catch (error) {
-    console.warn('[HabitFlow] Telegram WebApp initialization failed.', error)
+    console.warn('[Zentra] Telegram WebApp initialization failed.', error)
   }
 
   if (webApp.colorScheme) {

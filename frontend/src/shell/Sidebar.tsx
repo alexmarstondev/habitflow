@@ -63,8 +63,8 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       <BrandMark size={collapsed ? 30 : 34} />
       {!collapsed && (
         <div className="brand-copy">
-          <b>HABIT<b className="accent">FLOW</b></b>
-          <small>Productivity OS</small>
+          <b>ZENTRA</b>
+          <small>Personal Growth OS</small>
         </div>
       )}
       <button className="collapse-btn" onClick={onToggleCollapse}

@@ -1,5 +1,5 @@
 /**
- * HabitFlow — Motion system (single source of truth for timing/easing).
+ * Zentra — Motion system (single source of truth for timing/easing).
  *
  * Tokens are consumed by motion.css via CSS custom properties and by React
  * components that need to read them at runtime (e.g. staggered lists).

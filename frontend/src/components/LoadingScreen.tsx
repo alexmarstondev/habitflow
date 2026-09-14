@@ -1,5 +1,5 @@
 /**
- * Premium HabitFlow loader — Aperture-style animated SVG.
+ * Premium Zentra loader — Aperture-style animated SVG.
  *
  * Three arc sets counter-rotate on coprime periods with a pulsing core,
  * creating an infinite-variation silhouette. Pure vector/transform motion
