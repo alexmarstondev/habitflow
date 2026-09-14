@@ -37,12 +37,12 @@ export const THEMES: ThemeMeta[] = [
   },
 ]
 
-const THEME_KEY = 'zentra_theme_v2'
+const THEME_KEY = 'zentra_theme_v3'
 const MOTION_KEY = 'hf_reduce_motion'
 
 export function getStoredTheme(): ThemeId {
   const stored = localStorage.getItem(THEME_KEY) as ThemeId | null
-  return stored && THEMES.some((t) => t.id === stored) ? stored : 'duolingo'
+  return stored && THEMES.some((t) => t.id === stored) ? stored : 'midnight'
 }
 
 export function applyTheme(theme: ThemeId): void {

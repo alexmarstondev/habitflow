@@ -1,5 +1,5 @@
 import {
-  BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users,
+  BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users, Apple,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
@@ -8,7 +8,7 @@ export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'checklist'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
-  | 'progress'
+  | 'progress' | 'calories'
 
 type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
 
@@ -22,6 +22,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
       { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست', shortcut: 'G C' },
       { view: 'focus', icon: Timer, label: 'تمرکز', shortcut: 'G F' },
+      { view: 'calories', icon: Apple, label: 'کالری‌شمار', shortcut: 'G L' },
     ],
   },
   {
@@ -130,5 +131,6 @@ export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'progress', icon: BarChart3, label: 'پیشرفت' },
   { view: 'groups', icon: Users, label: 'گروه‌ها' },
   { view: 'calendar', icon: CalendarDays, label: 'تقویم' },
+  { view: 'calories', icon: Apple, label: 'کالری‌شمار' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]

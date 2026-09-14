@@ -26,6 +26,7 @@ const VIEW_BY_PATH: Record<string, View> = {
   challenges: 'challenges', achievements: 'achievements', connections: 'connections',
   groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
   progress: 'progress',
+  calories: 'calories',
 }
 function viewFromPath(): View {
   const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
@@ -48,6 +49,7 @@ const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
 const ProgressView = lazy(() => import('./views/Progress'))
+const CaloriesPage = lazy(() => import('./views/CaloriesPage'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
 
 function ViewSkeleton() {
@@ -74,6 +76,7 @@ function App() {
   const [unread, setUnread] = useState(0)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
+  const [guestMode, setGuestMode] = useState(false)
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
     localStorage.getItem('hf_onboarded') === '1')
   const [onboardingResolved, setOnboardingResolved] = useState(false)
@@ -168,7 +171,7 @@ function App() {
         if (!cancelled) setBrowserAuth('unauthenticated')
       }, 6000)
       void getSession()
-        .then(() => { if (!cancelled) { setBrowserAuth('authenticated'); void load() } })
+        .then((session) => { if (!cancelled) { setGuestMode(Boolean(session.user?.guest)); setBrowserAuth('authenticated'); void load() } })
         .catch(() => { if (!cancelled) setBrowserAuth('unauthenticated') })
         .finally(() => window.clearTimeout(timeout))
       return () => { cancelled = true; window.clearTimeout(timeout) }
@@ -207,6 +210,10 @@ function App() {
     setThemeState(id)
   }
 
+  function requireAccount() {
+    setError('برای استفاده از این بخش، ابتدا با ایمیل، گوگل یا تلگرام وارد حساب شو.')
+  }
+
   async function changeHabit(id: string) {
     if (!dashboard) return
     try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
@@ -238,7 +245,13 @@ function App() {
     if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
     return import.meta.env.DEV
       ? <DevLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
-      : <LazyLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
+      : <LazyLogin onDone={() => {
+        void getSession().then((session) => {
+          setGuestMode(Boolean(session.user?.guest))
+          setBrowserAuth('authenticated')
+          void load()
+        })
+      }} />
     // authenticated session falls through to the full OS shell
   }
   if (error && telegramStatus === 'inside' && !dashboard) return <main className="auth-screen" dir="rtl">
@@ -267,6 +280,7 @@ function App() {
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView />
+      case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} />
       case 'admin': return <AdminPage />
@@ -296,12 +310,12 @@ function App() {
                   <span className="theme-current-dot" style={{ background: THEMES.find((item) => item.id === theme)?.swatch.accent }} />
                 </div>
                 <div className="quick-theme-grid">
-                  {THEMES.map((meta) => (
+                  {THEMES.filter((meta) => meta.id === 'midnight' || meta.id === 'duolingo').map((meta) => (
                     <button key={meta.id} role="menuitemradio" aria-checked={theme === meta.id}
                       className={theme === meta.id ? 'active' : ''} title={meta.label}
                       onClick={() => pickTheme(meta.id)}>
                       <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${meta.swatch.accent} 0 42%, ${meta.swatch.surface} 43% 100%)` }} />
-                      <span className="theme-copy"><b>{meta.emoji} {meta.label}</b><small>{meta.hint}</small></span>
+                      <span className="theme-copy"><b>{meta.id === 'midnight' ? 'حالت تاریک' : 'حالت روشن'}</b><small>{meta.id === 'midnight' ? 'تم پیش‌فرض زنترا' : 'روشن و پرانرژی'}</small></span>
                       {theme === meta.id && <Check size={14} />}
                     </button>
                   ))}
@@ -319,7 +333,7 @@ function App() {
             {unread > 0 && <i className="badge-dot">{unread}</i>}
           </button>
           <ReportButton onClick={() => setReportOpen(true)} />
-          <button className="icon-btn accent-btn" aria-label="افزودن عادت" onClick={() => setAddOpen(true)}>
+          <button className="icon-btn accent-btn" aria-label="افزودن عادت" onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
             <Plus size={17} />
           </button>
           <button className="logout-button" onClick={() => { void logout().then(() => window.location.reload()) }}>خروج</button>
@@ -329,7 +343,8 @@ function App() {
 
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={15} /></button>}
 
-      <main className="os-content">
+      {guestMode && <div className="guest-banner"><span>حالت آزمایشی فعال است؛ Focus آزاد است و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
+      <main className={`os-content ${guestMode ? 'guest-mode' : ''}`}>
         <div key={view} className="view-enter">
           <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
         </div>
@@ -351,7 +366,7 @@ function App() {
       ))}
     </div>}
 
-    <button className="btn fab mobile-only" aria-label="افزودن عادت" onClick={() => setAddOpen(true)}>
+    <button className="btn fab mobile-only" aria-label="افزودن عادت" onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
       <Plus size={22} />
     </button>
 

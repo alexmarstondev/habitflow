@@ -412,6 +412,8 @@
 .theme-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-size:10.5px}
 .theme-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:8.5px}
 .quick-theme-grid button>svg{margin-inline-start:auto;flex:none;color:var(--accent-bright)}
+.guest-banner{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 16px;color:var(--muted);background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-bottom:1px solid var(--line);font-size:11px}
+.guest-banner button{padding:5px 10px;color:var(--accent-bright);background:transparent;border:1px solid var(--accent-soft);border-radius:999px;font-size:10px;font-weight:700;cursor:pointer}
 .reduce-motion-row{display:flex;align-items:center;justify-content:space-between;margin-top:11px;padding-top:11px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:11px}
 
 /* ---------- Theme gallery (Settings) ---------- */

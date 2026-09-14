@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CloudRain, Coffee, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
+import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
 import { completeFocus, getFocusHistory, type FocusSession } from '../api'
 import Illustration from '../components/Illustration'
 import './FocusPage.css'
 
 type Phase = 'idle' | 'running' | 'paused'
-type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard'
+type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard' | 'library' | 'fire'
 
 const PRESETS = [25, 50, 90]
 const FOCUS_STORAGE_KEY = 'habitflow-focus-session-v1'
@@ -26,6 +26,8 @@ const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
   { key: 'ocean', label: 'اقیانوس', icon: Waves },
   { key: 'brown', label: 'نویز قهوه‌ای', icon: Volume2 },
   { key: 'keyboard', label: 'کیبورد', icon: Keyboard },
+  { key: 'library', label: 'کتابخانه', icon: BookOpen },
+  { key: 'fire', label: 'آتش', icon: Flame },
 ]
 
 /* ---- Web Audio soundscape (generated, no asset files) ---- */
@@ -60,7 +62,7 @@ function makeClickBuffer(ctx: AudioContext) {
 function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   const src = ctx.createBufferSource()
   const delayedTimers: number[] = []
-  const brown = key === 'brown' || key === 'cafe' || key === 'ocean'
+  const brown = key === 'brown' || key === 'ocean'
   src.buffer = makeNoiseBuffer(ctx, brown ? 'brown' : 'white')
   src.loop = true
 
@@ -75,9 +77,9 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8200
     connect(hp); connect(lp)
   } else if (key === 'cafe') {
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 0.6
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180
-    connect(hp); connect(lp)
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1050; bp.Q.value = 0.45
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600
+    connect(bp); connect(lp)
   } else if (key === 'forest') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.7
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200
@@ -106,6 +108,13 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
       }
     }, 260)
     ;(src as unknown as { _ticker?: number })._ticker = ticker as unknown as number
+  } else if (key === 'library') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 620
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90
+    connect(hp); connect(lp)
+  } else if (key === 'fire') {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.8
+    connect(bp)
   } else {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460
     connect(lp)

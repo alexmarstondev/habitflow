@@ -209,7 +209,7 @@ export function authenticateTelegram(payload: Record<string, unknown>) {
 }
 
 export function getSession() {
-  return request<{ authenticated: boolean; user: { id: number; name: string } }>('/api/auth/session')
+  return request<{ authenticated: boolean; user: { id: number | string; name: string; guest?: boolean } }>('/api/auth/session')
 }
 
 export function testLogin(identifier: string) {

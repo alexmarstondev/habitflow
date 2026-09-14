@@ -19,7 +19,6 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [googleUrl, setGoogleUrl] = useState<string | null>(null)
   const [slide, setSlide] = useState(0)
 
   const slides = [
@@ -29,10 +28,6 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   ]
   const currentSlide = slides[slide]
   const SlideIcon = currentSlide.icon
-
-  useEffect(() => {
-    void getGoogleAuthUrl().then(setGoogleUrl).catch(() => setGoogleUrl(null))
-  }, [])
 
   // ---- desktop Telegram linking (secure single-use code flow) ----
   const [link, setLink] = useState<TelegramLinkStart | null>(null)
@@ -158,11 +153,9 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
         ادامه با تلگرام <ExternalLink size={14} />
       </button>
 
-      {googleUrl && (
-        <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
-          <GoogleG /> ادامه با گوگل
-        </button>
-      )}
+      <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
+        <GoogleG /> ادامه با گوگل
+      </button>
 
       {linkState === 'waiting' && link && (
         <div className="tg-link-panel" role="status">
