@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Archive, BookOpen, Check, Dumbbell, Flame, Flower2, Heart, Pencil, Plus, Star, X, Zap } from 'lucide-react'
+import { Archive, BookOpen, Check, Dumbbell, Flame, Flower2, Heart, Pencil, Plus, Sparkles, Star, X, Zap } from 'lucide-react'
 import {
   archiveHabit, createHabit, getDashboard, getHabits, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
@@ -404,17 +404,30 @@ export default function HabitsToday() {
     </div>
 
     {addOpen && <div className="modal-backdrop" onClick={() => setAddOpen(false)}>
-      <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-        <span className="section-label">NEW HABIT</span><h2>عادت جدید</h2>
-        <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void add() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
-        <ScheduleEditor value={schedule} onChange={setSchedule} />
-        <div className="icon-color-row">
-          <span>آیکون</span><IconPicker value={icon} onPick={setIcon} />
-          <span>رنگ</span><ColorPicker value={color} onPick={setColor} />
+      <div className="modal wide habit-create-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="habit-create-head">
+          <div><span className="section-label">BUILD YOUR ROUTINE</span><h2>یک عادت تازه بساز</h2><p>کوچک شروع کن؛ زنترا مسیر را برایت قابل‌ادامه نگه می‌دارد.</p></div>
+          <button className="icon-ghost" type="button" aria-label="بستن" onClick={() => setAddOpen(false)}><X size={16} /></button>
         </div>
-        <CategoryPicker value={category} onChange={setCategory} />
-        <button className="btn primary" onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن</button>
+        <div className="habit-create-layout">
+          <div className="habit-create-form">
+            <label className="habit-name-field"><span>اسم عادت</span><input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void add() }} placeholder="مثلاً ۱۰ دقیقه مطالعه" /></label>
+            <ScheduleEditor value={schedule} onChange={setSchedule} />
+            <CategoryPicker value={category} onChange={setCategory} />
+            <div className="icon-color-row">
+              <span>شخصی‌سازی</span><IconPicker value={icon} onPick={setIcon} /><ColorPicker value={color} onPick={setColor} />
+            </div>
+          </div>
+          <aside className="habit-create-preview" style={color ? { '--preview-color': color } as CSSProperties : undefined}>
+            <span className="section-label">PREVIEW</span>
+            <div className="preview-habit-icon">{icon ? renderHabitIcon(icon, 22) : <Sparkles size={21} />}</div>
+            <strong>{name.trim() || 'عادت جدید'}</strong>
+            <small>{getScheduleInfo(schedule).label}</small>
+            <span className="preview-category">{categoryInfo(category)?.label ?? 'سایر'}</span>
+          </aside>
+        </div>
+        <button className="btn primary habit-create-submit" onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن به مسیر من</button>
       </div>
     </div>}
 

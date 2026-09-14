@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { getActivity, type ActivityRow, type ActivitySummary } from '../api'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { getActivity, getMonth, type ActivityRow, type ActivitySummary, type MonthResponse } from '../api'
 import Illustration from '../components/Illustration'
 
 const RANGES = [
@@ -8,6 +8,8 @@ const RANGES = [
 const WEEKDAYS_FA = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه']
 const FA_MONTHS = ['ژانویه', 'فوریه', 'مارس', 'آپریل', 'می', 'ژوئن', 'جولای', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر']
 type Metric = 'total' | 'habits' | 'focus'
+const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
+const toFa = (value: number | string) => String(value).replace(/[0-9]/g, (digit) => FA_DIGITS[Number(digit)] ?? digit)
 
 export default function ActivityPage() {
   const [rangeDays, setRangeDays] = useState<number>(365)
@@ -16,6 +18,7 @@ export default function ActivityPage() {
   const [summary, setSummary] = useState<ActivitySummary | null>(null)
   const [errored, setErrored] = useState(false)
   const [nonce, setNonce] = useState(0)
+  const [month, setMonth] = useState<MonthResponse | null>(null)
 
   useEffect(() => {
     setDays(null)
@@ -24,6 +27,13 @@ export default function ActivityPage() {
       .then((data) => { setDays(data.days ?? []); setSummary(data.summary ?? null) })
       .catch((err) => { console.error('Failed to load activity', err); setDays([]); setErrored(true) })
   }, [rangeDays, nonce])
+
+  useEffect(() => {
+    const now = new Date()
+    getMonth(now.getFullYear(), now.getMonth() + 1)
+      .then(setMonth)
+      .catch((err) => console.error('Failed to load monthly habit activity', err))
+  }, [nonce])
 
   function rowMetric(row: ActivityRow): number {
     if (metric === 'habits') return row.total_habits ? Math.round(row.completed / row.total_habits * 100) : 0
@@ -134,6 +144,25 @@ export default function ActivityPage() {
         {[0, 1, 2, 3, 4].map((l) => <span key={l} className={`heat-cell l${l}`} />)}
         <small>بیشتر · روز عالی</small>
       </div>
+
+      {month?.habits?.length ? <section className="habit-activity-card">
+        <div className="section-head">
+          <div><span className="section-label">MONTHLY HABIT MAP</span><h2>فعالیت هر عادت</h2></div>
+          <small>این ماه · {toFa(month.month)}</small>
+        </div>
+        <div className="habit-activity-list">
+          {month.habits.map((habit, index) => {
+            const color = habit.color || ['#58cc02', '#1cb0f6', '#ce82ff', '#ff9600', '#ff4b4b'][index % 5]
+            const completed = Object.values(habit.days).filter(Boolean).length
+            return <div className="habit-activity-row" key={habit.id} style={{ '--habit-color': color } as CSSProperties}>
+              <div className="habit-activity-heading"><span className="habit-color-dot" /><b>{habit.name}</b><span>{toFa(completed)} روز</span></div>
+              <div className="habit-month-grid" dir="ltr" aria-label={`${habit.name}: ${completed} روز انجام شده`}>
+                {month.days.map((day) => <span key={day.date} className={habit.days[day.date] ? 'done' : ''} title={day.date} />)}
+              </div>
+            </div>
+          })}
+        </div>
+      </section> : null}
 
       {summary && <section className="stat-strip">
         <div className="stat-chip"><b></b><div><small>استریک فعالیت</small><b>{summary.current_streak} روز</b></div></div>

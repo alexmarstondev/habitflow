@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ExternalLink, Lock, Mail } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Sparkles, Target, Timer } from 'lucide-react'
 import {
   getGoogleAuthUrl, getTelegramLinkStatus, guestLogin, loginEmail,
   registerEmail, startTelegramLink,
@@ -20,6 +20,15 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [googleUrl, setGoogleUrl] = useState<string | null>(null)
+  const [slide, setSlide] = useState(0)
+
+  const slides = [
+    { icon: Target, eyebrow: 'مسیر روشن', title: 'هر روز فقط یک قدم بهتر', text: 'عادت‌هایت را ساده و قابل‌دیدن کن؛ زنترا کمک می‌کند بدون فشار، پیشرفتت را ادامه بدهی.' },
+    { icon: Timer, eyebrow: 'تمرکز عمیق', title: 'برای چیزهای مهم وقت بساز', text: 'با فوکوس و چک‌لیست روزانه، کارهای مهم را از ذهن بیرون بکش و واقعاً انجامشان بده.' },
+    { icon: Sparkles, eyebrow: 'رشد واقعی', title: 'پیشرفتت را ببین و ادامه بده', text: 'استریک‌ها، نقشهٔ فعالیت و رنگ هر عادت، مسیر رشدت را واضح و انگیزه‌بخش نشان می‌دهند.' },
+  ]
+  const currentSlide = slides[slide]
+  const SlideIcon = currentSlide.icon
 
   useEffect(() => {
     void getGoogleAuthUrl().then(setGoogleUrl).catch(() => setGoogleUrl(null))
@@ -111,12 +120,27 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   }
 
   return <main className="auth-page" dir="rtl">
-    <div className="auth-visual" aria-hidden="true">
+    <div className="auth-visual">
       <div className="auth-glow" />
       <div className="auth-brand">
         <BrandMark size={44} />
         <b>ZENTRA</b>
       </div>
+      <div className="auth-hero-copy">
+        <span className="auth-slide-eyebrow">{currentSlide.eyebrow}</span>
+        <div className="auth-slide-icon"><SlideIcon size={25} strokeWidth={2.4} /></div>
+        <h2>{currentSlide.title}</h2>
+        <p>{currentSlide.text}</p>
+      </div>
+      <div className="auth-slide-controls">
+        <button type="button" aria-label="اسلاید قبلی" onClick={() => setSlide((slide + slides.length - 1) % slides.length)}><ChevronRight size={17} /></button>
+        <div className="auth-dots" role="tablist" aria-label="معرفی زنترا">
+          {slides.map((item, index) => <button key={item.eyebrow} type="button" role="tab" aria-selected={slide === index}
+            aria-label={`اسلاید ${index + 1}`} className={slide === index ? 'active' : ''} onClick={() => setSlide(index)} />)}
+        </div>
+        <button type="button" aria-label="اسلاید بعدی" onClick={() => setSlide((slide + 1) % slides.length)}><ChevronLeft size={17} /></button>
+      </div>
+      <div className="auth-trust-note"><Check size={14} /> برنامه‌ریزی ساده، بدون شلوغی و بدون قضاوت</div>
     </div>
 
     <div className="auth-panel">
