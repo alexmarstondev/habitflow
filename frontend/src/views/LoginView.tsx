@@ -141,6 +141,12 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
         <button type="button" aria-label="اسلاید بعدی" onClick={() => setSlide((slide + 1) % slides.length)}><ChevronLeft size={17} /></button>
       </div>
       <div className="auth-trust-note"><Check size={14} /> برنامه‌ریزی ساده، بدون شلوغی و بدون قضاوت</div>
+      <div className="auth-product-preview" aria-label="نمونه‌ای از داشبورد زنترا">
+        <div className="preview-topline"><span>امروز</span><b>۷۲٪ کامل شد</b></div>
+        <div className="preview-progress"><i /></div>
+        <div className="preview-habit-row"><span className="preview-check">✓</span><div><b>۱۰ دقیقه مطالعه</b><small>یادگیری · ۷ روز استریک</small></div><strong>+۱۰</strong></div>
+        <div className="preview-habit-row"><span className="preview-check empty" /><div><b>یک لیوان آب بیشتر</b><small>سلامتی · امروز</small></div><strong>○</strong></div>
+      </div>
     </div>
 
     <div className="auth-panel">

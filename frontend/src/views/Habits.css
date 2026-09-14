@@ -119,11 +119,19 @@
 .habit-create-preview small{color:var(--muted);font-size:11px}
 .preview-category{padding:5px 10px;color:var(--preview-color,var(--accent-bright));background:color-mix(in srgb,var(--preview-color,var(--accent)) 12%,transparent);border-radius:99px;font-size:10px}
 .habit-create-submit{justify-self:stretch;padding:13px 16px}
+.habit-create-steps{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:10px}
+.habit-create-steps span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.habit-create-steps b{display:grid;place-items:center;width:22px;height:22px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:50%;font:11px var(--mono)}
+.habit-create-steps span.active{color:var(--accent-bright);font-weight:700}
+.habit-create-steps span.active b{color:var(--on-accent);background:var(--accent);border-color:var(--accent);box-shadow:0 3px 9px -4px var(--accent-glow)}
+.habit-create-steps i{flex:1;height:1px;background:var(--line)}
 
 @media (max-width:520px){
   .habit-create-modal{padding:20px 16px}
   .habit-create-layout{grid-template-columns:1fr}
   .habit-create-preview{min-height:155px}
+  .habit-create-steps{gap:5px;font-size:9px}
+  .habit-create-steps i{min-width:8px}
   .habit-card{grid-template-columns:42px 1fr;grid-template-areas:"check main" "tools tools"}
   .habit-check{grid-area:check}
   .habit-main{grid-area:main}

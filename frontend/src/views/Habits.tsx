@@ -409,6 +409,9 @@ export default function HabitsToday() {
           <div><span className="section-label">BUILD YOUR ROUTINE</span><h2>یک عادت تازه بساز</h2><p>کوچک شروع کن؛ زنترا مسیر را برایت قابل‌ادامه نگه می‌دارد.</p></div>
           <button className="icon-ghost" type="button" aria-label="بستن" onClick={() => setAddOpen(false)}><X size={16} /></button>
         </div>
+        <div className="habit-create-steps" aria-hidden="true">
+          <span className="active"><b>۱</b> اسم عادت</span><i /><span><b>۲</b> زمان‌بندی</span><i /><span><b>۳</b> رنگ و دسته</span>
+        </div>
         <div className="habit-create-layout">
           <div className="habit-create-form">
             <label className="habit-name-field"><span>اسم عادت</span><input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
