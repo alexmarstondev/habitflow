@@ -31,7 +31,7 @@ export default function ChecklistPage() {
       setDay(r.day)
       setSubmitted(r.submitted)
       setShowFinalization(r.show_finalization)
-    }).catch(() => undefined)
+    }).catch(() => setToast('بارگذاری چک‌لیست انجام نشد'))
   }, [])
 
   useEffect(() => { load() }, [load])
@@ -48,6 +48,8 @@ export default function ChecklistPage() {
       setItems((prev) => [...prev, r.item])
       setNewText('')
       inputRef.current?.focus()
+    } catch {
+      setToast('افزودن مورد انجام نشد')
     } finally { setBusy(false) }
   }
 
@@ -56,12 +58,20 @@ export default function ChecklistPage() {
     setItems((prev) => prev.map((i) => i.id === item.id ? { ...i, done: !i.done } : i))
     try {
       await editChecklistItem(item.id, { done: !item.done })
-    } catch { load() }
+    } catch {
+      setToast('تغییر وضعیت ذخیره نشد')
+      load()
+    }
   }
 
   async function removeItem(id: string) {
     setItems((prev) => prev.filter((i) => i.id !== id))
-    try { await deleteChecklistItem(id) } catch { load() }
+    try {
+      await deleteChecklistItem(id)
+    } catch {
+      setToast('حذف مورد انجام نشد')
+      load()
+    }
   }
 
   function startEdit(item: DailyChecklistItem) {
@@ -73,7 +83,12 @@ export default function ChecklistPage() {
     if (!editingId || !editText.trim()) return
     setItems((prev) => prev.map((i) => i.id === editingId ? { ...i, text: editText.trim() } : i))
     setEditingId(null)
-    try { await editChecklistItem(editingId, { text: editText.trim() }) } catch { load() }
+    try {
+      await editChecklistItem(editingId, { text: editText.trim() })
+    } catch {
+      setToast('ویرایش مورد انجام نشد')
+      load()
+    }
   }
 
   async function handleReorder(itemId: string, direction: 'up' | 'down') {
@@ -85,7 +100,12 @@ export default function ChecklistPage() {
     const [moved] = newItems.splice(idx, 1)
     newItems.splice(newIdx, 0, moved)
     setItems(newItems)
-    try { await reorderChecklist(newItems.map((i) => i.id)) } catch { load() }
+    try {
+      await reorderChecklist(newItems.map((i) => i.id))
+    } catch {
+      setToast('ترتیب موارد ذخیره نشد')
+      load()
+    }
   }
 
   async function handleFinalize(action: 'keep' | 'archive') {
@@ -176,7 +196,10 @@ export default function ChecklistPage() {
                 const [moved] = newItems.splice(fromIdx, 1)
                 newItems.splice(toIdx, 0, moved)
                 setItems(newItems)
-                reorderChecklist(newItems.map((i) => i.id)).catch(() => load())
+                reorderChecklist(newItems.map((i) => i.id)).catch(() => {
+                  setToast('ترتیب موارد ذخیره نشد')
+                  load()
+                })
               }
               setDragId(null)
             }}

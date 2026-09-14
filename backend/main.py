@@ -1322,6 +1322,9 @@ def delete_habit(
 def add_daily_checklist_item(
     user_id: int,
     text: str,
+    category: str = "",
+    icon: str = "",
+    priority: str = "normal",
 ) -> dict:
 
     today = get_today(user_id)
@@ -1330,12 +1333,84 @@ def add_daily_checklist_item(
         "id": make_id("check"),
         "text": text.strip(),
         "done": False,
+        "category": category.strip(),
+        "icon": icon.strip(),
+        "priority": priority.strip() or "normal",
     }
 
     today["checklist"].append(item)
     save_data(data)
 
     return item
+
+
+@synchronized
+def edit_daily_checklist_item(
+    user_id: int,
+    item_id: str,
+    text: Optional[str] = None,
+    category: Optional[str] = None,
+    icon: Optional[str] = None,
+    priority: Optional[str] = None,
+    done: Optional[bool] = None,
+) -> Optional[dict]:
+    item_id = str(item_id)
+    today = get_today(user_id)
+
+    for item in today["checklist"]:
+        if str(item.get("id")) != item_id:
+            continue
+        if text is not None:
+            cleaned_text = text.strip()
+            if not cleaned_text:
+                return None
+            item["text"] = cleaned_text
+        if category is not None:
+            item["category"] = category.strip()
+        if icon is not None:
+            item["icon"] = icon.strip()
+        if priority is not None:
+            item["priority"] = priority.strip() or "normal"
+        if done is not None:
+            item["done"] = bool(done)
+        save_data(data)
+        return item
+
+    return None
+
+
+@synchronized
+def delete_daily_checklist_item(user_id: int, item_id: str) -> bool:
+    item_id = str(item_id)
+    today = get_today(user_id)
+    original_count = len(today["checklist"])
+    today["checklist"] = [
+        item for item in today["checklist"]
+        if str(item.get("id")) != item_id
+    ]
+    if len(today["checklist"]) == original_count:
+        return False
+    save_data(data)
+    return True
+
+
+@synchronized
+def reorder_daily_checklist(user_id: int, order: list[str]) -> list[str]:
+    today = get_today(user_id)
+    items_by_id = {str(item.get("id")): item for item in today["checklist"]}
+    requested_ids = [str(item_id) for item_id in order]
+    ordered_items = [
+        items_by_id[item_id] for item_id in requested_ids
+        if item_id in items_by_id
+    ]
+    ordered_ids = {str(item.get("id")) for item in ordered_items}
+    ordered_items.extend(
+        item for item in today["checklist"]
+        if str(item.get("id")) not in ordered_ids
+    )
+    today["checklist"] = ordered_items
+    save_data(data)
+    return [str(item.get("id")) for item in ordered_items]
 
 
 @synchronized
