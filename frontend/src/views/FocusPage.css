@@ -50,6 +50,8 @@
 
 .presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .presets input{width:74px;padding:9px 12px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;text-align:center;transition:border-color var(--motion-fast) var(--ease-standard)}
+.preset-step{display:grid;place-items:center;width:32px;height:32px;padding:0;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:50%;font-size:20px;line-height:1;cursor:pointer}
+.preset-step:hover{color:var(--accent-bright);border-color:var(--accent)}
 .presets input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 .preset-tab{padding:9px 16px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),background-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
 .preset-tab:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--ink);box-shadow:0 4px 12px -4px var(--accent-glow)}
@@ -90,7 +92,7 @@
 .fs-volume input[type=range]{flex:1;accent-color:var(--accent-bright);height:4px}
 
 @media (max-width:560px){
-  .focus-timer-card{width:100%;box-sizing:border-box;padding:20px 10px 18px;gap:15px}
+  .focus-timer-card{min-width:0;width:100%;box-sizing:border-box;padding:20px 10px 18px;gap:15px}
   .focus-stage{gap:12px;margin-bottom:18px}
   .focus-ring-wrap{width:min(220px,66vw);padding:5px}
   .timer-display{font-size:clamp(44px,14vw,64px)}
@@ -98,8 +100,15 @@
   .focus-controls{width:100%;gap:7px}
   .focus-controls .btn{min-width:0;flex:1;padding-inline:8px;font-size:11px}
   .focus-note{max-width:100%;font-size:9px;line-height:1.7;text-align:center}
-  .focus-soundscape{width:100%;box-sizing:border-box;padding:14px}
+  .focus-soundscape{min-width:0;width:100%;box-sizing:border-box;padding:14px}
   .fs-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .fs-tile{min-width:0;padding:12px 6px;font-size:10px}
   .fs-volume{width:100%;box-sizing:border-box}
+}
+@media (max-width:380px){
+  .presets{gap:5px}
+  .preset-tab{padding-inline:10px;font-size:12px}
+  .presets input{width:58px;padding-inline:6px}
+  .preset-step{width:28px;height:28px}
+  .fs-grid{grid-template-columns:1fr}
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Flame, Medal, Palette, ShieldCheck, SlidersHorizontal, Snowflake, Star, User, Link2 } from 'lucide-react'
+import { Flame, Medal, ShieldCheck, SlidersHorizontal, Snowflake, Star, User, Link2 } from 'lucide-react'
 import { getAnalytics, getMe, type AnalyticsResponse, type LevelInfo } from '../api'
 import { Avatar } from '../components/Avatar'
 import { getTelegramWebApp } from '../lib/telegram'
@@ -9,7 +9,7 @@ import './Profile.css'
 
 type ProfileData = Awaited<ReturnType<typeof getMe>>
 
-type TabKey = 'account' | 'connections' | 'appearance' | 'security' | 'preferences'
+type TabKey = 'account' | 'connections' | 'security' | 'preferences'
 
 function ProgressLine({ value }: { value: number }) {
   return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
@@ -167,7 +167,6 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
   { key: 'account', label: 'حساب', icon: <User size={15} /> },
   { key: 'connections', label: 'اتصال‌ها', icon: <Link2 size={15} /> },
-  { key: 'appearance', label: 'ظاهر', icon: <Palette size={15} /> },
   { key: 'preferences', label: 'ترجیحات', icon: <SlidersHorizontal size={15} /> },
   { key: 'security', label: 'امنیت', icon: <ShieldCheck size={15} /> },
 ]
@@ -205,7 +204,6 @@ export function ProfileView() {
     <div className="pc-panel" role="tabpanel" key={tab}>
       {tab === 'account' && <AccountPanel profile={profile} analytics={analytics} />}
       {tab === 'connections' && <ConnectionsPage />}
-      {tab === 'appearance' && <SettingsPage section="appearance" {...settingsProps} />}
       {tab === 'preferences' && <SettingsPage section="preferences" {...settingsProps} />}
       {tab === 'security' && <SettingsPage section="security" {...settingsProps} />}
     </div>

@@ -398,7 +398,7 @@
 /* ---------- Quick appearance menu ---------- */
 .theme-menu-wrap{position:relative}
 .menu-backdrop{position:fixed;inset:0;z-index:48;background:transparent;border:0;cursor:default}
-.quick-theme-menu{position:absolute;top:48px;inset-inline-end:0;z-index:49;width:min(360px,calc(100vw - 24px));padding:14px;background:var(--elevated);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-3);animation:viewIn .2s ease}
+.quick-theme-menu{position:absolute;top:48px;inset-inline-end:0;z-index:49;width:min(360px,calc(100vw - 24px));box-sizing:border-box;padding:14px;background:var(--elevated);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-3);animation:viewIn .2s ease}
 .theme-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 3px 13px;margin-bottom:10px;border-bottom:1px solid var(--line-soft)}
 .theme-menu-heading b{display:block;color:var(--ink);font-size:14px}
 .theme-menu-heading small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
@@ -414,6 +414,7 @@
 .quick-theme-grid button>svg{margin-inline-start:auto;flex:none;color:var(--accent-bright)}
 .more-themes-link{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:10px;padding:10px 4px;color:var(--accent-bright);background:transparent;border:0;border-top:1px solid var(--line-soft);font-size:11px;font-weight:700;cursor:pointer}
 .login-theme-toggle{position:fixed;top:22px;inset-inline-start:22px;z-index:5;display:grid;place-items:center;width:42px;height:42px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:50%;box-shadow:var(--shadow-card);cursor:pointer}
+@media (max-width:680px){.quick-theme-menu{position:fixed;top:62px;inset-inline:10px;width:auto;max-height:calc(100dvh - 78px);overflow:auto}.quick-theme-grid{grid-template-columns:1fr 1fr}.theme-copy small{font-size:8px}}
 .guest-banner{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 16px;color:var(--muted);background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-bottom:1px solid var(--line);font-size:11px}
 .guest-banner button{padding:5px 10px;color:var(--accent-bright);background:transparent;border:1px solid var(--accent-soft);border-radius:999px;font-size:10px;font-weight:700;cursor:pointer}
 .reduce-motion-row{display:flex;align-items:center;justify-content:space-between;margin-top:11px;padding-top:11px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:11px}

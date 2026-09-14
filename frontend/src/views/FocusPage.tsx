@@ -155,6 +155,7 @@ export default function FocusPage() {
   const phaseRef = useRef<Phase>('idle')
   const tickRef = useRef<() => void>(() => undefined)
   const audioRef = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode } | null>(null)
+  const audioGenerationRef = useRef(0)
 
   const persistFocusState = useCallback(() => {
     const snapshot: PersistedFocusState | null = (() => {
@@ -253,6 +254,7 @@ export default function FocusPage() {
   }
 
   function stopAudio() {
+    audioGenerationRef.current += 1
     const a = audioRef.current
     if (a) {
       try { a.src.stop() } catch { /* source may already be stopped */ }
@@ -275,6 +277,7 @@ export default function FocusPage() {
     stopAudio()
     setSound(null)
     setAudioError('')
+    const generation = audioGenerationRef.current
     let ctx: AudioContext | null = null
     try {
       const Ctx = window.AudioContext ?? (window as unknown as {
@@ -283,10 +286,19 @@ export default function FocusPage() {
       if (!Ctx) throw new Error('Web Audio API is unavailable')
       ctx = new Ctx()
       await ctx.resume()
+      if (generation !== audioGenerationRef.current) {
+        await ctx.close()
+        return
+      }
       const master = ctx.createGain()
       master.gain.value = muted ? 0 : volume
       master.connect(ctx.destination)
       const src = buildGraph(ctx, key, master)
+      if (generation !== audioGenerationRef.current) {
+        try { src.stop() } catch { /* source was not started */ }
+        await ctx.close()
+        return
+      }
       audioRef.current = { ctx, src, master }
       setSound(key)
     } catch {
@@ -314,7 +326,7 @@ export default function FocusPage() {
   }
 
   function start(minutes?: number) {
-    const mins = minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset)
+    const mins = Math.min(480, Math.max(1, Math.round(minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset))))
     if (mins < 1) return
     setPreset(mins); setRemaining(mins * 60)
     activeMinutesRef.current = mins
@@ -323,6 +335,15 @@ export default function FocusPage() {
     setPhase('running')
     clearInterval(intervalRef.current!)
     intervalRef.current = window.setInterval(tick, 1000)
+  }
+
+  function updateCustomMinutes(value: number | '') {
+    setCustomMinutes(value)
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const mins = Math.min(480, Math.max(1, Math.round(value)))
+      setPreset(mins)
+      setRemaining(mins * 60)
+    }
   }
 
   function tick() {
@@ -440,9 +461,13 @@ export default function FocusPage() {
             </button>
           ))}
           {phase === 'idle' && <>
-            <input type="number" min={1} max={480} value={customMinutes}
-              onChange={(e) => setCustomMinutes(e.target.value === '' ? '' : Number(e.target.value))}
+            <button className="preset-step" type="button" aria-label="کاهش پنج دقیقه"
+              onClick={() => updateCustomMinutes(Math.max(1, (typeof customMinutes === 'number' ? customMinutes : preset) - 5))}>−</button>
+            <input type="number" min={1} max={480} step={5} value={customMinutes}
+              onChange={(e) => updateCustomMinutes(e.target.value === '' ? '' : Number(e.target.value))}
               aria-label="مدت دلخواه (دقیقه)" />
+            <button className="preset-step" type="button" aria-label="افزایش پنج دقیقه"
+              onClick={() => updateCustomMinutes(Math.min(480, (typeof customMinutes === 'number' ? customMinutes : preset) + 5))}>+</button>
           </>}
         </div>
 

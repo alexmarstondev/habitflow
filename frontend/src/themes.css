@@ -604,3 +604,36 @@
 }
 [data-theme='duolingo'] .bottom-nav button.active svg { color: var(--accent); }
 [data-theme='duolingo'] .bottom-nav button.active:before { background: var(--accent); }
+
+/* Keep the mobile navigation tied to semantic theme tokens in every theme. */
+.bottom-nav {
+  background: color-mix(in srgb, var(--bg) 78%, var(--surface)) !important;
+  border-top-color: var(--line) !important;
+}
+
+[data-theme='pixel'] {
+  --pixel-shadow: #a8751c;
+}
+[data-theme='pixel'] .btn,
+[data-theme='pixel'] .btn3d,
+[data-theme='pixel'] .preset-tab,
+[data-theme='pixel'] .fs-tile,
+[data-theme='pixel'] .icon-btn {
+  border-radius: 3px !important;
+  image-rendering: pixelated;
+}
+[data-theme='pixel'] .btn.primary,
+[data-theme='pixel'] .btn3d {
+  border-bottom: 4px solid var(--pixel-shadow);
+  box-shadow: 0 4px 0 var(--pixel-shadow);
+}
+[data-theme='pixel'] .btn.primary:active,
+[data-theme='pixel'] .btn3d:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--pixel-shadow);
+}
+[data-theme='pixel'] .os-shell {
+  background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
