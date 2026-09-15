@@ -79,6 +79,11 @@
 .profile-edit-card { display: grid; gap: 12px; }
 .profile-edit-card label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
 .profile-edit-card input { width: 100%; padding: 11px 12px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.avatar-picker { display: grid; gap: 8px; color: var(--muted); font-size: 12px; }
+.avatar-picker-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatar-picker-options button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); cursor: pointer; font-size: 20px; transition: transform var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.avatar-picker-options button:hover { transform: translateY(-2px); border-color: var(--accent); }
+.avatar-picker-options button.selected { border-color: var(--accent-bright); box-shadow: 0 0 0 2px var(--accent-soft); }
 .inline-error { color: var(--danger); }.inline-success { color: var(--success); }
 .pc-panel > .page-view {
   border: none;

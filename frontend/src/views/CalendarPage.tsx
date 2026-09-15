@@ -20,7 +20,7 @@ function toFa(value: string | number): string {
   return String(value).replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)] ?? d)
 }
 
-type CalView = 'month' | 'week' | 'day'
+type CalView = 'month' | 'week' | 'day' | 'agenda'
 type Props = Record<string, never>
 
 /* ------------------------------------------------------------------ */
@@ -314,7 +314,7 @@ export default function CalendarPage(_: Props = {}) {
 
   const dayHabits: Habit[] = dayData?.selected_date === selectedDate
     ? dayData.habits
-    : (selectedDate === dashboard?.selected_date ? dashboard.habits : [])
+    : (selectedDate === dashboard?.selected_date || isFuture ? dashboard?.habits ?? [] : [])
   const plannedHabits = new Set(plans[selectedDate]?.habits ?? [])
   const dayChecklist = checklistForDate()
   const checkDone = dayChecklist.filter((i) => i.done).length
@@ -341,6 +341,9 @@ export default function CalendarPage(_: Props = {}) {
         </button>
         <button role="tab" aria-selected={view === 'day'} className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}>
           <Calendar size={14} /> روز
+        </button>
+        <button role="tab" aria-selected={view === 'agenda'} className={view === 'agenda' ? 'active' : ''} onClick={() => setView('agenda')}>
+          <ListTodo size={14} /> agenda
         </button>
       </div>
       <button className="cal-today-btn" onClick={goToday} disabled={!dashboard?.today}>
@@ -390,6 +393,31 @@ export default function CalendarPage(_: Props = {}) {
           <button className="btn small" onClick={() => navigateCurrent(-1)}><ChevronRight size={14} /> روز قبل</button>
           <button className="btn small ghost" onClick={goToday} disabled={!dashboard?.today}>امروز</button>
           <button className="btn small" onClick={() => navigateCurrent(1)}>روز بعد <ChevronLeft size={14} /></button>
+        </div>
+      )}
+
+      {view === 'agenda' && selectedDate && (
+        <div className="cal-agenda" role="list" aria-label="هفت روز آینده">
+          {Array.from({ length: 7 }, (_, index) => {
+            const date = addDays(today || selectedDate, index)
+            const plan = plans[date]
+            const row = activityByDate.get(date)
+            const selected = date === selectedDate
+            const dateObj = parseDateStr(date)
+            return (
+              <button key={date} className={`cal-agenda-row ${selected ? 'selected' : ''}`} onClick={() => setSelectedDate(date)}>
+                <span className="cal-agenda-date">
+                  <b>{index === 0 ? 'امروز' : index === 1 ? 'فردا' : weekDays[(dateObj.getDay() + 1) % 7]}</b>
+                  <small>{toFa(dateObj.getDate())} {monthNames[dateObj.getMonth()]}</small>
+                </span>
+                <span className="cal-agenda-summary">
+                  <strong>{plan?.checklist.length ? `${toFa(plan.checklist.length)} وظیفه` : 'بدون وظیفه'}</strong>
+                  <small>{plan?.note || (row?.focus_minutes ? `${toFa(row.focus_minutes)} دقیقه تمرکز` : 'برای این روز برنامه بچین')}</small>
+                </span>
+                <ChevronLeft size={15} />
+              </button>
+            )
+          })}
         </div>
       )}
 

@@ -29,6 +29,13 @@
 
 /* ---------- day navigation (day view) ---------- */
 .cal-day-nav{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:16px}
+.cal-agenda{display:grid;gap:8px;margin-bottom:16px}
+.cal-agenda-row{display:grid;grid-template-columns:90px 1fr auto;align-items:center;gap:14px;padding:14px 16px;color:var(--ink);text-align:right;background:var(--surface);border:1px solid var(--line);border-radius:14px;cursor:pointer;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),background-color var(--motion-normal) var(--ease-standard)}
+.cal-agenda-row:hover,.cal-agenda-row.selected{transform:translateY(-1px);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.cal-agenda-row svg{color:var(--muted)}
+.cal-agenda-date{display:grid;gap:3px}.cal-agenda-date b{font-size:12px;color:var(--accent-bright)}.cal-agenda-date small,.cal-agenda-summary small{color:var(--muted);font-size:10.5px}
+.cal-agenda-summary{display:grid;gap:4px;min-width:0}.cal-agenda-summary strong{font-size:12.5px}.cal-agenda-summary small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:560px){.cal-agenda-row{grid-template-columns:70px 1fr auto;padding:12px 10px;gap:8px}}
 
 /* ---------- day detail panel upgrades ---------- */
 .day-detail{display:grid;gap:4px;padding:20px}

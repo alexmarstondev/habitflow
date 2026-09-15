@@ -264,6 +264,15 @@ def merge_accounts(data: dict[str, Any], target_uid: str, source_uid: str) -> di
     target = users[target_uid]
     source = users[source_uid]
 
+    # Credentials are identities, not activity data.  Preserve them when the
+    # provider-specific account is folded into the account the user is using.
+    # Never replace credentials already present on the target.
+    for field in ("email_auth", "google_auth"):
+        if field not in target and isinstance(source.get(field), dict):
+            target[field] = source[field]
+    if "google_linked" not in target and source.get("google_linked"):
+        target["google_linked"] = True
+
     target.setdefault("habits", []).extend(source.get("habits", []))
     for day_key, day in source.get("days", {}).items():
         if day_key not in target.get("days", {}):

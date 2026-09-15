@@ -57,6 +57,7 @@ class NotePayload(BaseModel):
 class ProfileUpdatePayload(BaseModel):
     display_name: str = Field(default="", max_length=80)
     photo_url: str = Field(default="", max_length=500)
+    avatar_icon: str = Field(default="", max_length=8)
 
 
 class HabitPayload(BaseModel):
@@ -592,6 +593,7 @@ def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional
     user_id = require_authenticated_user(user_id, authorization, session_token)
     view = habitflow.build_profile_view(user_id)
     view["photo_url"] = _avatar_proxy_url(habitflow.get_user(user_id), user_id)
+    view["avatar_icon"] = habitflow.get_user(user_id).get("avatar_icon", "")
     return view
 
 
@@ -606,6 +608,7 @@ def update_me(
     user = habitflow.get_user(uid)
     name = payload.display_name.strip()
     photo_url = payload.photo_url.strip()
+    avatar_icon = payload.avatar_icon.strip()
     if photo_url and not re.match(r"^https://", photo_url, re.IGNORECASE):
         raise HTTPException(status_code=422, detail="آدرس تصویر باید با https شروع شود.")
     user["display_name"] = name[:80] or user.get("display_name", "")
@@ -613,11 +616,16 @@ def update_me(
         user["photo_url"] = photo_url
     else:
         user.pop("photo_url", None)
+    if avatar_icon:
+        user["avatar_icon"] = avatar_icon
+    else:
+        user.pop("avatar_icon", None)
     habitflow.save_data(habitflow.data)
     return {
         "ok": True,
         "display_name": user.get("display_name", ""),
         "photo_url": _avatar_proxy_url(user, uid),
+        "avatar_icon": user.get("avatar_icon", ""),
     }
 
 
@@ -1701,11 +1709,28 @@ def google_auth_callback(request: Request, response: Response,
     google_uid = f"google:{sub}"
     link_uid = state_row.get("user_id") if state_row.get("mode") == "link" else None
     if link_uid:
-        existing = habitflow.data.get("users", {}).get(google_uid)
-        if isinstance(existing, dict) and not isinstance(existing.get("merged_into"), str):
-            return RedirectResponse(url=f"{base}/?auth_error=google_link_conflict")
         uid = str(link_uid)
         user = habitflow.get_user(uid)  # type: ignore[arg-type]
+        # OAuth proves control of this Google identity.  If it already has a
+        # live account, merge that account into the authenticated account
+        # instead of silently leaving the user's data stranded or doing
+        # nothing.  A target with a different Google identity is ambiguous.
+        google_source_uid = None
+        for candidate_uid, candidate in (habitflow.data.get("users") or {}).items():
+            if not isinstance(candidate, dict) or isinstance(candidate.get("merged_into"), str):
+                continue
+            if str(candidate_uid) == google_uid or (
+                candidate.get("google_auth") or {}
+            ).get("sub") == sub:
+                google_source_uid = str(candidate_uid)
+                break
+        target_google_sub = str((user.get("google_auth") or {}).get("sub") or "")
+        if target_google_sub and target_google_sub != sub:
+            return RedirectResponse(url=f"{base}/?auth_error=google_link_conflict")
+        if google_source_uid and google_source_uid != uid:
+            from .services import accounts as acct
+
+            acct.merge_accounts(habitflow.data, uid, google_source_uid)
         user["google_auth"] = {"sub": sub, "email": email}
         user["google_linked"] = True
     else:

@@ -78,6 +78,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(profile.display_name || '')
   const [photoUrl, setPhotoUrl] = useState(profile.photo_url || '')
+  const [avatarIcon, setAvatarIcon] = useState(profile.avatar_icon || '')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -85,7 +86,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   async function saveProfile() {
     setSaving(true); setSaveError(''); setSaved(false)
     try {
-      await updateMe({ display_name: name, photo_url: photoUrl })
+      await updateMe({ display_name: name, photo_url: photoUrl, avatar_icon: avatarIcon })
       setSaved(true)
       setEditing(false)
       window.setTimeout(() => window.location.reload(), 350)
@@ -97,7 +98,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   return <div className="profile-view">
     <section className="profile-hero">
       <div className="profile-hero__avatar">
-        <Avatar photoUrl={profile.photo_url} name={displayName} size={104} ring />
+        <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={displayName} size={104} ring />
       </div>
       <div className="profile-hero__id">
         <span className="section-label">PROFILE</span>
@@ -111,6 +112,14 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
       <span className="section-label">EDIT PROFILE</span>
       <label>نام نمایشی<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="نامی که دیگران می‌بینند" /></label>
       <label>آدرس تصویر پروفایل<input value={photoUrl} onChange={(event) => setPhotoUrl(event.target.value)} placeholder="https://..." dir="ltr" /></label>
+      <div className="avatar-picker" aria-label="انتخاب آیکون پروفایل">
+        <span>یا یک آیکون انتخاب کن</span>
+        <div className="avatar-picker-options">
+          {['🌱', '⭐', '🔥', '🌙', '🦊', '🐼', '🪴', '🎯', '🧠', '💎'].map((icon) => (
+            <button type="button" key={icon} className={avatarIcon === icon ? 'selected' : ''} onClick={() => { setAvatarIcon(icon); setPhotoUrl('') }} aria-label={`انتخاب ${icon}`}>{icon}</button>
+          ))}
+        </div>
+      </div>
       {saveError && <p className="inline-error">{saveError}</p>}
       {saved && <p className="inline-success">پروفایل ذخیره شد.</p>}
       <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>

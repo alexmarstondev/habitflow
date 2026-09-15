@@ -122,6 +122,57 @@
   --heat-0: #1b1b1e; --heat-1: #2f4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #7df0b8;
 }
 
+[data-theme='night'] {
+  --bg:#090d18;--surface:#121a2d;--surface-2:#19243b;--elevated:#22304d;--line:#2b3d60;--line-soft:#1a2843;
+  --ink:#edf3ff;--muted:#9eacc7;--accent:#e0525a;--accent-bright:#ff7479;--accent-soft:#452531;--accent-glow:rgba(224,82,90,.38);
+}
+[data-theme='nature'] {
+  --bg:#eef5e8;--surface:#fffdf5;--surface-2:#f6f1df;--elevated:#e5efd9;--line:#cbdcc5;--line-soft:#dfe9d8;
+  --ink:#20352a;--muted:#607263;--accent:#4e9560;--accent-bright:#327746;--accent-soft:#d8ecd8;--accent-glow:rgba(78,149,96,.28);
+}
+[data-theme='love'] {
+  --bg:#fff5f7;--surface:#fffefe;--surface-2:#fff0f4;--elevated:#ffe3eb;--line:#f1ccd8;--line-soft:#f7dfe7;
+  --ink:#4b2935;--muted:#8f6876;--accent:#d96b87;--accent-bright:#bd4d6d;--accent-soft:#f9dce5;--accent-glow:rgba(217,107,135,.3);
+}
+[data-theme='frost'] {
+  --bg:#edf7ff;--surface:#ffffff;--surface-2:#f3faff;--elevated:#e0f1ff;--line:#c7e1f2;--line-soft:#dceef9;
+  --ink:#183247;--muted:#648098;--accent:#4b9fd8;--accent-bright:#257ebc;--accent-soft:#d9efff;--accent-glow:rgba(75,159,216,.3);
+}
+[data-theme='paper'] {
+  --bg:#f3ead8;--surface:#fffaf0;--surface-2:#f8f0df;--elevated:#eee0c5;--line:#d9c7a5;--line-soft:#eadcc3;
+  --ink:#3d3024;--muted:#806d58;--accent:#9a6841;--accent-bright:#7b4e2e;--accent-soft:#eddbc0;--accent-glow:rgba(154,104,65,.26);
+}
+[data-theme='retro'] {
+  --bg:#20242a;--surface:#303842;--surface-2:#39434d;--elevated:#46525e;--line:#596773;--line-soft:#414d58;
+  --ink:#f5f1df;--muted:#bbc0b5;--accent:#f3c969;--accent-bright:#ffe08b;--accent-soft:#574d30;--accent-glow:rgba(243,201,105,.3);
+}
+[data-theme='cosmic'] {
+  --bg:#090d23;--surface:#12183a;--surface-2:#1a2250;--elevated:#252e62;--line:#303d78;--line-soft:#202b5a;
+  --ink:#eef0ff;--muted:#a8afd4;--accent:#9c8cff;--accent-bright:#c1b7ff;--accent-soft:#342d67;--accent-glow:rgba(156,140,255,.36);
+}
+[data-theme='love'] .os-shell { background-image: radial-gradient(circle at 8% 12%, rgba(217,107,135,.18) 0 3px, transparent 4px), radial-gradient(circle at 92% 20%, rgba(217,107,135,.12) 0 3px, transparent 4px); }
+[data-theme='cosmic'] .os-shell { background-image: radial-gradient(circle at 12% 18%, rgba(255,255,255,.35) 0 1px, transparent 2px), radial-gradient(circle at 82% 28%, rgba(193,183,255,.3) 0 1px, transparent 2px); }
+[data-theme='paper'] .card,[data-theme='paper'] .settings-card { border-radius: 6px; box-shadow: 2px 3px 0 rgba(120,90,50,.12); }
+
+/* Every theme gets the same tactile interaction language. */
+[data-theme] .btn,
+[data-theme] .btn3d,
+[data-theme] .side-item,
+[data-theme] .preset-step,
+[data-theme] .preset-tab {
+  transition: transform var(--motion-fast) var(--ease-spring), box-shadow var(--motion-normal) var(--ease-standard), filter var(--motion-fast) var(--ease-standard);
+}
+[data-theme] .btn:hover:not(:disabled),
+[data-theme] .btn3d:hover:not(:disabled),
+[data-theme] .side-item:hover,
+[data-theme] .preset-step:hover,
+[data-theme] .preset-tab:hover { transform: translateY(-2px); filter: brightness(1.04); }
+[data-theme] .btn:active:not(:disabled),
+[data-theme] .btn3d:active:not(:disabled),
+[data-theme] .side-item:active,
+[data-theme] .preset-step:active,
+[data-theme] .preset-tab:active { transform: translateY(1px) scale(.98); }
+
 /* ----------------------------- Spotify Dark -------------------------------- */
 [data-theme='spotify'] {
   --bg: #121212;

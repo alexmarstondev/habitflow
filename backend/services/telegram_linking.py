@@ -174,7 +174,7 @@ def complete_link(
         # The standalone numeric Telegram account currently owns this identity
         # and the target is a web account — this is the common "tried the Mini
         # App first, now linking to web" case and is resolved by merging below.
-        if existing_holder == tg_id and uid.startswith(("email:", "test:")):
+        if existing_holder == tg_id and uid.startswith(("email:", "google:", "test:")):
             pass
         else:
             # Genuinely bound to a different account — require an explicit unlink.
@@ -190,7 +190,7 @@ def complete_link(
 
     # Numeric Telegram ids become the canonical account key (legacy layout);
     # email-keyed accounts keep their key and record the binding explicitly.
-    if uid.startswith(("email:", "test:")):
+    if uid.startswith(("email:", "google:", "test:")):
         # If a standalone numeric Telegram account already holds this identity
         # (common: user tried the Mini App first, then links to their web
         # account), fold it into the web account so there is ONE identity and

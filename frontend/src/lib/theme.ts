@@ -1,7 +1,7 @@
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest' | 'light'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
-  | 'rose-quartz'
+  | 'rose-quartz' | 'night' | 'nature' | 'love' | 'frost' | 'paper' | 'retro' | 'cosmic'
 
 export type ThemeMeta = {
   id: ThemeId
@@ -57,6 +57,13 @@ export const THEMES: ThemeMeta[] = [
     id: 'rose-quartz', emoji: '🦋', label: 'Rose Quartz', hint: 'رز، یاسی و لطیف', kind: 'light',
     swatch: { bg: '#fff4f8', surface: '#ffffff', accent: '#c77dff', ink: '#432d50' },
   },
+  { id: 'night', emoji: '🌙', label: 'Night', hint: 'تیره، مینیمال و هماهنگ با برند', kind: 'dark', swatch: { bg: '#090d18', surface: '#121a2d', accent: '#e0525a', ink: '#edf3ff' } },
+  { id: 'nature', emoji: '🌿', label: 'Nature', hint: 'سبز، کرم و آرام', kind: 'light', swatch: { bg: '#eef5e8', surface: '#fffdf5', accent: '#4e9560', ink: '#20352a' } },
+  { id: 'love', emoji: '♡', label: 'Love', hint: 'صورتی ظریف با جزئیات قلبی', kind: 'light', swatch: { bg: '#fff5f7', surface: '#fffefe', accent: '#d96b87', ink: '#4b2935' } },
+  { id: 'frost', emoji: '🧊', label: 'Frost', hint: 'آبی، سفید و شیشه‌ای', kind: 'light', swatch: { bg: '#edf7ff', surface: '#ffffff', accent: '#4b9fd8', ink: '#183247' } },
+  { id: 'paper', emoji: '📜', label: 'Paper', hint: 'دفتر برنامه‌ریزی واقعی', kind: 'light', swatch: { bg: '#f3ead8', surface: '#fffaf0', accent: '#9a6841', ink: '#3d3024' } },
+  { id: 'retro', emoji: '🟨', label: 'Retro', hint: 'رابط قدیمی با اجرای مدرن', kind: 'light', swatch: { bg: '#20242a', surface: '#303842', accent: '#f3c969', ink: '#f5f1df' } },
+  { id: 'cosmic', emoji: '🌌', label: 'Cosmic', hint: 'سرمه‌ای با ستاره‌های بسیار ظریف', kind: 'dark', swatch: { bg: '#090d23', surface: '#12183a', accent: '#9c8cff', ink: '#eef0ff' } },
 ]
 
 const THEME_KEY = 'zentra_theme_v3'
