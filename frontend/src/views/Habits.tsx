@@ -8,8 +8,10 @@ import Illustration from '../components/Illustration'
 import { ColorPicker, IconPicker, renderHabitIcon } from '../components/IconColorPicker'
 import './Habits.css'
 
-const WEEKDAY_LABELS = ['د', 'س', 'چ', 'پ', 'ج', 'ش', 'ی']
-const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
+// The API uses Python's weekday numbering: Monday=0 ... Sunday=6.
+// Present the same values in the Persian Saturday-first order.
+const WEEKDAY_LABELS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
+const WEEKDAY_ORDER = [5, 6, 0, 1, 2, 3, 4]
 
 type ScheduleType = HabitSchedule['type']
 
@@ -190,6 +192,7 @@ export default function HabitsToday() {
   const [editColor, setEditColor] = useState('')
   const [editCategory, setEditCategory] = useState('custom')
   const [toast, setToast] = useState('')
+  const [addError, setAddError] = useState('')
 
   function load() {
     getDashboard().then(setDashboard).catch(() => undefined)
@@ -197,6 +200,16 @@ export default function HabitsToday() {
     setCategories(loadCategories())
   }
   useEffect(() => { load() }, [])
+
+  function openAddModal() {
+    setName('')
+    setSchedule({ type: 'daily' })
+    setIcon('')
+    setColor('')
+    setCategory('custom')
+    setAddError('')
+    setAddOpen(true)
+  }
 
   async function toggle(id: string) {
     if (!dashboard || busy || dashboard.selected_date !== dashboard.today) return
@@ -232,17 +245,18 @@ export default function HabitsToday() {
   }
 
   async function add() {
+    if (busy === 'add') return
     const trimmedName = name.trim()
     if (!trimmedName) {
-      setToast('برای ساخت عادت، یک نام کوتاه وارد کن.')
-      window.setTimeout(() => setToast(''), 3000)
+      setAddError('برای ساخت عادت، یک نام کوتاه وارد کن.')
       return
     }
     if (schedule.type === 'weekdays' && !schedule.days_of_week?.length) {
-      setToast('حداقل یک روز هفته را انتخاب کن.')
-      window.setTimeout(() => setToast(''), 3000)
+      setAddError('حداقل یک روز هفته را انتخاب کن.')
       return
     }
+    setBusy('add')
+    setAddError('')
     try {
       const created = await createHabit(trimmedName, schedule, icon || undefined, color || undefined)
       if (created && created.id) {
@@ -252,8 +266,9 @@ export default function HabitsToday() {
       }
       setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setCategory('custom'); setAddOpen(false); load()
     } catch (error) {
-      setToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ساخت عادت ناموفق بود.')
-      window.setTimeout(() => setToast(''), 3000)
+      setAddError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ساخت عادت ناموفق بود.')
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -314,7 +329,7 @@ export default function HabitsToday() {
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">DAILY COMMANDS</span><h1>عادت‌های <em>امروز</em></h1></div>
-      <button className="btn primary" onClick={() => setAddOpen(true)}><Plus size={15} /> عادت جدید</button>
+      <button className="btn primary" onClick={openAddModal}><Plus size={15} /> عادت جدید</button>
     </header>
 
     {dashboard && habits.length > 0 && (
@@ -347,7 +362,7 @@ export default function HabitsToday() {
       <Illustration kind="growth" />
       <b>هنوز عادتی نساخته‌ای</b>
       <p>اولین عادتت را بساز و به آن دسته‌بندی بده؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی.</p>
-      <button className="btn primary" onClick={() => setAddOpen(true)}><Plus size={15} /> ساخت اولین عادت</button>
+      <button className="btn primary" onClick={openAddModal}><Plus size={15} /> ساخت اولین عادت</button>
     </div>}
     {dashboard && habits.length > 0 && visibleHabits.length === 0 && (
       <div className="empty-state inline calm">
@@ -438,7 +453,7 @@ export default function HabitsToday() {
     </div>
 
     {addOpen && <div className="modal-backdrop" onClick={() => setAddOpen(false)}>
-      <div className="modal wide habit-create-modal" onClick={(e) => e.stopPropagation()}>
+      <form className="modal wide habit-create-modal" onSubmit={(e) => { e.preventDefault(); void add() }} onClick={(e) => e.stopPropagation()}>
         <div className="habit-create-head">
           <div><span className="section-label">BUILD YOUR ROUTINE</span><h2>یک عادت تازه بساز</h2><p>کوچک شروع کن؛ زنترا مسیر را برایت قابل‌ادامه نگه می‌دارد.</p></div>
           <button className="icon-ghost" type="button" aria-label="بستن" onClick={() => setAddOpen(false)}><X size={16} /></button>
@@ -448,8 +463,8 @@ export default function HabitsToday() {
         </div>
         <div className="habit-create-layout">
           <div className="habit-create-form">
-            <label className="habit-name-field"><span>۱. اسم عادت <small>یک کار مشخص و قابل‌اندازه‌گیری بنویس</small></span><input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') void add() }} placeholder="مثلاً ۱۰ دقیقه مطالعه" /></label>
+            <label className="habit-name-field"><span>۱. اسم عادت <small>یک کار مشخص و قابل‌اندازه‌گیری بنویس</small></span><input autoFocus required maxLength={80} value={name} onChange={(e) => { setName(e.target.value); setAddError('') }}
+              placeholder="مثلاً ۱۰ دقیقه مطالعه" /></label>
             <ScheduleEditor value={schedule} onChange={setSchedule} />
             <CategoryPicker value={category} onChange={setCategory} />
             <div className="icon-color-row">
@@ -464,8 +479,11 @@ export default function HabitsToday() {
             <span className="preview-category">{categoryInfo(category)?.label ?? 'سایر'}</span>
           </aside>
         </div>
-        <button className="btn primary habit-create-submit" onClick={() => void add()} disabled={!name.trim()}><Plus size={15} /> افزودن به مسیر من</button>
-      </div>
+        {addError && <p className="habit-create-error" role="alert">{addError}</p>}
+        <button className="btn primary habit-create-submit" type="submit" disabled={!name.trim() || busy === 'add'}>
+          {busy === 'add' ? <RefreshSpinner /> : <Plus size={15} />} {busy === 'add' ? 'در حال ساخت…' : 'افزودن به مسیر من'}
+        </button>
+      </form>
     </div>}
 
     {toast && <div className="xp-toast">{toast}</div>}
