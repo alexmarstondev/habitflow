@@ -742,3 +742,30 @@
     radial-gradient(circle at 88% 12%, #e2d3ff 0 18px, transparent 19px),
     linear-gradient(145deg, rgba(199,125,255,.08), transparent 48%), var(--bg) !important;
 }
+[data-theme='duolingo'] .btn,
+[data-theme='duolingo-dark'] .btn,
+[data-theme='pastel'] .btn,
+[data-theme='rose-quartz'] .btn {
+  border-radius: 13px;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 28%, var(--line)), var(--shadow-tactile);
+  font-weight: 750;
+}
+[data-theme='duolingo'] .card,
+[data-theme='duolingo-dark'] .card,
+[data-theme='pastel'] .card,
+[data-theme='rose-quartz'] .card {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+  background-image: linear-gradient(145deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent 55%);
+}
+[data-theme='spotify'] .os-shell,
+[data-theme='tokyo-night'] .os-shell,
+[data-theme='ocean'] .os-shell,
+[data-theme='forest'] .os-shell {
+  background-image: radial-gradient(circle at 85% 5%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 28%), var(--bg);
+}
+[data-theme='pixel'] .card,
+[data-theme='pixel'] .modal {
+  border-radius: 4px !important;
+  border-width: 2px;
+  box-shadow: 5px 5px 0 #8d5f17, var(--shadow-card);
+}

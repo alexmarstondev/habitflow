@@ -586,3 +586,5 @@ html.theme-switching .daily-progress-panel{
 .welcome-preview small{display:block;margin-bottom:5px;color:var(--muted);font-family:var(--mono);font-size:8.5px;letter-spacing:1px}
 .recent-days-title{display:block;margin:16px 0 6px;font-size:12px;color:var(--muted)}
 .source-chip{color:var(--muted);font-size:9.5px;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:99px;padding:2px 7px}
+.telegram-invite-card{display:grid;gap:8px;margin:16px 0;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:var(--radius-lg);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 13%,var(--surface)),var(--surface));box-shadow:var(--shadow-soft)}
+.telegram-invite-card b{font-size:15px}.telegram-invite-card p{margin:0;color:var(--muted);line-height:1.8;font-size:12px}.telegram-invite-card div{display:flex;flex-wrap:wrap;gap:8px}.telegram-invite-card a{padding:8px 12px;color:var(--on-accent);background:var(--accent);border-radius:var(--radius-pill);font-size:12px}

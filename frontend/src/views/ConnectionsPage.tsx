@@ -84,6 +84,14 @@ export default function ConnectionsPage() {
       <div><span className="section-label">INTEGRATIONS</span><h1>Connections</h1></div>
     </header>
     <p className="page-sub">وضعیت واقعی هر اتصال اینجا نمایش داده می‌شود؛ چیزی «متصل» نشان داده نمی‌شود مگر اینکه واقعاً وصل باشد.</p>
+    <aside className="telegram-invite-card">
+      <b>زنترا را داخل تلگرام هم داشته باش</b>
+      <p>عادت‌ها، گزارش روزانه و Focus را از ربات دنبال کن و به جمع کاربران زنترا بپیوند.</p>
+      <div>
+        <a href="https://t.me/Streak_counteralbot" target="_blank" rel="noreferrer">باز کردن ربات</a>
+        <a href="https://t.me/+s4Xs2WY21cEwNTE0" target="_blank" rel="noreferrer">پیوستن به گروه</a>
+      </div>
+    </aside>
 
     {toast && <div className={`inline-toast ${toast.kind}`}>{toast.text}</div>}
 

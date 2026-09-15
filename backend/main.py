@@ -107,6 +107,8 @@ if not WEBAPP_URL:
 if not WEBAPP_URL:
     WEBAPP_URL = "https://zentraa.up.railway.app"
 WEBAPP_URL = WEBAPP_URL.strip()
+ZENTRA_GROUP_INVITE = "https://t.me/+s4Xs2WY21cEwNTE0"
+ZENTRA_GROUP_TOPIC = "https://t.me/c/3794134453/549"
 
 # Admin identities & report destinations resolve from env ONLY:
 #   roles      → services/admin_auth.py  (SUPER_ADMIN_IDS, ADMIN_ID, ADMIN_CHAT_ID, …)
@@ -2025,6 +2027,9 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton("🎯 تمرکز", web_app=WebAppInfo(url=f"{WEBAPP_URL}/focus")),
             InlineKeyboardButton("🏆 دستاوردها", web_app=WebAppInfo(url=f"{WEBAPP_URL}/achievements")),
         ])
+    keyboard.insert(1, [
+        InlineKeyboardButton("👥 ورود به گروه Zentra", url=ZENTRA_GROUP_INVITE),
+    ])
 
     return InlineKeyboardMarkup(keyboard)
 
@@ -3469,7 +3474,10 @@ async def start(
         save_data(data)
         if status in {"linked", "already"}:
             await update.effective_message.reply_text(
-                "✅ ورود به Zentra تأیید شد. حالا می‌توانی پنجرهٔ مرورگر را ببندی یا به برنامه برگردی.",
+                "✅ اتصال به Zentra تأیید شد.\n\nبرای استفاده از قابلیت‌های گروهی، ابتدا به گروه Zentra بپیوند:",
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("👥 پیوستن به گروه Zentra", url=ZENTRA_GROUP_INVITE),
+                ]]),
             )
         elif status == "conflict":
             await update.effective_message.reply_text("⚠️ این حساب تلگرام به حساب دیگری متصل است.")
