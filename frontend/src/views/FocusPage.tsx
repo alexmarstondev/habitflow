@@ -222,7 +222,11 @@ export default function FocusPage() {
   const activeMinutesRef = useRef<number>(0)
   const phaseRef = useRef<Phase>('idle')
   const tickRef = useRef<() => void>(() => undefined)
-  const audioRef = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode } | null>(null)
+  const audioRef = useRef<
+    | { kind: 'asset'; element: HTMLAudioElement }
+    | { kind: 'generated'; ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode }
+    | null
+  >(null)
   const audioGenerationRef = useRef(0)
 
   const persistFocusState = useCallback(() => {
@@ -325,6 +329,14 @@ export default function FocusPage() {
     audioGenerationRef.current += 1
     const a = audioRef.current
     if (a) {
+      if (a.kind === 'asset') {
+        a.element.pause()
+        a.element.currentTime = 0
+        a.element.removeAttribute('src')
+        a.element.load()
+        audioRef.current = null
+        return
+      }
       try { a.src.stop() } catch { /* source may already be stopped */ }
       const sourceMeta = a.src as unknown as {
         _lfo?: OscillatorNode
@@ -350,51 +362,68 @@ export default function FocusPage() {
     setSound(null)
     setAudioError('')
     const generation = audioGenerationRef.current
-    let ctx: AudioContext | null = null
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as {
-        webkitAudioContext?: typeof AudioContext
-      }).webkitAudioContext
-      if (!Ctx) throw new Error('Web Audio API is unavailable')
-      ctx = new Ctx()
-      await ctx.resume()
+      const asset = new Audio(`/audio/${key}.mp3`)
+      asset.loop = true
+      asset.preload = 'auto'
+      asset.volume = muted ? 0 : volume
+      await asset.play()
       if (generation !== audioGenerationRef.current) {
-        await ctx.close()
+        asset.pause()
+        asset.removeAttribute('src')
+        asset.load()
         return
       }
-      const master = ctx.createGain()
-      master.gain.value = muted ? 0 : volume
-      master.connect(ctx.destination)
-      const src = buildGraph(ctx, key, master)
-      if (generation !== audioGenerationRef.current) {
-        try { src.stop() } catch { /* source was not started */ }
-        await ctx.close()
-        return
-      }
-      audioRef.current = { ctx, src, master }
+      audioRef.current = { kind: 'asset', element: asset }
       setSound(key)
     } catch {
-      if (ctx) void ctx.close()
-      setAudioError('پخش صدا در این مرورگر در دسترس نیست. یک‌بار دیگر امتحان کن.')
+      try {
+        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (!Ctx) throw new Error('Web Audio API is unavailable')
+        const ctx = new Ctx()
+        await ctx.resume()
+        const master = ctx.createGain()
+        master.gain.value = muted ? 0 : volume
+        master.connect(ctx.destination)
+        const src = buildGraph(ctx, key, master)
+        if (generation !== audioGenerationRef.current) {
+          try { src.stop() } catch { /* source was not started */ }
+          await ctx.close()
+          return
+        }
+        audioRef.current = { kind: 'generated', ctx, src, master }
+        setSound(key)
+        setAudioError('نسخهٔ فایل در دسترس نبود؛ صدای سازگار مرورگر فعال شد.')
+      } catch {
+        setAudioError('پخش صدا در این مرورگر در دسترس نیست. یک‌بار دیگر امتحان کن.')
+      }
     }
   }
 
   useEffect(() => {
     const a = audioRef.current
-    if (a) a.master.gain.value = muted ? 0 : volume
+    if (!a) return
+    if (a.kind === 'asset') a.element.volume = muted ? 0 : volume
+    else a.master.gain.value = muted ? 0 : volume
   }, [volume, muted])
 
   function applyVolume(v: number) {
     setVolume(v)
     setMuted(false)
     const a = audioRef.current
-    if (a) a.master.gain.value = v
+    if (a) {
+      if (a.kind === 'asset') a.element.volume = v
+      else a.master.gain.value = v
+    }
   }
 
   function applyMute(m: boolean) {
     setMuted(m)
     const a = audioRef.current
-    if (a) a.master.gain.value = m ? 0 : volume
+    if (a) {
+      if (a.kind === 'asset') a.element.volume = m ? 0 : volume
+      else a.master.gain.value = m ? 0 : volume
+    }
   }
 
   function start(minutes?: number) {
