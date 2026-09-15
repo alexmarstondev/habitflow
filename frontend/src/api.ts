@@ -134,6 +134,7 @@ export type ReportResponse = {
   failed: number
   queued: boolean
   destinations: number
+  destination?: 'admins' | 'group'
   message: string
 }
 
@@ -142,6 +143,7 @@ export async function submitReport(payload: {
   subject?: string
   message: string
   page?: string
+  destination?: 'admins' | 'group'
 }): Promise<ReportResponse> {
   return request<ReportResponse>('/api/report', {
     method: 'POST',

@@ -13,6 +13,7 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<ReportKind>('bug')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
+  const [destination, setDestination] = useState<'admins' | 'group'>('admins')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; message: string; delivered?: number; queued?: boolean } | null>(null)
 
@@ -26,6 +27,7 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
         subject: subject.trim(),
         message: message.trim(),
         page: location.pathname,
+        destination,
       })
       setResult({ ok: res.ok, message: res.message, delivered: res.delivered, queued: res.queued })
     } catch {
@@ -70,6 +72,17 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
               placeholder="موضوع (اختیاری)" />
             <textarea value={message} maxLength={2000} onChange={(e) => setMessage(e.target.value)}
               rows={5} placeholder="مشکل یا پیشنهادت را بنویس…" />
+            <div className="report-destination" role="radiogroup" aria-label="مقصد گزارش">
+              <span>ارسال به</span>
+              <button type="button" role="radio" aria-checked={destination === 'admins'}
+                className={destination === 'admins' ? 'active' : ''} onClick={() => setDestination('admins')}>
+                فقط مدیران
+              </button>
+              <button type="button" role="radio" aria-checked={destination === 'group'}
+                className={destination === 'group' ? 'active' : ''} onClick={() => setDestination('group')}>
+                گروه Zentra
+              </button>
+            </div>
             <button type="submit" className="btn3d" disabled={busy || message.trim().length < 2}>
               <Send size={15} /> {busy ? 'در حال ارسال…' : 'ارسال گزارش'}
             </button>
