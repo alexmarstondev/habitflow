@@ -18,7 +18,7 @@ export default function ActivityPage() {
   const [summary, setSummary] = useState<ActivitySummary | null>(null)
   const [errored, setErrored] = useState(false)
   const [nonce, setNonce] = useState(0)
-  const [month, setMonth] = useState<MonthResponse | null>(null)
+  const [activityMonths, setActivityMonths] = useState<MonthResponse[]>([])
 
   useEffect(() => {
     setDays(null)
@@ -30,8 +30,12 @@ export default function ActivityPage() {
 
   useEffect(() => {
     const now = new Date()
-    getMonth(now.getFullYear(), now.getMonth() + 1)
-      .then(setMonth)
+    const months = Array.from({ length: 3 }, (_, index) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - index, 1)
+      return { year: date.getFullYear(), month: date.getMonth() + 1 }
+    })
+    Promise.all(months.map(({ year, month }) => getMonth(year, month)))
+      .then(setActivityMonths)
       .catch((err) => console.error('Failed to load monthly habit activity', err))
   }, [nonce])
 
@@ -82,6 +86,29 @@ export default function ActivityPage() {
     return rowMetric(row) === 0 ? 0 : rowMetric(row) < 25 ? 1
       : rowMetric(row) < 50 ? 2 : rowMetric(row) < 75 ? 3 : 4
   }
+
+  const habitActivity = useMemo(() => {
+    const byId = new Map<string, { name: string; color?: string; days: Record<string, boolean> }>()
+    for (const month of activityMonths) {
+      for (const habit of month.habits) {
+        const existing = byId.get(habit.id) ?? { name: habit.name, color: habit.color, days: {} }
+        Object.assign(existing.days, habit.days)
+        byId.set(habit.id, existing)
+      }
+    }
+    const end = new Date()
+    const cells = Array.from({ length: 90 }, (_, index) => {
+      const date = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (89 - index))
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    })
+    return [...byId.entries()].map(([id, habit], index) => ({
+      id,
+      ...habit,
+      cells,
+      color: habit.color || ['#58cc02', '#1cb0f6', '#ce82ff', '#ff9600', '#ff4b4b'][index % 5],
+      completed: cells.filter((date) => habit.days[date]).length,
+    }))
+  }, [activityMonths])
 
   return <div className="page-view">
     <header className="page-header">
@@ -145,22 +172,20 @@ export default function ActivityPage() {
         <small>بیشتر · روز عالی</small>
       </div>
 
-      {month?.habits?.length ? <section className="habit-activity-card">
+      {habitActivity.length ? <section className="habit-activity-card">
         <div className="section-head">
-          <div><span className="section-label">MONTHLY HABIT MAP</span><h2>فعالیت هر عادت</h2></div>
-          <small>این ماه · {toFa(month.month)}</small>
+          <div><span className="section-label">90 DAY HABIT MAP</span><h2>فعالیت هر عادت</h2></div>
+          <small>۹۰ روز اخیر</small>
         </div>
         <div className="habit-activity-list">
-          {month.habits.map((habit, index) => {
-            const color = habit.color || ['#58cc02', '#1cb0f6', '#ce82ff', '#ff9600', '#ff4b4b'][index % 5]
-            const completed = Object.values(habit.days).filter(Boolean).length
-            return <div className="habit-activity-row" key={habit.id} style={{ '--habit-color': color } as CSSProperties}>
-              <div className="habit-activity-heading"><span className="habit-color-dot" /><b>{habit.name}</b><span>{toFa(completed)} روز</span></div>
-              <div className="habit-month-grid" dir="ltr" aria-label={`${habit.name}: ${completed} روز انجام شده`}>
-                {month.days.map((day) => <span key={day.date} className={habit.days[day.date] ? 'done' : ''} title={day.date} />)}
+          {habitActivity.map((habit) => (
+            <div className="habit-activity-row" key={habit.id} style={{ '--habit-color': habit.color } as CSSProperties}>
+              <div className="habit-activity-heading"><span className="habit-color-dot" /><b>{habit.name}</b><span>{toFa(habit.completed)} روز</span></div>
+              <div className="habit-month-grid habit-90-grid" dir="ltr" aria-label={`${habit.name}: ${habit.completed} روز انجام شده`}>
+                {habit.cells.map((date) => <span key={date} className={habit.days[date] ? 'done' : ''} title={date} />)}
               </div>
             </div>
-          })}
+          ))}
         </div>
       </section> : null}
 

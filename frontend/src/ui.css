@@ -99,8 +99,10 @@
 .habit-activity-heading>span:last-child{color:var(--habit-color);font:11px var(--mono)}
 .habit-color-dot{width:9px;height:9px;background:var(--habit-color);border-radius:50%;box-shadow:0 0 10px color-mix(in srgb,var(--habit-color) 55%,transparent)}
 .habit-month-grid{display:grid;grid-template-columns:repeat(31,minmax(6px,1fr));gap:4px}
+.habit-90-grid{grid-template-columns:repeat(30,minmax(5px,1fr))}
 .habit-month-grid span{height:12px;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:3px}
 .habit-month-grid span.done{background:var(--habit-color);border-color:var(--habit-color);box-shadow:0 2px 7px color-mix(in srgb,var(--habit-color) 35%,transparent)}
+@media (max-width:640px){.habit-90-grid{min-width:520px}.habit-activity-row{overflow-x:auto}.habit-activity-heading{min-width:230px}}
 .auth-tagline {
   margin: 8px 0;
   font-size: clamp(26px, 3.2vw, 40px);

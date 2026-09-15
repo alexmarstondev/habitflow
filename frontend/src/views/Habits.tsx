@@ -505,9 +505,9 @@ function RefreshSpinner() {
 function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['month']>['habits'][number]; today: string }) {
   const completedDates = habit.days ?? {}
   const end = new Date(`${today}T12:00:00`)
-  const cells = Array.from({ length: 90 }, (_, index) => {
+  const cells = Array.from({ length: 30 }, (_, index) => {
     const date = new Date(end)
-    date.setDate(end.getDate() - (89 - index))
+    date.setDate(end.getDate() - (29 - index))
     const key = date.toISOString().slice(0, 10)
     const completed = completedDates[key] === true
     const isFuture = key > today
@@ -515,12 +515,12 @@ function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['
   })
   const completedCount = cells.filter((cell) => cell.completed).length
 
-  return <div className="habit-insights" aria-label={`فعالیت ۹۰ روز اخیر ${habit.name}`}>
+  return <div className="habit-insights" aria-label={`فعالیت ۳۰ روز اخیر ${habit.name}`}>
     <div className="habit-insights-head">
-      <span>فعالیت ۹۰ روز اخیر</span>
+      <span>فعالیت ۳۰ روز اخیر</span>
       <strong>{toFa(completedCount)} روز انجام‌شده</strong>
     </div>
-    <div className="habit-heatmap" role="img" aria-label={`${toFa(completedCount)} روز از ۹۰ روز اخیر انجام شده`}>
+    <div className="habit-heatmap" role="img" aria-label={`${toFa(completedCount)} روز از ۳۰ روز اخیر انجام شده`}>
       {cells.map((cell) => (
         <span
           key={cell.key}
