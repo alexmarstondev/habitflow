@@ -401,6 +401,7 @@ export default function HabitsToday() {
     <div className="habit-cards stagger">
       {visibleHabits.map((habit, index) => {
         const dashHabit = dashboard?.habits.find((h) => h.id === habit.id)
+        const monthHabit = dashboard?.month.habits.find((h) => h.id === habit.id)
         const completed = Boolean(dashHabit?.completed)
         const info = getScheduleInfo(habit.schedule)
         const streak = dashHabit?.streak
@@ -464,6 +465,7 @@ export default function HabitsToday() {
                 </span>}
               </div>
               {info.days && <WeekdayChips days={info.days} />}
+              {monthHabit && dashboard?.today && <HabitHeatmap habit={monthHabit} today={dashboard.today} />}
             </div>
 
             <div className="habit-tools" onClick={(e) => e.stopPropagation()}>
@@ -498,6 +500,43 @@ export default function HabitsToday() {
 
 function RefreshSpinner() {
   return <span className="mini-spinner" aria-label="…" />
+}
+
+function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['month']>['habits'][number]; today: string }) {
+  const completedDates = habit.days ?? {}
+  const end = new Date(`${today}T12:00:00`)
+  const cells = Array.from({ length: 90 }, (_, index) => {
+    const date = new Date(end)
+    date.setDate(end.getDate() - (89 - index))
+    const key = date.toISOString().slice(0, 10)
+    const completed = completedDates[key] === true
+    const isFuture = key > today
+    return { key, completed, isFuture }
+  })
+  const completedCount = cells.filter((cell) => cell.completed).length
+
+  return <div className="habit-insights" aria-label={`فعالیت ۹۰ روز اخیر ${habit.name}`}>
+    <div className="habit-insights-head">
+      <span>فعالیت ۹۰ روز اخیر</span>
+      <strong>{toFa(completedCount)} روز انجام‌شده</strong>
+    </div>
+    <div className="habit-heatmap" role="img" aria-label={`${toFa(completedCount)} روز از ۹۰ روز اخیر انجام شده`}>
+      {cells.map((cell) => (
+        <span
+          key={cell.key}
+          className={`habit-heatmap-cell ${cell.completed ? 'is-complete' : ''} ${cell.isFuture ? 'is-future' : ''}`}
+          title={`${cell.key}: ${cell.completed ? 'انجام‌شده' : cell.isFuture ? 'آینده' : 'انجام‌نشده'}`}
+        />
+      ))}
+    </div>
+    <div className="habit-insights-foot">
+      <span>کم</span>
+      <i className="habit-heatmap-cell" />
+      <i className="habit-heatmap-cell is-complete is-light" />
+      <i className="habit-heatmap-cell is-complete" />
+      <span>زیاد</span>
+    </div>
+  </div>
 }
 
 function categoryStyle(color: string): CSSProperties {

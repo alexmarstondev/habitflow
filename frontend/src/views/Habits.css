@@ -19,6 +19,18 @@
 .habit-streak.muted{opacity:.6}
 .habit-period{font-size:11.5px;color:var(--ink);background:var(--surface-2);padding:3px 9px;border-radius:99px;border:1px solid var(--line)}
 
+.habit-insights{margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)}
+.habit-insights-head,.habit-insights-foot{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}
+.habit-insights-head{justify-content:space-between;margin-bottom:8px}
+.habit-insights-head strong{font-weight:700;color:var(--ink)}
+.habit-heatmap{display:grid;grid-template-columns:repeat(15,minmax(7px,1fr));gap:4px;max-width:360px}
+.habit-heatmap-cell{display:block;aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--muted) 18%,var(--surface-2));border:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
+.habit-heatmap-cell.is-complete{background:var(--accent);border-color:color-mix(in srgb,var(--accent) 70%,transparent)}
+.habit-heatmap-cell.is-complete.is-light{background:color-mix(in srgb,var(--accent) 48%,var(--surface-2));border-color:transparent}
+.habit-heatmap-cell.is-future{opacity:.45}
+.habit-insights-foot{justify-content:flex-end;margin-top:6px}
+.habit-insights-foot .habit-heatmap-cell{width:9px;height:9px;aspect-ratio:auto}
+
 .weekday-chips{display:flex;gap:4px;margin-top:9px;flex-wrap:wrap}
 .weekday-chips .chip{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:11px;color:var(--muted);transition:all var(--motion-fast) var(--ease-standard)}
 .weekday-chips .chip.on{background:linear-gradient(180deg,var(--accent-bright),var(--accent));border-color:transparent;color:var(--on-accent);box-shadow:0 4px 10px -6px var(--accent-glow)}
