@@ -142,3 +142,33 @@
   .habit-tools{grid-area:tools;justify-content:flex-end;align-self:auto}
 }
 .habit-activity-mini{color:var(--accent-bright);font-size:10px;font-family:var(--font-num);font-weight:700}
+
+/* Desktop uses the available width instead of stacking the creation flow. */
+@media (min-width:768px){
+  .habit-create-modal{
+    width:min(900px,calc(100vw - 64px));
+    max-height:min(760px,calc(100vh - 48px));
+    overflow:auto;
+    gap:14px;
+    padding:22px 24px;
+  }
+  .habit-create-head{align-items:center}
+  .habit-create-head h2{margin:5px 0 2px;font-size:22px}
+  .habit-create-layout{
+    grid-template-columns:minmax(0,1fr) 230px;
+    gap:14px;
+  }
+  .habit-create-form{gap:10px}
+  .habit-name-field{gap:5px}
+  .habit-name-field input{padding:11px 14px}
+  .schedule-editor{gap:8px;padding:11px}
+  .schedule-options{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .schedule-options button{padding:8px 5px;font-size:10px}
+  .category-field{gap:5px;margin:4px 0 0}
+  .category-chips{gap:5px}
+  .category-chip{padding:7px 9px;font-size:10px}
+  .icon-color-row{margin-top:2px}
+  .habit-create-preview{min-height:0;height:100%;padding:14px}
+  .habit-create-submit{width:min(100%,300px);justify-self:end;padding:11px 16px}
+  .habit-create-error{text-align:right}
+}
