@@ -181,6 +181,108 @@
     border-color:color-mix(in srgb,var(--accent) 25%,var(--line));
     box-shadow:0 28px 80px -34px color-mix(in srgb,var(--accent) 42%,#000),var(--shadow-3);
   }
+
+  /* Final habit builder surface: mobile and desktop use the same clear flow,
+     while each breakpoint gets its own proportions and interaction density. */
+  .habit-create-modal{
+    width:min(680px,calc(100vw - 32px));
+    max-height:calc(100dvh - 32px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-gutter:stable;
+    gap:0;
+    padding:0;
+    border-radius:24px;
+  }
+  .habit-create-head{
+    min-height:0;
+    padding:22px 24px 18px;
+    align-items:flex-start;
+  }
+  .habit-create-head h2{font-size:21px}
+  .habit-create-head p{line-height:1.7}
+  .habit-create-steps{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    padding:14px 24px;
+    background:color-mix(in srgb,var(--surface-2) 62%,transparent);
+    border-bottom:1px solid var(--line-soft);
+  }
+  .habit-create-steps button{
+    justify-content:center;
+    min-height:38px;
+    padding:7px 6px;
+    border:1px solid var(--line);
+    border-radius:11px;
+    background:var(--surface);
+    font-size:10px;
+  }
+  .habit-create-steps button.active{
+    color:var(--ink);
+    background:color-mix(in srgb,var(--accent) 13%,var(--surface));
+    border-color:color-mix(in srgb,var(--accent) 42%,var(--line));
+  }
+  .habit-create-steps i{display:none}
+  .habit-create-steps b{width:23px;height:23px}
+  .habit-create-layout{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:16px;
+    height:auto;
+    min-height:0;
+    padding:20px 24px 14px;
+  }
+  .habit-create-form{gap:14px;padding:0}
+  .habit-create-preview{
+    order:-1;
+    min-height:118px;
+    height:auto;
+    padding:14px;
+    border-radius:16px;
+  }
+  .preview-habit-icon{width:48px;height:48px;border-radius:15px}
+  .habit-create-preview strong{font-size:15px}
+  .habit-create-footer{
+    min-height:0;
+    padding:14px 24px 20px;
+    border-top:1px solid var(--line-soft);
+  }
+  .habit-create-error{padding:0 24px 8px}
+  .schedule-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .weekday-picker{gap:7px;flex-wrap:wrap}
+  .weekday-picker button{width:40px;height:40px;flex:0 0 40px}
+
+  @media (min-width:768px){
+    .habit-create-modal{
+      width:min(980px,calc(100vw - 64px));
+      max-height:min(720px,calc(100dvh - 48px));
+      border-radius:28px;
+    }
+    .habit-create-head{padding:26px 30px 20px}
+    .habit-create-head h2{font-size:25px}
+    .habit-create-steps{padding:16px 30px}
+    .habit-create-steps button{min-height:42px;font-size:11px}
+    .habit-create-layout{
+      grid-template-columns:minmax(0,1fr) 245px;
+      gap:22px;
+      padding:26px 30px 18px;
+    }
+    .habit-create-preview{
+      order:initial;
+      min-height:290px;
+      height:100%;
+      padding:22px;
+      border-radius:20px;
+    }
+    .preview-habit-icon{width:70px;height:70px;border-radius:21px}
+    .habit-create-preview strong{font-size:17px}
+    .habit-create-footer{padding:16px 30px 22px}
+    .habit-create-error{padding:0 30px 8px}
+    .schedule-options{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .weekday-picker{flex-wrap:nowrap;gap:10px}
+    .weekday-picker button{width:46px;height:46px;flex:0 0 46px}
+  }
   .habit-create-head{
     grid-area:head;
     align-items:center;
