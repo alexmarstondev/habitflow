@@ -2,18 +2,18 @@ import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from
 import { Bell, Check, Command, Ellipsis, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
-  toggleHabit, type ApiError, type DashboardResponse, type HabitSchedule,
+  toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar, MOBILE_NAV, ADMIN_NAV_ITEM, type View } from './shell/Sidebar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
-import { ScheduleEditor } from './views/Habits'
+import { HABIT_CATEGORIES } from './views/Habits'
+import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
 import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
 import './App.css'
-import { MagneticButton } from './components/MagneticButton'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
 const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات زنترا باز کنید.'
@@ -227,9 +227,15 @@ function App() {
     try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
   }
 
-  async function addHabit(name: string, schedule?: HabitSchedule) {
+  async function addHabit(value: HabitWizardValue) {
     try {
-      await createHabit(name, schedule)
+      const created = await createHabit(value.name.trim(), value.schedule, value.icon || undefined, value.color || undefined)
+      if (created?.id) {
+        const key = 'habitflow-habit-categories-v1'
+        const existing = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, string>
+        existing[created.id] = value.category === 'custom' && value.customCategory.trim() ? `custom:${value.customCategory.trim()}` : value.category
+        localStorage.setItem(key, JSON.stringify(existing))
+      }
       setAddOpen(false)
       await load()
     } catch (addError) {
@@ -449,28 +455,10 @@ function DevLogin({ onDone }: { onDone: () => void }) {
   </main>
 }
 
-function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (name: string, schedule?: HabitSchedule) => Promise<void> }) {
-  const [name, setName] = useState('')
-  const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
+function AddHabitModal({ onClose, onSubmit, error }: { onClose: () => void; onSubmit: (value: HabitWizardValue) => Promise<void>; error?: string }) {
   const [busy, setBusy] = useState(false)
-  async function submit() { if (!name.trim() || busy) return; setBusy(true); try { await onSubmit(name.trim(), schedule) } finally { setBusy(false) } }
-  return <div className="modal-backdrop" onClick={onClose}><div className="modal wide add-habit-modal" onClick={(e) => e.stopPropagation()}>
-    <div className="add-habit-modal-head">
-      <div className="modal-mark"><Plus size={18} /></div>
-      <button className="icon-ghost" type="button" aria-label="بستن" onClick={onClose}><X size={16} /></button>
-    </div>
-    <span className="section-label">ساخت عادت</span>
-    <h2>اولین قدمت چیست؟</h2>
-    <p>یک کار کوچک و مشخص بنویس، بعد زمان انجامش را انتخاب کن.</p>
-    <label className="add-habit-name">
-      <span>۱. نام عادت</span>
-      <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') void submit() }} placeholder="مثلاً هر روز ۱۰ دقیقه مطالعه" />
-    </label>
-    <div className="add-habit-guide">۲. این عادت را چه زمانی انجام می‌دهی؟</div>
-    <ScheduleEditor value={schedule} onChange={setSchedule} />
-    <MagneticButton className="btn primary add-habit-submit" disabled={busy || !name.trim()} onClick={() => void submit()}>{busy ? 'در حال ذخیره…' : 'ساختن عادت'} <Check size={16} /></MagneticButton>
-  </div></div>
+  async function submit(value: HabitWizardValue) { if (busy) return; setBusy(true); try { await onSubmit(value) } finally { setBusy(false) } }
+  return <HabitWizard categories={HABIT_CATEGORIES} busy={busy} error={error} onClose={onClose} onSubmit={(value) => { void submit(value) }} />
 }
 
 export default App
