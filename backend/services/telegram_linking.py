@@ -86,6 +86,14 @@ def start_link_request(data: dict[str, Any], uid: str) -> dict[str, Any]:
     }
 
 
+def start_login_request(data: dict[str, Any]) -> dict[str, Any]:
+    """Create a short-lived Telegram login request for an unauthenticated browser."""
+    result = start_link_request(data, "")
+    row = data["telegram_link_requests"][result["request_id"]]
+    row["mode"] = "login"
+    return result
+
+
 def find_pending_by_code(data: dict[str, Any], full_code: str) -> dict[str, Any] | None:
     """Look up a still-pending, unexpired request by its full code."""
     if not isinstance(full_code, str):
@@ -124,6 +132,24 @@ def complete_link(
 
     uid = str(request["uid"])
     tg_id = str(telegram_user_id)
+
+    if request.get("mode") == "login":
+        users = data.setdefault("users", {})
+        user = users.setdefault(tg_id, {
+            "habits": {},
+            "days": {},
+            "created_at": _now_iso(),
+            "display_name": "",
+            "streaks": {},
+        })
+        if not isinstance(user, dict):
+            return "invalid", None
+        request["status"] = "linked"
+        request["uid"] = tg_id
+        request["telegram_user_id"] = tg_id
+        request["telegram_username"] = telegram_username
+        request["completed_at"] = _now_iso()
+        return "linked", {"uid": tg_id}
 
     # A Telegram id may only ever be bound to ONE live account.
     existing_holder = None
@@ -213,6 +239,23 @@ def link_status(data: dict[str, Any], uid: str, request_id: str) -> dict[str, An
         status = "expired"
     return {
         "status": status,
+        "expires_at": row.get("expires_at"),
+        "telegram_username": row.get("telegram_username") or None,
+    }
+
+
+def login_status(data: dict[str, Any], request_id: str) -> dict[str, Any] | None:
+    """Read an anonymous login request by its high-entropy request id."""
+    row = (data.get("telegram_link_requests") or {}).get(str(request_id))
+    if not isinstance(row, dict) or row.get("mode") != "login":
+        return None
+    status = str(row.get("status", "pending"))
+    if status == "pending" and str(row.get("expires_at", "")) < _now_iso():
+        row["status"] = "expired"
+        status = "expired"
+    return {
+        "status": status,
+        "uid": row.get("uid") if status == "linked" else None,
         "expires_at": row.get("expires_at"),
         "telegram_username": row.get("telegram_username") or None,
     }

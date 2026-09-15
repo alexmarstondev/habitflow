@@ -3461,6 +3461,22 @@ async def start(
 
     record_user_display_name(user.id, user.full_name)
 
+    raw_start = " ".join(context.args).strip() if context.args else ""
+    if raw_start.startswith("link_"):
+        from .services import telegram_linking as tlink
+
+        status, _ = tlink.complete_link(data, raw_start, user.id, user.username or "")
+        save_data(data)
+        if status in {"linked", "already"}:
+            await update.effective_message.reply_text(
+                "✅ ورود به Zentra تأیید شد. حالا می‌توانی پنجرهٔ مرورگر را ببندی یا به برنامه برگردی.",
+            )
+        elif status == "conflict":
+            await update.effective_message.reply_text("⚠️ این حساب تلگرام به حساب دیگری متصل است.")
+        else:
+            await update.effective_message.reply_text("⚠️ کد ورود نامعتبر یا منقضی شده است. دوباره از سایت تلاش کن.")
+        return
+
     user_record = get_user(user.id)
 
     # First-time onboarding: shown once, until the user taps 🚀 شروع.

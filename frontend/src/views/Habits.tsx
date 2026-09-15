@@ -233,13 +233,18 @@ export default function HabitsToday() {
 
   async function add() {
     if (!name.trim()) return
-    const created = await createHabit(name.trim(), schedule, icon || undefined, color || undefined)
-    if (created && created.id) {
-      const nextCategories = { ...loadCategories(), [created.id]: category }
-      persistCategories(nextCategories)
-      setCategories(nextCategories)
+    try {
+      const created = await createHabit(name.trim(), schedule, icon || undefined, color || undefined)
+      if (created && created.id) {
+        const nextCategories = { ...loadCategories(), [created.id]: category }
+        persistCategories(nextCategories)
+        setCategories(nextCategories)
+      }
+      setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setCategory('custom'); setAddOpen(false); load()
+    } catch (error) {
+      setToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ساخت عادت ناموفق بود.')
+      window.setTimeout(() => setToast(''), 3000)
     }
-    setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setCategory('custom'); setAddOpen(false); load()
   }
 
   function startEdit(habit: HabitWithSchedule) {
@@ -417,7 +422,7 @@ export default function HabitsToday() {
         </div>
         <div className="habit-create-layout">
           <div className="habit-create-form">
-            <label className="habit-name-field"><span>اسم عادت</span><input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
+            <label className="habit-name-field"><span>۱. اسم عادت <small>یک کار مشخص و قابل‌اندازه‌گیری بنویس</small></span><input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void add() }} placeholder="مثلاً ۱۰ دقیقه مطالعه" /></label>
             <ScheduleEditor value={schedule} onChange={setSchedule} />
             <CategoryPicker value={category} onChange={setCategory} />

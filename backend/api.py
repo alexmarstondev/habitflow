@@ -421,6 +421,18 @@ def require_authenticated_user(
     return authenticated_user_id(user_id, authorization, session_token)
 
 
+def require_registered_user(
+    user_id: Optional[int],
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> int | str:
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    user = (habitflow.data.get("users") or {}).get(str(uid), {})
+    if isinstance(user, dict) and user.get("guest") is True:
+        raise HTTPException(status_code=403, detail="برای استفاده از این بخش وارد حساب کاربری شو.")
+    return uid
+
+
 def parse_date(value: str) -> date:
     try:
         return date.fromisoformat(value)
@@ -1331,6 +1343,40 @@ def telegram_login(payload: TelegramLoginPayload, request: Request, response: Re
     return {"authenticated": True, "user": {"id": payload.id, "name": user.get("display_name", "")}}
 
 
+@app.post("/api/auth/telegram/start")
+def telegram_login_start(request: Request) -> dict[str, Any]:
+    """Start a browser login completed by the Telegram bot deep link."""
+    _auth_limiter_guard(request, "telegram-login")
+    from .services import telegram_linking as tlink
+
+    result = tlink.start_login_request(habitflow.data)
+    habitflow.save_data(habitflow.data)
+    bot_username = os.getenv("BOT_USERNAME", "").strip().lstrip("@")
+    if not bot_username:
+        bot_username = (habitflow.get_bot_stats().get("username") or "")
+    return {
+        **result,
+        "bot_username": bot_username or None,
+        "deep_link": (
+            f"https://t.me/{bot_username}?start={result['code']}"
+            if bot_username else None
+        ),
+    }
+
+
+@app.get("/api/auth/telegram/status")
+def telegram_login_status(request: Request, response: Response, request_id: str = Query(min_length=8, max_length=64)) -> dict[str, Any]:
+    from .services import telegram_linking as tlink
+
+    status = tlink.login_status(habitflow.data, request_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="درخواست ورود پیدا نشد.")
+    if status.get("status") == "linked" and status.get("uid") and response is not None and request is not None:
+        token = _create_browser_session(str(status["uid"]))
+        _set_session_cookie(response, request, token)
+    return status
+
+
 @app.post("/api/auth/test-login")
 def test_login(payload: TestLoginPayload, request: Request, response: Response) -> dict[str, Any]:
     # Security: simulated logins are a development tool only. They must never
@@ -1811,7 +1857,7 @@ def get_habits(user_id: Optional[int] = Query(default=None), authorization: Opti
 
 @app.post("/api/habits")
 def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
-    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user_id = require_registered_user(user_id, authorization, session_token)
     from .domain.schedules import normalize_schedule
 
     name = payload.name.strip()
@@ -1831,7 +1877,7 @@ def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=N
 @app.patch("/api/habits/{habit_id}")
 def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     """Edit a habit's name and/or schedule."""
-    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user_id = require_registered_user(user_id, authorization, session_token)
     from .domain.schedules import normalize_schedule
 
     if habitflow.find_habit(user_id, habit_id) is None:
@@ -1857,7 +1903,7 @@ def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[in
 @app.post("/api/habits/{habit_id}/archive")
 def archive_habit_endpoint(habit_id: str, payload: HabitArchivePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     """Archive (pause) or restore a habit — history is preserved either way."""
-    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user_id = require_registered_user(user_id, authorization, session_token)
     if not habitflow.archive_habit(user_id, habit_id, bool(payload.archived)):
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
     return {"ok": True, "archived": bool(payload.archived)}
@@ -2188,7 +2234,7 @@ def get_notes(
 
 @app.post("/api/habits/{habit_id}/toggle")
 def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), target_date: str = Query(..., alias="date"), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
-    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user_id = require_registered_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date)
     if parsed_date.isoformat() != habitflow.today_key():
         raise HTTPException(status_code=409, detail="Ø±Ú©ÙˆØ±Ø¯Ù‡Ø§ÛŒ Ø±ÙˆØ²Ù‡Ø§ÛŒ Ú¯Ø°Ø´ØªÙ‡ ÙÙ‚Ø· Ø®ÙˆØ§Ù†Ø¯Ù†ÛŒ Ù‡Ø³ØªÙ†Ø¯.")

@@ -239,6 +239,19 @@ export async function getGoogleAuthUrl(): Promise<string | null> {
   }
 }
 
+export type TelegramLoginStart = TelegramLinkStart
+export type TelegramLoginStatus = {
+  status: 'pending' | 'linked' | 'expired' | 'conflict'
+  uid?: string | null
+  telegram_username?: string | null
+}
+
+export const startTelegramLogin = () =>
+  request<TelegramLoginStart>('/api/auth/telegram/start', { method: 'POST' })
+
+export const getTelegramLoginStatus = (requestId: string) =>
+  request<TelegramLoginStatus>(`/api/auth/telegram/status?request_id=${encodeURIComponent(requestId)}`)
+
 export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string) {
   return request<Habit>('/api/habits', {
     method: 'POST',

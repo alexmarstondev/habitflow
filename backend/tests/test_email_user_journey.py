@@ -163,4 +163,4 @@ def test_daily_report_includes_email_users():
     user["habits"] = [{"id": "h9", "name": "Run", "active": True,
                        "created_at": "2026-01-01T00:00:00"}]
     report = habitflow.build_admin_daily_report(day_key)
-    assert isinstance(report, str) and "HabitFlow" in report
+    assert isinstance(report, str) and "Zentra" in report

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Moon, Sparkles, Sun, Target, Timer } from 'lucide-react'
 import {
-  getGoogleAuthUrl, getTelegramLinkStatus, guestLogin, loginEmail,
-  registerEmail, startTelegramLink,
+  getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
+  registerEmail, startTelegramLogin,
   type ApiError, type TelegramLinkStart,
 } from '../api'
 import { BrandMark } from '../components/Brand'
@@ -47,14 +47,14 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   async function beginTelegramConnect() {
     setError('')
     try {
-      const started = await startTelegramLink()
+      const started = await startTelegramLogin()
       setLink(started)
       setLinkState('waiting')
       if (started.deep_link) window.open(started.deep_link, '_blank', 'noopener')
       if (pollRef.current) window.clearInterval(pollRef.current)
       pollRef.current = window.setInterval(async () => {
         try {
-          const status = await getTelegramLinkStatus(started.request_id)
+          const status = await getTelegramLoginStatus(started.request_id)
           if (status.status === 'linked') {
             setLinkState('linked')
             if (pollRef.current) window.clearInterval(pollRef.current)

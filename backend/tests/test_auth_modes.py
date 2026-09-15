@@ -31,10 +31,30 @@ def test_guest_login_creates_session_and_is_persisted():
     assert user["name"] == "مهمان تست"
 
 
+def test_guest_cannot_mutate_habits():
+    client = TestClient(app)
+    login = client.post("/api/auth/guest", json={"display_name": "مهمان"})
+    assert login.status_code == 200
+    response = client.post("/api/habits", json={"name": "نباید ساخته شود"})
+    assert response.status_code == 403
+
+
 def test_google_oauth_unconfigured_returns_404():
     client = TestClient(app)
     resp = client.get("/api/auth/google")
     assert resp.status_code == 404
+
+
+def test_telegram_browser_login_starts_without_existing_session():
+    client = TestClient(app)
+    resp = client.post("/api/auth/telegram/start")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["request_id"]
+    assert body["code"].startswith("link_")
+    status = client.get("/api/auth/telegram/status", params={"request_id": body["request_id"]})
+    assert status.status_code == 200
+    assert status.json()["status"] == "pending"
 
 
 def test_google_oauth_configured_returns_auth_url(monkeypatch):
