@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Flame, Medal, ShieldCheck, SlidersHorizontal, Snowflake, Star, User, Link2 } from 'lucide-react'
-import { getAnalytics, getMe, type AnalyticsResponse, type LevelInfo } from '../api'
+import { getAnalytics, getMe, updateMe, type AnalyticsResponse, type LevelInfo } from '../api'
 import { Avatar } from '../components/Avatar'
 import { getTelegramWebApp } from '../lib/telegram'
 import SettingsPage from './SettingsPage'
@@ -75,6 +75,24 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
     [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ') ||
     'کاربر زنترا'
   const handle = profile.username || (tgUser?.username ? `@${tgUser.username}` : '') || ''
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(profile.display_name || '')
+  const [photoUrl, setPhotoUrl] = useState(profile.photo_url || '')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  async function saveProfile() {
+    setSaving(true); setSaveError(''); setSaved(false)
+    try {
+      await updateMe({ display_name: name, photo_url: photoUrl })
+      setSaved(true)
+      setEditing(false)
+      window.setTimeout(() => window.location.reload(), 350)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره پروفایل انجام نشد.')
+    } finally { setSaving(false) }
+  }
 
   return <div className="profile-view">
     <section className="profile-hero">
@@ -87,7 +105,16 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
         {handle && <p className="profile-hero__handle">@{handle}</p>}
       </div>
       <div className="profile-hero__xp"><XPRing level={level} /></div>
+      <button className="profile-edit-trigger" onClick={() => setEditing((value) => !value)}>{editing ? 'بستن' : 'ویرایش پروفایل'}</button>
     </section>
+    {editing && <section className="account-card profile-edit-card">
+      <span className="section-label">EDIT PROFILE</span>
+      <label>نام نمایشی<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="نامی که دیگران می‌بینند" /></label>
+      <label>آدرس تصویر پروفایل<input value={photoUrl} onChange={(event) => setPhotoUrl(event.target.value)} placeholder="https://..." dir="ltr" /></label>
+      {saveError && <p className="inline-error">{saveError}</p>}
+      {saved && <p className="inline-success">پروفایل ذخیره شد.</p>}
+      <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>
+    </section>}
     <ProgressLine value={level.progress} />
     <p className="profile-hero__sub">{level.xp_total.toLocaleString()} امتیاز رشد · تا سطح بعدی {level.xp_for_next} امتیاز ({level.next_emoji} {level.next_title})</p>
 

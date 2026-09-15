@@ -54,6 +54,11 @@ class NotePayload(BaseModel):
     note: str = Field(default="", max_length=4000)
 
 
+class ProfileUpdatePayload(BaseModel):
+    display_name: str = Field(default="", max_length=80)
+    photo_url: str = Field(default="", max_length=500)
+
+
 class HabitPayload(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     schedule: dict[str, Any] | None = None
@@ -587,6 +592,32 @@ def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional
     view = habitflow.build_profile_view(user_id)
     view["photo_url"] = _avatar_proxy_url(habitflow.get_user(user_id), user_id)
     return view
+
+
+@app.patch("/api/me")
+def update_me(
+    payload: ProfileUpdatePayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)
+    name = payload.display_name.strip()
+    photo_url = payload.photo_url.strip()
+    if photo_url and not re.match(r"^https://", photo_url, re.IGNORECASE):
+        raise HTTPException(status_code=422, detail="آدرس تصویر باید با https شروع شود.")
+    user["display_name"] = name[:80] or user.get("display_name", "")
+    if photo_url:
+        user["photo_url"] = photo_url
+    else:
+        user.pop("photo_url", None)
+    habitflow.save_data(habitflow.data)
+    return {
+        "ok": True,
+        "display_name": user.get("display_name", ""),
+        "photo_url": _avatar_proxy_url(user, uid),
+    }
 
 
 @app.get("/api/achievements")

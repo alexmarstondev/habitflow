@@ -359,6 +359,11 @@ export type ProfileResponse = {
 }
 
 export const getMe = () => request<ProfileResponse>('/api/me')
+export const updateMe = (payload: { display_name: string; photo_url?: string }) =>
+  request<{ ok: boolean; display_name: string; photo_url?: string }>('/api/me', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
 
 export type GlobalLeaderboardRow = {
   user_id: string

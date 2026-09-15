@@ -74,6 +74,12 @@
   margin-top: 2px;
   animation: view-in var(--motion-normal) var(--ease-out-quint) both;
 }
+.profile-hero { position: relative; }
+.profile-edit-trigger { position: absolute; inset-inline-end: 0; bottom: 8px; padding: 8px 12px; color: var(--accent-bright); background: var(--accent-soft); border: 1px solid var(--line); border-radius: var(--radius-pill); }
+.profile-edit-card { display: grid; gap: 12px; }
+.profile-edit-card label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.profile-edit-card input { width: 100%; padding: 11px 12px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.inline-error { color: var(--danger); }.inline-success { color: var(--success); }
 .pc-panel > .page-view {
   border: none;
   box-shadow: none;
