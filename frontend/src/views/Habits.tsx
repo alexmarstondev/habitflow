@@ -488,30 +488,36 @@ export default function HabitsToday() {
     </div>
 
     {addOpen && <div className="modal-backdrop" onClick={() => setAddOpen(false)}>
-      <form className="modal wide habit-create-modal" onSubmit={(e) => { e.preventDefault(); void add() }} onClick={(e) => e.stopPropagation()}>
+      <form className="modal wide habit-create-modal" onSubmit={(e) => { e.preventDefault(); void add() }} onClick={(e) => e.stopPropagation()} aria-label="ساخت عادت جدید">
         <div className="habit-create-head">
-          <div><span className="section-label">BUILD YOUR ROUTINE</span><h2>یک عادت تازه بساز</h2><p>کوچک شروع کن؛ زنترا مسیر را برایت قابل‌ادامه نگه می‌دارد.</p></div>
-          <button className="icon-ghost" type="button" aria-label="بستن" onClick={() => setAddOpen(false)}><X size={16} /></button>
+          <div className="habit-create-title">
+            <div className="habit-create-kicker"><span className="habit-create-dot" /> ساخت عادت جدید <span>۳ مرحله</span></div>
+            <h2>روتین بعدی‌ات را بساز</h2>
+            <p>یک عادت کوچک و روشن انتخاب کن؛ بقیه‌اش را زنترا ساده می‌کند.</p>
+          </div>
+          <button className="icon-ghost" type="button" aria-label="بستن پنجره ساخت عادت" onClick={() => setAddOpen(false)}><X size={16} /></button>
         </div>
         <div className="habit-create-steps" aria-label="مرحله ساخت عادت">
-          {[['۱', 'اسم و آیکون'], ['۲', 'روزها'], ['۳', 'تنظیمات']].map(([number, label], index) => (
-            <button key={number} type="button" className={addStep === index + 1 ? 'active' : ''} onClick={() => setAddStep(index + 1)}>
-              <b>{number}</b> {label}
+          {[['۱', 'شروع', 'اسم و ظاهر'], ['۲', 'برنامه', 'روزهای انجام'], ['۳', 'تنظیمات', 'دسته‌بندی']].map(([number, label, hint], index) => (
+            <button key={number} type="button" className={addStep === index + 1 ? 'active' : ''} aria-current={addStep === index + 1 ? 'step' : undefined} onClick={() => setAddStep(index + 1)}>
+              <b>{number}</b><span><strong>{label}</strong><small>{hint}</small></span>
             </button>
           ))}
         </div>
         <div className="habit-create-layout">
           <div className="habit-create-form">
             {addStep === 1 && <>
-              <label className="habit-name-field"><span>اسم عادت <small>یک کار مشخص و قابل‌اندازه‌گیری بنویس</small></span><input autoFocus required maxLength={80} value={name} onChange={(e) => { setName(e.target.value); setAddError('') }}
-                placeholder="مثلاً ۱۰ دقیقه مطالعه" /></label>
-              <div className="icon-color-row"><span>آیکون</span><IconPicker value={icon} onPick={setIcon} /><span>رنگ</span><ColorPicker value={color} onPick={setColor} /></div>
+              <div className="habit-form-intro"><span className="habit-form-index">۰۱</span><div><h3>عادتت درباره چیست؟</h3><p>نام را طوری بنویس که وقتی دیدی، دقیقاً بدانی چه کاری باید انجام دهی.</p></div></div>
+              <label className="habit-name-field"><span>نام عادت <small>{toFa(name.length)}/۸۰</small></span><input autoFocus required maxLength={80} value={name} onChange={(e) => { setName(e.target.value); setAddError('') }}
+                name="habit-name" autoComplete="off" placeholder="مثلاً ۱۰ دقیقه مطالعه…" /></label>
+              <div className="habit-visual-card"><div><strong>ظاهر عادت</strong><small>یک آیکون و رنگ انتخاب کن تا سریع پیدایش کنی.</small></div><div className="icon-color-row"><IconPicker value={icon} onPick={setIcon} /><ColorPicker value={color} onPick={setColor} /></div></div>
             </>}
-            {addStep === 2 && <ScheduleEditor value={schedule} onChange={setSchedule} />}
+            {addStep === 2 && <><div className="habit-form-intro"><span className="habit-form-index">۰۲</span><div><h3>چه زمانی انجامش می‌دهی؟</h3><p>برنامه‌ای انتخاب کن که با زندگی واقعی‌ات جور باشد.</p></div></div><ScheduleEditor value={schedule} onChange={setSchedule} /></>}
             {addStep === 3 && <>
+              <div className="habit-form-intro"><span className="habit-form-index">۰۳</span><div><h3>آخرین جزئیات</h3><p>این اطلاعات برای نظم‌دادن به عادت‌هایت استفاده می‌شود.</p></div></div>
               <CategoryPicker value={category} onChange={setCategory} />
-              {category === 'custom' && <label className="custom-category-field"><span>نام دستهٔ دستی</span><input value={customCategory} maxLength={30} onChange={(e) => setCustomCategory(e.target.value)} placeholder="مثلاً سلامت روان" /></label>}
-              <div className="icon-color-row"><span>رنگ عادت</span><ColorPicker value={color} onPick={setColor} /></div>
+              {category === 'custom' && <label className="custom-category-field"><span>نام دستهٔ دستی</span><input name="habit-category" autoComplete="off" value={customCategory} maxLength={30} onChange={(e) => setCustomCategory(e.target.value)} placeholder="مثلاً سلامت روان…" /></label>}
+              <div className="habit-visual-card"><div><strong>رنگ عادت</strong><small>برای تشخیص سریع در تقویم و چک‌لیست.</small></div><ColorPicker value={color} onPick={setColor} /></div>
             </>}
           </div>
           <aside className="habit-create-preview" style={color ? { '--preview-color': color } as CSSProperties : undefined}>
@@ -523,7 +529,7 @@ export default function HabitsToday() {
             <span className="preview-category">{category === 'custom' && customCategory.trim() ? customCategory.trim() : categoryInfo(category)?.label ?? 'سایر'}</span>
           </aside>
         </div>
-        {addError && <p className="habit-create-error" role="alert">{addError}</p>}
+        {addError && <p className="habit-create-error" role="alert" aria-live="polite">{addError}</p>}
         <div className="habit-create-footer">
           <button className="btn" type="button" onClick={() => setAddStep((step) => Math.max(1, step - 1))} disabled={addStep === 1}>قبلی</button>
           {addStep < 3
