@@ -276,6 +276,9 @@ export const archiveHabit = (habitId: string, archived: boolean) =>
     { method: 'POST', body: JSON.stringify({ archived }) },
   )
 
+export const deleteHabit = (habitId: string) =>
+  request<{ ok: boolean }>(`/api/habits/${encodeURIComponent(habitId)}`, { method: 'DELETE' })
+
 export function getDashboard(date?: string) {
   const query = date ? `?date=${encodeURIComponent(date)}` : ''
   return request<DashboardResponse>(`/api/dashboard${query}`)

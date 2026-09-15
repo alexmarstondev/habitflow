@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Archive, BookOpen, Check, Dumbbell, Flame, Flower2, Heart, Pencil, Plus, Sparkles, Star, X, Zap } from 'lucide-react'
+import { Archive, BookOpen, Check, ChevronRight, Dumbbell, Flame, Flower2, Heart, Pencil, Plus, Sparkles, Star, Trash2, X, Zap } from 'lucide-react'
 import {
-  archiveHabit, createHabit, getDashboard, getHabits, toggleHabit, updateHabit,
+  archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
 import Illustration from '../components/Illustration'
@@ -69,6 +69,7 @@ function persistCategories(map: CategoryMap) {
 }
 
 function categoryInfo(value: string | undefined | null): typeof HABIT_CATEGORIES[number] | undefined {
+  if (value?.startsWith('custom:')) return { ...HABIT_CATEGORIES[5], label: value.slice(7) || 'سایر' }
   return HABIT_CATEGORIES.find((c) => c.value === value)
 }
 
@@ -101,7 +102,7 @@ export function ScheduleEditor({ value, onChange }: {
       <div className="weekday-picker" role="group" aria-label="روزهای هفته">
         {WEEKDAY_ORDER.map((day) => (
           <button key={day} type="button"
-            className={selectedDays.has(day) ? 'active' : ''}
+            className={`${selectedDays.has(day) ? 'active' : ''} weekday-${day}`}
             aria-pressed={selectedDays.has(day)}
             onClick={() => toggleDay(day)}>
             {WEEKDAY_LABELS[WEEKDAY_ORDER.indexOf(day)]}
@@ -159,6 +160,13 @@ function getScheduleInfo(schedule: HabitSchedule): ScheduleInfo {
   }
 }
 
+function scheduledToday(schedule: HabitSchedule): boolean {
+  const day = new Date().getDay()
+  if (schedule.type === 'daily') return true
+  if (schedule.type === 'weekdays') return (schedule.days_of_week ?? []).includes(day)
+  return true
+}
+
 function WeekdayChips({ days }: { days: number[] }) {
   const active = new Set(days)
   return (
@@ -193,6 +201,8 @@ export default function HabitsToday() {
   const [editCategory, setEditCategory] = useState('custom')
   const [toast, setToast] = useState('')
   const [addError, setAddError] = useState('')
+  const [addStep, setAddStep] = useState(1)
+  const [customCategory, setCustomCategory] = useState('')
 
   function load() {
     getDashboard().then(setDashboard).catch(() => undefined)
@@ -207,6 +217,8 @@ export default function HabitsToday() {
     setIcon('')
     setColor('')
     setCategory('custom')
+    setCustomCategory('')
+    setAddStep(1)
     setAddError('')
     setAddOpen(true)
   }
@@ -260,7 +272,7 @@ export default function HabitsToday() {
     try {
       const created = await createHabit(trimmedName, schedule, icon || undefined, color || undefined)
       if (created && created.id) {
-        const nextCategories = { ...loadCategories(), [created.id]: category }
+        const nextCategories = { ...loadCategories(), [created.id]: category === 'custom' && customCategory.trim() ? `custom:${customCategory.trim()}` : category }
         persistCategories(nextCategories)
         setCategories(nextCategories)
       }
@@ -318,13 +330,32 @@ export default function HabitsToday() {
     } finally { setBusy(null) }
   }
 
+  async function removeHabit(habit: HabitWithSchedule) {
+    if (!window.confirm(`عادت «${habit.name}» حذف شود؟ سابقهٔ انجام آن حفظ می‌شود.`)) return
+    setBusy(`delete:${habit.id}`)
+    try {
+      await deleteHabit(habit.id)
+      const nextCategories = { ...categories }
+      delete nextCategories[habit.id]
+      persistCategories(nextCategories)
+      setCategories(nextCategories)
+      load()
+    } catch (error) {
+      setToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'حذف عادت انجام نشد.')
+    } finally { setBusy(null) }
+  }
+
   const stats = dashboard?.stats
   const isToday = dashboard?.selected_date === dashboard?.today
 
   const categoryOf = (id: string): typeof HABIT_CATEGORIES[number] | undefined => categoryInfo(categories[id])
+  const categoryMatches = (id: string, selected: string) => {
+    const value = categories[id] ?? 'custom'
+    return selected === 'custom' ? value === 'custom' || value.startsWith('custom:') : value === selected
+  }
   const visibleHabits = filter === 'all'
     ? habits
-    : habits.filter((h) => (categories[h.id] ?? 'custom') === filter)
+    : habits.filter((h) => categoryMatches(h.id, filter))
 
   return <div className="page-view">
     <header className="page-header">
@@ -338,7 +369,7 @@ export default function HabitsToday() {
           همه {toFa(habits.length)}
         </button>
         {HABIT_CATEGORIES.map((c) => {
-          const count = habits.filter((h) => (categories[h.id] ?? 'custom') === c.value).length
+          const count = habits.filter((h) => categoryMatches(h.id, c.value)).length
           if (count === 0) return null
           return (
             <button key={c.value}
@@ -446,6 +477,10 @@ export default function HabitsToday() {
                 disabled={busy === `arch:${habit.id}`}>
                 <Archive size={14} />
               </button>
+              <button className="icon-ghost -delete" aria-label="حذف عادت" title="حذف عادت" onClick={() => void removeHabit(habit)}
+                disabled={busy === `delete:${habit.id}`}>
+                <Trash2 size={14} />
+              </button>
             </div>
           </article>
         )
@@ -458,31 +493,49 @@ export default function HabitsToday() {
           <div><span className="section-label">BUILD YOUR ROUTINE</span><h2>یک عادت تازه بساز</h2><p>کوچک شروع کن؛ زنترا مسیر را برایت قابل‌ادامه نگه می‌دارد.</p></div>
           <button className="icon-ghost" type="button" aria-label="بستن" onClick={() => setAddOpen(false)}><X size={16} /></button>
         </div>
-        <div className="habit-create-steps" aria-hidden="true">
-          <span className="active"><b>۱</b> اسم عادت</span><i /><span><b>۲</b> زمان‌بندی</span><i /><span><b>۳</b> رنگ و دسته</span>
+        <div className="habit-create-steps" aria-label="مرحله ساخت عادت">
+          {[['۱', 'اسم و آیکون'], ['۲', 'روزها'], ['۳', 'تنظیمات']].map(([number, label], index) => (
+            <button key={number} type="button" className={addStep === index + 1 ? 'active' : ''} onClick={() => setAddStep(index + 1)}>
+              <b>{number}</b> {label}
+            </button>
+          ))}
         </div>
         <div className="habit-create-layout">
           <div className="habit-create-form">
-            <label className="habit-name-field"><span>۱. اسم عادت <small>یک کار مشخص و قابل‌اندازه‌گیری بنویس</small></span><input autoFocus required maxLength={80} value={name} onChange={(e) => { setName(e.target.value); setAddError('') }}
-              placeholder="مثلاً ۱۰ دقیقه مطالعه" /></label>
-            <ScheduleEditor value={schedule} onChange={setSchedule} />
-            <CategoryPicker value={category} onChange={setCategory} />
-            <div className="icon-color-row">
-              <span>شخصی‌سازی</span><IconPicker value={icon} onPick={setIcon} /><ColorPicker value={color} onPick={setColor} />
-            </div>
+            {addStep === 1 && <>
+              <label className="habit-name-field"><span>اسم عادت <small>یک کار مشخص و قابل‌اندازه‌گیری بنویس</small></span><input autoFocus required maxLength={80} value={name} onChange={(e) => { setName(e.target.value); setAddError('') }}
+                placeholder="مثلاً ۱۰ دقیقه مطالعه" /></label>
+              <div className="icon-color-row"><span>آیکون</span><IconPicker value={icon} onPick={setIcon} /><span>رنگ</span><ColorPicker value={color} onPick={setColor} /></div>
+            </>}
+            {addStep === 2 && <ScheduleEditor value={schedule} onChange={setSchedule} />}
+            {addStep === 3 && <>
+              <CategoryPicker value={category} onChange={setCategory} />
+              {category === 'custom' && <label className="custom-category-field"><span>نام دستهٔ دستی</span><input value={customCategory} maxLength={30} onChange={(e) => setCustomCategory(e.target.value)} placeholder="مثلاً سلامت روان" /></label>}
+              <div className="icon-color-row"><span>رنگ عادت</span><ColorPicker value={color} onPick={setColor} /></div>
+            </>}
           </div>
           <aside className="habit-create-preview" style={color ? { '--preview-color': color } as CSSProperties : undefined}>
             <span className="section-label">PREVIEW</span>
             <div className="preview-habit-icon">{icon ? renderHabitIcon(icon, 22) : <Sparkles size={21} />}</div>
             <strong>{name.trim() || 'عادت جدید'}</strong>
             <small>{getScheduleInfo(schedule).label}</small>
-            <span className="preview-category">{categoryInfo(category)?.label ?? 'سایر'}</span>
+            <small className={scheduledToday(schedule) ? 'preview-today yes' : 'preview-today'}>{scheduledToday(schedule) ? 'این عادت برای امروز است' : 'امروز برنامه‌ریزی نشده'}</small>
+            <span className="preview-category">{category === 'custom' && customCategory.trim() ? customCategory.trim() : categoryInfo(category)?.label ?? 'سایر'}</span>
           </aside>
         </div>
         {addError && <p className="habit-create-error" role="alert">{addError}</p>}
-        <button className="btn primary habit-create-submit" type="submit" disabled={!name.trim() || busy === 'add'}>
-          {busy === 'add' ? <RefreshSpinner /> : <Plus size={15} />} {busy === 'add' ? 'در حال ساخت…' : 'افزودن به مسیر من'}
-        </button>
+        <div className="habit-create-footer">
+          <button className="btn" type="button" onClick={() => setAddStep((step) => Math.max(1, step - 1))} disabled={addStep === 1}>قبلی</button>
+          {addStep < 3
+            ? <button className="btn primary" type="button" onClick={() => {
+              if (addStep === 1 && !name.trim()) { setAddError('اول نام عادت را وارد کن.'); return }
+              if (addStep === 2 && schedule.type === 'weekdays' && !schedule.days_of_week?.length) { setAddError('حداقل یک روز هفته را انتخاب کن.'); return }
+              setAddError(''); setAddStep((step) => step + 1)
+            }}>بعدی <ChevronRight size={15} /></button>
+            : <button className="btn primary habit-create-submit" type="submit" disabled={!name.trim() || busy === 'add'}>
+              {busy === 'add' ? <RefreshSpinner /> : <Plus size={15} />} {busy === 'add' ? 'در حال ساخت…' : 'ذخیره و ساخت عادت'}
+            </button>}
+        </div>
       </form>
     </div>}
 

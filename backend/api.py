@@ -2078,6 +2078,14 @@ def archive_habit_endpoint(habit_id: str, payload: HabitArchivePayload, user_id:
     return {"ok": True, "archived": bool(payload.archived)}
 
 
+@app.delete("/api/habits/{habit_id}")
+def delete_habit_endpoint(habit_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_registered_user(user_id, authorization, session_token)
+    if not habitflow.delete_habit(user_id, habit_id):
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
+    return {"ok": True}
+
+
 @app.get("/api/month/{year}/{month}")
 def get_month(year: int, month: int, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)

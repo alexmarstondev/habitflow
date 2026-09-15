@@ -14,6 +14,25 @@ function addDays(date: string | undefined, amount: number): string {
   return value.toISOString().slice(0, 10)
 }
 
+function localIsoDate(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+function displayDate(date: string | undefined): { title: string; detail: string } {
+  if (!date) return { title: 'امروز', detail: '' }
+  const today = localIsoDate()
+  const yesterday = addDays(today, -1)
+  const tomorrow = addDays(today, 1)
+  if (date === today) return { title: 'امروز', detail: new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00`)) }
+  if (date === yesterday) return { title: 'دیروز', detail: '' }
+  if (date === tomorrow) return { title: 'فردا', detail: '' }
+  return {
+    title: new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(`${date}T12:00:00`)),
+    detail: new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00`)),
+  }
+}
+
 export default function ChecklistPage({ selectedDate, onDateChange }: { selectedDate?: string; onDateChange?: (date: string) => void }) {
   const [items, setItems] = useState<DailyChecklistItem[]>([])
   const [day, setDay] = useState('')
@@ -145,14 +164,15 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
 
   const hours = new Date().getHours()
   const isAfter7PM = hours >= 19
+  const friendlyDate = displayDate(selectedDate)
 
   return (
     <div className="page-view checklist-view">
       <header className="page-header">
         <div>
           <span className="section-label">DAILY TASKS</span>
-          <h1>چک‌لیست <em>{selectedDate ? day : 'امروز'}</em></h1>
-          {day && <p className="checklist-date">{day}</p>}
+          <h1>چک‌لیست <em>{friendlyDate.title}</em></h1>
+          {(friendlyDate.detail || day) && <p className="checklist-date">{friendlyDate.detail || day}</p>}
         </div>
         {onDateChange && <div className="date-stepper">
           <button aria-label="روز بعد" onClick={() => onDateChange(addDays(selectedDate, 1))}><ChevronRight size={16} /></button>
