@@ -232,9 +232,19 @@ export default function HabitsToday() {
   }
 
   async function add() {
-    if (!name.trim()) return
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setToast('برای ساخت عادت، یک نام کوتاه وارد کن.')
+      window.setTimeout(() => setToast(''), 3000)
+      return
+    }
+    if (schedule.type === 'weekdays' && !schedule.days_of_week?.length) {
+      setToast('حداقل یک روز هفته را انتخاب کن.')
+      window.setTimeout(() => setToast(''), 3000)
+      return
+    }
     try {
-      const created = await createHabit(name.trim(), schedule, icon || undefined, color || undefined)
+      const created = await createHabit(trimmedName, schedule, icon || undefined, color || undefined)
       if (created && created.id) {
         const nextCategories = { ...loadCategories(), [created.id]: category }
         persistCategories(nextCategories)
@@ -258,15 +268,31 @@ export default function HabitsToday() {
 
   async function saveEdit() {
     if (!editingId) return
-    await updateHabit(editingId, {
-      name: editName.trim(), schedule: editSchedule,
-      icon: editIcon || undefined, color: editColor || undefined,
-    })
-    const nextCategories = { ...categories, [editingId]: editCategory }
-    persistCategories(nextCategories)
-    setCategories(nextCategories)
-    setEditingId(null)
-    load()
+    const trimmedName = editName.trim()
+    if (!trimmedName) {
+      setToast('نام عادت نمی‌تواند خالی باشد.')
+      window.setTimeout(() => setToast(''), 3000)
+      return
+    }
+    if (editSchedule.type === 'weekdays' && !editSchedule.days_of_week?.length) {
+      setToast('حداقل یک روز هفته را انتخاب کن.')
+      window.setTimeout(() => setToast(''), 3000)
+      return
+    }
+    try {
+      await updateHabit(editingId, {
+        name: trimmedName, schedule: editSchedule,
+        icon: editIcon || undefined, color: editColor || undefined,
+      })
+      const nextCategories = { ...categories, [editingId]: editCategory }
+      persistCategories(nextCategories)
+      setCategories(nextCategories)
+      setEditingId(null)
+      load()
+    } catch (error) {
+      setToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ویرایش عادت ناموفق بود.')
+      window.setTimeout(() => setToast(''), 3000)
+    }
   }
 
   async function toggleArchive(habit: HabitWithSchedule) {

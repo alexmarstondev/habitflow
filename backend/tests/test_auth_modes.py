@@ -78,3 +78,29 @@ def test_google_oauth_configured_returns_auth_url(monkeypatch):
     assert "accounts.google.com" in url
     assert "client_id=fake-client-id" in url
     assert "redirect_uri=" in url
+
+
+def test_google_link_requires_authenticated_telegram_session(monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
+    client = TestClient(app)
+    response = client.get("/api/auth/google?mode=link")
+    assert response.status_code == 401
+
+
+def test_google_link_state_is_bound_to_authenticated_account(monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
+    import backend.api as api
+
+    client = TestClient(app)
+    api.habitflow.data.setdefault("users", {})["123456"] = {
+        "display_name": "Telegram user", "habits": [], "days": {}
+    }
+    token = api._create_browser_session("123456")
+    client.cookies.set(api.SESSION_COOKIE, token)
+    response = client.get("/api/auth/google?mode=link")
+    assert response.status_code == 200
+    state = client.cookies.get(api.GOOGLE_STATE_COOKIE)
+    assert state
+    assert api.habitflow.data["google_oauth_states"][state]["user_id"] == "123456"

@@ -10,7 +10,7 @@ import re
 import secrets
 import httpx
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Literal
 from time import time
 from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
@@ -124,6 +124,7 @@ class ReportPayload(BaseModel):
     subject: str = Field(default="", max_length=160)
     message: str = Field(min_length=2, max_length=2000)
     page: str = Field(default="", max_length=80)
+    destination: Literal["admins", "group"] = "admins"
 
 
 def _client_ip(request: Request) -> str:
@@ -1596,10 +1597,25 @@ def google_auth_start(request: Request) -> Response:
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     if not client_id:
         raise HTTPException(status_code=404, detail="ورود با گوگل فعال نیست.")
-    redirect_uri = _google_redirect_uri(request)
+    mode = request.query_params.get("mode", "login")
+    if mode not in ("login", "link"):
+        raise HTTPException(status_code=400, detail="Invalid Google authentication mode.")
+    link_uid = None
+    if mode == "link":
+        link_uid = _user_from_session(request.cookies.get(SESSION_COOKIE))
+        if link_uid is None or str(link_uid).startswith(("google:", "guest:", "test:")):
+            raise HTTPException(status_code=401, detail="Sign in with Telegram before linking Google.")
     from urllib.parse import urlencode
 
     state = secrets.token_urlsafe(32)
+    states = habitflow.data.setdefault("google_oauth_states", {})
+    states[state] = {
+        "mode": mode,
+        "user_id": str(link_uid) if link_uid is not None else None,
+        "expires_at": int(time()) + GOOGLE_STATE_TTL_SECONDS,
+    }
+    habitflow.save_data(habitflow.data)
+    redirect_uri = _google_redirect_uri(request)
     params = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
@@ -1633,12 +1649,16 @@ def google_auth_callback(request: Request, response: Response,
 
     base = _google_redirect_base(request)
     expected_state = request.cookies.get(GOOGLE_STATE_COOKIE, "")
+    state_row = (habitflow.data.get("google_oauth_states") or {}).get(state)
     if (
         not state
         or not expected_state
         or not hmac.compare_digest(state, expected_state)
+        or not isinstance(state_row, dict)
+        or int(state_row.get("expires_at", 0)) <= int(time())
     ):
         return RedirectResponse(url=f"{base}/?auth_error=google_state")
+    (habitflow.data.get("google_oauth_states") or {}).pop(state, None)
     if error:
         return RedirectResponse(url=f"{base}/?auth_error=google")
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
@@ -1678,8 +1698,25 @@ def google_auth_callback(request: Request, response: Response,
     email = (info.get("email") or "").strip()
     display_name = (info.get("name") or email.split("@", 1)[0] or "کاربر گوگل").strip()[:80]
 
-    uid = f"google:{sub}"
-    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    google_uid = f"google:{sub}"
+    link_uid = state_row.get("user_id") if state_row.get("mode") == "link" else None
+    if link_uid:
+        existing = habitflow.data.get("users", {}).get(google_uid)
+        if isinstance(existing, dict) and not isinstance(existing.get("merged_into"), str):
+            return RedirectResponse(url=f"{base}/?auth_error=google_link_conflict")
+        uid = str(link_uid)
+        user = habitflow.get_user(uid)  # type: ignore[arg-type]
+        user["google_auth"] = {"sub": sub, "email": email}
+        user["google_linked"] = True
+    else:
+        # A previously linked Google identity must resolve to its canonical
+        # Telegram account rather than creating a second Google account.
+        uid = google_uid
+        for candidate_uid, candidate in (habitflow.data.get("users") or {}).items():
+            if isinstance(candidate, dict) and (candidate.get("google_auth") or {}).get("sub") == sub:
+                uid = str(candidate_uid)
+                break
+        user = habitflow.get_user(uid)  # type: ignore[arg-type]
     user["display_name"] = display_name
     if email:
         user["email"] = email
@@ -2186,6 +2223,7 @@ async def finalize_day_endpoint(
             PRIMARY_ADMIN_ID,
             create_report,
             deliver_report,
+            report_group_destination,
             report_destinations,
         )
         from .services.bot_runtime import get_bot_runtime
@@ -3035,21 +3073,29 @@ def submit_user_report(
         PRIMARY_ADMIN_ID,
         create_report,
         deliver_report,
+        report_group_destination,
         report_destinations,
     )
     from .services.bot_runtime import get_bot_runtime
     from .services.admin_auth import audit_log
 
-    destinations = report_destinations()
-    # Guarantee the product's primary admin always receives the report,
-    # alongside any other configured admin identities.
-    if PRIMARY_ADMIN_ID not in destinations:
-        destinations = [PRIMARY_ADMIN_ID, *destinations]
+    if payload.destination == "group":
+        group_id = report_group_destination()
+        if group_id is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Group report destination is not configured with a numeric Telegram chat ID.",
+            )
+        destinations = [group_id]
+    else:
+        destinations = report_destinations()
+        if PRIMARY_ADMIN_ID not in destinations:
+            destinations = [PRIMARY_ADMIN_ID, *destinations]
     report = create_report(habitflow.data, "user_submission", title=title, text=text,
                            destinations=destinations)
     habitflow.save_data(habitflow.data)
     audit_log(habitflow.data, "report.submit", str(user_id),
-              summary=f"{payload.kind} - {len(destinations)} destination(s)")
+              summary=f"{payload.kind} - {payload.destination} - {len(destinations)} destination(s)")
 
     delivered = 0
     failed = 0
@@ -3084,6 +3130,7 @@ def submit_user_report(
         "failed": failed,
         "queued": queued,
         "destinations": len(destinations),
+        "destination": payload.destination,
         "message": message,
     }
 
