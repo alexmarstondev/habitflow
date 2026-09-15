@@ -454,7 +454,7 @@ function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (
   const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
   const [busy, setBusy] = useState(false)
   async function submit() { if (!name.trim() || busy) return; setBusy(true); try { await onSubmit(name.trim(), schedule) } finally { setBusy(false) } }
-  return <div className="modal-backdrop" onClick={onClose}><div className="modal wide" onClick={(e) => e.stopPropagation()}>
+  return <div className="modal-backdrop" onClick={onClose}><div className="modal wide add-habit-modal" onClick={(e) => e.stopPropagation()}>
     <div className="add-habit-modal-head">
       <div className="modal-mark"><Plus size={18} /></div>
       <button className="icon-ghost" type="button" aria-label="بستن" onClick={onClose}><X size={16} /></button>

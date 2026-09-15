@@ -36,6 +36,144 @@
              border-color var(--motion-fast) var(--ease-standard),
              box-shadow var(--motion-normal) var(--ease-standard);
 }
+
+/* Contained habit builder: only the form content scrolls on short viewports. */
+.modal-backdrop:has(.habit-create-modal),
+.modal-backdrop:has(.add-habit-modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.habit-create-modal {
+  width: min(960px, calc(100vw - 32px));
+  height: min(720px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "head head" "steps content" "steps error" "steps footer";
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 28px;
+}
+
+.habit-create-head { grid-area: head; min-height: 92px; padding: 22px 28px 18px; }
+.habit-create-steps {
+  grid-area: steps;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 24px 14px;
+  overflow: auto;
+  border-inline-end: 1px solid var(--line-soft);
+}
+.habit-create-steps button {
+  justify-content: flex-start;
+  min-height: 48px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  text-align: right;
+}
+.habit-create-layout {
+  grid-area: content;
+  min-height: 0;
+  height: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 224px;
+  gap: 22px;
+  padding: 24px 28px 16px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.habit-create-form { min-width: 0; min-height: min-content; align-content: start; gap: 18px; }
+.habit-create-preview {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: 280px;
+  height: auto;
+  padding: 22px 16px;
+  border-radius: 22px;
+}
+.habit-create-error { grid-area: error; margin: 0; padding: 0 28px 8px 0; text-align: right; }
+.habit-create-footer {
+  grid-area: footer;
+  min-height: 72px;
+  justify-content: space-between;
+  padding: 12px 28px 18px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.habit-create-footer .btn { min-width: 112px; min-height: 42px; }
+.habit-create-submit { min-width: 190px; }
+.add-habit-modal {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 26px;
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 767px) {
+  .modal-backdrop { padding: 12px; place-items: center; }
+  .habit-create-modal {
+    width: min(620px, 100%);
+    height: min(760px, calc(100dvh - 24px));
+    max-height: calc(100dvh - 24px);
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "head" "steps" "content" "error" "footer";
+    border-radius: 24px;
+  }
+  .habit-create-head { min-height: 82px; padding: 18px 18px 14px; }
+  .habit-create-head h2 { font-size: 21px; }
+  .habit-create-steps {
+    flex-direction: row;
+    gap: 6px;
+    padding: 10px 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .habit-create-steps button {
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 40px;
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+  .habit-create-steps i { display: none; }
+  .habit-create-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 16px 16px 10px;
+    overflow-y: auto;
+  }
+  .habit-create-preview {
+    position: static;
+    order: -1;
+    min-height: 142px;
+    padding: 16px;
+  }
+  .preview-habit-icon { width: 52px; height: 52px; border-radius: 17px; }
+  .habit-create-error { padding: 0 16px 8px; }
+  .habit-create-footer { min-height: 66px; padding: 10px 16px 14px; background: var(--surface); }
+  .habit-create-footer .btn { min-width: 0; flex: 1; }
+  .habit-create-submit { min-width: 0; }
+  .add-habit-modal { padding: 20px 16px; }
+}
+
+@media (max-width: 380px) {
+  .habit-create-head p { max-width: 235px; font-size: 11px; }
+  .habit-create-steps button { font-size: 9px; }
+  .habit-create-footer { gap: 6px; }
+}
 .icon-ghost::before{
   content:"";position:absolute;inset:0;opacity:0;
   background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
@@ -381,4 +519,53 @@
   }
   .habit-create-footer .btn{min-width:112px;min-height:42px}
   .habit-create-submit{width:auto;min-width:190px;padding:11px 18px}
+}
+
+/* Final viewport guard: later than legacy modal rules on purpose. */
+.modal-backdrop:has(.habit-create-modal),
+.modal-backdrop:has(.add-habit-modal){overflow:hidden;overscroll-behavior:none}
+.habit-create-modal{
+  width:min(960px,calc(100vw - 32px));
+  height:min(720px,calc(100dvh - 32px));
+  max-height:calc(100dvh - 32px);
+  min-height:0;
+  grid-template-columns:190px minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+  grid-template-areas:"head head" "steps content" "steps error" "steps footer";
+  gap:0;
+  padding:0;
+  overflow:hidden;
+}
+.habit-create-head{grid-area:head;min-height:92px;padding:22px 28px 18px}
+.habit-create-steps{grid-area:steps;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:24px 14px;overflow:auto;border-inline-end:1px solid var(--line-soft)}
+.habit-create-steps button{justify-content:flex-start;min-height:48px;padding:9px 10px;border:1px solid transparent;border-radius:14px;text-align:right}
+.habit-create-layout{grid-area:content;min-height:0;height:auto;grid-template-columns:minmax(0,1fr) 224px;gap:22px;padding:24px 28px 16px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.habit-create-form{min-width:0;min-height:min-content;align-content:start;gap:18px}
+.habit-create-preview{position:sticky;top:0;align-self:start;min-height:280px;height:auto;padding:22px 16px;border-radius:22px}
+.habit-create-error{grid-area:error;margin:0;padding:0 28px 8px 0;text-align:right}
+.habit-create-footer{grid-area:footer;min-height:72px;justify-content:space-between;padding:12px 28px 18px 0;border-top:1px solid var(--line-soft)}
+.habit-create-footer .btn{min-width:112px;min-height:42px}
+.habit-create-submit{min-width:190px}
+.add-habit-modal{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:26px;scrollbar-gutter:stable}
+@media (max-width:767px){
+  .modal-backdrop{padding:12px;place-items:center}
+  .habit-create-modal{width:min(620px,100%);height:min(760px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"head" "steps" "content" "error" "footer";border-radius:24px}
+  .habit-create-head{min-height:82px;padding:18px 18px 14px}
+  .habit-create-head h2{font-size:21px}
+  .habit-create-steps{flex-direction:row;gap:6px;padding:10px 14px;overflow-x:auto;overflow-y:hidden;border-inline-end:0;border-bottom:1px solid var(--line-soft)}
+  .habit-create-steps button{flex:1 0 auto;justify-content:center;min-height:40px;padding:7px 9px;font-size:10px}
+  .habit-create-steps i{display:none}
+  .habit-create-layout{grid-template-columns:1fr;gap:16px;padding:16px 16px 10px;overflow-y:auto}
+  .habit-create-preview{position:static;order:-1;min-height:142px;padding:16px}
+  .preview-habit-icon{width:52px;height:52px;border-radius:17px}
+  .habit-create-error{padding:0 16px 8px}
+  .habit-create-footer{min-height:66px;padding:10px 16px 14px;background:var(--surface)}
+  .habit-create-footer .btn{min-width:0;flex:1}
+  .habit-create-submit{min-width:0}
+  .add-habit-modal{padding:20px 16px}
+}
+@media (max-width:380px){
+  .habit-create-head p{max-width:235px;font-size:11px}
+  .habit-create-steps button{font-size:9px}
+  .habit-create-footer{gap:6px}
 }
