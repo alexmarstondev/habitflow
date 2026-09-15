@@ -160,29 +160,37 @@
 /* Desktop uses the available width instead of stacking the creation flow. */
 @media (min-width:768px){
   .habit-create-modal{
-    width:min(900px,calc(100vw - 64px));
-    max-height:min(760px,calc(100vh - 48px));
-    overflow:auto;
-    gap:14px;
-    padding:22px 24px;
+    width:min(940px,calc(100vw - 72px));
+    height:min(620px,calc(100vh - 56px));
+    max-height:calc(100vh - 56px);
+    overflow:hidden;
+    gap:12px;
+    padding:20px 24px;
   }
   .habit-create-head{align-items:center}
   .habit-create-head h2{margin:5px 0 2px;font-size:22px}
   .habit-create-layout{
     grid-template-columns:minmax(0,1fr) 230px;
     gap:14px;
+    min-height:0;
+    height:100%;
   }
-  .habit-create-form{gap:10px}
+  .habit-create-form{gap:10px;min-width:0;min-height:0}
   .habit-name-field{gap:5px}
   .habit-name-field input{padding:11px 14px}
-  .schedule-editor{gap:8px;padding:11px}
+  .schedule-editor{gap:8px;padding:11px;min-width:0}
   .schedule-options{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
   .schedule-options button{padding:8px 5px;font-size:10px}
   .category-field{gap:5px;margin:4px 0 0}
-  .category-chips{gap:5px}
+  .category-chips{gap:5px;max-height:112px;overflow-y:auto;padding:2px}
   .category-chip{padding:7px 9px;font-size:10px}
   .icon-color-row{margin-top:2px}
   .habit-create-preview{min-height:0;height:100%;padding:14px}
+  .habit-create-preview strong{max-width:190px}
+  .habit-create-footer{min-height:42px}
   .habit-create-submit{width:min(100%,300px);justify-self:end;padding:11px 16px}
   .habit-create-error{text-align:right}
+  .weekday-picker{gap:10px;flex-wrap:nowrap;padding:6px 2px}
+  .weekday-picker button{width:48px;height:48px;flex:0 0 48px}
+  .schedule-count{min-height:44px}
 }
