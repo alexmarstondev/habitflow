@@ -1526,7 +1526,19 @@ def guest_login(payload: GuestLoginPayload, request: Request, response: Response
 # ============================================================
 
 def _google_redirect_base(request: Request) -> str:
-    return os.getenv("FRONTEND_URL", str(request.base_url).rstrip("/"))
+    configured = (
+        os.getenv("WEBAPP_URL", "").strip()
+        or os.getenv("FRONTEND_URL", "").strip()
+    ).rstrip("/")
+    if configured:
+        return configured
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip()
+    scheme = forwarded_proto or request.url.scheme
+    return f"{scheme}://{request.url.netloc}"
+
+
+def _google_redirect_uri(request: Request) -> str:
+    return f"{_google_redirect_base(request)}/api/auth/google/callback"
 
 
 @app.get("/api/auth/google")
@@ -1535,7 +1547,7 @@ def google_auth_start(request: Request) -> Response:
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     if not client_id:
         raise HTTPException(status_code=404, detail="ورود با گوگل فعال نیست.")
-    redirect_uri = str(request.base_url).rstrip("/") + "/api/auth/google/callback"
+    redirect_uri = _google_redirect_uri(request)
     from urllib.parse import urlencode
 
     state = secrets.token_urlsafe(32)
@@ -1585,7 +1597,7 @@ def google_auth_callback(request: Request, response: Response,
     if not client_id or not client_secret:
         return RedirectResponse(url=f"{base}/?auth_error=google")
 
-    redirect_uri = str(request.base_url).rstrip("/") + "/api/auth/google/callback"
+    redirect_uri = _google_redirect_uri(request)
     try:
         with httpx.Client(timeout=15.0) as client:
             token_resp = client.post(
