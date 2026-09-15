@@ -214,15 +214,33 @@ function App() {
     setError('برای استفاده از این بخش، ابتدا با ایمیل، گوگل یا تلگرام وارد حساب شو.')
   }
 
+  const navigate = useCallback((nextView: View) => {
+    if (guestMode && nextView !== 'dashboard' && nextView !== 'focus') {
+      requireAccount()
+      return
+    }
+    if (nextView === 'admin' && !isAdmin) {
+      requireAccount()
+      return
+    }
+    setView(nextView)
+  }, [guestMode, isAdmin])
+
   async function changeHabit(id: string) {
     if (!dashboard) return
     try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
   }
 
   async function addHabit(name: string, schedule?: HabitSchedule) {
-    await createHabit(name, schedule)
-    setAddOpen(false)
-    await load()
+    try {
+      await createHabit(name, schedule)
+      setAddOpen(false)
+      await load()
+    } catch (addError) {
+      const apiError = addError as ApiError
+      setError(apiError.message.replace(/^API error \d+:\s*/, '') || 'ساخت عادت ناموفق بود.')
+      throw addError
+    }
   }
 
   async function toggleFirstPendingHabit() {
@@ -238,6 +256,10 @@ function App() {
     void import('./api').then(({ completeOnboarding }) =>
       completeOnboarding(goal).catch(() => undefined))
   }
+
+  useEffect(() => {
+    if (guestMode && view !== 'dashboard' && view !== 'focus') setView('dashboard')
+  }, [guestMode, view])
 
   // ---- auth gates ----
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
@@ -266,7 +288,7 @@ function App() {
 
   const currentView = () => {
     switch (view) {
-      case 'dashboard': return <Dashboard onNavigate={(v) => setView(v)} data={dashboard} loading={loading} unread={unread}
+      case 'dashboard': return <Dashboard onNavigate={navigate} data={dashboard} loading={loading} unread={unread}
         selectedDate={selectedDate} onDateChange={setSelectedDate} />
       case 'habits': return <HabitsToday />
       case 'activity': return <ActivityPage />
@@ -288,7 +310,7 @@ function App() {
   }
 
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
-    <Sidebar view={view} onNavigate={setView} collapsed={sidebarCollapsed}
+    <Sidebar view={view} onNavigate={navigate} collapsed={sidebarCollapsed}
       onToggleCollapse={toggleSidebar} isAdmin={isAdmin} />
 
     <div className="os-main">
@@ -320,7 +342,7 @@ function App() {
                     </button>
                   ))}
                 </div>
-                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); setView('settings') }}>
+                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('settings') }}>
                   تم‌های بیشتر <span>←</span>
                 </button>
                 <label className="reduce-motion-row">
@@ -358,14 +380,14 @@ function App() {
 
     <nav className="bottom-nav mobile-only">
       {[...MOBILE_NAV.slice(0, 5), { view: '__more' as View, icon: Ellipsis, label: 'بیشتر' }].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => label === 'بیشتر' ? setMobileMoreOpen((open) => !open) : setView(key)}>
+        <button key={key} className={view === key ? 'active' : ''} onClick={() => label === 'بیشتر' ? setMobileMoreOpen((open) => !open) : navigate(key)}>
           <Icon size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}
     </nav>
     {mobileMoreOpen && <div className="mobile-more-menu mobile-only">
       {[...MOBILE_NAV.slice(5), ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} onClick={() => { setView(key); setMobileMoreOpen(false) }}><Icon size={17} />{label}</button>
+        <button key={key} onClick={() => { navigate(key); setMobileMoreOpen(false) }}><Icon size={17} />{label}</button>
       ))}
     </div>}
 
@@ -374,8 +396,8 @@ function App() {
     </button>
 
     <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)}
-      onNavigate={(v) => { if (!v.startsWith('admin') || isAdmin) setView(v) }} onAddHabit={() => setAddOpen(true)}
-      onStartFocus={() => setView('focus')}
+      onNavigate={navigate} onAddHabit={() => guestMode ? requireAccount() : setAddOpen(true)}
+      onStartFocus={() => navigate('focus')}
       onToggleFirstPendingHabit={() => void toggleFirstPendingHabit()} />
 
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}
@@ -419,14 +441,21 @@ function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (
   const [busy, setBusy] = useState(false)
   async function submit() { if (!name.trim() || busy) return; setBusy(true); try { await onSubmit(name.trim(), schedule) } finally { setBusy(false) } }
   return <div className="modal-backdrop" onClick={onClose}><div className="modal wide" onClick={(e) => e.stopPropagation()}>
-    <div className="modal-mark"><Plus size={18} /></div>
-    <span className="section-label">NEW HABIT</span>
-    <h2>عادت جدید</h2>
-    <p>یک عادت کوچک انتخاب کن؛ استمرار بقیه‌اش با خودت است.</p>
-    <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
-      onKeyDown={(e) => { if (e.key === 'Enter') void submit() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
+    <div className="add-habit-modal-head">
+      <div className="modal-mark"><Plus size={18} /></div>
+      <button className="icon-ghost" type="button" aria-label="بستن" onClick={onClose}><X size={16} /></button>
+    </div>
+    <span className="section-label">ساخت عادت</span>
+    <h2>اولین قدمت چیست؟</h2>
+    <p>یک کار کوچک و مشخص بنویس، بعد زمان انجامش را انتخاب کن.</p>
+    <label className="add-habit-name">
+      <span>۱. نام عادت</span>
+      <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') void submit() }} placeholder="مثلاً هر روز ۱۰ دقیقه مطالعه" />
+    </label>
+    <div className="add-habit-guide">۲. این عادت را چه زمانی انجام می‌دهی؟</div>
     <ScheduleEditor value={schedule} onChange={setSchedule} />
-    <MagneticButton className="btn primary" disabled={busy || !name.trim()} onClick={() => void submit()}>{busy ? 'در حال ذخیره…' : 'افزودن'} <Check size={16} /></MagneticButton>
+    <MagneticButton className="btn primary add-habit-submit" disabled={busy || !name.trim()} onClick={() => void submit()}>{busy ? 'در حال ذخیره…' : 'ساختن عادت'} <Check size={16} /></MagneticButton>
   </div></div>
 }
 

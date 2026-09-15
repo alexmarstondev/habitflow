@@ -268,3 +268,9 @@
   .goo-arm{transform:rotate(var(--rest,0deg))}
 }
 
+.add-habit-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.add-habit-name{display:grid;gap:8px;margin-top:8px;color:var(--ink);font-size:13px;font-weight:700}
+.add-habit-name input{width:100%;padding:14px 16px;color:var(--ink);background:var(--surface-2);border:2px solid var(--line);border-radius:14px;font-size:15px}
+.add-habit-name input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
+.add-habit-guide{margin-top:4px;color:var(--ink);font-size:13px;font-weight:700}
+.add-habit-submit{width:100%;justify-content:center;padding:14px 18px;font-size:14px}
