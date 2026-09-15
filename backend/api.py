@@ -1415,7 +1415,14 @@ def auth_session(session_token: Optional[str] = Cookie(default=None, alias=SESSI
     if user_id is None:
         raise HTTPException(status_code=401, detail="Not authenticated.")
     user = habitflow.get_user(user_id)
-    return {"authenticated": True, "user": {"id": user_id, "name": user.get("display_name", "")}}
+    return {
+        "authenticated": True,
+        "user": {
+            "id": user_id,
+            "name": user.get("display_name", ""),
+            "guest": user.get("guest") is True,
+        },
+    }
 
 
 @app.post("/api/auth/logout")

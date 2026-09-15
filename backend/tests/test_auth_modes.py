@@ -29,6 +29,7 @@ def test_guest_login_creates_session_and_is_persisted():
     user = session.json()["user"]
     assert str(user["id"]).startswith("guest:")
     assert user["name"] == "مهمان تست"
+    assert user["guest"] is True
 
 
 def test_guest_cannot_mutate_habits():
