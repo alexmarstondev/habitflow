@@ -215,10 +215,6 @@ function App() {
   }
 
   const navigate = useCallback((nextView: View) => {
-    if (guestMode && nextView !== 'dashboard' && nextView !== 'focus') {
-      requireAccount()
-      return
-    }
     if (nextView === 'admin' && !isAdmin) {
       requireAccount()
       return
@@ -257,10 +253,6 @@ function App() {
       completeOnboarding(goal).catch(() => undefined))
   }
 
-  useEffect(() => {
-    if (guestMode && view !== 'dashboard' && view !== 'focus') setView('dashboard')
-  }, [guestMode, view])
-
   // ---- auth gates ----
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
@@ -287,6 +279,11 @@ function App() {
   </main>
 
   const currentView = () => {
+    if (guestMode && view !== 'dashboard' && view !== 'focus') {
+      return <GuestLockedView view={view} onLogin={() => {
+        void logout().then(() => window.location.reload())
+      }} />
+    }
     switch (view) {
       case 'dashboard': return <Dashboard onNavigate={navigate} data={dashboard} loading={loading} unread={unread}
         selectedDate={selectedDate} onDateChange={setSelectedDate} />
@@ -306,6 +303,23 @@ function App() {
       case 'profile': return <ProfileView />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} />
       case 'admin': return <AdminPage />
+    }
+
+    function GuestLockedView({ view, onLogin }: { view: View; onLogin: () => void }) {
+      const labels: Partial<Record<View, string>> = {
+        habits: 'عادت‌ها', activity: 'فعالیت', checklist: 'چک‌لیست', calendar: 'تقویم',
+        progress: 'پیشرفت', profile: 'پروفایل', settings: 'ظاهر و تنظیمات', connections: 'اتصال‌ها',
+        groups: 'گروه‌ها', achievements: 'دستاوردها', challenges: 'چالش‌ها', analytics: 'تحلیل‌ها',
+        leaderboard: 'جدول رتبه‌بندی', calories: 'کالری‌شمار',
+      }
+      return <section className="guest-locked-view" aria-labelledby="guest-locked-title">
+        <div className="guest-locked-glow" aria-hidden="true" />
+        <span className="section-label">PREVIEW MODE</span>
+        <h1 id="guest-locked-title">{labels[view] ?? 'این بخش'} آمادهٔ دیدن است</h1>
+        <p>می‌توانی قابلیت‌های زنترا را ببینی، اما برای استفاده و ذخیره‌کردن اطلاعات باید وارد حساب شوی.</p>
+        <button className="btn primary guest-locked-cta" onClick={onLogin}>ورود یا ساخت حساب</button>
+        <small>Focus در حالت مهمان آزاد است و برای شروع نیازی به حساب ندارد.</small>
+      </section>
     }
   }
 

@@ -22,6 +22,7 @@ Security properties:
 from __future__ import annotations
 
 import secrets
+import hashlib
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -86,11 +87,12 @@ def start_link_request(data: dict[str, Any], uid: str) -> dict[str, Any]:
     }
 
 
-def start_login_request(data: dict[str, Any]) -> dict[str, Any]:
+def start_login_request(data: dict[str, Any], browser_nonce: str) -> dict[str, Any]:
     """Create a short-lived Telegram login request for an unauthenticated browser."""
     result = start_link_request(data, "")
     row = data["telegram_link_requests"][result["request_id"]]
     row["mode"] = "login"
+    row["browser_nonce_hash"] = hashlib.sha256(browser_nonce.encode("utf-8")).hexdigest()
     return result
 
 
@@ -244,10 +246,14 @@ def link_status(data: dict[str, Any], uid: str, request_id: str) -> dict[str, An
     }
 
 
-def login_status(data: dict[str, Any], request_id: str) -> dict[str, Any] | None:
-    """Read an anonymous login request by its high-entropy request id."""
+def login_status(data: dict[str, Any], request_id: str, browser_nonce: str) -> dict[str, Any] | None:
+    """Read an anonymous login request only from the browser that created it."""
     row = (data.get("telegram_link_requests") or {}).get(str(request_id))
     if not isinstance(row, dict) or row.get("mode") != "login":
+        return None
+    expected_hash = str(row.get("browser_nonce_hash") or "")
+    actual_hash = hashlib.sha256(browser_nonce.encode("utf-8")).hexdigest()
+    if not expected_hash or not secrets.compare_digest(expected_hash, actual_hash):
         return None
     status = str(row.get("status", "pending"))
     if status == "pending" and str(row.get("expires_at", "")) < _now_iso():

@@ -141,6 +141,7 @@ def _auth_limiter_guard(request: Request, bucket: str) -> None:
 
 SESSION_COOKIE = "habitflow_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
+TELEGRAM_LOGIN_NONCE_COOKIE = "habitflow_telegram_login_nonce"
 GOOGLE_STATE_COOKIE = "habitflow_google_state"
 GOOGLE_STATE_TTL_SECONDS = 600
 
@@ -1349,12 +1350,13 @@ def telegram_login_start(request: Request) -> dict[str, Any]:
     _auth_limiter_guard(request, "telegram-login")
     from .services import telegram_linking as tlink
 
-    result = tlink.start_login_request(habitflow.data)
+    browser_nonce = secrets.token_urlsafe(32)
+    result = tlink.start_login_request(habitflow.data, browser_nonce)
     habitflow.save_data(habitflow.data)
     bot_username = os.getenv("BOT_USERNAME", "").strip().lstrip("@")
     if not bot_username:
         bot_username = (habitflow.get_bot_stats().get("username") or "")
-    return {
+    payload = {
         **result,
         "bot_username": bot_username or None,
         "deep_link": (
@@ -1362,13 +1364,29 @@ def telegram_login_start(request: Request) -> dict[str, Any]:
             if bot_username else None
         ),
     }
+    output = Response(content=json.dumps(payload), media_type="application/json")
+    output.set_cookie(
+        TELEGRAM_LOGIN_NONCE_COOKIE,
+        browser_nonce,
+        max_age=tlink.POLL_TTL_SECONDS,
+        httponly=True,
+        secure=_secure_cookie_for_request(request),
+        samesite="lax",
+        path="/",
+    )
+    return output
 
 
 @app.get("/api/auth/telegram/status")
-def telegram_login_status(request: Request, response: Response, request_id: str = Query(min_length=8, max_length=64)) -> dict[str, Any]:
+def telegram_login_status(
+    request: Request,
+    response: Response,
+    request_id: str = Query(min_length=8, max_length=64),
+    browser_nonce: Optional[str] = Cookie(default=None, alias=TELEGRAM_LOGIN_NONCE_COOKIE),
+) -> dict[str, Any]:
     from .services import telegram_linking as tlink
 
-    status = tlink.login_status(habitflow.data, request_id)
+    status = tlink.login_status(habitflow.data, request_id, browser_nonce or "")
     if status is None:
         raise HTTPException(status_code=404, detail="درخواست ورود پیدا نشد.")
     if status.get("status") == "linked" and status.get("uid") and response is not None and request is not None:

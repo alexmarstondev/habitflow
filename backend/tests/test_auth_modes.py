@@ -58,6 +58,16 @@ def test_telegram_browser_login_starts_without_existing_session():
     assert status.json()["status"] == "pending"
 
 
+def test_telegram_browser_login_status_is_bound_to_starting_browser():
+    first = TestClient(app)
+    started = first.post("/api/auth/telegram/start").json()
+    second = TestClient(app)
+    assert second.get(
+        "/api/auth/telegram/status",
+        params={"request_id": started["request_id"]},
+    ).status_code == 404
+
+
 def test_google_oauth_configured_returns_auth_url(monkeypatch):
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
