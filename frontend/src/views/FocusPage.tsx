@@ -558,7 +558,7 @@ export default function FocusPage() {
 
       <aside className="focus-soundscape glass">
         <div className="fs-head"><Waves size={16} /> <b>محیط صوتی</b></div>
-        <p className="fs-sub">با نویز سفیدِ تولید‌شده تمرکز کن — بدون فایل صوتی.</p>
+        <p className="fs-sub">هر محیط صوتی با لایه‌های جدا و کنترل صدای مستقل ساخته می‌شود؛ برای شروع روی یک گزینه بزن.</p>
         <div className="fs-grid">
           {SOUNDS.map((s) => (
             <button key={s.key} className={`fs-tile ${sound === s.key ? 'active' : ''}`} onClick={() => void toggleSound(s.key)}>

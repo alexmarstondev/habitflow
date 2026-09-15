@@ -1863,6 +1863,45 @@ def telegram_connection_status(user_id: Optional[int] = Query(default=None), aut
     }
 
 
+@app.post("/api/telegram/group/membership")
+async def telegram_group_membership(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Check membership using Telegram itself when a numeric group id is configured."""
+    uid = require_authenticated_user(user_id, authorization, session_token)
+    group_id = os.getenv("ZENTRA_GROUP_CHAT_ID", "").strip()
+    if not group_id or not group_id.lstrip("-").isdigit():
+        raise HTTPException(status_code=503, detail="شناسهٔ عددی گروه هنوز در Railway تنظیم نشده است.")
+
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    uid_str = str(uid)
+    telegram_id = uid_str if uid_str.isdigit() else str((user.get("email_auth") or {}).get("telegram_linked_id") or "")
+    if not telegram_id.isdigit():
+        raise HTTPException(status_code=400, detail="ابتدا حساب تلگرام را متصل کن.")
+
+    from .services.bot_runtime import get_bot_runtime
+    runtime = get_bot_runtime()
+    if runtime is None or runtime[0] is None or runtime[1] is None:
+        raise HTTPException(status_code=503, detail="ربات تلگرام فعلاً آماده نیست.")
+
+    app_obj, loop = runtime
+    try:
+        future = asyncio.run_coroutine_threadsafe(
+            app_obj.bot.get_chat_member(int(group_id), int(telegram_id)),
+            loop,
+        )
+        member = await asyncio.wrap_future(future)
+    except Exception as exc:
+        logger.warning("Telegram group membership check failed: %s", exc)
+        raise HTTPException(status_code=502, detail="بررسی عضویت در گروه ناموفق بود.") from exc
+
+    status = str(getattr(member, "status", ""))
+    joined = status in {"creator", "administrator", "member", "restricted"}
+    return {"joined": joined, "status": status, "group_id": group_id}
+
+
 @app.post("/api/account/links/code")
 def create_link_code_endpoint(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     """Generate a short-lived code INSIDE the authenticated MiniApp."""

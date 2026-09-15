@@ -680,6 +680,9 @@ export const unlinkTelegram = () =>
 export const getTelegramConnection = () =>
   request<TelegramConnection>('/api/telegram/connection')
 
+export const checkTelegramGroupMembership = () =>
+  request<{ joined: boolean; status: string }>('/api/telegram/group/membership', { method: 'POST' })
+
 export const completeOnboarding = (goal: string | null) =>
   request<{ ok: boolean }>('/api/onboarding/complete', {
     method: 'POST', body: JSON.stringify({ goal: goal ?? '' }),
