@@ -1,7 +1,7 @@
 export type ThemeId =
-  | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest' | 'light'
+  | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
-  | 'rose-quartz' | 'night' | 'nature' | 'love' | 'frost' | 'paper' | 'retro' | 'cosmic'
+  | 'rose-quartz' | 'nature' | 'love' | 'frost' | 'paper' | 'cosmic'
   | 'cyber-lab' | 'academia' | 'dark-rpg'
 
 export type ThemeMeta = {
@@ -23,10 +23,6 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'spotify', emoji: '●', label: 'Spotify Dark', hint: 'تیره، موسیقایی و پرانرژی', kind: 'dark',
     category: 'core', concept: 'موسیقی و انرژی', swatch: { bg: '#121212', surface: '#181818', accent: '#1ed760', ink: '#f5f5f5' },
-  },
-  {
-    id: 'light', emoji: '☀️', label: 'Light', hint: 'روشن و کاملاً حرفه‌ای', kind: 'light',
-    category: 'core', concept: 'روشن و حرفه‌ای', swatch: { bg: '#f4f5f7', surface: '#ffffff', accent: '#d23b50', ink: '#1b1d23' },
   },
   {
     id: 'duolingo', emoji: '🟨', label: 'Duolingo', hint: 'زنده، انگیزشی، حرفه‌ای', kind: 'light',
@@ -60,12 +56,10 @@ export const THEMES: ThemeMeta[] = [
     id: 'rose-quartz', emoji: '🦋', label: 'Rose Quartz', hint: 'رز، یاسی و لطیف', kind: 'light',
     category: 'core', concept: 'رز و یاسی', swatch: { bg: '#fff4f8', surface: '#ffffff', accent: '#c77dff', ink: '#432d50' },
   },
-  { id: 'night', emoji: '🌙', label: 'Night', hint: 'تیره، مینیمال و هماهنگ با برند', kind: 'dark', category: 'core', concept: 'مینیمال شبانه', swatch: { bg: '#090d18', surface: '#121a2d', accent: '#e0525a', ink: '#edf3ff' } },
   { id: 'nature', emoji: '🌿', label: 'Nature', hint: 'سبز، کرم و آرام', kind: 'light', category: 'core', concept: 'سبز و آرام', swatch: { bg: '#eef5e8', surface: '#fffdf5', accent: '#4e9560', ink: '#20352a' } },
   { id: 'love', emoji: '♡', label: 'Love', hint: 'صورتی ظریف با جزئیات قلبی', kind: 'light', category: 'core', concept: 'صورتی ظریف', swatch: { bg: '#fff5f7', surface: '#fffefe', accent: '#d96b87', ink: '#4b2935' } },
   { id: 'frost', emoji: '🧊', label: 'Frost', hint: 'آبی، سفید و شیشه‌ای', kind: 'light', category: 'core', concept: 'یخ و شفافیت', swatch: { bg: '#edf7ff', surface: '#ffffff', accent: '#4b9fd8', ink: '#183247' } },
   { id: 'paper', emoji: '📜', label: 'Paper', hint: 'دفتر برنامه‌ریزی واقعی', kind: 'light', category: 'core', concept: 'دفتر برنامه‌ریزی', swatch: { bg: '#f3ead8', surface: '#fffaf0', accent: '#9a6841', ink: '#3d3024' } },
-  { id: 'retro', emoji: '🟨', label: 'Retro', hint: 'رابط قدیمی با اجرای مدرن', kind: 'light', category: 'core', concept: 'رترو مدرن', swatch: { bg: '#20242a', surface: '#303842', accent: '#f3c969', ink: '#f5f1df' } },
   { id: 'cosmic', emoji: '🌌', label: 'Cosmic', hint: 'سرمه‌ای با ستاره‌های بسیار ظریف', kind: 'dark', category: 'core', concept: 'فضایی و آرام', swatch: { bg: '#090d23', surface: '#12183a', accent: '#9c8cff', ink: '#eef0ff' } },
   { id: 'cyber-lab', emoji: '⌁', label: 'Cyber Lab', hint: 'داده‌محور، نئون و دقیق', kind: 'dark', category: 'premium', concept: 'آزمایشگاه آینده‌نگر', swatch: { bg: '#071014', surface: '#0d1d22', accent: '#20e3c2', ink: '#e4fffa' } },
   { id: 'academia', emoji: '✦', label: 'Academia', hint: 'مطالعه‌محور، کاغذی و ماندگار', kind: 'light', category: 'premium', concept: 'کتابخانه و تمرکز عمیق', swatch: { bg: '#f2ecdf', surface: '#fffaf0', accent: '#8b4f32', ink: '#34261f' } },
@@ -76,8 +70,10 @@ const THEME_KEY = 'zentra_theme_v3'
 const MOTION_KEY = 'hf_reduce_motion'
 
 export function getStoredTheme(): ThemeId {
-  const stored = localStorage.getItem(THEME_KEY) as ThemeId | null
-  return stored && THEMES.some((t) => t.id === stored) ? stored : 'midnight'
+  const stored = localStorage.getItem(THEME_KEY)
+  const migrated: Record<string, ThemeId> = { night: 'midnight', light: 'love', retro: 'paper' }
+  const normalized = stored ? (migrated[stored] ?? stored) : null
+  return normalized && THEMES.some((t) => t.id === normalized) ? normalized : 'midnight'
 }
 
 export function applyTheme(theme: ThemeId): void {

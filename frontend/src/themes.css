@@ -961,7 +961,21 @@
   --theme-button-label: var(--on-accent);
   --theme-card-sheen: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%);
   --theme-orbit-duration: 18s;
+  --logo-filter: none;
 }
+[data-theme='midnight'] { --logo-filter: hue-rotate(0deg); }
+[data-theme='spotify'] { --logo-filter: hue-rotate(105deg) saturate(1.15); }
+[data-theme='duolingo'], [data-theme='duolingo-dark'] { --logo-filter: hue-rotate(82deg) saturate(1.2); }
+[data-theme='ocean'], [data-theme='frost'] { --logo-filter: hue-rotate(145deg) saturate(1.1); }
+[data-theme='forest'], [data-theme='nature'] { --logo-filter: hue-rotate(55deg) saturate(1.15); }
+[data-theme='tokyo-night'] { --logo-filter: hue-rotate(185deg) saturate(1.1); }
+[data-theme='pixel'] { --logo-filter: hue-rotate(28deg) saturate(1.4); }
+[data-theme='pastel'], [data-theme='rose-quartz'], [data-theme='love'] { --logo-filter: hue-rotate(300deg) saturate(1.05); }
+[data-theme='paper'], [data-theme='academia'] { --logo-filter: hue-rotate(350deg) saturate(.9); }
+[data-theme='cosmic'] { --logo-filter: hue-rotate(225deg) saturate(1.2); }
+[data-theme='cyber-lab'] { --logo-filter: hue-rotate(145deg) saturate(1.5); }
+.theme-logo { filter: var(--logo-filter); transition: filter var(--motion-normal) var(--ease-standard), transform var(--motion-fast) var(--ease-spring); }
+.theme-logo:hover { transform: translateY(-1px) rotate(-2deg); }
 [data-theme] .os-shell { position: relative; isolation: isolate; background-image: var(--theme-wallpaper), var(--theme-pattern), var(--bg) !important; }
 [data-theme] .os-shell::before,
 [data-theme] .os-shell::after { position: fixed; z-index: -1; pointer-events: none; content: ""; opacity: var(--theme-atmosphere-opacity); }
@@ -1002,14 +1016,11 @@
   --theme-pattern: radial-gradient(circle, rgba(255,255,255,.09) 0 1px, transparent 1.5px);
   --theme-card-sheen: linear-gradient(145deg, rgba(255,255,255,.035), transparent 46%);
 }
-[data-theme='night'] {
-  --theme-wallpaper: radial-gradient(ellipse at 80% -5%, rgba(224,82,90,.22), transparent 34%), linear-gradient(155deg, #090d18, #15172b);
+[data-theme='midnight'] {
+  --theme-wallpaper: radial-gradient(ellipse at 80% -5%, rgba(193,73,76,.2), transparent 34%), linear-gradient(155deg, #0b0b0d, #1b1218);
   --theme-pattern: linear-gradient(135deg, rgba(255,255,255,.025) 25%, transparent 25% 75%, rgba(255,255,255,.025) 75%);
-}
-[data-theme='light'] {
-  --theme-wallpaper: radial-gradient(circle at 8% 0%, rgba(210,59,80,.16), transparent 28%), linear-gradient(135deg, #f8f9fc, #eef1f6);
-  --theme-pattern: linear-gradient(90deg, rgba(27,29,35,.025) 1px, transparent 1px);
-  --theme-highlight: #eef1f7; --theme-highlight-strong: #dfe5f0; --theme-button-label: #fff;
+  --theme-highlight: #24191d; --theme-highlight-strong: #3a2326;
+  --font-sans: 'Estedad', 'Vazirmatn', sans-serif; --font-display: 'Estedad', 'Vazirmatn', sans-serif;
 }
 [data-theme='nature'] {
   --theme-wallpaper: radial-gradient(circle at 8% 14%, rgba(78,149,96,.25), transparent 25%), radial-gradient(circle at 88% 84%, rgba(181,147,91,.18), transparent 28%), linear-gradient(145deg, #eef5e8, #e3efdf);
@@ -1031,9 +1042,11 @@
   --theme-pattern: linear-gradient(90deg, rgba(154,104,65,.045) 1px, transparent 1px);
   --theme-highlight: #f8f0df; --theme-highlight-strong: #eddbc0;
 }
-[data-theme='retro'] {
-  --theme-wallpaper: linear-gradient(135deg, rgba(243,201,105,.15), transparent 42%), repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 2px, transparent 2px 8px), #20242a;
-  --theme-pattern: linear-gradient(90deg, rgba(243,201,105,.06) 1px, transparent 1px);
+[data-theme='paper'] {
+  --theme-wallpaper: radial-gradient(circle at 90% 7%, rgba(154,104,65,.2), transparent 24%), repeating-linear-gradient(0deg, rgba(154,104,65,.06) 0 1px, transparent 1px 5px), #f3ead8;
+  --theme-pattern: linear-gradient(90deg, rgba(154,104,65,.06) 1px, transparent 1px);
+  --theme-highlight: #f8f0df; --theme-highlight-strong: #eddbc0;
+  --font-sans: 'Vazirmatn', Georgia, serif; --font-display: Georgia, 'Vazirmatn', serif;
 }
 [data-theme='cosmic'] {
   --theme-wallpaper: radial-gradient(circle at 14% 15%, rgba(255,255,255,.25) 0 1px, transparent 2px), radial-gradient(circle at 82% 26%, rgba(193,183,255,.3) 0 1px, transparent 2px), radial-gradient(ellipse at 80% 0%, rgba(156,140,255,.24), transparent 36%), #090d23;
@@ -1079,3 +1092,72 @@
 [data-theme='pastel'] .btn.secondary,
 [data-theme='rose-quartz'] .btn.secondary,
 [data-theme='academia'] .btn.secondary { color: var(--ink); }
+
+/* Canonical theme identities: each keeps the shared component API but changes
+   geometry, tactile feedback and atmosphere instead of only swapping colors. */
+[data-theme='midnight'] .btn3d,
+[data-theme='midnight'] .btn.primary {
+  border-radius: 10px;
+  box-shadow: 0 3px 0 #702f35, 0 10px 24px -16px var(--accent-glow);
+}
+[data-theme='midnight'] .btn3d:hover,
+[data-theme='midnight'] .btn.primary:hover { transform: translateY(-2px); }
+[data-theme='midnight'] .btn3d:active,
+[data-theme='midnight'] .btn.primary:active { transform: translateY(1px); box-shadow: 0 1px 0 #702f35; }
+
+[data-theme='love'] {
+  --font-sans: 'Vazirmatn', 'Estedad', sans-serif;
+  --font-display: 'Estedad', 'Vazirmatn', sans-serif;
+  --theme-wallpaper: radial-gradient(circle at 8% 12%, rgba(217,107,135,.22) 0 2px, transparent 3px), radial-gradient(circle at 92% 18%, rgba(217,107,135,.18) 0 2px, transparent 3px), radial-gradient(ellipse at 80% 95%, rgba(255,201,220,.7), transparent 38%), #fff5f7;
+  --theme-pattern: radial-gradient(circle, rgba(217,107,135,.15) 0 1px, transparent 1.5px);
+  --theme-highlight: #fff0f4; --theme-highlight-strong: #f7cbd7; --theme-button-label: #fff;
+}
+[data-theme='love'] .btn3d,
+[data-theme='love'] .btn.primary {
+  border-radius: 999px;
+  box-shadow: 0 4px 0 #b34d6c, 0 12px 22px -15px rgba(179,77,108,.65);
+  transition: transform var(--motion-fast) var(--ease-spring), box-shadow var(--motion-fast) var(--ease-standard);
+}
+[data-theme='love'] .btn3d:hover,
+[data-theme='love'] .btn.primary:hover { transform: translateY(-2px) scale(1.015); }
+[data-theme='love'] .btn3d:active,
+[data-theme='love'] .btn.primary:active { transform: translateY(2px) scale(.99); box-shadow: 0 1px 0 #b34d6c; }
+
+[data-theme='paper'] {
+  --theme-card-sheen: linear-gradient(135deg, rgba(255,255,255,.5), transparent 52%);
+}
+[data-theme='paper'] .btn3d,
+[data-theme='paper'] .btn.primary {
+  border-radius: 5px;
+  border: 2px solid #6f492e;
+  box-shadow: 3px 3px 0 #6f492e;
+  font-family: var(--font-display);
+}
+[data-theme='paper'] .btn3d:hover,
+[data-theme='paper'] .btn.primary:hover { transform: translate(-1px, -1px); }
+[data-theme='paper'] .btn3d:active,
+[data-theme='paper'] .btn.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #6f492e; }
+
+[data-theme='cosmic'] {
+  --theme-wallpaper: radial-gradient(circle at 82% 12%, rgba(255,255,255,.8) 0 1px, transparent 2px), radial-gradient(circle at 18% 30%, rgba(193,183,255,.65) 0 1px, transparent 2px), radial-gradient(ellipse at 78% -10%, rgba(156,140,255,.32), transparent 38%), radial-gradient(ellipse at 12% 100%, rgba(85,70,190,.26), transparent 45%), #090d23;
+  --theme-pattern: radial-gradient(circle, rgba(255,255,255,.14) 0 1px, transparent 1.5px);
+  --theme-card-sheen: linear-gradient(145deg, rgba(156,140,255,.08), transparent 48%);
+}
+[data-theme='cosmic'] .os-shell::before { animation: cosmic-drift var(--theme-orbit-duration) ease-in-out infinite alternate; }
+[data-theme='cosmic'] .btn3d,
+[data-theme='cosmic'] .btn.primary {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(156,140,255,.7), 0 8px 26px -14px var(--accent-glow);
+}
+[data-theme='cosmic'] .btn3d:hover,
+[data-theme='cosmic'] .btn.primary:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--accent), 0 0 24px -8px var(--accent-glow); }
+@keyframes cosmic-drift {
+  from { transform: translate3d(-1%, -1%, 0) scale(1); }
+  to { transform: translate3d(2%, 1%, 0) scale(1.06); }
+}
+
+[data-motion='reduced'] .btn3d,
+[data-motion='reduced'] .btn.primary { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-logo { transition: none; }
+}
