@@ -12,6 +12,32 @@ function apiPath(path: string): string {
   return API_URL.endsWith('/api') && path.startsWith('/api/') ? path.slice(4) : path
 }
 
+export type CalendarHabitDay = {
+  id: string
+  name: string
+  icon?: string
+  color?: string
+  completed: boolean
+}
+
+export type CalendarHistoryRow = {
+  date: string
+  completed: number
+  total_habits: number
+  habits: CalendarHabitDay[]
+}
+
+export type CalendarHistoryResponse = {
+  today: string
+  days: CalendarHistoryRow[]
+  habits: Array<{ id: string; name: string; icon?: string; color?: string }>
+  metrics: Record<string, { current: number; best: number }>
+}
+
+export function getCalendarHistory(days = 400) {
+  return request<CalendarHistoryResponse>(`/api/calendar/history?days=${days}`)
+}
+
 function getRequestHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',

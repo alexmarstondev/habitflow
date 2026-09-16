@@ -955,6 +955,52 @@ def get_activity(days: int = Query(default=365, ge=30, le=365), user_id: Optiona
     }
 
 
+@app.get("/api/calendar/history")
+def get_calendar_history(days: int = Query(default=400, ge=30, le=730), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Return the real habit snapshot for each day used by Calendar heatmaps."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(user_id)
+    today = date.fromisoformat(habitflow.today_key())
+    start = today - timedelta(days=days - 1)
+    rows: list[dict[str, Any]] = []
+    habit_catalog: dict[str, dict[str, Any]] = {}
+    for offset in range(days):
+        target = start + timedelta(days=offset)
+        key = target.isoformat()
+        day = user.get("days", {}).get(key)
+        day = day if isinstance(day, dict) else {}
+        snapshot = day.get("habit_snapshot") or []
+        completed_ids = {str(item) for item in day.get("completed_habits", [])}
+        habits = []
+        for habit in snapshot:
+            habit_id = str(habit.get("id"))
+            item = {
+                "id": habit_id,
+                "name": habit.get("name", ""),
+                "icon": habit.get("icon", ""),
+                "color": habit.get("color", ""),
+                "completed": habit_id in completed_ids,
+            }
+            habits.append(item)
+            habit_catalog[habit_id] = {key: value for key, value in item.items() if key != "completed"}
+        rows.append({
+            "date": key,
+            "completed": sum(1 for item in habits if item["completed"]),
+            "total_habits": len(habits),
+            "habits": habits,
+        })
+    metrics = {
+        habit_id: habitflow.habit_streaks(user_id, habit_id)
+        for habit_id in habit_catalog
+    }
+    return {
+        "today": today.isoformat(),
+        "days": rows,
+        "habits": list(habit_catalog.values()),
+        "metrics": metrics,
+    }
+
+
 @app.get("/api/leaderboard")
 def get_leaderboard(
     period: str = Query(default="all"),
