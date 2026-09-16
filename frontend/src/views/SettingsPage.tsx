@@ -98,6 +98,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
                 <small>{meta.kind === 'dark' ? 'DARK' : 'LIGHT'}</small>
               </div>
               <span className="theme-card-hint">{meta.hint}</span>
+              <small className="theme-card-concept">{meta.category === 'premium' ? `PREMIUM · ${meta.concept}` : meta.concept}</small>
               <div className="theme-swatches">
                 <span style={{ background: meta.swatch.bg }} title="Background" />
                 <span style={{ background: meta.swatch.surface }} title="Surface" />

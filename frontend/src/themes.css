@@ -848,5 +848,100 @@
 [data-theme='pixel'] .modal {
   border-radius: 4px !important;
   border-width: 2px;
+}
+
+/* -------------------------------------------------------------------------
+   Premium theme adapters
+   The registry in lib/theme.ts is the small external seam. These adapters
+   translate one semantic token contract into a full-site visual language.
+   ------------------------------------------------------------------------- */
+[data-theme='cyber-lab'] {
+  --bg: #071014; --surface: #0d1d22; --surface-2: #10282d; --elevated: #16363a;
+  --line: #24535a; --line-soft: #17383e; --ink: #e4fffa; --muted: #8fbab8;
+  --accent: #20e3c2; --accent-bright: #7fffea; --accent-soft: #123f42; --accent-glow: rgba(32,227,194,.32);
+  --on-accent: #041412; --success: #64f58c; --warning: #f8c15c; --danger: #ff6b78;
+  --font-sans: 'Geist Mono', 'Vazirmatn', monospace; --font-display: 'Geist Mono', 'Vazirmatn', monospace;
+  --radius: 6px; --radius-lg: 8px; --radius-sm: 4px; --shadow-card: 0 12px 30px -22px rgba(32,227,194,.55);
+  --shadow-tactile: inset 0 1px 0 rgba(127,255,234,.2), 0 0 0 1px rgba(32,227,194,.12), 0 8px 20px -14px var(--accent-glow);
+  --calendar-cell: #0b1b20; --calendar-glow: rgba(32,227,194,.58);
+}
+[data-theme='cyber-lab'] .os-shell,
+[data-theme='cyber-lab'] .app-shell {
+  background-image: linear-gradient(rgba(32,227,194,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(32,227,194,.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+[data-theme='cyber-lab'] .sidebar { background: linear-gradient(180deg, rgba(7,16,20,.96), rgba(13,29,34,.96)); border-inline-start: 1px solid var(--accent-soft); }
+[data-theme='cyber-lab'] .card,
+[data-theme='cyber-lab'] .settings-card,
+[data-theme='cyber-lab'] .calendar-stage,
+[data-theme='cyber-lab'] .calendar-detail,
+[data-theme='cyber-lab'] .focus-timer-card { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); box-shadow: var(--shadow-card); }
+[data-theme='cyber-lab'] .btn,
+[data-theme='cyber-lab'] .btn3d { border-radius: 4px; text-transform: uppercase; letter-spacing: .04em; }
+[data-theme='cyber-lab'] .btn.primary,
+[data-theme='cyber-lab'] .btn3d { box-shadow: 0 0 0 1px var(--accent), 0 0 20px -10px var(--accent-glow); }
+
+[data-theme='academia'] {
+  --bg: #f2ecdf; --surface: #fffaf0; --surface-2: #f5efe3; --elevated: #ebe0cf;
+  --line: #d4c2aa; --line-soft: #e7dac7; --ink: #34261f; --muted: #786a5d;
+  --accent: #8b4f32; --accent-bright: #b36b43; --accent-soft: #ead8c5; --accent-glow: rgba(139,79,50,.24);
+  --on-accent: #fffaf0; --success: #50744a; --warning: #b67835; --danger: #a84848;
+  --font-sans: 'Vazirmatn', Georgia, serif; --font-display: Georgia, 'Vazirmatn', serif;
+  --radius: 5px; --radius-lg: 8px; --radius-sm: 3px; --shadow-card: 2px 5px 0 rgba(120,90,50,.11), 0 15px 30px -24px rgba(70,45,25,.4);
+  --shadow-tactile: 0 2px 0 #c19b79, 0 9px 18px -14px var(--accent-glow);
+  --calendar-cell: #eee5d7; --calendar-glow: rgba(139,79,50,.36);
+}
+[data-theme='academia'] .os-shell,
+[data-theme='academia'] .app-shell { background-image: repeating-linear-gradient(0deg, rgba(139,79,50,.025) 0 1px, transparent 1px 5px); }
+[data-theme='academia'] .sidebar { background: linear-gradient(180deg, #fffaf0, #eadfce); border-inline-start-color: var(--line); }
+[data-theme='academia'] .card,
+[data-theme='academia'] .settings-card,
+[data-theme='academia'] .calendar-stage,
+[data-theme='academia'] .calendar-detail,
+[data-theme='academia'] .focus-timer-card { border-color: var(--line); box-shadow: var(--shadow-card); }
+[data-theme='academia'] .btn,
+[data-theme='academia'] .btn3d { border-radius: 4px; font-family: var(--font-display); }
+[data-theme='academia'] .page-header h1,
+[data-theme='academia'] .dash-hero h1 { letter-spacing: -.02em; }
+
+[data-theme='dark-rpg'] {
+  --bg: #100d1a; --surface: #1d1630; --surface-2: #271d3e; --elevated: #34274e;
+  --line: #4f3a6c; --line-soft: #33274a; --ink: #f4edff; --muted: #b9a7d1;
+  --accent: #c084fc; --accent-bright: #e9b8ff; --accent-soft: #402b5e; --accent-glow: rgba(192,132,252,.35);
+  --on-accent: #1b1029; --success: #72e6a2; --warning: #f3c969; --danger: #ff7894;
+  --font-sans: 'Vazirmatn', 'Inter', sans-serif; --font-display: 'Estedad', 'Vazirmatn', sans-serif;
+  --radius: 10px; --radius-lg: 14px; --radius-sm: 6px; --shadow-card: 0 16px 36px -24px rgba(192,132,252,.42);
+  --shadow-tactile: inset 0 1px 0 rgba(233,184,255,.18), 0 4px 0 #6c4192, 0 15px 25px -18px var(--accent-glow);
+  --calendar-cell: #211934; --calendar-glow: rgba(233,184,255,.5);
+}
+[data-theme='dark-rpg'] .os-shell,
+[data-theme='dark-rpg'] .app-shell { background-image: radial-gradient(circle at 15% 12%, rgba(233,184,255,.12) 0 1px, transparent 2px), radial-gradient(circle at 82% 27%, rgba(114,230,162,.12) 0 1px, transparent 2px), radial-gradient(ellipse at 80% -10%, rgba(192,132,252,.15), transparent 34%); }
+[data-theme='dark-rpg'] .sidebar { background: linear-gradient(180deg, #1d1630, #100d1a); border-inline-start-color: var(--line); }
+[data-theme='dark-rpg'] .card,
+[data-theme='dark-rpg'] .settings-card,
+[data-theme='dark-rpg'] .calendar-stage,
+[data-theme='dark-rpg'] .calendar-detail,
+[data-theme='dark-rpg'] .focus-timer-card { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: var(--shadow-card); }
+[data-theme='dark-rpg'] .btn,
+[data-theme='dark-rpg'] .btn3d { border-radius: 8px; font-weight: 800; }
+[data-theme='dark-rpg'] .btn.primary,
+[data-theme='dark-rpg'] .btn3d { border-bottom: 3px solid #6c4192; box-shadow: var(--shadow-tactile); }
+
+/* One motion contract for every adapter, including future premium themes. */
+[data-theme] .card,
+[data-theme] .settings-card,
+[data-theme] .calendar-stage,
+[data-theme] .calendar-detail,
+[data-theme] .btn,
+[data-theme] .btn3d {
+  transition: background-color var(--motion-normal) var(--ease-standard), border-color var(--motion-normal) var(--ease-standard), box-shadow var(--motion-normal) var(--ease-standard), transform var(--motion-fast) var(--ease-spring);
+}
+[data-motion='reduced'] [data-theme] *,
+[data-motion='reduced'] [data-theme] *::before,
+[data-motion='reduced'] [data-theme] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
   box-shadow: 5px 5px 0 #8d5f17, var(--shadow-card);
 }
