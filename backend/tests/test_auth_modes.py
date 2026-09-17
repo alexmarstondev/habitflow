@@ -29,12 +29,43 @@ def test_guest_login_creates_session_and_is_persisted():
     user = session.json()["user"]
     assert str(user["id"]).startswith("guest:")
     assert user["name"] == "مهمان تست"
+    assert user["guest"] is True
+
+
+def test_guest_cannot_mutate_habits():
+    client = TestClient(app)
+    login = client.post("/api/auth/guest", json={"display_name": "مهمان"})
+    assert login.status_code == 200
+    response = client.post("/api/habits", json={"name": "نباید ساخته شود"})
+    assert response.status_code == 403
 
 
 def test_google_oauth_unconfigured_returns_404():
     client = TestClient(app)
     resp = client.get("/api/auth/google")
     assert resp.status_code == 404
+
+
+def test_telegram_browser_login_starts_without_existing_session():
+    client = TestClient(app)
+    resp = client.post("/api/auth/telegram/start")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["request_id"]
+    assert body["code"].startswith("link_")
+    status = client.get("/api/auth/telegram/status", params={"request_id": body["request_id"]})
+    assert status.status_code == 200
+    assert status.json()["status"] == "pending"
+
+
+def test_telegram_browser_login_status_is_bound_to_starting_browser():
+    first = TestClient(app)
+    started = first.post("/api/auth/telegram/start").json()
+    second = TestClient(app)
+    assert second.get(
+        "/api/auth/telegram/status",
+        params={"request_id": started["request_id"]},
+    ).status_code == 404
 
 
 def test_google_oauth_configured_returns_auth_url(monkeypatch):
@@ -47,3 +78,29 @@ def test_google_oauth_configured_returns_auth_url(monkeypatch):
     assert "accounts.google.com" in url
     assert "client_id=fake-client-id" in url
     assert "redirect_uri=" in url
+
+
+def test_google_link_requires_authenticated_telegram_session(monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
+    client = TestClient(app)
+    response = client.get("/api/auth/google?mode=link")
+    assert response.status_code == 401
+
+
+def test_google_link_state_is_bound_to_authenticated_account(monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
+    import backend.api as api
+
+    client = TestClient(app)
+    api.habitflow.data.setdefault("users", {})["123456"] = {
+        "display_name": "Telegram user", "habits": [], "days": {}
+    }
+    token = api._create_browser_session("123456")
+    client.cookies.set(api.SESSION_COOKIE, token)
+    response = client.get("/api/auth/google?mode=link")
+    assert response.status_code == 200
+    state = client.cookies.get(api.GOOGLE_STATE_COOKIE)
+    assert state
+    assert api.habitflow.data["google_oauth_states"][state]["user_id"] == "123456"

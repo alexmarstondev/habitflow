@@ -68,7 +68,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
       <p className="settings-p">هر تم یک پالت کامل دارد؛ انتخاب تو ذخیره می‌شود.</p>
       <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
         {THEMES.map((meta) => (
-          <button key={meta.id} role="radio" aria-checked={theme === meta.id}
+          <button key={meta.id} role="radio" aria-checked={theme === meta.id} data-theme-preview={meta.id}
             className={`theme-card ${theme === meta.id ? 'active' : ''}`}
             onClick={() => pickTheme(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
@@ -98,6 +98,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
                 <small>{meta.kind === 'dark' ? 'DARK' : 'LIGHT'}</small>
               </div>
               <span className="theme-card-hint">{meta.hint}</span>
+              <small className="theme-card-concept">{meta.category === 'premium' ? `PREMIUM · ${meta.concept}` : meta.concept}</small>
               <div className="theme-swatches">
                 <span style={{ background: meta.swatch.bg }} title="Background" />
                 <span style={{ background: meta.swatch.surface }} title="Surface" />

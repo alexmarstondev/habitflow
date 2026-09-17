@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import {
   getDashboard, getOverview, toggleHabit,
-  type ActivityRow, type DashboardResponse, type LevelInfo, type OverviewResponse,
+  getActivity, type ActivityRow, type ActivitySummary, type DashboardResponse, type LevelInfo, type OverviewResponse,
 } from '../api'
 import type { View } from '../shell/Sidebar'
 import './Dashboard.css'
@@ -14,6 +14,14 @@ type Props = {
   data: DashboardResponse | null
   loading: boolean
   unread: number
+  selectedDate?: string
+  onDateChange?: (date: string) => void
+}
+
+function shiftDate(date: string, amount: number): string {
+  const value = new Date(`${date}T12:00:00`)
+  value.setDate(value.getDate() + amount)
+  return value.toISOString().slice(0, 10)
 }
 
 /* A small rotating set of Farsi "mottos" so the home screen feels alive
@@ -34,17 +42,19 @@ function dayMotto(): { text: string } {
 }
 const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
 
-export default function Dashboard({ onNavigate, data, loading, unread }: Props) {
+export default function Dashboard({ onNavigate, data, loading, unread, onDateChange }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [error, setError] = useState('')
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
+  const [activity, setActivity] = useState<{ days: ActivityRow[]; summary: ActivitySummary } | null>(null)
 
   useEffect(() => { if (data) setBoard(data) }, [data])
 
   useEffect(() => {
     getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
+    getActivity(30).then(({ days, summary }) => setActivity({ days, summary })).catch(() => undefined)
   }, [])
 
   const nextHabit = board?.habits.find((h) => !h.completed) ?? null
@@ -94,6 +104,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
   const hour = new Date().getHours()
   const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
   const motto = dayMotto()
+  const viewingToday = board.selected_date === board.today
 
   return (
     <div className="dash-view">
@@ -106,6 +117,11 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
               {jalali && <>امروز <b>{jalali}</b> · </>}
               <span className="dash-motto">{motto.text}</span>
             </p>
+          </div>
+          <div className="dash-date-nav" aria-label="انتخاب روز">
+            <button aria-label="روز بعد" onClick={() => onDateChange?.(shiftDate(board.selected_date, 1))}><ChevronRightIcon /></button>
+            <b>{viewingToday ? 'امروز' : board.selected_date}</b>
+            <button aria-label="روز قبل" onClick={() => onDateChange?.(shiftDate(board.selected_date, -1))}><ChevronLeftIcon /></button>
           </div>
 
           <div className="dash-level card hover-lift">
@@ -154,7 +170,7 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
             </div>
           </div>
           {nextHabit && (
-            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing}>
+            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing || !viewingToday}>
               <span className="dt-next-check">{completing ? '…' : <Check size={15} strokeWidth={3} />}</span>
               <span className="dt-next-copy"><small>گام بعدی</small><b>{nextHabit.name}</b></span>
             </button>
@@ -186,10 +202,31 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
             {groupRank != null && <span><Flame size={13} /> رتبه گروه #{groupRank}</span>}
           </div>
         </section>
+
+        {activity && <section className="dash-activity card">
+          <div className="dw-head">
+            <div><span className="section-label">MY ACTIVITY · 30 DAYS</span><h2>فعالیت من</h2></div>
+            <button className="dash-link" onClick={() => onNavigate('activity')}>جزئیات ←</button>
+          </div>
+          <div className="dash-activity-grid">
+            {activity.days.slice(-30).map((row) => (
+              <span key={row.date} className={`activity-dot l${Math.min(4, Math.max(0, Math.ceil(row.score / 25)))}`}
+                title={`${row.date} · ${row.score}%`} aria-label={`${row.date} · ${row.score}%`} />
+            ))}
+          </div>
+          <div className="dash-activity-foot">
+            <span>{activity.summary.active_days} روز فعال</span>
+            <span>{activity.summary.total_xp.toLocaleString('fa-IR')} XP</span>
+            <span>{activity.summary.total_focus_minutes} دقیقه تمرکز</span>
+          </div>
+        </section>}
       </div>
     </div>
   )
 }
+
+function ChevronLeftIcon() { return <span aria-hidden="true">‹</span> }
+function ChevronRightIcon() { return <span aria-hidden="true">›</span> }
 
 function QuickCard({ icon: Icon, label, hint, onClick }: {
   icon: typeof Flame

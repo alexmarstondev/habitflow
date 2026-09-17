@@ -1,19 +1,20 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Bell, Check, Command, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
+import { Bell, Check, Command, Ellipsis, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
-  toggleHabit, type ApiError, type DashboardResponse, type HabitSchedule,
+  toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar, MOBILE_NAV, ADMIN_NAV_ITEM, type View } from './shell/Sidebar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
-import { ScheduleEditor } from './views/Habits'
+import { HABIT_CATEGORIES } from './views/Habits'
+import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
+import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
 import './App.css'
-import { MagneticButton } from './components/MagneticButton'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
 const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات زنترا باز کنید.'
@@ -26,6 +27,7 @@ const VIEW_BY_PATH: Record<string, View> = {
   challenges: 'challenges', achievements: 'achievements', connections: 'connections',
   groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
   progress: 'progress',
+  calories: 'calories',
 }
 function viewFromPath(): View {
   const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
@@ -48,7 +50,23 @@ const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
 const ProgressView = lazy(() => import('./views/Progress'))
+const CaloriesPage = lazy(() => import('./views/CaloriesPage'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
+
+function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
+  const shared = useFocusTimer()
+  if (shared.status === 'idle') return null
+  const mm = String(Math.floor(shared.remainingSec / 60)).padStart(2, '0')
+  const ss = String(shared.remainingSec % 60).padStart(2, '0')
+  return <button
+    className={`focus-widget ${shared.status === 'running' ? 'running' : 'paused'}`}
+    onClick={() => onNavigate('focus')}
+    aria-label={`تایمر تمرکز ${mm}:${ss} — بازکردن صفحه تمرکز`}>
+    <i className="focus-widget-dot" aria-hidden="true" />
+    <b className="num">{mm}:{ss}</b>
+    <span>{shared.status === 'running' ? 'تمرکز' : 'متوقف'}</span>
+  </button>
+}
 
 function ViewSkeleton() {
   return <div className="skeleton-view" aria-busy="true">
@@ -61,6 +79,7 @@ function ViewSkeleton() {
 function App() {
   const [view, setView] = useState<View>(() => viewFromPath())
   const [loginRequested, setLoginRequested] = useState(() => window.location.hash === '#login')
+  const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined)
 
   useEffect(() => {
     const syncAuthPage = () => setLoginRequested(window.location.hash === '#login')
@@ -73,12 +92,14 @@ function App() {
   const [addOpen, setAddOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
   const [unread, setUnread] = useState(0)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
+  const [guestMode, setGuestMode] = useState(false)
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
     localStorage.getItem('hf_onboarded') === '1')
   const [onboardingResolved, setOnboardingResolved] = useState(false)
@@ -147,7 +168,7 @@ function App() {
   const load = useCallback(async () => {
     setLoading(true); setError('')
     try {
-      const data = await getDashboard()
+      const data = await getDashboard(selectedDate)
       setDashboard(data)
     } catch (loadError) {
       const apiError = loadError as ApiError
@@ -159,7 +180,7 @@ function App() {
           : 'بارگذاری داشبورد ناموفق بود.')
       }
     } finally { setLoading(false) }
-  }, [telegramStatus])
+  }, [telegramStatus, selectedDate])
 
   useEffect(() => {
     if (telegramStatus === 'inside' && !dashboard) { void load(); return }
@@ -170,12 +191,16 @@ function App() {
         if (!cancelled) setBrowserAuth('unauthenticated')
       }, 6000)
       void getSession()
-        .then(() => { if (!cancelled) { setBrowserAuth('authenticated'); void load() } })
+        .then((session) => { if (!cancelled) { setGuestMode(Boolean(session.user?.guest)); setBrowserAuth('authenticated'); void load() } })
         .catch(() => { if (!cancelled) setBrowserAuth('unauthenticated') })
         .finally(() => window.clearTimeout(timeout))
       return () => { cancelled = true; window.clearTimeout(timeout) }
     }
   }, [telegramStatus, browserAuth, dashboard, load])
+
+  useEffect(() => {
+    if (selectedDate && dashboard && dashboard.selected_date !== selectedDate) void load()
+  }, [selectedDate, dashboard, load])
 
   // ---- global shortcuts ----
   useEffect(() => {
@@ -185,6 +210,11 @@ function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // ---- shared focus timer engine (tab title + widget + ringer) ----
+  useEffect(() => {
+    initFocusTimerEngine()
   }, [])
 
   // Keep the URL in sync with the active view (replaceState, no history spam).
@@ -205,15 +235,39 @@ function App() {
     setThemeState(id)
   }
 
+  function requireAccount() {
+    setError('برای استفاده از این بخش، ابتدا با ایمیل، گوگل یا تلگرام وارد حساب شو.')
+  }
+
+  const navigate = useCallback((nextView: View) => {
+    if (nextView === 'admin' && !isAdmin) {
+      requireAccount()
+      return
+    }
+    setView(nextView)
+  }, [guestMode, isAdmin])
+
   async function changeHabit(id: string) {
     if (!dashboard) return
     try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
   }
 
-  async function addHabit(name: string, schedule?: HabitSchedule) {
-    await createHabit(name, schedule)
-    setAddOpen(false)
-    await load()
+  async function addHabit(value: HabitWizardValue) {
+    try {
+      const created = await createHabit(value.name.trim(), value.schedule, value.icon || undefined, value.color || undefined)
+      if (created?.id) {
+        const key = 'habitflow-habit-categories-v1'
+        const existing = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, string>
+        existing[created.id] = value.category === 'custom' && value.customCategory.trim() ? `custom:${value.customCategory.trim()}` : value.category
+        localStorage.setItem(key, JSON.stringify(existing))
+      }
+      setAddOpen(false)
+      await load()
+    } catch (addError) {
+      const apiError = addError as ApiError
+      setError(apiError.message.replace(/^API error \d+:\s*/, '') || 'ساخت عادت ناموفق بود.')
+      throw addError
+    }
   }
 
   async function toggleFirstPendingHabit() {
@@ -239,7 +293,13 @@ function App() {
     </Suspense>
     return import.meta.env.DEV
       ? <DevLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
-      : <LazyLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
+      : <LazyLogin onDone={() => {
+        void getSession().then((session) => {
+          setGuestMode(Boolean(session.user?.guest))
+          setBrowserAuth('authenticated')
+          void load()
+        })
+      }} />
     // authenticated session falls through to the full OS shell
   }
   if (error && telegramStatus === 'inside' && !dashboard) return <main className="auth-screen" dir="rtl">
@@ -253,13 +313,19 @@ function App() {
   </main>
 
   const currentView = () => {
+    if (guestMode && view !== 'dashboard' && view !== 'focus') {
+      return <GuestLockedView view={view} onLogin={() => {
+        void logout().then(() => window.location.reload())
+      }} />
+    }
     switch (view) {
-      case 'dashboard': return <Dashboard onNavigate={(v) => setView(v)} data={dashboard} loading={loading} unread={unread} />
+      case 'dashboard': return <Dashboard onNavigate={navigate} data={dashboard} loading={loading} unread={unread}
+        selectedDate={selectedDate} onDateChange={setSelectedDate} />
       case 'habits': return <HabitsToday />
       case 'activity': return <ActivityPage />
       case 'leaderboard': return <LeaderboardPage />
       case 'analytics': return <AnalyticsPage />
-      case 'checklist': return <ChecklistPage />
+      case 'checklist': return <ChecklistPage selectedDate={selectedDate} onDateChange={setSelectedDate} />
       case 'focus': return <FocusPage />
       case 'challenges': return <ChallengesPage />
       case 'achievements': return <AchievementsPage />
@@ -267,14 +333,32 @@ function App() {
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView />
+      case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} />
       case 'admin': return <AdminPage />
     }
+
+    function GuestLockedView({ view, onLogin }: { view: View; onLogin: () => void }) {
+      const labels: Partial<Record<View, string>> = {
+        habits: 'عادت‌ها', activity: 'فعالیت', checklist: 'چک‌لیست', calendar: 'تقویم',
+        progress: 'پیشرفت', profile: 'پروفایل', settings: 'ظاهر و تنظیمات', connections: 'اتصال‌ها',
+        groups: 'گروه‌ها', achievements: 'دستاوردها', challenges: 'چالش‌ها', analytics: 'تحلیل‌ها',
+        leaderboard: 'جدول رتبه‌بندی', calories: 'کالری‌شمار',
+      }
+      return <section className="guest-locked-view" aria-labelledby="guest-locked-title">
+        <div className="guest-locked-glow" aria-hidden="true" />
+        <span className="section-label">PREVIEW MODE</span>
+        <h1 id="guest-locked-title">{labels[view] ?? 'این بخش'} آمادهٔ دیدن است</h1>
+        <p>می‌توانی قابلیت‌های زنترا را ببینی، اما برای استفاده و ذخیره‌کردن اطلاعات باید وارد حساب شوی.</p>
+        <button className="btn primary guest-locked-cta" onClick={onLogin}>ورود یا ساخت حساب</button>
+        <small>Focus در حالت مهمان آزاد است و برای شروع نیازی به حساب ندارد.</small>
+      </section>
+    }
   }
 
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
-    <Sidebar view={view} onNavigate={setView} collapsed={sidebarCollapsed}
+    <Sidebar view={view} onNavigate={navigate} collapsed={sidebarCollapsed}
       onToggleCollapse={toggleSidebar} isAdmin={isAdmin} />
 
     <div className="os-main">
@@ -291,17 +375,24 @@ function App() {
             {themeMenuOpen && <>
               <button className="menu-backdrop" aria-label="بستن" onClick={() => setThemeMenuOpen(false)} />
               <div className="quick-theme-menu" role="menu">
-                <b>تم</b>
+                <div className="theme-menu-heading">
+                  <div><b>ظاهر زنترا</b><small>رنگی که با حال امروزت هماهنگ است</small></div>
+                  <span className="theme-current-dot" style={{ background: THEMES.find((item) => item.id === theme)?.swatch.accent }} />
+                </div>
                 <div className="quick-theme-grid">
-                  {THEMES.map((meta) => (
+                  {THEMES.filter((meta) => meta.id === 'midnight' || meta.id === 'duolingo').map((meta) => (
                     <button key={meta.id} role="menuitemradio" aria-checked={theme === meta.id}
                       className={theme === meta.id ? 'active' : ''} title={meta.label}
                       onClick={() => pickTheme(meta.id)}>
-                      <span style={{ background: `linear-gradient(135deg, ${meta.swatch.accent}, ${meta.swatch.surface})` }} />
-                      {meta.label}
+                      <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${meta.swatch.accent} 0 42%, ${meta.swatch.surface} 43% 100%)` }} />
+                      <span className="theme-copy"><b>{meta.id === 'midnight' ? 'حالت تاریک' : 'حالت روشن'}</b><small>{meta.id === 'midnight' ? 'تم پیش‌فرض زنترا' : 'روشن و پرانرژی'}</small></span>
+                      {theme === meta.id && <Check size={14} />}
                     </button>
                   ))}
                 </div>
+                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('settings') }}>
+                  تم‌های بیشتر <span>←</span>
+                </button>
                 <label className="reduce-motion-row">
                   کاهش انیمیشن‌ها
                   <input type="checkbox" checked={getReduceMotion()}
@@ -315,7 +406,7 @@ function App() {
             {unread > 0 && <i className="badge-dot">{unread}</i>}
           </button>
           <ReportButton onClick={() => setReportOpen(true)} />
-          <button className="icon-btn accent-btn" aria-label="افزودن عادت" onClick={() => setAddOpen(true)}>
+          <button className="icon-btn accent-btn" aria-label="افزودن عادت" onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
             <Plus size={17} />
           </button>
           <button className="logout-button" onClick={() => { void logout().then(() => window.location.reload()) }}>خروج</button>
@@ -325,30 +416,37 @@ function App() {
 
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={15} /></button>}
 
-      <main className="os-content">
+      {guestMode && <div className="guest-banner"><span>حالت آزمایشی فعال است؛ Focus آزاد است و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
+      <main className={`os-content ${guestMode ? 'guest-mode' : ''}`}>
         <div key={view} className="view-enter">
           <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
         </div>
       </main>
+      <FocusWidget onNavigate={navigate} />
     </div>
 
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
-      {[...MOBILE_NAV, ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
+      {[...MOBILE_NAV.slice(0, 5), { view: '__more' as View, icon: Ellipsis, label: 'بیشتر' }].map(({ view: key, icon: Icon, label }) => (
+        <button key={key} className={view === key ? 'active' : ''} onClick={() => label === 'بیشتر' ? setMobileMoreOpen((open) => !open) : navigate(key)}>
           <Icon size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}
     </nav>
+    {mobileMoreOpen && <div className="mobile-more-menu mobile-only">
+      {[...MOBILE_NAV.slice(5), ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
+        <button key={key} onClick={() => { navigate(key); setMobileMoreOpen(false) }}><Icon size={17} />{label}</button>
+      ))}
+    </div>}
 
-    <button className="btn fab mobile-only" aria-label="افزودن عادت" onClick={() => setAddOpen(true)}>
+    <button className="btn fab mobile-only" aria-label="افزودن عادت" onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
       <Plus size={22} />
     </button>
 
     <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)}
-      onNavigate={(v) => { if (!v.startsWith('admin') || isAdmin) setView(v) }} onAddHabit={() => setAddOpen(true)}
-      onStartFocus={() => setView('focus')}
+      onNavigate={navigate} onAddHabit={() => guestMode ? requireAccount() : setAddOpen(true)}
+      onStartFocus={() => navigate('focus')}
       onToggleFirstPendingHabit={() => void toggleFirstPendingHabit()} />
 
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}
@@ -387,21 +485,10 @@ function DevLogin({ onDone }: { onDone: () => void }) {
   </main>
 }
 
-function AddHabitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (name: string, schedule?: HabitSchedule) => Promise<void> }) {
-  const [name, setName] = useState('')
-  const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
+function AddHabitModal({ onClose, onSubmit, error }: { onClose: () => void; onSubmit: (value: HabitWizardValue) => Promise<void>; error?: string }) {
   const [busy, setBusy] = useState(false)
-  async function submit() { if (!name.trim() || busy) return; setBusy(true); try { await onSubmit(name.trim(), schedule) } finally { setBusy(false) } }
-  return <div className="modal-backdrop" onClick={onClose}><div className="modal wide" onClick={(e) => e.stopPropagation()}>
-    <div className="modal-mark"><Plus size={18} /></div>
-    <span className="section-label">NEW HABIT</span>
-    <h2>عادت جدید</h2>
-    <p>یک عادت کوچک انتخاب کن؛ استمرار بقیه‌اش با خودت است.</p>
-    <input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
-      onKeyDown={(e) => { if (e.key === 'Enter') void submit() }} placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" />
-    <ScheduleEditor value={schedule} onChange={setSchedule} />
-    <MagneticButton className="btn primary" disabled={busy || !name.trim()} onClick={() => void submit()}>{busy ? 'در حال ذخیره…' : 'افزودن'} <Check size={16} /></MagneticButton>
-  </div></div>
+  async function submit(value: HabitWizardValue) { if (busy) return; setBusy(true); try { await onSubmit(value) } finally { setBusy(false) } }
+  return <HabitWizard categories={HABIT_CATEGORIES} busy={busy} error={error} onClose={onClose} onSubmit={(value) => { void submit(value) }} />
 }
 
 export default App

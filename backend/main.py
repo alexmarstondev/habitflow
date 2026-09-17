@@ -18,6 +18,7 @@ from telegram import (
     Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    MenuButtonWebApp,
     WebAppInfo,
 )
 from telegram.constants import ParseMode
@@ -104,8 +105,10 @@ if not WEBAPP_URL:
     if _railway_domain:
         WEBAPP_URL = f"https://{_railway_domain}"
 if not WEBAPP_URL:
-    WEBAPP_URL = "https://habitflow-production-ec72.up.railway.app"
+    WEBAPP_URL = "https://zentraa.up.railway.app"
 WEBAPP_URL = WEBAPP_URL.strip()
+ZENTRA_GROUP_INVITE = "https://t.me/+s4Xs2WY21cEwNTE0"
+ZENTRA_GROUP_TOPIC = "https://t.me/c/3794134453/549"
 
 # Admin identities & report destinations resolve from env ONLY:
 #   roles      → services/admin_auth.py  (SUPER_ADMIN_IDS, ADMIN_ID, ADMIN_CHAT_ID, …)
@@ -154,7 +157,7 @@ logging.basicConfig(
     ],
 )
 
-logger = logging.getLogger("HabitFlow")
+logger = logging.getLogger("Zentra")
 
 if WEBAPP_URL:
     parsed_webapp_url = urlparse(WEBAPP_URL)
@@ -1325,9 +1328,10 @@ def add_daily_checklist_item(
     category: str = "",
     icon: str = "",
     priority: str = "normal",
+    day_key: Optional[str] = None,
 ) -> dict:
 
-    today = get_today(user_id)
+    today = get_day(user_id, day_key)
 
     item = {
         "id": make_id("check"),
@@ -1353,9 +1357,10 @@ def edit_daily_checklist_item(
     icon: Optional[str] = None,
     priority: Optional[str] = None,
     done: Optional[bool] = None,
+    day_key: Optional[str] = None,
 ) -> Optional[dict]:
     item_id = str(item_id)
-    today = get_today(user_id)
+    today = get_day(user_id, day_key)
 
     for item in today["checklist"]:
         if str(item.get("id")) != item_id:
@@ -1380,9 +1385,9 @@ def edit_daily_checklist_item(
 
 
 @synchronized
-def delete_daily_checklist_item(user_id: int, item_id: str) -> bool:
+def delete_daily_checklist_item(user_id: int, item_id: str, day_key: Optional[str] = None) -> bool:
     item_id = str(item_id)
-    today = get_today(user_id)
+    today = get_day(user_id, day_key)
     original_count = len(today["checklist"])
     today["checklist"] = [
         item for item in today["checklist"]
@@ -1395,8 +1400,8 @@ def delete_daily_checklist_item(user_id: int, item_id: str) -> bool:
 
 
 @synchronized
-def reorder_daily_checklist(user_id: int, order: list[str]) -> list[str]:
-    today = get_today(user_id)
+def reorder_daily_checklist(user_id: int, order: list[str], day_key: Optional[str] = None) -> list[str]:
+    today = get_day(user_id, day_key)
     items_by_id = {str(item.get("id")): item for item in today["checklist"]}
     requested_ids = [str(item_id) for item_id in order]
     ordered_items = [
@@ -1669,7 +1674,7 @@ def build_daily_report(
 
     lines = []
 
-    lines.append("📊 <b>گزارش روزانه HabitFlow</b>")
+    lines.append("📊 <b>گزارش روزانه Zentra</b>")
     lines.append("")
     lines.append(f"📅 <b>تاریخ:</b> {today_key()}")
 
@@ -1814,7 +1819,7 @@ def build_admin_daily_report(day_key: Optional[str] = None) -> str:
             no_report.append(entry)
 
     lines = [
-        "📊 <b>گزارش نهایی HabitFlow</b>",
+        "📊 <b>گزارش نهایی Zentra</b>",
         f"📅 تاریخ: {day_key}",
         f"👥 کاربران فعال: {len(records)}",
         f"🏆 تکمیل کامل: {len(complete)}",
@@ -1902,7 +1907,7 @@ async def finalize_day(context: ContextTypes.DEFAULT_TYPE) -> None:
 
     create_report(
         data, "daily_finalization",
-        title=f"گزارش نهایی HabitFlow — {day_key}",
+        title=f"گزارش نهایی Zentra — {day_key}",
         text=report,
     )
     save_data(data)
@@ -2015,9 +2020,16 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
 
     if WEBAPP_URL:
         keyboard.insert(0, [InlineKeyboardButton(
-            "📊 باز کردن HabitFlow",
+            "🚀 باز کردن Zentra",
             web_app=WebAppInfo(url=WEBAPP_URL),
         )])
+        keyboard.insert(5, [
+            InlineKeyboardButton("🎯 تمرکز", web_app=WebAppInfo(url=f"{WEBAPP_URL}/focus")),
+            InlineKeyboardButton("🏆 دستاوردها", web_app=WebAppInfo(url=f"{WEBAPP_URL}/achievements")),
+        ])
+    keyboard.insert(1, [
+        InlineKeyboardButton("👥 ورود به گروه Zentra", url=ZENTRA_GROUP_INVITE),
+    ])
 
     return InlineKeyboardMarkup(keyboard)
 
@@ -2247,7 +2259,7 @@ async def show_today(
     stats = get_day_statistics(user.id)
 
     text = (
-        f"🌱 <b>HabitFlow — امروز</b>\n\n"
+        f"🌱 <b>Zentra — امروز</b>\n\n"
         f"📅 {today_key()}\n"
         f"👤 {user.first_name}\n\n"
         f"📈 <b>{stats['progress']}%</b>\n"
@@ -2602,7 +2614,7 @@ async def _send_group_welcome(context: ContextTypes.DEFAULT_TYPE, group: dict, m
             pass
 
     keyboard = InlineKeyboardMarkup([[
-        InlineKeyboardButton("🚀 ورود به HabitFlow", url=BOT_URL),
+        InlineKeyboardButton("🚀 ورود به Zentra", url=BOT_URL),
     ]])
     try:
         sent = await context.bot.send_message(
@@ -2684,7 +2696,7 @@ async def group_membership_changed(update: Update, context: ContextTypes.DEFAULT
             await context.bot.send_message(
                 chat_id=chat.id,
                 text=(
-                    "🌱 <b>HabitFlow activated!</b>\n\n"
+                    "🌱 <b>Zentra activated!</b>\n\n"
                     "Turn this group into an accountability arena:\n"
                     "1️⃣ Everyone joins with <b>/join</b>\n"
                     "2️⃣ Admin sets the deadline with <b>/group</b>\n"
@@ -2708,7 +2720,7 @@ async def group_membership_changed(update: Update, context: ContextTypes.DEFAULT
 
 @safe_handler
 async def group_presence_touch(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Auto-participation: any message from a KNOWN HabitFlow user inside a
+    """Auto-participation: any message from a KNOWN Zentra user inside a
     group registers their presence — no /join required.
 
     Unknown strangers are deliberately ignored so they can never be unfairly
@@ -2883,7 +2895,7 @@ async def perform_checkin(user: Any, group: dict, source: str = "command") -> tu
     """Shared check-in path used by command + button. Returns (message, result).
 
     No /join required: any group member can check in; doing so registers them
-    explicitly and creates their HabitFlow account if it didn't exist yet.
+    explicitly and creates their Zentra account if it didn't exist yet.
     """
     from .services.groups import submit_checkin, now_in_group
 
@@ -3021,7 +3033,7 @@ async def checkin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     group = _group_or_none(chat.id)
     if group is None or not group.get("active"):
         await update.effective_message.reply_text(
-            "This group hasn't activated HabitFlow yet."
+            "This group hasn't activated Zentra yet."
         )
         return
 
@@ -3072,7 +3084,7 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
     if chat.type in ("group", "supergroup"):
         group = get_group(data, chat.id)
         if group is None:
-            await update.effective_message.reply_text("No HabitFlow challenge in this group yet.")
+            await update.effective_message.reply_text("No Zentra challenge in this group yet.")
             return
         text = format_leaderboard(data, group, "today", today_key=today_key())
         await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML,
@@ -3454,6 +3466,25 @@ async def start(
 
     record_user_display_name(user.id, user.full_name)
 
+    raw_start = " ".join(context.args).strip() if context.args else ""
+    if raw_start.startswith("link_"):
+        from .services import telegram_linking as tlink
+
+        status, _ = tlink.complete_link(data, raw_start, user.id, user.username or "")
+        save_data(data)
+        if status in {"linked", "already"}:
+            await update.effective_message.reply_text(
+                "✅ اتصال به Zentra تأیید شد.\n\nبرای استفاده از قابلیت‌های گروهی، ابتدا به گروه Zentra بپیوند:",
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("👥 پیوستن به گروه Zentra", url=ZENTRA_GROUP_INVITE),
+                ]]),
+            )
+        elif status == "conflict":
+            await update.effective_message.reply_text("⚠️ این حساب تلگرام به حساب دیگری متصل است.")
+        else:
+            await update.effective_message.reply_text("⚠️ کد ورود نامعتبر یا منقضی شده است. دوباره از سایت تلاش کن.")
+        return
+
     user_record = get_user(user.id)
 
     # First-time onboarding: shown once, until the user taps 🚀 شروع.
@@ -3481,7 +3512,7 @@ async def start(
     text = (
         f"👋 <b>سلام {user.first_name}!</b>\n"
         f"{level_line}\n"
-        "به HabitFlow خوش اومدی؛ جایی برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. 🔥\n\n"
+        "به Zentra خوش اومدی؛ جایی برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. 🔥\n\n"
         "از دکمه‌های زیر شروع کن 👇"
     )
 
@@ -3494,7 +3525,7 @@ async def start(
 
 
 TUTORIAL_TEXT = (
-    "👋 به <b>HabitFlow</b> خوش اومدی!\n\n"
+    "👋 به <b>Zentra</b> خوش اومدی!\n\n"
     "این ربات بهت کمک می‌کنه عادت‌هات رو ثبت کنی، استریکت بسازی و پیشرفتت رو دنبال کنی.\n\n"
     "چند قدم ساده تا شروع مونده.\n\n"
     "<b>مرحله ۱ — ساخت عادت 🎯</b>\n"
@@ -3525,7 +3556,7 @@ async def tutorial_done_callback(update: Update, context: ContextTypes.DEFAULT_T
         pass
     await safe_edit_or_reply(
         update,
-        "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+        "🏠 <b>منوی اصلی Zentra</b>\n\n"
         "همه‌چیز آماده‌ست. از گزینه‌های زیر استفاده کن 👇",
         main_menu_keyboard(),
     )
@@ -3741,7 +3772,7 @@ async def schedule_type_callback(
         context.user_data.clear()
         await safe_edit_or_reply(
             update,
-            "🏠 <b>منوی اصلی HabitFlow</b>\n\nاز گزینه‌های زیر استفاده کن 👇",
+            "🏠 <b>منوی اصلی Zentra</b>\n\nاز گزینه‌های زیر استفاده کن 👇",
             main_menu_keyboard(),
         )
         return ConversationHandler.END
@@ -4187,7 +4218,7 @@ async def delete_habit_callback(
     stats = get_day_statistics(user.id)
 
     text = (
-        f"🌱 <b>HabitFlow — امروز</b>\n\n"
+        f"🌱 <b>Zentra — امروز</b>\n\n"
         f"📅 {today_key()}\n"
         f"👤 {user.first_name}\n\n"
         f"📈 <b>{stats['progress']}%</b>\n"
@@ -4383,7 +4414,7 @@ async def callback_router(
                 pass
             await safe_edit_or_reply(
                 update,
-                "🏠 <b>منوی اصلی HabitFlow</b>\n\n"
+                "🏠 <b>منوی اصلی Zentra</b>\n\n"
                 "از گزینه‌های زیر استفاده کن 👇",
                 main_menu_keyboard(),
             )
@@ -4426,7 +4457,7 @@ async def callback_router(
                 perfect = result["perfect"]
                 bars = "█" * (profile["progress"] // 10) + "░" * (10 - profile["progress"] // 10)
                 text = (
-                    f"🎖 <b>پروفایل HabitFlow</b>\n\n"
+                    f"🎖 <b>پروفایل Zentra</b>\n\n"
                     f"{profile['emoji']} <b>Lv.{profile['level']} — {profile['title']}</b>\n"
                     f"⚡ {profile['xp_total']} XP\n{bars}\n"
                     f"🔥 استریک چک‌این: {checkin['current']} (رکورد {checkin['best']})\n"
@@ -4576,10 +4607,10 @@ async def error_handler(
 # ============================================================
 
 async def configure_bot_ui(application: Application) -> None:
-    """One-time Bot API surface setup: command lists.
+    """One-time Bot API surface setup: commands and the Zentra chat menu.
 
-    The single WebApp entry point lives in main_menu_keyboard(), so there's
-    only one "Open HabitFlow" button regardless of context.
+    The main menu remains available in chat while the persistent menu button
+    gives users a fast path into the web app.
     """
     try:
         # User-facing commands (visible to everyone, in private + groups).
@@ -4597,6 +4628,13 @@ async def configure_bot_ui(application: Application) -> None:
             BotCommand("rules", "قوانین گروه"),
             BotCommand("cancel", "لغو عملیات"),
         ], scope=BotCommandScopeDefault())
+        if WEBAPP_URL:
+            await application.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="🚀 باز کردن Zentra",
+                    web_app=WebAppInfo(url=WEBAPP_URL),
+                )
+            )
         # Admin-only commands: shown to group administrators (not regular users).
         from telegram import BotCommandScopeAllChatAdministrators
 
@@ -4759,7 +4797,7 @@ async def post_init(
         BOT_STATS["username"] = me.username
 
         logger.info(
-            "HabitFlow is ready."
+            "Zentra is ready."
         )
 
         await configure_bot_ui(application)
@@ -4793,7 +4831,7 @@ async def _is_group_admin(context: ContextTypes.DEFAULT_TYPE, chat_id: int, user
 
 @safe_handler
 async def bot_admin_panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Open the web Bot Management Center (HabitFlow admins only)."""
+    """Open the web Bot Management Center (Zentra admins only)."""
     record_bot_stat("commands_processed")
     from .services.admin_auth import role_for
 

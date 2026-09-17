@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Link2, Loader2, Plane, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { AlertTriangle, Check, Link2, Loader2, Plane, RefreshCw, ShieldCheck, Trash2, Users } from 'lucide-react'
 import {
-  connectProvider, disconnectProvider, getConnections, getTelegramConnection,
+  checkTelegramGroupMembership, connectProvider, disconnectProvider, getConnections, getTelegramConnection,
   startTelegramLink, syncProvider, unlinkTelegram,
   type ProviderInfo, type TelegramConnection,
 } from '../api'
@@ -21,6 +21,7 @@ export default function ConnectionsPage() {
   const [usernameInput, setUsernameInput] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [groupJoined, setGroupJoined] = useState(false)
 
   function refresh() {
     getConnections().then((p) => setProviders(p.providers)).catch(() => setProviders([]))
@@ -79,11 +80,33 @@ export default function ConnectionsPage() {
     } finally { setBusy(null) }
   }
 
+  async function checkGroup() {
+    setBusy('telegram:group')
+    try {
+      const result = await checkTelegramGroupMembership()
+      setGroupJoined(result.joined)
+      flash(result.joined ? 'ok' : 'err', result.joined ? 'عضویتت در گروه تأیید شد.' : 'هنوز عضویتت در گروه تأیید نشده است.')
+    } catch (e) {
+      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'بررسی عضویت ناموفق بود.')
+    } finally { setBusy(null) }
+  }
+
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">INTEGRATIONS</span><h1>Connections</h1></div>
     </header>
     <p className="page-sub">وضعیت واقعی هر اتصال اینجا نمایش داده می‌شود؛ چیزی «متصل» نشان داده نمی‌شود مگر اینکه واقعاً وصل باشد.</p>
+    <aside className="telegram-invite-card">
+      <b>زنترا را داخل تلگرام هم داشته باش</b>
+      <p>عادت‌ها، گزارش روزانه و Focus را از ربات دنبال کن و به جمع کاربران زنترا بپیوند.</p>
+      <div>
+        <a href="https://t.me/Streak_counteralbot" target="_blank" rel="noreferrer">باز کردن ربات</a>
+        <a href="https://t.me/+s4Xs2WY21cEwNTE0" target="_blank" rel="noreferrer">پیوستن به گروه</a>
+        <button type="button" onClick={() => void checkGroup()} disabled={busy === 'telegram:group'}>
+          <Users size={13} /> {busy === 'telegram:group' ? 'در حال بررسی…' : groupJoined ? 'عضویت تأیید شد' : 'بررسی عضویت'}
+        </button>
+      </div>
+    </aside>
 
     {toast && <div className={`inline-toast ${toast.kind}`}>{toast.text}</div>}
 
