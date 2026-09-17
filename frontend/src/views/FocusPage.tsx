@@ -503,21 +503,16 @@ export default function FocusPage() {
   }, [])
 
   async function finish() {
-    // Elapsed ACTIVE time (excludes paused time), derived from timestamps.
-    const wasRunning = phaseRef.current === 'running'
-    const notElapsedSec = wasRunning
-      ? Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
-      : pausedRemainingRef.current
+    const session = stopFocusTimer()
+    if (!session) return
+    const { minutes, label: sessionLabel } = session
     clearInterval(intervalRef.current!)
     phaseRef.current = 'idle'
-    const elapsedSec = Math.max(60, (activeMinutesRef.current || preset) * 60 - notElapsedSec)
-    const minutes = Math.max(1, Math.round(elapsedSec / 60))
     setPhase('idle'); setRemaining(preset * 60)
-    stopFocusTimer()
     try {
       const result = await completeFocus({
         minutes, session_id: `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-        label: label || 'Focus session', category: 'focus',
+        label: sessionLabel || 'Focus session', category: 'focus',
       })
       setToast(`جلسه تمرکز کامل شد · ${minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
       window.setTimeout(() => setToast(''), 4000)
