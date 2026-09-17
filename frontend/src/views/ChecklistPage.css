@@ -252,7 +252,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  font-size: 13.5px;
+  font-size: 16px;
   transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
@@ -367,6 +367,20 @@
 @media (max-width: 640px) {
   .checklist-item-actions {
     opacity: 1;
+  }
+
+  .checklist-add-row {
+    flex-wrap: wrap;
+  }
+
+  .checklist-add-row .btn {
+    min-height: 48px;
+  }
+
+  .checklist-add-input,
+  .checklist-edit-input {
+    font-size: 16px;
+    min-width: 0;
   }
 
   .finalize-options {
