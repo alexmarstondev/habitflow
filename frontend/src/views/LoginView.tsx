@@ -116,7 +116,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <div className="auth-glow" />
       <div className="auth-brand">
         <BrandMark size={44} />
-        <b>HABIT<b className="accent">FLOW</b></b>
+        <b>Zentra</b>
       </div>
       <p className="auth-tagline">عادت بساز. پیشرفت کن.<br />رشدت رو ببین.</p>
       <ul className="auth-points">
@@ -135,6 +135,8 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
     </div>
 
     <div className="auth-panel">
+      <a className="auth-back" href="#welcome">بازگشت به معرفی زنترا</a>
+      <div className="auth-mobile-brand"><BrandMark size={40} /><b>Zentra</b></div>
       <span className="section-label">{mode === 'login' ? 'WELCOME BACK' : 'CREATE ACCOUNT'}</span>
       <h1>{mode === 'login' ? 'ورود به زنترا' : 'ساخت حساب جدید'}</h1>
 
@@ -181,7 +183,9 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
 
       <div className="auth-divider"><span>یا با ایمیل</span></div>
 
-      <form className="auth-form" onSubmit={submit}>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+
+      <form className="auth-form" onSubmit={submit} aria-busy={busy}>
         {mode === 'register' && (
           <label className="field">
             <span>نام نمایشی</span>
@@ -202,8 +206,6 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'} dir="ltr"
             minLength={mode === 'register' ? 8 : undefined} />
         </label>
-
-        {error && <p className="auth-error">{error}</p>}
 
         <button type="submit" className="btn primary auth-submit" disabled={busy}>
           {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={15} />

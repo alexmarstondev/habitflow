@@ -60,6 +60,13 @@ function ViewSkeleton() {
 
 function App() {
   const [view, setView] = useState<View>(() => viewFromPath())
+  const [loginRequested, setLoginRequested] = useState(() => window.location.hash === '#login')
+
+  useEffect(() => {
+    const syncAuthPage = () => setLoginRequested(window.location.hash === '#login')
+    window.addEventListener('hashchange', syncAuthPage)
+    return () => window.removeEventListener('hashchange', syncAuthPage)
+  }, [])
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -121,10 +128,7 @@ function App() {
   // ---- onboarding gate: trust the server when reachable, else local flag ----
   useEffect(() => {
     if (telegramStatus === 'connecting') return
-    if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
-      setOnboardingResolved(true)   // login screen shows first
-      return
-    }
+    if (telegramStatus === 'outside' && browserAuth !== 'authenticated') return
     let cancelled = false
     void import('./api').then(({ getOnboardingStatus }) =>
       getOnboardingStatus()
@@ -186,7 +190,7 @@ function App() {
   // Keep the URL in sync with the active view (replaceState, no history spam).
   useEffect(() => {
     const path = pathForView(view)
-    if (window.location.pathname !== path) window.history.replaceState(null, '', path)
+    if (window.location.pathname !== path) window.history.replaceState(null, '', path + window.location.search + window.location.hash)
   }, [view])
 
   function toggleSidebar() {
@@ -230,6 +234,9 @@ function App() {
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
     if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
+    if (!loginRequested) return <Suspense fallback={<LoadingScreen label="زنترا" />}>
+      <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} />
+    </Suspense>
     return import.meta.env.DEV
       ? <DevLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
       : <LazyLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
@@ -349,6 +356,7 @@ function App() {
   </div>
 }
 
+const WelcomePage = lazy(() => import('./views/WelcomePage'))
 const LoginView = lazy(() => import('./views/LoginView'))
 
 function LazyLogin({ onDone }: { onDone: () => void }) {
