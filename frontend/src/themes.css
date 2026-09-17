@@ -976,7 +976,12 @@
 [data-theme='cyber-lab'] { --logo-filter: hue-rotate(145deg) saturate(1.5); }
 .theme-logo { filter: var(--logo-filter); transition: filter var(--motion-normal) var(--ease-standard), transform var(--motion-fast) var(--ease-spring); }
 .theme-logo:hover { transform: translateY(-1px) rotate(-2deg); }
-[data-theme] .os-shell { position: relative; isolation: isolate; background-image: var(--theme-wallpaper), var(--theme-pattern), var(--bg) !important; }
+[data-theme] .os-shell {
+  position: relative;
+  isolation: isolate;
+  background: var(--theme-wallpaper) !important;
+  background-color: var(--bg) !important;
+}
 [data-theme] .os-shell::before,
 [data-theme] .os-shell::after { position: fixed; z-index: -1; pointer-events: none; content: ""; opacity: var(--theme-atmosphere-opacity); }
 [data-theme] .os-shell::before { inset: -30%; background: var(--theme-wallpaper); filter: blur(30px); animation: theme-drift var(--theme-orbit-duration) ease-in-out infinite alternate; }

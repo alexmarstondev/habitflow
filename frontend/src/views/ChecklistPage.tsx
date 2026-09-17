@@ -226,7 +226,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
                 const [moved] = newItems.splice(fromIdx, 1)
                 newItems.splice(toIdx, 0, moved)
                 setItems(newItems)
-                reorderChecklist(newItems.map((i) => i.id)).catch(() => {
+                reorderChecklist(newItems.map((i) => i.id), selectedDate).catch(() => {
                   setToast('ترتیب موارد ذخیره نشد')
                   load()
                 })
