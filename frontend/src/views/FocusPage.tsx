@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
 import { completeFocus, getFocusHistory, type FocusSession } from '../api'
+import {
+  useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
+  cancelFocusTimer, stopFocusTimer,
+} from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
 import './FocusPage.css'
 
@@ -195,11 +199,12 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
 }
 
 export default function FocusPage() {
-  const [preset, setPreset] = useState(25)
-  const [customMinutes, setCustomMinutes] = useState<number | ''>(25)
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [remaining, setRemaining] = useState(25 * 60)
-  const [label, setLabel] = useState('')
+  const shared = useFocusTimer()
+  const [preset, setPreset] = useState(shared.status === 'idle' ? 25 : shared.preset)
+  const [customMinutes, setCustomMinutes] = useState<number | ''>(shared.status === 'idle' ? 25 : shared.preset)
+  const [phase, setPhase] = useState<Phase>(shared.status)
+  const [remaining, setRemaining] = useState(shared.status === 'idle' ? 25 * 60 : shared.remainingSec)
+  const [label, setLabel] = useState(shared.label)
   const [history, setHistory] = useState<FocusSession[]>([])
   const [todayMinutes, setTodayMinutes] = useState(0)
   const [toast, setToast] = useState('')
@@ -318,6 +323,11 @@ export default function FocusPage() {
 
   useEffect(() => { void loadHistory(); return () => { clearInterval(intervalRef.current!); stopAudio() } }, [])
 
+  // When active, the shared engine is the source of truth for display.
+  const active = shared.status !== 'idle'
+  const displayPhase: Phase = active ? shared.status : phase
+  const displayRemaining = active ? shared.remainingSec : remaining
+
   async function loadHistory() {
     try {
       const data = await getFocusHistory(20)
@@ -431,11 +441,7 @@ export default function FocusPage() {
     if (mins < 1) return
     setPreset(mins); setRemaining(mins * 60)
     activeMinutesRef.current = mins
-    deadlineRef.current = Date.now() + mins * 60_000
-    phaseRef.current = 'running'
-    setPhase('running')
-    clearInterval(intervalRef.current!)
-    intervalRef.current = window.setInterval(tick, 1000)
+    startFocusTimer(mins, label)
   }
 
   function updateCustomMinutes(value: number | '') {
@@ -463,10 +469,10 @@ export default function FocusPage() {
   function pause() {
     if (phase !== 'running') return
     clearInterval(intervalRef.current!)
-    // Snapshot the remaining time at pause; resume re-derives a new deadline.
     pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
     phaseRef.current = 'paused'
     setPhase('paused')
+    pauseFocusTimer()
   }
 
   function resume() {
@@ -477,9 +483,7 @@ export default function FocusPage() {
     phaseRef.current = 'running'
     setPhase('running')
     clearInterval(intervalRef.current!)
-    intervalRef.current = window.setInterval(tick, 1000)
-    // Recompute immediately so the display is correct without waiting 1s.
-    tick()
+    resumeFocusTimer()
   }
 
   // When the phone screen locks or the tab is backgrounded, setInterval is
@@ -509,6 +513,7 @@ export default function FocusPage() {
     const elapsedSec = Math.max(60, (activeMinutesRef.current || preset) * 60 - notElapsedSec)
     const minutes = Math.max(1, Math.round(elapsedSec / 60))
     setPhase('idle'); setRemaining(preset * 60)
+    stopFocusTimer()
     try {
       const result = await completeFocus({
         minutes, session_id: `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
@@ -525,12 +530,13 @@ export default function FocusPage() {
     phaseRef.current = 'idle'
     deadlineRef.current = 0
     setPhase('idle'); setRemaining(preset * 60)
+    cancelFocusTimer()
   }
 
-  const mm = String(Math.floor(remaining / 60)).padStart(2, '0')
-  const ss = String(remaining % 60).padStart(2, '0')
+  const mm = String(Math.floor(displayRemaining / 60)).padStart(2, '0')
+  const ss = String(displayRemaining % 60).padStart(2, '0')
   const total = preset * 60
-  const progress = phase === 'idle' ? 0 : 1 - remaining / total
+  const progress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
 
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
@@ -539,7 +545,7 @@ export default function FocusPage() {
     </header>
 
     <div className="focus-stage">
-      <section className={`focus-timer-card glass is-${phase}`}>
+      <section className={`focus-timer-card glass is-${displayPhase}`}>
         <div className="focus-ring-wrap" aria-label={`زمان باقی‌مانده ${mm}:${ss}`}>
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
@@ -550,7 +556,7 @@ export default function FocusPage() {
             <span key={mm} className="tick num">{mm}</span>
             <span className="tick-colon">:</span>
             <span key={ss} className="tick num">{ss}</span>
-            <small>{phase === 'running' ? 'در حال اجرا' : phase === 'paused' ? 'متوقف' : 'آماده'}</small>
+            <small>{displayPhase === 'running' ? 'در حال اجرا' : displayPhase === 'paused' ? 'متوقف' : 'آماده'}</small>
           </div>
         </div>
 
@@ -576,11 +582,11 @@ export default function FocusPage() {
           maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />
 
         <div className="focus-controls">
-          {phase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}
-          {phase === 'running' && <button className="btn" onClick={pause}><Pause size={16} /> توقف</button>}
-          {phase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه</button>}
-          {phase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
-          {phase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
+          {displayPhase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}
+          {displayPhase === 'running' && <button className="btn" onClick={pause}><Pause size={16} /> توقف</button>}
+          {displayPhase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه</button>}
+          {displayPhase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
+          {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
         <p className="focus-note">پایان جلسه خودکار ثبت و امتیاز رشد می‌گیرد. رفرش صفحه جلسه را می‌بَرَد.</p>
       </section>

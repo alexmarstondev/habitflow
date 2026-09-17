@@ -113,3 +113,26 @@
   .preset-step{width:28px;height:28px}
   .fs-grid{grid-template-columns:1fr}
 }
+
+/* Floating focus widget: visible on every page while a session runs */
+.focus-widget{
+  position:fixed;z-index:75;top:14px;inset-inline-end:16px;
+  display:inline-flex;align-items:center;gap:8px;
+  padding:7px 12px;border-radius:999px;
+  color:var(--on-accent);background:linear-gradient(135deg,var(--accent),var(--accent-bright));
+  border:1px solid color-mix(in srgb,var(--accent-bright) 70%,var(--line));
+  box-shadow:0 10px 26px -14px var(--accent-glow);
+  font-size:12px;cursor:pointer;
+  transition:transform var(--motion-fast) var(--ease-spring),box-shadow var(--motion-normal) var(--ease-standard);
+}
+.focus-widget:hover{transform:translateY(-1px);box-shadow:0 12px 30px -12px var(--accent-glow)}
+.focus-widget b{font-size:14px;line-height:1;font-variant-numeric:tabular-nums}
+.focus-widget span{font-size:11px;opacity:.85}
+.focus-widget-dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.9}
+.focus-widget.running .focus-widget-dot{animation:focus-pulse 2s ease-in-out infinite}
+.focus-widget.paused{filter:saturate(.4) brightness(.92)}
+@keyframes focus-pulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+[data-motion='reduced'] .focus-widget-dot{animation:none}
+@media (max-width:900px){
+  .focus-widget{top:auto;bottom:calc(86px + env(safe-area-inset-bottom));inset-inline-end:12px}
+}

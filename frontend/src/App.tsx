@@ -12,6 +12,7 @@ import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/Hab
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
+import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
 import './App.css'
 
@@ -51,6 +52,21 @@ const SettingsPage = lazy(() => import('./views/SettingsPage'))
 const ProgressView = lazy(() => import('./views/Progress'))
 const CaloriesPage = lazy(() => import('./views/CaloriesPage'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
+
+function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
+  const shared = useFocusTimer()
+  if (shared.status === 'idle') return null
+  const mm = String(Math.floor(shared.remainingSec / 60)).padStart(2, '0')
+  const ss = String(shared.remainingSec % 60).padStart(2, '0')
+  return <button
+    className={`focus-widget ${shared.status === 'running' ? 'running' : 'paused'}`}
+    onClick={() => onNavigate('focus')}
+    aria-label={`تایمر تمرکز ${mm}:${ss} — بازکردن صفحه تمرکز`}>
+    <i className="focus-widget-dot" aria-hidden="true" />
+    <b className="num">{mm}:{ss}</b>
+    <span>{shared.status === 'running' ? 'تمرکز' : 'متوقف'}</span>
+  </button>
+}
 
 function ViewSkeleton() {
   return <div className="skeleton-view" aria-busy="true">
@@ -190,6 +206,11 @@ function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // ---- shared focus timer engine (tab title + widget + ringer) ----
+  useEffect(() => {
+    initFocusTimerEngine()
   }, [])
 
   // Keep the URL in sync with the active view (replaceState, no history spam).
@@ -394,6 +415,7 @@ function App() {
           <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
         </div>
       </main>
+      <FocusWidget onNavigate={navigate} />
     </div>
 
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
