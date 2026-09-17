@@ -137,14 +137,11 @@ export function stopFocusTimer(): FinishedFocusSession | null {
     : state.remainingSec
   const elapsedSec = Math.max(60, (state.activeMinutes || state.preset) * 60 - remaining)
   const minutes = Math.max(1, Math.round(elapsedSec / 60))
+  const label = state.label
   state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0 }
   publish()
   updateTitle()
-  return { minutes, label: stateLabel() }
-}
-
-function stateLabel(): string {
-  return state.label
+  return { minutes, label }
 }
 
 function handleExpiry(): void {
