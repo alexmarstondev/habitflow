@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ExternalLink, Lock, Mail, ShieldCheck, Zap } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Moon, Sparkles, Sun, Target, Timer } from 'lucide-react'
 import {
-  getGoogleAuthUrl, getTelegramLinkStatus, guestLogin, loginEmail,
-  registerEmail, startTelegramLink,
+  getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
+  registerEmail, startTelegramLogin,
   type ApiError, type TelegramLinkStart,
 } from '../api'
-import { THEMES } from '../lib/theme'
 import { BrandMark } from '../components/Brand'
+import { applyTheme, getStoredTheme } from '../lib/theme'
 
 const BOT_URL = 'https://t.me/Streak_counteralbot'
 
@@ -20,11 +20,22 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [googleUrl, setGoogleUrl] = useState<string | null>(null)
+  const [slide, setSlide] = useState(0)
+  const [loginTheme, setLoginTheme] = useState(() => getStoredTheme() === 'duolingo' ? 'light' : 'dark')
 
-  useEffect(() => {
-    void getGoogleAuthUrl().then(setGoogleUrl).catch(() => setGoogleUrl(null))
-  }, [])
+  const slides = [
+    { icon: Target, eyebrow: 'مسیر روشن', title: 'هر روز فقط یک قدم بهتر', text: 'عادت‌هایت را ساده و قابل‌دیدن کن؛ زنترا کمک می‌کند بدون فشار، پیشرفتت را ادامه بدهی.' },
+    { icon: Timer, eyebrow: 'تمرکز عمیق', title: 'برای چیزهای مهم وقت بساز', text: 'با فوکوس و چک‌لیست روزانه، کارهای مهم را از ذهن بیرون بکش و واقعاً انجامشان بده.' },
+    { icon: Sparkles, eyebrow: 'رشد واقعی', title: 'پیشرفتت را ببین و ادامه بده', text: 'استریک‌ها، نقشهٔ فعالیت و رنگ هر عادت، مسیر رشدت را واضح و انگیزه‌بخش نشان می‌دهند.' },
+  ]
+  const currentSlide = slides[slide]
+  const SlideIcon = currentSlide.icon
+
+  function toggleLoginTheme() {
+    const next = loginTheme === 'dark' ? 'light' : 'dark'
+    setLoginTheme(next)
+    applyTheme(next === 'dark' ? 'midnight' : 'duolingo')
+  }
 
   // ---- desktop Telegram linking (secure single-use code flow) ----
   const [link, setLink] = useState<TelegramLinkStart | null>(null)
@@ -36,14 +47,14 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   async function beginTelegramConnect() {
     setError('')
     try {
-      const started = await startTelegramLink()
+      const started = await startTelegramLogin()
       setLink(started)
       setLinkState('waiting')
       if (started.deep_link) window.open(started.deep_link, '_blank', 'noopener')
       if (pollRef.current) window.clearInterval(pollRef.current)
       pollRef.current = window.setInterval(async () => {
         try {
-          const status = await getTelegramLinkStatus(started.request_id)
+          const status = await getTelegramLoginStatus(started.request_id)
           if (status.status === 'linked') {
             setLinkState('linked')
             if (pollRef.current) window.clearInterval(pollRef.current)
@@ -112,25 +123,36 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   }
 
   return <main className="auth-page" dir="rtl">
-    <div className="auth-visual" aria-hidden="true">
+    <button className="login-theme-toggle" type="button" onClick={toggleLoginTheme}
+      aria-label={loginTheme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}>
+      {loginTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+    </button>
+    <div className="auth-visual">
       <div className="auth-glow" />
       <div className="auth-brand">
         <BrandMark size={44} />
         <b>Zentra</b>
       </div>
-      <p className="auth-tagline">عادت بساز. پیشرفت کن.<br />رشدت رو ببین.</p>
-      <ul className="auth-points">
-        <li>استریک روزانه و انگیزه پایدار</li>
-        <li>امتیاز رشد، سطح و دستاوردها</li>
-        <li>رقابت گروهی و استمرار</li>
-        <li>تقویم فعالیت و تحلیل پیشرفت</li>
-      </ul>
-      <div className="auth-theme-strip">
-        {THEMES.slice(0, 8).map((theme) => (
-          <span key={theme.id} style={{
-            background: `linear-gradient(135deg, ${theme.swatch.accent}, ${theme.swatch.surface})`,
-          }} />
-        ))}
+      <div className="auth-hero-copy">
+        <span className="auth-slide-eyebrow">{currentSlide.eyebrow}</span>
+        <div className="auth-slide-icon"><SlideIcon size={25} strokeWidth={2.4} /></div>
+        <h2>{currentSlide.title}</h2>
+        <p>{currentSlide.text}</p>
+      </div>
+      <div className="auth-slide-controls">
+        <button type="button" aria-label="اسلاید قبلی" onClick={() => setSlide((slide + slides.length - 1) % slides.length)}><ChevronRight size={17} /></button>
+        <div className="auth-dots" role="tablist" aria-label="معرفی زنترا">
+          {slides.map((item, index) => <button key={item.eyebrow} type="button" role="tab" aria-selected={slide === index}
+            aria-label={`اسلاید ${index + 1}`} className={slide === index ? 'active' : ''} onClick={() => setSlide(index)} />)}
+        </div>
+        <button type="button" aria-label="اسلاید بعدی" onClick={() => setSlide((slide + 1) % slides.length)}><ChevronLeft size={17} /></button>
+      </div>
+      <div className="auth-trust-note"><Check size={14} /> برنامه‌ریزی ساده، بدون شلوغی و بدون قضاوت</div>
+      <div className="auth-product-preview" aria-label="نمونه‌ای از داشبورد زنترا">
+        <div className="preview-topline"><span>امروز</span><b>۷۲٪ کامل شد</b></div>
+        <div className="preview-progress"><i /></div>
+        <div className="preview-habit-row"><span className="preview-check">✓</span><div><b>۱۰ دقیقه مطالعه</b><small>یادگیری · ۷ روز استریک</small></div><strong>+۱۰</strong></div>
+        <div className="preview-habit-row"><span className="preview-check empty" /><div><b>یک لیوان آب بیشتر</b><small>سلامتی · امروز</small></div><strong>○</strong></div>
       </div>
     </div>
 
@@ -145,11 +167,9 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
         ادامه با تلگرام <ExternalLink size={14} />
       </button>
 
-      {googleUrl && (
-        <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
-          <GoogleG /> ادامه با گوگل
-        </button>
-      )}
+      <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
+        <GoogleG /> ادامه با گوگل
+      </button>
 
       {linkState === 'waiting' && link && (
         <div className="tg-link-panel" role="status">
@@ -222,20 +242,6 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
         ادامه بدون ورود (مهمان)
       </button>
-      <details className="guest-limits">
-        <summary>حالت مهمان چه محدودیت‌هایی دارد؟</summary>
-        <ul>
-          <li>داده‌ها فقط روی همین دستگاه ذخیره می‌شوند.</li>
-          <li>همگام‌سازی تلگرام و ربات در دسترس نیست.</li>
-          <li>گروه‌ها، لیدربرد و چالش‌های گروهی غیرفعال‌اند.</li>
-          <li>برای داشتن اکانت دائمی با تلگرام یا گوگل وارد شو.</li>
-        </ul>
-      </details>
-
-      <small className="auth-footnote">
-        <ShieldCheck size={12} /> رمزها با PBKDF2 هش می‌شوند · تلگرام با HMAC رسمی تأیید می‌شود
-      </small>
-      <small className="auth-footnote muted-row"><Zap size={11} /> داخل Mini App تلگرام هم بدون فرم وارد می‌شوی</small>
     </div>
   </main>
 }

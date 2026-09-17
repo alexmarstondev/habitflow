@@ -12,6 +12,32 @@ function apiPath(path: string): string {
   return API_URL.endsWith('/api') && path.startsWith('/api/') ? path.slice(4) : path
 }
 
+export type CalendarHabitDay = {
+  id: string
+  name: string
+  icon?: string
+  color?: string
+  completed: boolean
+}
+
+export type CalendarHistoryRow = {
+  date: string
+  completed: number
+  total_habits: number
+  habits: CalendarHabitDay[]
+}
+
+export type CalendarHistoryResponse = {
+  today: string
+  days: CalendarHistoryRow[]
+  habits: Array<{ id: string; name: string; icon?: string; color?: string }>
+  metrics: Record<string, { current: number; best: number }>
+}
+
+export function getCalendarHistory(days = 400) {
+  return request<CalendarHistoryResponse>(`/api/calendar/history?days=${days}`)
+}
+
 function getRequestHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -134,6 +160,7 @@ export type ReportResponse = {
   failed: number
   queued: boolean
   destinations: number
+  destination?: 'admins' | 'group'
   message: string
 }
 
@@ -142,6 +169,7 @@ export async function submitReport(payload: {
   subject?: string
   message: string
   page?: string
+  destination?: 'admins' | 'group'
 }): Promise<ReportResponse> {
   return request<ReportResponse>('/api/report', {
     method: 'POST',
@@ -209,7 +237,7 @@ export function authenticateTelegram(payload: Record<string, unknown>) {
 }
 
 export function getSession() {
-  return request<{ authenticated: boolean; user: { id: number; name: string } }>('/api/auth/session')
+  return request<{ authenticated: boolean; user: { id: number | string; name: string; guest?: boolean } }>('/api/auth/session')
 }
 
 export function testLogin(identifier: string) {
@@ -239,6 +267,19 @@ export async function getGoogleAuthUrl(): Promise<string | null> {
   }
 }
 
+export type TelegramLoginStart = TelegramLinkStart
+export type TelegramLoginStatus = {
+  status: 'pending' | 'linked' | 'expired' | 'conflict'
+  uid?: string | null
+  telegram_username?: string | null
+}
+
+export const startTelegramLogin = () =>
+  request<TelegramLoginStart>('/api/auth/telegram/start', { method: 'POST' })
+
+export const getTelegramLoginStatus = (requestId: string) =>
+  request<TelegramLoginStatus>(`/api/auth/telegram/status?request_id=${encodeURIComponent(requestId)}`)
+
 export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string) {
   return request<Habit>('/api/habits', {
     method: 'POST',
@@ -260,6 +301,9 @@ export const archiveHabit = (habitId: string, archived: boolean) =>
     `/api/habits/${encodeURIComponent(habitId)}/archive`,
     { method: 'POST', body: JSON.stringify({ archived }) },
   )
+
+export const deleteHabit = (habitId: string) =>
+  request<{ ok: boolean }>(`/api/habits/${encodeURIComponent(habitId)}`, { method: 'DELETE' })
 
 export function getDashboard(date?: string) {
   const query = date ? `?date=${encodeURIComponent(date)}` : ''
@@ -324,6 +368,7 @@ export type ProfileResponse = {
   first_name?: string
   last_name?: string
   photo_url?: string | null
+  avatar_icon?: string | null
   level: LevelInfo
   checkin_streak: { current: number; best: number; total: number }
   perfect_days: { current: number; best: number; total: number }
@@ -346,6 +391,11 @@ export type ProfileResponse = {
 }
 
 export const getMe = () => request<ProfileResponse>('/api/me')
+export const updateMe = (payload: { display_name: string; photo_url?: string; avatar_icon?: string }) =>
+  request<{ ok: boolean; display_name: string; photo_url?: string; avatar_icon?: string }>('/api/me', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
 
 export type GlobalLeaderboardRow = {
   user_id: string
@@ -660,6 +710,9 @@ export const unlinkTelegram = () =>
 export const getTelegramConnection = () =>
   request<TelegramConnection>('/api/telegram/connection')
 
+export const checkTelegramGroupMembership = () =>
+  request<{ joined: boolean; status: string }>('/api/telegram/group/membership', { method: 'POST' })
+
 export const completeOnboarding = (goal: string | null) =>
   request<{ ok: boolean }>('/api/onboarding/complete', {
     method: 'POST', body: JSON.stringify({ goal: goal ?? '' }),
@@ -944,24 +997,24 @@ export type ChecklistResponse = {
   submitted: boolean
 }
 
-export const getChecklist = () =>
-  request<ChecklistResponse>('/api/checklist')
+export const getChecklist = (date?: string) =>
+  request<ChecklistResponse>(`/api/checklist${date ? `?date=${encodeURIComponent(date)}` : ''}`)
 
-export const addChecklistItem = (text: string, opts?: { category?: string; icon?: string; priority?: string }) =>
-  request<{ ok: boolean; item: DailyChecklistItem }>('/api/checklist', {
+export const addChecklistItem = (text: string, opts?: { category?: string; icon?: string; priority?: string }, date?: string) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist${date ? `?date=${encodeURIComponent(date)}` : ''}`, {
     method: 'POST', body: JSON.stringify({ text, ...opts }),
   })
 
-export const editChecklistItem = (itemId: string, patch: Partial<DailyChecklistItem>) =>
-  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist/${encodeURIComponent(itemId)}`, {
+export const editChecklistItem = (itemId: string, patch: Partial<DailyChecklistItem>, date?: string) =>
+  request<{ ok: boolean; item: DailyChecklistItem }>(`/api/checklist/${encodeURIComponent(itemId)}${date ? `?date=${encodeURIComponent(date)}` : ''}`, {
     method: 'PATCH', body: JSON.stringify(patch),
   })
 
-export const deleteChecklistItem = (itemId: string) =>
-  request<{ ok: boolean }>(`/api/checklist/${encodeURIComponent(itemId)}`, { method: 'DELETE' })
+export const deleteChecklistItem = (itemId: string, date?: string) =>
+  request<{ ok: boolean }>(`/api/checklist/${encodeURIComponent(itemId)}${date ? `?date=${encodeURIComponent(date)}` : ''}`, { method: 'DELETE' })
 
-export const reorderChecklist = (order: string[]) =>
-  request<{ ok: boolean; order: string[] }>('/api/checklist/reorder', {
+export const reorderChecklist = (order: string[], date?: string) =>
+  request<{ ok: boolean; order: string[] }>(`/api/checklist/reorder${date ? `?date=${encodeURIComponent(date)}` : ''}`, {
     method: 'POST', body: JSON.stringify({ order }),
   })
 

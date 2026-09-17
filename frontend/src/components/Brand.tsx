@@ -18,7 +18,7 @@ export function BrandMark({ size = 36, className = '' }: { size?: number; classN
       alt="Zentra"
       width={size}
       height={size}
-      className={`brand-logo ${className}`}
+      className={`brand-logo theme-logo ${className}`}
       draggable={false}
     />
   )

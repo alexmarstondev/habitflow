@@ -1,6 +1,13 @@
 /* ============================== DASHBOARD / HOME ============================== */
 .dash-view{display:block}
 .dash-view .stagger{display:grid;gap:16px}
+.dash-activity{display:grid;gap:12px}
+.dash-activity h2{margin:3px 0 0;font-size:17px}
+.dash-activity-grid{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:5px}
+.activity-dot{display:block;aspect-ratio:1;border-radius:5px;background:var(--heat-0);border:1px solid var(--line-soft)}
+.activity-dot.l1{background:var(--heat-1)}.activity-dot.l2{background:var(--heat-2)}.activity-dot.l3{background:var(--heat-3)}.activity-dot.l4{background:var(--heat-4)}
+.dash-activity-foot{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px}
+@media(max-width:560px){.dash-activity-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.dash-activity-foot{flex-wrap:wrap}}
 
 /* hero */
 .dash-hero{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
@@ -97,6 +104,10 @@
   .dt-stats{justify-content:center}
   .dash-quick{grid-template-columns:1fr 1fr}
 }
+.dash-date-nav{display:flex;align-items:center;gap:10px;padding:6px 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:11px}
+.dash-date-nav b{min-width:58px;text-align:center;color:var(--ink);font-size:12px}
+.dash-date-nav button{display:grid;place-items:center;width:28px;height:28px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:8px;font-size:22px;line-height:1}
+.dash-date-nav button:hover{color:var(--accent-bright);border-color:var(--accent)}
 
 /* Dashboard follows the shared shell: quiet surfaces, one primary action,
    and restrained status color instead of decorative gradients. */

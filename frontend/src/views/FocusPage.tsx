@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CloudRain, Coffee, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
+import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
 import { completeFocus, getFocusHistory, type FocusSession } from '../api'
+import {
+  useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
+  cancelFocusTimer, stopFocusTimer,
+} from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
 import './FocusPage.css'
 
 type Phase = 'idle' | 'running' | 'paused'
-type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard'
+type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard' | 'library' | 'fire'
 
 const PRESETS = [25, 50, 90]
 const FOCUS_STORAGE_KEY = 'habitflow-focus-session-v1'
@@ -26,6 +30,8 @@ const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
   { key: 'ocean', label: 'اقیانوس', icon: Waves },
   { key: 'brown', label: 'نویز قهوه‌ای', icon: Volume2 },
   { key: 'keyboard', label: 'کیبورد', icon: Keyboard },
+  { key: 'library', label: 'کتابخانه', icon: BookOpen },
+  { key: 'fire', label: 'آتش', icon: Flame },
 ]
 
 /* ---- Web Audio soundscape (generated, no asset files) ---- */
@@ -59,28 +65,84 @@ function makeClickBuffer(ctx: AudioContext) {
 
 function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   const src = ctx.createBufferSource()
-  const brown = key === 'brown' || key === 'cafe' || key === 'ocean'
+  const delayedTimers: number[] = []
+  const extraSources: AudioScheduledSourceNode[] = []
+  const extraTimers: number[] = []
+  const usesNoise = key === 'rain' || key === 'ocean' || key === 'brown'
+  const brown = key === 'brown' || key === 'ocean'
   src.buffer = makeNoiseBuffer(ctx, brown ? 'brown' : 'white')
   src.loop = true
 
   const out = ctx.createGain()
-  out.gain.value = 1
+  // These soundscapes use their own tone layers; leaving the generic noise
+  // connected made cafe, library and fire all sound like wind.
+  out.gain.value = usesNoise ? 1 : 0
   let node: AudioNode = src
 
   const connect = (n: AudioNode) => { node.connect(n); node = n }
+  const playTone = (frequency: number, duration: number, level: number, type: OscillatorType = 'sine') => {
+    const tone = ctx.createOscillator()
+    const gain = ctx.createGain()
+    tone.type = type
+    tone.frequency.value = frequency
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(level, ctx.currentTime + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration)
+    tone.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + duration + 0.03)
+    extraSources.push(tone)
+  }
+
+  const playNoiseTone = (frequency: number, duration: number, level: number) => {
+    const tone = ctx.createBufferSource()
+    tone.buffer = makeClickBuffer(ctx)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = frequency
+    filter.Q.value = 1.2
+    const gain = ctx.createGain()
+    gain.gain.value = level
+    tone.connect(filter); filter.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + duration)
+    extraSources.push(tone)
+  }
+
+  const playAmbientChime = (frequency: number, level = 0.08) => {
+    const tone = ctx.createOscillator()
+    const gain = ctx.createGain()
+    tone.type = 'sine'
+    tone.frequency.value = frequency
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(level, ctx.currentTime + 0.08)
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.7)
+    tone.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + 0.75)
+    extraSources.push(tone)
+  }
 
   if (key === 'rain') {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8200
     connect(hp); connect(lp)
   } else if (key === 'cafe') {
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 0.6
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180
-    connect(hp); connect(lp)
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600
+    connect(bp); connect(lp)
+    const cafeTicker = window.setInterval(() => {
+      playNoiseTone(240 + Math.random() * 500, 0.11, 0.045)
+      if (Math.random() > 0.5) playTone(620 + Math.random() * 400, 0.05, 0.012, 'sine')
+    }, 420)
+    playNoiseTone(480, 0.16, 0.12)
+    extraTimers.push(cafeTicker)
   } else if (key === 'forest') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.7
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200
     connect(bp); connect(lp)
+    const forestTicker = window.setInterval(() => {
+      playTone(1200 + Math.random() * 700, 0.16, 0.035, 'sine')
+    }, 3200 + Math.random() * 2400)
+    playAmbientChime(1680, 0.12)
+    extraTimers.push(forestTicker)
   } else if (key === 'ocean') {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480; lp.Q.value = 0.8
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09
@@ -96,13 +158,33 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
       const c = ctx.createBufferSource(); c.buffer = click
       const g = ctx.createGain(); g.gain.value = 0.55
       c.connect(g); g.connect(dest)
-      c.start(at)
+      try { c.start(at) } catch { /* context was closed between ticks */ }
     }
     const ticker = window.setInterval(() => {
       playClick()
-      if (Math.random() < 0.45) window.setTimeout(playClick, 120)
+      if (Math.random() < 0.45) {
+        delayedTimers.push(window.setTimeout(() => playClick(), 120))
+      }
     }, 260)
     ;(src as unknown as { _ticker?: number })._ticker = ticker as unknown as number
+  } else if (key === 'library') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 620
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90
+    connect(hp); connect(lp)
+    const libraryTicker = window.setInterval(() => {
+      playNoiseTone(700 + Math.random() * 300, 0.045, 0.025)
+    }, 5200)
+    playNoiseTone(760, 0.08, 0.08)
+    extraTimers.push(libraryTicker)
+  } else if (key === 'fire') {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.8
+    connect(bp)
+    const fireTicker = window.setInterval(() => {
+      playNoiseTone(120 + Math.random() * 220, 0.07, 0.06)
+      if (Math.random() > 0.6) playTone(500 + Math.random() * 1000, 0.025, 0.03, 'square')
+    }, 180)
+    playNoiseTone(180, 0.12, 0.14)
+    extraTimers.push(fireTicker)
   } else {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460
     connect(lp)
@@ -110,15 +192,19 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
 
   node.connect(out); out.connect(dest)
   src.start()
+  ;(src as unknown as { _delayedTimers?: number[] })._delayedTimers = delayedTimers
+  ;(src as unknown as { _extraSources?: AudioScheduledSourceNode[]; _extraTimers?: number[] })._extraSources = extraSources
+  ;(src as unknown as { _extraSources?: AudioScheduledSourceNode[]; _extraTimers?: number[] })._extraTimers = extraTimers
   return src
 }
 
 export default function FocusPage() {
-  const [preset, setPreset] = useState(25)
-  const [customMinutes, setCustomMinutes] = useState<number | ''>(25)
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [remaining, setRemaining] = useState(25 * 60)
-  const [label, setLabel] = useState('')
+  const shared = useFocusTimer()
+  const [preset, setPreset] = useState(shared.status === 'idle' ? 25 : shared.preset)
+  const [customMinutes, setCustomMinutes] = useState<number | ''>(shared.status === 'idle' ? 25 : shared.preset)
+  const [phase, setPhase] = useState<Phase>(shared.status)
+  const [remaining, setRemaining] = useState(shared.status === 'idle' ? 25 * 60 : shared.remainingSec)
+  const [label, setLabel] = useState(shared.label)
   const [history, setHistory] = useState<FocusSession[]>([])
   const [todayMinutes, setTodayMinutes] = useState(0)
   const [toast, setToast] = useState('')
@@ -126,6 +212,7 @@ export default function FocusPage() {
   const [sound, setSound] = useState<SoundKey | null>(null)
   const [volume, setVolume] = useState(0.5)
   const [muted, setMuted] = useState(false)
+  const [audioError, setAudioError] = useState('')
 
   const intervalRef = useRef<number | null>(null)
   // Timestamp-based timer state: the remaining time is ALWAYS derived from
@@ -140,7 +227,12 @@ export default function FocusPage() {
   const activeMinutesRef = useRef<number>(0)
   const phaseRef = useRef<Phase>('idle')
   const tickRef = useRef<() => void>(() => undefined)
-  const audioRef = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode } | null>(null)
+  const audioRef = useRef<
+    | { kind: 'asset'; element: HTMLAudioElement }
+    | { kind: 'generated'; ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode }
+    | null
+  >(null)
+  const audioGenerationRef = useRef(0)
 
   const persistFocusState = useCallback(() => {
     const snapshot: PersistedFocusState | null = (() => {
@@ -231,6 +323,11 @@ export default function FocusPage() {
 
   useEffect(() => { void loadHistory(); return () => { clearInterval(intervalRef.current!); stopAudio() } }, [])
 
+  // When active, the shared engine is the source of truth for display.
+  const active = shared.status !== 'idle'
+  const displayPhase: Phase = active ? shared.status : phase
+  const displayRemaining = active ? shared.remainingSec : remaining
+
   async function loadHistory() {
     try {
       const data = await getFocusHistory(20)
@@ -239,14 +336,32 @@ export default function FocusPage() {
   }
 
   function stopAudio() {
+    audioGenerationRef.current += 1
     const a = audioRef.current
     if (a) {
-    try { a.src.stop() } catch { /* */ }
-    const lfo = (a.src as unknown as { _lfo?: OscillatorNode })._lfo
-    try { lfo?.stop() } catch { /* */ }
-    const ticker = (a.src as unknown as { _ticker?: number })._ticker
-    if (ticker) window.clearInterval(ticker)
-    a.ctx.close()
+      if (a.kind === 'asset') {
+        a.element.pause()
+        a.element.currentTime = 0
+        a.element.removeAttribute('src')
+        a.element.load()
+        audioRef.current = null
+        return
+      }
+      try { a.src.stop() } catch { /* source may already be stopped */ }
+      const sourceMeta = a.src as unknown as {
+        _lfo?: OscillatorNode
+        _ticker?: number
+        _delayedTimers?: number[]
+        _extraSources?: AudioScheduledSourceNode[]
+        _extraTimers?: number[]
+      }
+      try { sourceMeta._lfo?.stop() } catch { /* oscillator may already be stopped */ }
+      if (sourceMeta._ticker) window.clearInterval(sourceMeta._ticker)
+      sourceMeta._delayedTimers?.forEach((timer) => window.clearTimeout(timer))
+      sourceMeta._extraTimers?.forEach((timer) => window.clearInterval(timer))
+      sourceMeta._extraSources?.forEach((source) => { try { source.stop() } catch { /* already stopped */ } })
+      try { a.src.disconnect() } catch { /* graph may already be disconnected */ }
+      void a.ctx.close()
       audioRef.current = null
     }
   }
@@ -254,47 +369,88 @@ export default function FocusPage() {
   async function toggleSound(key: SoundKey) {
     if (sound === key && audioRef.current) { stopAudio(); setSound(null); return }
     stopAudio()
+    setSound(null)
+    setAudioError('')
+    const generation = audioGenerationRef.current
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      const ctx = new Ctx()
-      await ctx.resume()
-      const master = ctx.createGain()
-      master.gain.value = muted ? 0 : volume
-      master.connect(ctx.destination)
-      const src = buildGraph(ctx, key, master)
-      audioRef.current = { ctx, src, master }
+      const asset = new Audio(`/audio/${key}.mp3`)
+      asset.loop = true
+      asset.preload = 'auto'
+      asset.volume = muted ? 0 : volume
+      await asset.play()
+      if (generation !== audioGenerationRef.current) {
+        asset.pause()
+        asset.removeAttribute('src')
+        asset.load()
+        return
+      }
+      audioRef.current = { kind: 'asset', element: asset }
       setSound(key)
-    } catch { /* audio unavailable */ }
+    } catch {
+      try {
+        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (!Ctx) throw new Error('Web Audio API is unavailable')
+        const ctx = new Ctx()
+        await ctx.resume()
+        const master = ctx.createGain()
+        master.gain.value = muted ? 0 : volume
+        master.connect(ctx.destination)
+        const src = buildGraph(ctx, key, master)
+        if (generation !== audioGenerationRef.current) {
+          try { src.stop() } catch { /* source was not started */ }
+          await ctx.close()
+          return
+        }
+        audioRef.current = { kind: 'generated', ctx, src, master }
+        setSound(key)
+        setAudioError('نسخهٔ فایل در دسترس نبود؛ صدای سازگار مرورگر فعال شد.')
+      } catch {
+        setAudioError('پخش صدا در این مرورگر در دسترس نیست. یک‌بار دیگر امتحان کن.')
+      }
+    }
   }
 
   useEffect(() => {
     const a = audioRef.current
-    if (a) a.master.gain.value = muted ? 0 : volume
+    if (!a) return
+    if (a.kind === 'asset') a.element.volume = muted ? 0 : volume
+    else a.master.gain.value = muted ? 0 : volume
   }, [volume, muted])
 
   function applyVolume(v: number) {
     setVolume(v)
     setMuted(false)
     const a = audioRef.current
-    if (a) a.master.gain.value = v
+    if (a) {
+      if (a.kind === 'asset') a.element.volume = v
+      else a.master.gain.value = v
+    }
   }
 
   function applyMute(m: boolean) {
     setMuted(m)
     const a = audioRef.current
-    if (a) a.master.gain.value = m ? 0 : volume
+    if (a) {
+      if (a.kind === 'asset') a.element.volume = m ? 0 : volume
+      else a.master.gain.value = m ? 0 : volume
+    }
   }
 
   function start(minutes?: number) {
-    const mins = minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset)
+    const mins = Math.min(480, Math.max(1, Math.round(minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset))))
     if (mins < 1) return
     setPreset(mins); setRemaining(mins * 60)
     activeMinutesRef.current = mins
-    deadlineRef.current = Date.now() + mins * 60_000
-    phaseRef.current = 'running'
-    setPhase('running')
-    clearInterval(intervalRef.current!)
-    intervalRef.current = window.setInterval(tick, 1000)
+    startFocusTimer(mins, label)
+  }
+
+  function updateCustomMinutes(value: number | '') {
+    setCustomMinutes(value)
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const mins = Math.min(480, Math.max(1, Math.round(value)))
+      setPreset(mins)
+      setRemaining(mins * 60)
+    }
   }
 
   function tick() {
@@ -313,10 +469,10 @@ export default function FocusPage() {
   function pause() {
     if (phase !== 'running') return
     clearInterval(intervalRef.current!)
-    // Snapshot the remaining time at pause; resume re-derives a new deadline.
     pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
     phaseRef.current = 'paused'
     setPhase('paused')
+    pauseFocusTimer()
   }
 
   function resume() {
@@ -327,9 +483,7 @@ export default function FocusPage() {
     phaseRef.current = 'running'
     setPhase('running')
     clearInterval(intervalRef.current!)
-    intervalRef.current = window.setInterval(tick, 1000)
-    // Recompute immediately so the display is correct without waiting 1s.
-    tick()
+    resumeFocusTimer()
   }
 
   // When the phone screen locks or the tab is backgrounded, setInterval is
@@ -359,6 +513,7 @@ export default function FocusPage() {
     const elapsedSec = Math.max(60, (activeMinutesRef.current || preset) * 60 - notElapsedSec)
     const minutes = Math.max(1, Math.round(elapsedSec / 60))
     setPhase('idle'); setRemaining(preset * 60)
+    stopFocusTimer()
     try {
       const result = await completeFocus({
         minutes, session_id: `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
@@ -375,12 +530,13 @@ export default function FocusPage() {
     phaseRef.current = 'idle'
     deadlineRef.current = 0
     setPhase('idle'); setRemaining(preset * 60)
+    cancelFocusTimer()
   }
 
-  const mm = String(Math.floor(remaining / 60)).padStart(2, '0')
-  const ss = String(remaining % 60).padStart(2, '0')
+  const mm = String(Math.floor(displayRemaining / 60)).padStart(2, '0')
+  const ss = String(displayRemaining % 60).padStart(2, '0')
   const total = preset * 60
-  const progress = phase === 'idle' ? 0 : 1 - remaining / total
+  const progress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
 
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
@@ -389,8 +545,8 @@ export default function FocusPage() {
     </header>
 
     <div className="focus-stage">
-      <section className={`focus-timer-card glass is-${phase}`}>
-        <div className="focus-ring-wrap">
+      <section className={`focus-timer-card glass is-${displayPhase}`}>
+        <div className="focus-ring-wrap" aria-label={`زمان باقی‌مانده ${mm}:${ss}`}>
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
             <circle className="focus-ring-fg" cx="120" cy="120" r="110"
@@ -400,7 +556,7 @@ export default function FocusPage() {
             <span key={mm} className="tick num">{mm}</span>
             <span className="tick-colon">:</span>
             <span key={ss} className="tick num">{ss}</span>
-            <small>{phase === 'running' ? 'در حال اجرا' : phase === 'paused' ? 'متوقف' : 'آماده'}</small>
+            <small>{displayPhase === 'running' ? 'در حال اجرا' : displayPhase === 'paused' ? 'متوقف' : 'آماده'}</small>
           </div>
         </div>
 
@@ -412,9 +568,13 @@ export default function FocusPage() {
             </button>
           ))}
           {phase === 'idle' && <>
-            <input type="number" min={1} max={480} value={customMinutes}
-              onChange={(e) => setCustomMinutes(e.target.value === '' ? '' : Number(e.target.value))}
+            <button className="preset-step" type="button" aria-label="کاهش پنج دقیقه"
+              onClick={() => updateCustomMinutes(Math.max(1, (typeof customMinutes === 'number' ? customMinutes : preset) - 1))}>−</button>
+            <input type="number" min={1} max={480} step={5} value={customMinutes}
+              onChange={(e) => updateCustomMinutes(e.target.value === '' ? '' : Number(e.target.value))}
               aria-label="مدت دلخواه (دقیقه)" />
+            <button className="preset-step" type="button" aria-label="افزایش پنج دقیقه"
+              onClick={() => updateCustomMinutes(Math.min(480, (typeof customMinutes === 'number' ? customMinutes : preset) + 1))}>+</button>
           </>}
         </div>
 
@@ -422,18 +582,18 @@ export default function FocusPage() {
           maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />
 
         <div className="focus-controls">
-          {phase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}
-          {phase === 'running' && <button className="btn" onClick={pause}><Pause size={16} /> توقف</button>}
-          {phase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه</button>}
-          {phase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
-          {phase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
+          {displayPhase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}
+          {displayPhase === 'running' && <button className="btn" onClick={pause}><Pause size={16} /> توقف</button>}
+          {displayPhase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه</button>}
+          {displayPhase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
+          {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
         <p className="focus-note">پایان جلسه خودکار ثبت و امتیاز رشد می‌گیرد. رفرش صفحه جلسه را می‌بَرَد.</p>
       </section>
 
       <aside className="focus-soundscape glass">
         <div className="fs-head"><Waves size={16} /> <b>محیط صوتی</b></div>
-        <p className="fs-sub">با نویز سفیدِ تولید‌شده تمرکز کن — بدون فایل صوتی.</p>
+        <p className="fs-sub">هر محیط صوتی با لایه‌های جدا و کنترل صدای مستقل ساخته می‌شود؛ برای شروع روی یک گزینه بزن.</p>
         <div className="fs-grid">
           {SOUNDS.map((s) => (
             <button key={s.key} className={`fs-tile ${sound === s.key ? 'active' : ''}`} onClick={() => void toggleSound(s.key)}>
@@ -450,6 +610,7 @@ export default function FocusPage() {
           <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume}
             onChange={(e) => applyVolume(Number(e.target.value))} aria-label="میزان صدا" />
         </div>
+        {audioError && <p className="fs-error" role="status">{audioError}</p>}
       </aside>
     </div>
 
