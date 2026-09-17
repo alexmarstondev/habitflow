@@ -2,7 +2,7 @@ export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
   | 'rose-quartz' | 'nature' | 'love' | 'frost' | 'paper' | 'cosmic'
-  | 'cyber-lab' | 'academia' | 'dark-rpg'
+  | 'cyber-lab' | 'academia' | 'dark-rpg' | 'cyberpunk-2077'
 
 export type ThemeMeta = {
   id: ThemeId
@@ -16,6 +16,10 @@ export type ThemeMeta = {
 }
 
 export const THEMES: ThemeMeta[] = [
+  {
+    id: 'cyberpunk-2077', emoji: '', label: 'Cyberpunk 2077', hint: 'زرد الکتریکی، پنل‌های صنعتی و گلیچ دکمه‌ها', kind: 'dark',
+    category: 'premium', concept: 'الهام‌گرفته از نایت‌سیتی', swatch: { bg: '#090c10', surface: '#15191f', accent: '#fcee0a', ink: '#edf7f8' },
+  },
   {
     id: 'midnight', emoji: '🌑', label: 'Midnight', hint: 'تاریک حرفه‌ای و عمیق', kind: 'dark',
     category: 'core', concept: 'برند اصلی زنترا', swatch: { bg: '#0b0b0d', surface: '#161618', accent: '#c1494c', ink: '#f1eee8' },

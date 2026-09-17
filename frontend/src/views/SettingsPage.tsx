@@ -68,7 +68,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
       <p className="settings-p">هر تم یک پالت کامل دارد؛ انتخاب تو ذخیره می‌شود.</p>
       <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
         {THEMES.map((meta) => (
-          <button key={meta.id} role="radio" aria-checked={theme === meta.id}
+          <button key={meta.id} role="radio" aria-checked={theme === meta.id} data-theme-preview={meta.id}
             className={`theme-card ${theme === meta.id ? 'active' : ''}`}
             onClick={() => pickTheme(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
