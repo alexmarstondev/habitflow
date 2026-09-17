@@ -1059,6 +1059,29 @@
 [data-theme='cyberpunk-2077'] .progress-track i { background: linear-gradient(90deg, var(--accent), #05d9e8); }
 [data-theme='cyberpunk-2077'] .theme-preview[data-theme-preview='cyberpunk-2077'] .tp-btn { clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
 
+/* Cyberpunk 2077 cursor: yellow angular arrow with cyan dot (embedded SVG) */
+[data-theme='cyberpunk-2077'],
+[data-theme='cyberpunk-2077'] * {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M4 2 L20 14 L12 15 L16 24 L12.5 25.5 L9 17 L4 21 Z' fill='%23fcee0a' stroke='%230a0c0f' stroke-width='1.5'/><circle cx='22' cy='6' r='2.5' fill='%2305d9e8'/></svg>") 4 2, auto;
+}
+[data-theme='cyberpunk-2077'] button,
+[data-theme='cyberpunk-2077'] a,
+[data-theme='cyberpunk-2077'] [role='radio'],
+[data-theme='cyberpunk-2077'] [role='tab'] {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'><path d='M5 3 L21 15 L13 16 L17 25 L13.5 26.5 L10 18 L5 22 Z' fill='%2305d9e8' stroke='%230a0c0f' stroke-width='1.5'/><circle cx='24' cy='7' r='3' fill='%23fcee0a'/></svg>") 5 3, pointer;
+}
+[data-theme='cyberpunk-2077'] input,
+[data-theme='cyberpunk-2077'] textarea,
+[data-theme='cyberpunk-2077'] select {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M4 2 L20 14 L12 15 L16 24 L12.5 25.5 L9 17 L4 21 Z' fill='%23fcee0a' stroke='%230a0c0f' stroke-width='1.5'/><circle cx='22' cy='6' r='2.5' fill='%2305d9e8'/></svg>") 4 2, text;
+}
+
+/* Scanline + vignette atmosphere via shell ::after pattern */
+[data-theme='cyberpunk-2077'] {
+  --theme-pattern: linear-gradient(rgba(252, 238, 10, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(252, 238, 10, 0.05) 1px, transparent 1px), repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 5px);
+  --theme-atmosphere-opacity: 1;
+}
+
 /* One motion contract for every adapter, including future premium themes. */
 [data-theme] .card,
 [data-theme] .settings-card,
