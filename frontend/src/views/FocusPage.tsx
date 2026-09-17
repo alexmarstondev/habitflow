@@ -208,6 +208,16 @@ export default function FocusPage() {
   const [history, setHistory] = useState<FocusSession[]>([])
   const [todayMinutes, setTodayMinutes] = useState(0)
   const [toast, setToast] = useState('')
+  const [advanced, setAdvanced] = useState(false)
+  const [subject, setSubject] = useState('')
+  const [objective, setObjective] = useState('')
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium')
+  const [completedWork, setCompletedWork] = useState('')
+  const [exercises, setExercises] = useState<number | ''>('')
+  const [pages, setPages] = useState<number | ''>('')
+  const [studyProgress, setStudyProgress] = useState<number | ''>('')
+  const [focusScore, setFocusScore] = useState<number | ''>('')
+  const [nextStep, setNextStep] = useState('')
 
   const [sound, setSound] = useState<SoundKey | null>(null)
   const [volume, setVolume] = useState(0.5)
@@ -512,7 +522,13 @@ export default function FocusPage() {
     try {
       const result = await completeFocus({
         minutes, session_id: `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-        label: sessionLabel || 'Focus session', category: 'focus',
+        label: sessionLabel || subject || 'Focus session', category: 'focus',
+        subject: advanced ? subject : undefined, objective: advanced ? objective : undefined,
+        difficulty: advanced ? difficulty : undefined, completed_work: advanced ? completedWork : undefined,
+        exercises: advanced && exercises !== '' ? exercises : undefined, pages: advanced && pages !== '' ? pages : undefined,
+        progress: advanced && studyProgress !== '' ? studyProgress : undefined,
+        focus_score: advanced && focusScore !== '' ? focusScore : undefined,
+        next_step: advanced ? nextStep : undefined,
       })
       setToast(`جلسه تمرکز کامل شد · ${minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
       window.setTimeout(() => setToast(''), 4000)
@@ -531,13 +547,17 @@ export default function FocusPage() {
   const mm = String(Math.floor(displayRemaining / 60)).padStart(2, '0')
   const ss = String(displayRemaining % 60).padStart(2, '0')
   const total = preset * 60
-  const progress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
+  const timerProgress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
 
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
       <div><span className="section-label">DEEP WORK</span><h1>تمرکز <em>عمیق</em></h1></div>
       <div className="focus-today">امروز: <b>{todayMinutes}</b> دقیقه</div>
     </header>
+    <div className="focus-mode-switch" role="tablist" aria-label="حالت تمرکز">
+      <button className={!advanced ? 'active' : ''} onClick={() => setAdvanced(false)}>Focus ساده</button>
+      <button className={advanced ? 'active' : ''} onClick={() => setAdvanced(true)}>Study Focus پیشرفته</button>
+    </div>
 
     <div className="focus-stage">
       <section className={`focus-timer-card glass is-${displayPhase}`}>
@@ -545,7 +565,7 @@ export default function FocusPage() {
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
             <circle className="focus-ring-fg" cx="120" cy="120" r="110"
-              style={{ strokeDashoffset: 691.15 * (1 - progress) }} />
+              style={{ strokeDashoffset: 691.15 * (1 - timerProgress) }} />
           </svg>
           <div className="timer-display" role="timer" aria-live="off">
             <span key={mm} className="tick num">{mm}</span>
@@ -575,6 +595,21 @@ export default function FocusPage() {
 
         <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
           maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />
+        {advanced && phase === 'idle' && <div className="study-fields">
+          <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع / درس" maxLength={120} />
+          <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف این جلسه" maxLength={500} />
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}>
+            <option value="easy">آسان</option><option value="medium">متوسط</option><option value="hard">سخت</option>
+          </select>
+          <textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="پس از جلسه: چه کاری انجام شد؟" maxLength={1000} />
+          <div className="study-numbers">
+            <input type="number" min={0} value={exercises} onChange={(e) => setExercises(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تست/تمرین" />
+            <input type="number" min={0} value={pages} onChange={(e) => setPages(e.target.value === '' ? '' : Number(e.target.value))} placeholder="صفحه" />
+            <input type="number" min={0} max={100} value={studyProgress} onChange={(e) => setStudyProgress(e.target.value === '' ? '' : Number(e.target.value))} placeholder="پیشرفت ٪" />
+            <input type="number" min={1} max={10} value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تمرکز /۱۰" />
+          </div>
+          <input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="جلسه بعد چه چیزی را ادامه بدهی؟" maxLength={500} />
+        </div>}
 
         <div className="focus-controls">
           {displayPhase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}

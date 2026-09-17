@@ -534,13 +534,28 @@ export type FocusSummary = {
   today_minutes: number; week_minutes: number; total_minutes: number; sessions_count: number
 }
 
-export const completeFocus = (payload: { minutes: number; session_id: string; label?: string; category?: string }) =>
+export const completeFocus = (payload: {
+  minutes: number; session_id: string; label?: string; category?: string; subject?: string
+  objective?: string; difficulty?: 'easy' | 'medium' | 'hard'; completed_work?: string
+  exercises?: number; pages?: number; progress?: number; focus_score?: number; next_step?: string
+}) =>
   request<{ session: FocusSession; xp_awarded: boolean; duplicate: boolean }>('/api/focus/complete', {
     method: 'POST', body: JSON.stringify(payload),
   })
 
 export const getFocusHistory = (limit = 30) =>
   request<{ sessions: FocusSession[]; summary: FocusSummary }>(`/api/focus/history?limit=${limit}`)
+
+export type DailyReportResponse = {
+  date: string
+  stats: { progress: number; completed_habits: number; total_habits: number; completed_checklist: number; total_checklist: number }
+  text: string
+  focus_sessions: FocusSession[]
+  submitted: boolean
+}
+
+export const getDailyReport = (date?: string) =>
+  request<DailyReportResponse>(`/api/daily-report${date ? `?date=${encodeURIComponent(date)}` : ''}`)
 
 export type Goal = {
   id: string; title: string; description: string; category: string

@@ -26,29 +26,35 @@ def focus_xp_for_minutes(minutes: int) -> int:
 def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                            session_id: str | None = None, label: str = "",
                            category: str | None = None, goal_id: str | None = None,
+                           subject: str = "", objective: str = "",
+                           difficulty: str = "medium", completed_work: str = "",
+                           exercises: int | None = None, pages: int | None = None,
+                           progress: int | None = None, focus_score: int | None = None,
+                           next_step: str = "",
                            now_iso: str | None = None, today_key: str | None = None,
                            save: Any = None) -> dict[str, Any]:
-    """Record a finished focus session. Idempotent per client ``session_id``.
-
-    Awards XP (+1/min, clamped 10..120) with a dedup context key and returns
-    the stored session row plus award info.
-    """
-    minutes = max(1, min(int(minutes), 480))
+    """Record a finished focus session with idempotent session tracking."""
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("minutes must be an integer") from exc
+    # Preserve historical service semantics for non-HTTP callers; the API
+    # validates the range before reaching this layer.
+    minutes = max(1, min(minutes, 480))
     sid = str(session_id or uuid.uuid4().hex[:16])
     user = data.setdefault("users", {}).setdefault(uid, {})
     sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
 
     if any(s.get("id") == sid for s in sessions):
         existing = next(s for s in sessions if s["id"] == sid)
-        return {"session": existing, "xp_awarded": False, "xp": int(existing.get("xp", 0))}
+        return {"session": existing, "xp_awarded": False, "xp": int(existing.get("xp", 0)),
+                "duplicate": True}
 
-    xp_amount = focus_xp_for_minutes(minutes)
     day_key = today_key or date_cls.today().isoformat()
+    xp_amount = focus_xp_for_minutes(minutes)
     accessor = UserXPAccessor(user, save=save, today=lambda: day_key)
     applied, total_after = accessor.award(
-        xp_amount,
-        reason="focus session",
-        context_key=f"focus:{uid}:{sid}",
+        xp_amount, reason="focus session", context_key=f"focus:{uid}:{sid}",
     )
 
     session = {
@@ -57,6 +63,15 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
         "label": str(label)[:120],
         "category": category,
         "goal_id": goal_id,
+        "subject": str(subject)[:120],
+        "objective": str(objective)[:500],
+        "difficulty": difficulty if difficulty in {"easy", "medium", "hard"} else "medium",
+        "completed_work": str(completed_work)[:1000],
+        "exercises": exercises,
+        "pages": pages,
+        "progress": progress,
+        "focus_score": focus_score,
+        "next_step": str(next_step)[:500],
         "date": day_key,
         "at": now_iso or datetime.now().isoformat(),
         "xp": xp_amount if applied else 0,
@@ -68,18 +83,16 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     if goal_id:
         _bump_goal_progress(data, uid, str(goal_id), minutes, save=save)
 
-    # season mirror for consistency with the rest of the economy
     try:
         from .progression import add_season_xp
-
         add_season_xp(user, xp_amount if applied else 0,
                       data.get("seasons", {}).get("current"))
     except Exception:
         pass
-
     if save is not None:
         save()
-    return {"session": session, "xp_awarded": applied, "total_after": total_after}
+    return {"session": session, "xp_awarded": applied, "duplicate": False,
+            "total_after": total_after}
 
 
 def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
@@ -87,8 +100,14 @@ def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
     today_iso = today.isoformat()
     week_start_d = week_start(today)
     today_min = sum(int(s.get("minutes", 0)) for s in sessions if str(s.get("date", ""))[:10] == today_iso)
-    week_min = sum(int(s.get("minutes", 0)) for s in sessions
-                   if week_start_d <= date_cls.fromisoformat(str(s.get("date"))[:10]) <= today)
+    week_min = 0
+    for session in sessions:
+        try:
+            session_date = date_cls.fromisoformat(str(session.get("date", ""))[:10])
+        except ValueError:
+            continue
+        if week_start_d <= session_date <= today:
+            week_min += int(session.get("minutes", 0) or 0)
     total_min = sum(int(s.get("minutes", 0)) for s in sessions)
     return {
         "today_minutes": today_min,

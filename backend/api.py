@@ -1059,16 +1059,25 @@ def get_leaderboard(
 
 class FocusCompletePayload(BaseModel):
     minutes: int = Field(ge=1, le=480)
-    session_id: str | None = Field(default=None, max_length=64)
+    session_id: str | None = Field(default=None, min_length=1, max_length=64)
     label: str = Field(default="", max_length=120)
     category: str | None = Field(default=None, max_length=32)
     goal_id: str | None = Field(default=None, max_length=64)
+    subject: str = Field(default="", max_length=120)
+    objective: str = Field(default="", max_length=500)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    completed_work: str = Field(default="", max_length=1000)
+    exercises: int | None = Field(default=None, ge=0, le=10000)
+    pages: int | None = Field(default=None, ge=0, le=10000)
+    progress: int | None = Field(default=None, ge=0, le=100)
+    focus_score: int | None = Field(default=None, ge=1, le=10)
+    next_step: str = Field(default="", max_length=500)
 
 
 @app.post("/api/focus/complete")
 def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    from .services.personal_os import complete_focus_session
+    from .services.personal_os import complete_focus_session, focus_summary
 
     result = complete_focus_session(
         habitflow.data, str(user_id),
@@ -1077,13 +1086,25 @@ def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query
         label=payload.label,
         category=payload.category,
         goal_id=payload.goal_id or None,
+        subject=payload.subject,
+        objective=payload.objective,
+        difficulty=payload.difficulty,
+        completed_work=payload.completed_work,
+        exercises=payload.exercises,
+        pages=payload.pages,
+        progress=payload.progress,
+        focus_score=payload.focus_score,
+        next_step=payload.next_step,
         today_key=habitflow.today_key(),
         save=lambda: habitflow.save_data(habitflow.data),
     )
     return {
         "session": result["session"],
         "xp_awarded": result["xp_awarded"],
-        "duplicate": not result["xp_awarded"],
+        "duplicate": result["duplicate"],
+        "summary": focus_summary(
+            habitflow.get_user(user_id), date.fromisoformat(habitflow.today_key())
+        ),
     }
 
 
@@ -1095,6 +1116,39 @@ def focus_history(limit: int = Query(default=30, ge=1, le=100), user_id: Optiona
     user = habitflow.get_user(user_id)
     today = date.fromisoformat(habitflow.today_key())
     return {"sessions": _history(user, limit), "summary": focus_summary(user, today)}
+
+
+@app.get("/api/daily-report")
+def get_daily_report(
+    target_date: Optional[str] = Query(default=None, alias="date"),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Return structured data and formatted text for one persisted day."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    day_key = (parse_date(target_date) if target_date
+               else date.fromisoformat(habitflow.today_key())).isoformat()
+    user = habitflow.get_user(user_id)
+    day = user.get("days", {}).get(day_key)
+    day = day if isinstance(day, dict) else {}
+    name = " ".join(str(user.get(key, "") or "") for key in ("first_name", "last_name")).strip()
+    name = name or str(user.get("display_name", "") or "")
+    from .services.daily_reports import daily_report_payload, daily_report_stats, format_daily_report
+
+    stats = daily_report_stats(day)
+    sessions = [
+        session for session in user.get("focus_sessions", [])
+        if isinstance(session, dict) and str(session.get("date", ""))[:10] == day_key
+    ]
+    text = format_daily_report(
+        day_key=day_key, day=day, stats=stats, full_name=name or None,
+        focus_sessions=sessions,
+    )
+    return daily_report_payload(
+        day_key=day_key, day=day, stats=stats, text=text,
+        focus_sessions=sessions,
+    )
 
 
 class GoalPayload(BaseModel):

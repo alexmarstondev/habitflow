@@ -143,3 +143,6 @@
 @media (max-width:420px){
   .dash-quick{grid-template-columns:1fr}
 }
+.daily-report-preview{max-height:55vh;overflow:auto;margin:18px 0;padding:16px;white-space:pre-wrap;direction:rtl;text-align:start;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);font:500 13px/1.9 var(--font-sans)}
+.report-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:560px){.daily-report-preview{max-height:50vh;font-size:12px}.report-actions{display:grid;grid-template-columns:1fr}.report-actions button{width:100%}}

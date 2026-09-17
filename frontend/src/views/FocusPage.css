@@ -136,3 +136,11 @@
 @media (max-width:900px){
   .focus-widget{top:auto;bottom:calc(86px + env(safe-area-inset-bottom));inset-inline-end:12px}
 }
+.focus-mode-switch{display:flex;gap:6px;margin:0 0 14px;padding:4px;width:max-content;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.focus-mode-switch button{border:0;border-radius:999px;padding:8px 12px;color:var(--muted);background:transparent;cursor:pointer;font:600 12px var(--font-sans)}
+.focus-mode-switch button.active{color:var(--on-accent);background:var(--accent)}
+.study-fields{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2)}
+.study-fields input,.study-fields textarea,.study-fields select{width:100%;box-sizing:border-box;padding:10px 11px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit}
+.study-fields textarea{min-height:72px;resize:vertical}
+.study-numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+@media (max-width:560px){.focus-mode-switch{width:100%}.focus-mode-switch button{flex:1}.study-numbers{grid-template-columns:repeat(2,1fr)}}

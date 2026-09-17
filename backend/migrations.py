@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-LATEST_VERSION = 7
+LATEST_VERSION = 8
 
 
 def _ensure_user_economy(user: dict[str, Any]) -> None:
@@ -137,6 +137,22 @@ def migrate_v5_to_v6(payload: dict[str, Any]) -> None:
     payload["version"] = 6
 
 
+def migrate_v7_to_v8(payload: dict[str, Any]) -> None:
+    """Normalize containers used by the focus and daily-report APIs."""
+    users = payload.get("users")
+    if isinstance(users, dict):
+        for user in users.values():
+            if not isinstance(user, dict):
+                continue
+            sessions = user.setdefault("focus_sessions", [])
+            if not isinstance(sessions, list):
+                user["focus_sessions"] = []
+            reports = user.setdefault("daily_reports", {})
+            if not isinstance(reports, dict):
+                user["daily_reports"] = {}
+    payload["version"] = 8
+
+
 def migrate_v6_to_v7(payload: dict[str, Any]) -> None:
     """Admin control center + email accounts. Additive only.
 
@@ -179,6 +195,7 @@ MIGRATIONS: dict[int, Any] = {
     4: migrate_v4_to_v5,
     5: migrate_v5_to_v6,
     6: migrate_v6_to_v7,
+    7: migrate_v7_to_v8,
 }
 
 

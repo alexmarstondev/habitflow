@@ -83,11 +83,11 @@ def test_full_personal_journey(client, authed):
     notes_list = api.get(f"/api/notes?year={today.year}&month={today.month}")
     assert notes_list.status_code == 200
 
-    # focus session completes and awards XP
     focus = api.post("/api/focus/complete", json={
         "minutes": 25, "session_id": "sess-1", "label": "deep work"})
     assert focus.status_code == 200
     assert focus.json()["xp_awarded"] is True
+    assert focus.json()["duplicate"] is False
     duplicate = api.post("/api/focus/complete", json={
         "minutes": 25, "session_id": "sess-1", "label": "deep work"})
     assert duplicate.json()["duplicate"] is True     # idempotent

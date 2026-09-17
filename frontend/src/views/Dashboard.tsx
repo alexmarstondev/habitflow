@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import {
   getDashboard, getOverview, toggleHabit,
-  getActivity, type ActivityRow, type ActivitySummary, type DashboardResponse, type LevelInfo, type OverviewResponse,
+  getActivity, getDailyReport, type ActivityRow, type ActivitySummary, type DashboardResponse, type LevelInfo, type OverviewResponse, type DailyReportResponse,
 } from '../api'
 import type { View } from '../shell/Sidebar'
 import './Dashboard.css'
@@ -49,6 +49,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
   const [activity, setActivity] = useState<{ days: ActivityRow[]; summary: ActivitySummary } | null>(null)
+  const [report, setReport] = useState<DailyReportResponse | null>(null)
+  const [reportOpen, setReportOpen] = useState(false)
 
   useEffect(() => { if (data) setBoard(data) }, [data])
 
@@ -82,6 +84,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
         setCelebrate(true)
         window.setTimeout(() => setCelebrate(false), 950)
       }
+
       const [fresh, ov] = await Promise.all([getDashboard(), getOverview().catch(() => prevOverview)])
       setBoard(fresh)
       if (ov) setOverview(ov)
@@ -89,6 +92,13 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       setBoard(prevBoard)
       setOverview(prevOverview)
     } finally { setCompleting(false) }
+  }
+
+  async function openDailyReport() {
+    try {
+      setReport(await getDailyReport(board?.selected_date))
+      setReportOpen(true)
+    } catch { setError('گزارش روز بارگذاری نشد.') }
   }
 
   if (error) return <div className="empty-state">{error}</div>
@@ -182,6 +192,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
           <QuickCard icon={Timer} label="تمرکز" hint="تمرکز عمیق" onClick={() => onNavigate('focus')} />
           <QuickCard icon={BarChart3} label="پیشرفت" hint="گزارش ماه" onClick={() => onNavigate('progress')} />
+          <QuickCard icon={ClipboardCheck} label="گزارش روز" hint="کپی یا دانلود" onClick={() => void openDailyReport()} />
         </section>
 
         <section className="dash-week card">
@@ -221,8 +232,39 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           </div>
         </section>}
       </div>
+      {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
     </div>
   )
+}
+
+function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    await navigator.clipboard.writeText(report.text)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1800)
+  }
+  function download() {
+    const blob = new Blob([report.text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `zentra-daily-report-${report.date}.txt`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+  return <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal wide report-modal" role="dialog" aria-modal="true" aria-label="گزارش روز" onClick={(event) => event.stopPropagation()}>
+      <button className="modal-close" onClick={onClose} aria-label="بستن">×</button>
+      <span className="section-label">DAILY REPORT</span>
+      <h2>گزارش روز</h2>
+      <pre className="daily-report-preview">{report.text}</pre>
+      <div className="report-actions">
+        <button className="btn3d" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
+        <button className="btn" onClick={download}>دانلود فایل txt</button>
+      </div>
+    </div>
+  </div>
 }
 
 function ChevronLeftIcon() { return <span aria-hidden="true">‹</span> }

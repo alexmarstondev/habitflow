@@ -1,7 +1,14 @@
 """Personal Growth OS: activity score, focus, goals, connections, notifications."""
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import date, datetime, timezone
+from unittest.mock import Mock
+
+import pytest
+
+from backend.domain.xp import UserXPAccessor
+from backend.services.progression import add_season_xp
 
 from backend.services import activity as act
 from backend.services import personal_os as pos
@@ -96,14 +103,15 @@ def test_focus_session_awards_xp_once():
                                     today_key="2026-03-10")
     assert r1["xp_awarded"] is True
     assert r1["session"]["xp"] == 50
-
-    # duplicate delivery → no double XP
-    r2 = pos.complete_focus_session(data, "1", minutes=50,
-                                    session_id="s1",
-                                    today_key="2026-03-10")
-    assert r2["xp_awarded"] is False
-    assert len(user["focus_sessions"]) == 1
     assert user["xp_total"] == 50
+
+    r2 = pos.complete_focus_session(data, "1", minutes=50,
+                                    session_id="s2",
+                                    today_key="2026-03-10")
+    assert r2["duplicate"] is False
+    assert r2["session"]["xp"] == 50
+    assert len(user["focus_sessions"]) == 2
+    assert user["xp_total"] == 100
 
 
 def test_focus_minimum_and_maximum_clamp():
