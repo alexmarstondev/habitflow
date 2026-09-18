@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
-import { completeFocus, getFocusDayHistory, getFocusHistory, updateFocusSession, type FocusSession } from '../api'
+import { completeFocus, getDailyReport, getFocusDayHistory, getFocusHistory, updateFocusSession, type DailyReportResponse, type FocusSession } from '../api'
 import {
   useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
   cancelFocusTimer, stopFocusTimer, getFocusAlarm, setFocusAlarm,
@@ -209,7 +209,9 @@ export default function FocusPage() {
   const [history, setHistory] = useState<FocusSession[]>([])
   const [todayMinutes, setTodayMinutes] = useState(0)
   const [toast, setToast] = useState('')
-  const [advanced, setAdvanced] = useState(false)
+  const [advanced, setAdvanced] = useState(() => {
+    try { return window.localStorage.getItem('zentra-focus-mode-v1') === 'study' } catch { return false }
+  })
   const [alarm, setAlarm] = useState<FocusAlarmKey>(() => getFocusAlarm())
   const [sessionName, setSessionName] = useState('')
   const [subject, setSubject] = useState('')
@@ -226,6 +228,8 @@ export default function FocusPage() {
   const [selectedSession, setSelectedSession] = useState<FocusSession | null>(null)
   const [editingSession, setEditingSession] = useState(false)
   const [fullHistory, setFullHistory] = useState(false)
+  const [dailyReport, setDailyReport] = useState<DailyReportResponse | null>(null)
+  const [dailyReportOpen, setDailyReportOpen] = useState(false)
 
   const [sound, setSound] = useState<SoundKey | null>(null)
   const [volume, setVolume] = useState(0.5)
@@ -382,6 +386,17 @@ export default function FocusPage() {
       const data = all ? await getFocusHistory(100) : await getFocusDayHistory(todayKey, 100)
       setHistory(data.sessions); setTodayMinutes(data.summary.today_minutes)
     } catch { /* silent */ }
+  }
+
+  async function openDailyReport() {
+    try {
+      const report = await getDailyReport(todayKey)
+      setDailyReport(report)
+      setDailyReportOpen(true)
+    } catch {
+      setToast('گزارش روز بارگذاری نشد.')
+      window.setTimeout(() => setToast(''), 3500)
+    }
   }
 
   function stopAudio() {
@@ -658,6 +673,13 @@ export default function FocusPage() {
       <button className={!advanced ? 'active' : ''} onClick={() => changeMode(false)}>Focus ساده</button>
       <button className={advanced ? 'active' : ''} onClick={() => changeMode(true)}>Study Focus پیشرفته</button>
     </div>
+    <div className="focus-actions-bar">
+      <div className={`focus-mode-card ${advanced ? 'active' : ''}`}>
+        <b>{advanced ? 'Study Focus پیشرفته فعال است' : 'Focus ساده فعال است'}</b>
+        <span>{advanced ? 'جلسه را نام‌گذاری کن و بعد از پایان گزارشش را ثبت کن.' : 'برای یک تایمر سریع و بدون فرم اضافه آماده است.'}</span>
+      </div>
+      <button className="btn report-entry" onClick={() => void openDailyReport()}>گزارش روز <small>کپی / دانلود</small></button>
+    </div>
 
     <div className="focus-stage">
       <section className={`focus-timer-card glass ${advanced ? 'is-study' : 'is-simple'} is-${displayPhase}`}>
@@ -796,5 +818,35 @@ export default function FocusPage() {
         {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" /><div className="study-numbers"><input type="number" value={exercises} onChange={(e) => setExercises(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تست" /><input type="number" value={pages} onChange={(e) => setPages(e.target.value === '' ? '' : Number(e.target.value))} placeholder="صفحه" /><input type="number" value={studyProgress} onChange={(e) => setStudyProgress(e.target.value === '' ? '' : Number(e.target.value))} placeholder="پیشرفت ٪" /><input type="number" value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="کیفیت /۱۰" /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><h2>{selectedSession.session_name || selectedSession.label}</h2><p className="modal-subtitle">{selectedSession.subject} · {selectedSession.minutes} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{selectedSession.exercises ?? '—'} / {selectedSession.pages ?? '—'}</span><b>پیشرفت</b><span>{selectedSession.progress ?? '—'}٪ · کیفیت {selectedSession.focus_score ?? '—'}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
       </div>
     </div>}
+    {dailyReportOpen && dailyReport && <DailyReportDialog report={dailyReport} onClose={() => setDailyReportOpen(false)} />}
+  </div>
+}
+
+function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    await navigator.clipboard.writeText(report.text)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1800)
+  }
+  function download() {
+    const url = URL.createObjectURL(new Blob([report.text], { type: 'text/plain;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `zentra-daily-report-${report.date}.txt`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+  return <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal wide report-modal" role="dialog" aria-modal="true" aria-label="گزارش روز" onClick={(event) => event.stopPropagation()}>
+      <button className="modal-close" onClick={onClose} aria-label="بستن">×</button>
+      <span className="section-label">DAILY REPORT</span>
+      <h2>گزارش کامل روز</h2>
+      <pre className="daily-report-preview">{report.text}</pre>
+      <div className="report-actions">
+        <button className="btn3d" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
+        <button className="btn" onClick={download}>دانلود فایل txt</button>
+      </div>
+    </div>
   </div>
 }
