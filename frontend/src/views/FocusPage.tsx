@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
-import { completeFocus, getFocusHistory, type FocusSession } from '../api'
+import { completeFocus, getFocusDayHistory, getFocusHistory, updateFocusSession, type FocusSession } from '../api'
 import {
   useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
   cancelFocusTimer, stopFocusTimer,
@@ -209,6 +209,7 @@ export default function FocusPage() {
   const [todayMinutes, setTodayMinutes] = useState(0)
   const [toast, setToast] = useState('')
   const [advanced, setAdvanced] = useState(false)
+  const [sessionName, setSessionName] = useState('')
   const [subject, setSubject] = useState('')
   const [objective, setObjective] = useState('')
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium')
@@ -218,6 +219,11 @@ export default function FocusPage() {
   const [studyProgress, setStudyProgress] = useState<number | ''>('')
   const [focusScore, setFocusScore] = useState<number | ''>('')
   const [nextStep, setNextStep] = useState('')
+  const [reportOpen, setReportOpen] = useState(false)
+  const [pendingStudy, setPendingStudy] = useState<{ minutes: number; label: string; sessionId: string } | null>(null)
+  const [selectedSession, setSelectedSession] = useState<FocusSession | null>(null)
+  const [editingSession, setEditingSession] = useState(false)
+  const [fullHistory, setFullHistory] = useState(false)
 
   const [sound, setSound] = useState<SoundKey | null>(null)
   const [volume, setVolume] = useState(0.5)
@@ -338,9 +344,11 @@ export default function FocusPage() {
   const displayPhase: Phase = active ? shared.status : phase
   const displayRemaining = active ? shared.remainingSec : remaining
 
-  async function loadHistory() {
+  const todayKey = new Date().toISOString().slice(0, 10)
+
+  async function loadHistory(all = fullHistory) {
     try {
-      const data = await getFocusHistory(20)
+      const data = all ? await getFocusHistory(100) : await getFocusDayHistory(todayKey, 100)
       setHistory(data.sessions); setTodayMinutes(data.summary.today_minutes)
     } catch { /* silent */ }
   }
@@ -449,6 +457,11 @@ export default function FocusPage() {
   function start(minutes?: number) {
     const mins = Math.min(480, Math.max(1, Math.round(minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset))))
     if (mins < 1) return
+    if (advanced && (!sessionName.trim() || !subject.trim() || !objective.trim())) {
+      setToast('برای Study Focus نام جلسه، موضوع و هدف را وارد کن.')
+      window.setTimeout(() => setToast(''), 3500)
+      return
+    }
     setPreset(mins); setRemaining(mins * 60)
     activeMinutesRef.current = mins
     startFocusTimer(mins, label)
@@ -519,10 +532,21 @@ export default function FocusPage() {
     clearInterval(intervalRef.current!)
     phaseRef.current = 'idle'
     setPhase('idle'); setRemaining(preset * 60)
+    const sessionId = `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+    if (advanced) {
+      setPendingStudy({ minutes, label: sessionLabel, sessionId })
+      setReportOpen(true)
+      return
+    }
+    await saveSession({ minutes, sessionId, sessionLabel })
+  }
+
+  async function saveSession(input: { minutes: number; sessionId: string; sessionLabel: string }) {
     try {
       const result = await completeFocus({
-        minutes, session_id: `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-        label: sessionLabel || subject || 'Focus session', category: 'focus',
+        minutes: input.minutes, session_id: input.sessionId,
+        label: input.sessionLabel || 'Focus session', category: 'focus', mode: advanced ? 'study' : 'simple',
+        session_name: advanced ? sessionName : input.sessionLabel,
         subject: advanced ? subject : undefined, objective: advanced ? objective : undefined,
         difficulty: advanced ? difficulty : undefined, completed_work: advanced ? completedWork : undefined,
         exercises: advanced && exercises !== '' ? exercises : undefined, pages: advanced && pages !== '' ? pages : undefined,
@@ -530,10 +554,36 @@ export default function FocusPage() {
         focus_score: advanced && focusScore !== '' ? focusScore : undefined,
         next_step: advanced ? nextStep : undefined,
       })
-      setToast(`جلسه تمرکز کامل شد · ${minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
+      setToast(`جلسه ثبت شد · ${input.minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
       window.setTimeout(() => setToast(''), 4000)
+      setReportOpen(false); setPendingStudy(null)
+      setCompletedWork(''); setExercises(''); setPages(''); setStudyProgress(''); setFocusScore(''); setNextStep('')
       void loadHistory()
     } catch { setToast('ثبت جلسه ناموفق بود.') }
+  }
+
+  async function saveEditedSession() {
+    if (!selectedSession) return
+    try {
+      const result = await updateFocusSession(selectedSession.id, {
+        session_name: sessionName, subject, objective, difficulty, completed_work: completedWork,
+        exercises: exercises === '' ? null : exercises, pages: pages === '' ? null : pages,
+        progress: studyProgress === '' ? null : studyProgress, focus_score: focusScore === '' ? null : focusScore, next_step: nextStep,
+      })
+      setSelectedSession(result.session); setEditingSession(false); void loadHistory()
+      setToast('گزارش جلسه ویرایش شد.')
+    } catch { setToast('ویرایش جلسه ناموفق بود.') }
+  }
+
+  function openSession(session: FocusSession) {
+    setSelectedSession(session)
+    setSessionName(session.session_name || session.label || '')
+    setSubject(session.subject || ''); setObjective(session.objective || '')
+    setDifficulty(session.difficulty || 'medium'); setCompletedWork(session.completed_work || '')
+    setExercises(session.exercises ?? ''); setPages(session.pages ?? '')
+    setStudyProgress(session.progress ?? ''); setFocusScore(session.focus_score ?? '')
+    setNextStep(session.next_step || '')
+    setEditingSession(false)
   }
 
   function abort() {
@@ -595,20 +645,18 @@ export default function FocusPage() {
 
         <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
           maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />
-        {advanced && phase === 'idle' && <div className="study-fields">
+        {advanced && phase === 'idle' && <div className="study-fields study-setup">
+          <div className="study-intro"><b>Study Focus</b><span>جلسه‌ات را قبل از شروع دقیق تعریف کن؛ گزارش بعداً ثبت می‌شود.</span></div>
+          <input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه (مثلاً مشتق — تمرین ۱)" maxLength={120} />
           <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع / درس" maxLength={120} />
           <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف این جلسه" maxLength={500} />
-          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}>
-            <option value="easy">آسان</option><option value="medium">متوسط</option><option value="hard">سخت</option>
-          </select>
-          <textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="پس از جلسه: چه کاری انجام شد؟" maxLength={1000} />
-          <div className="study-numbers">
-            <input type="number" min={0} value={exercises} onChange={(e) => setExercises(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تست/تمرین" />
-            <input type="number" min={0} value={pages} onChange={(e) => setPages(e.target.value === '' ? '' : Number(e.target.value))} placeholder="صفحه" />
-            <input type="number" min={0} max={100} value={studyProgress} onChange={(e) => setStudyProgress(e.target.value === '' ? '' : Number(e.target.value))} placeholder="پیشرفت ٪" />
-            <input type="number" min={1} max={10} value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تمرکز /۱۰" />
+          <div className="difficulty-picker" aria-label="سختی جلسه">
+            {(['easy', 'medium', 'hard'] as const).map((value) => (
+              <button key={value} type="button" className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>
+                {value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}
+              </button>
+            ))}
           </div>
-          <input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="جلسه بعد چه چیزی را ادامه بدهی؟" maxLength={500} />
         </div>}
 
         <div className="focus-controls">
@@ -646,20 +694,47 @@ export default function FocusPage() {
 
     {toast && <div className="xp-toast">{toast}</div>}
 
-    <div className="section-head"><div><span className="section-label">SESSION HISTORY</span><h2>تاریخچه جلسات</h2></div></div>
+    <div className="section-head focus-history-head">
+      <div><span className="section-label">{fullHistory ? 'ALL SESSIONS' : 'TODAY SESSIONS'}</span><h2>{fullHistory ? 'تمام تاریخچه' : 'جلسه‌های امروز'}</h2></div>
+      <button className="btn ghost" onClick={() => { const next = !fullHistory; setFullHistory(next); void loadHistory(next) }}>
+        {fullHistory ? 'فقط امروز' : 'مشاهده تمام تاریخچه'}
+      </button>
+    </div>
     <div className="focus-history">
       {history.length === 0 && <div className="empty-state illustrated calm">
         <Illustration kind="focus" />
         <p>هنوز جلسه‌ای ثبت نشده. اولین جلسه تمرکز عمیق را شروع کن.</p>
       </div>}
       {history.map((s) => (
-        <div key={s.id} className="focus-row">
+        <button key={s.id} className={`focus-row ${s.mode === 'study' ? 'study-session-row' : ''}`} onClick={() => openSession(s)}>
           <b>{s.minutes} دقیقه</b>
-          <span>{s.label || 'Focus session'}</span>
+          <span><strong>{s.session_name || s.label || 'Focus session'}</strong><small>{s.subject || 'Focus ساده'}</small></span>
           <time>{new Date(s.at).toLocaleDateString('fa-IR')}</time>
+          {s.mode === 'study' && <i className={`difficulty-dot difficulty-${s.difficulty || 'medium'}`}>{s.difficulty === 'easy' ? 'آسان' : s.difficulty === 'hard' ? 'سخت' : 'متوسط'}</i>}
           <i>+{s.xp} امتیاز</i>
-        </div>
+        </button>
       ))}
     </div>
+    {reportOpen && pendingStudy && <div className="modal-backdrop" onClick={() => setReportOpen(false)}>
+      <div className="modal study-report-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+        <span className="section-label">SESSION REPORT</span><h2>گزارش جلسه را ثبت کن</h2>
+        <p className="modal-subtitle">{sessionName} · {pendingStudy.minutes} دقیقه</p>
+        <textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="چه کاری انجام شد؟" maxLength={1000} />
+        <div className="study-numbers">
+          <input type="number" min={0} value={exercises} onChange={(e) => setExercises(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تست / تمرین" />
+          <input type="number" min={0} value={pages} onChange={(e) => setPages(e.target.value === '' ? '' : Number(e.target.value))} placeholder="صفحه" />
+          <input type="number" min={0} max={100} value={studyProgress} onChange={(e) => setStudyProgress(e.target.value === '' ? '' : Number(e.target.value))} placeholder="پیشرفت ٪" />
+          <input type="number" min={1} max={10} value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="کیفیت /۱۰" />
+        </div>
+        <input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="جلسه بعد چه چیزی را ادامه بدهی؟" maxLength={500} />
+        <div className="modal-actions"><button className="btn ghost" onClick={() => setReportOpen(false)}>بعداً</button><button className="btn primary" onClick={() => void saveSession({ minutes: pendingStudy.minutes, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت گزارش</button></div>
+      </div>
+    </div>}
+    {selectedSession && <div className="modal-backdrop" onClick={() => setSelectedSession(null)}>
+      <div className="modal study-detail-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+        <div className="detail-top"><span className="section-label">FOCUS SESSION</span><button className="btn ghost" onClick={() => setEditingSession(!editingSession)}>{editingSession ? 'لغو ویرایش' : 'ویرایش'}</button></div>
+        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" /><div className="study-numbers"><input type="number" value={exercises} onChange={(e) => setExercises(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تست" /><input type="number" value={pages} onChange={(e) => setPages(e.target.value === '' ? '' : Number(e.target.value))} placeholder="صفحه" /><input type="number" value={studyProgress} onChange={(e) => setStudyProgress(e.target.value === '' ? '' : Number(e.target.value))} placeholder="پیشرفت ٪" /><input type="number" value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="کیفیت /۱۰" /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><h2>{selectedSession.session_name || selectedSession.label}</h2><p className="modal-subtitle">{selectedSession.subject} · {selectedSession.minutes} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{selectedSession.exercises ?? '—'} / {selectedSession.pages ?? '—'}</span><b>پیشرفت</b><span>{selectedSession.progress ?? '—'}٪ · کیفیت {selectedSession.focus_score ?? '—'}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
+      </div>
+    </div>}
   </div>
 }

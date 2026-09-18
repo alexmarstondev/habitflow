@@ -527,7 +527,11 @@ export const getActivity = (days = 365) =>
 
 export type FocusSession = {
   id: string; minutes: number; label?: string; category?: string | null
+  session_name?: string; mode?: 'simple' | 'study'
   goal_id?: string | null; date: string; at: string; xp: number
+  subject?: string; objective?: string; difficulty?: 'easy' | 'medium' | 'hard'
+  completed_work?: string; exercises?: number | null; pages?: number | null
+  progress?: number | null; focus_score?: number | null; next_step?: string
 }
 
 export type FocusSummary = {
@@ -536,6 +540,7 @@ export type FocusSummary = {
 
 export const completeFocus = (payload: {
   minutes: number; session_id: string; label?: string; category?: string; subject?: string
+  session_name?: string; mode?: 'simple' | 'study'
   objective?: string; difficulty?: 'easy' | 'medium' | 'hard'; completed_work?: string
   exercises?: number; pages?: number; progress?: number; focus_score?: number; next_step?: string
 }) =>
@@ -545,6 +550,16 @@ export const completeFocus = (payload: {
 
 export const getFocusHistory = (limit = 30) =>
   request<{ sessions: FocusSession[]; summary: FocusSummary }>(`/api/focus/history?limit=${limit}`)
+
+export const getFocusDayHistory = (date: string, limit = 100) =>
+  request<{ sessions: FocusSession[]; summary: FocusSummary }>(
+    `/api/focus/history?limit=${limit}&date=${encodeURIComponent(date)}`,
+  )
+
+export const updateFocusSession = (sessionId: string, payload: Partial<Omit<FocusSession, 'id' | 'date' | 'at' | 'xp'>>) =>
+  request<{ session: FocusSession }>(`/api/focus/${encodeURIComponent(sessionId)}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  })
 
 export type DailyReportResponse = {
   date: string

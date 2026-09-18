@@ -24,7 +24,8 @@ def test_focus_complete_keeps_existing_keys_and_adds_summary():
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["session"]["minutes"] == 25
-    assert body["xp_awarded"] is True
+    assert body["xp_awarded"] is False
+    assert body["session"]["xp"] == 0
     assert body["duplicate"] is False
     assert body["summary"]["today_minutes"] == 25
     assert client.post("/api/focus/complete", json={"minutes": 25, "session_id": "session-1"}).json()["duplicate"] is True
@@ -56,3 +57,24 @@ def test_daily_report_returns_real_structured_data_and_text():
     assert body["stats"]["progress"] == 50
     assert body["submitted"] is True
     assert "Keep going" in body["text"]
+
+
+def test_study_focus_history_is_date_filtered_and_editable():
+    client = _client("focus-history-user")
+    created = client.post("/api/focus/complete", json={
+        "minutes": 25, "session_id": "study-1", "mode": "study",
+        "session_name": "مشتق - تمرین", "subject": "ریاضی",
+        "objective": "حل تست", "difficulty": "hard",
+    })
+    assert created.status_code == 200, created.text
+    today = created.json()["session"]["date"]
+    history = client.get(f"/api/focus/history?date={today}&limit=100")
+    assert [s["id"] for s in history.json()["sessions"]] == ["study-1"]
+    detail = client.get("/api/focus/study-1")
+    assert detail.json()["session"]["session_name"] == "مشتق - تمرین"
+    updated = client.patch("/api/focus/study-1", json={
+        "progress": 75, "focus_score": 8, "completed_work": "حل ۱۲ تست",
+    })
+    assert updated.status_code == 200
+    assert updated.json()["session"]["progress"] == 75
+    assert updated.json()["session"]["focus_score"] == 8

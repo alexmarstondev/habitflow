@@ -20,11 +20,12 @@ MAX_NOTIFICATIONS_KEPT = 100
 # ---------------------------------------------------------------------------
 
 def focus_xp_for_minutes(minutes: int) -> int:
-    return max(10, min(int(minutes), 120))
+    return 0
 
 
 def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                            session_id: str | None = None, label: str = "",
+                           session_name: str = "", mode: str = "simple",
                            category: str | None = None, goal_id: str | None = None,
                            subject: str = "", objective: str = "",
                            difficulty: str = "medium", completed_work: str = "",
@@ -61,6 +62,8 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
         "id": sid,
         "minutes": minutes,
         "label": str(label)[:120],
+        "session_name": str(session_name or label)[:120],
+        "mode": mode if mode in {"simple", "study"} else "simple",
         "category": category,
         "goal_id": goal_id,
         "subject": str(subject)[:120],
@@ -83,12 +86,6 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     if goal_id:
         _bump_goal_progress(data, uid, str(goal_id), minutes, save=save)
 
-    try:
-        from .progression import add_season_xp
-        add_season_xp(user, xp_amount if applied else 0,
-                      data.get("seasons", {}).get("current"))
-    except Exception:
-        pass
     if save is not None:
         save()
     return {"session": session, "xp_awarded": applied, "duplicate": False,
@@ -117,9 +114,32 @@ def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
     }
 
 
-def focus_history(user: dict[str, Any], limit: int = 30) -> list[dict[str, Any]]:
-    rows = [s for s in reversed(user.get("focus_sessions", [])) if isinstance(s, dict)]
+def focus_history(user: dict[str, Any], limit: int = 30, day_key: str | None = None) -> list[dict[str, Any]]:
+    rows = [
+        s for s in reversed(user.get("focus_sessions", []))
+        if isinstance(s, dict) and (day_key is None or str(s.get("date", ""))[:10] == day_key)
+    ]
     return rows[:limit]
+
+
+def update_focus_session(user: dict[str, Any], session_id: str,
+                         changes: dict[str, Any], *, save: Any = None) -> dict[str, Any] | None:
+    """Update report metadata for an owned session without changing its reward."""
+    session = next(
+        (s for s in user.get("focus_sessions", [])
+         if isinstance(s, dict) and str(s.get("id")) == session_id),
+        None,
+    )
+    if session is None:
+        return None
+    for key, value in changes.items():
+        if key in {"session_name", "subject", "objective", "completed_work", "next_step"}:
+            session[key] = str(value or "")[:1000]
+        elif key in {"difficulty", "exercises", "pages", "progress", "focus_score"}:
+            session[key] = value
+    if save is not None:
+        save()
+    return session
 
 
 # ---------------------------------------------------------------------------

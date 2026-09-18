@@ -1061,6 +1061,8 @@ class FocusCompletePayload(BaseModel):
     minutes: int = Field(ge=1, le=480)
     session_id: str | None = Field(default=None, min_length=1, max_length=64)
     label: str = Field(default="", max_length=120)
+    session_name: str = Field(default="", max_length=120)
+    mode: Literal["simple", "study"] = "simple"
     category: str | None = Field(default=None, max_length=32)
     goal_id: str | None = Field(default=None, max_length=64)
     subject: str = Field(default="", max_length=120)
@@ -1084,6 +1086,8 @@ def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query
         minutes=payload.minutes,
         session_id=payload.session_id or None,
         label=payload.label,
+        session_name=payload.session_name,
+        mode=payload.mode,
         category=payload.category,
         goal_id=payload.goal_id or None,
         subject=payload.subject,
@@ -1109,13 +1113,52 @@ def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query
 
 
 @app.get("/api/focus/history")
-def focus_history(limit: int = Query(default=30, ge=1, le=100), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+def focus_history(limit: int = Query(default=30, ge=1, le=100), target_date: Optional[str] = Query(default=None, alias="date"), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
     from .services.personal_os import focus_history as _history, focus_summary
 
     user = habitflow.get_user(user_id)
     today = date.fromisoformat(habitflow.today_key())
-    return {"sessions": _history(user, limit), "summary": focus_summary(user, today)}
+    day_key = parse_date(target_date).isoformat() if target_date else None
+    sessions = _history(user, limit, day_key=day_key)
+    return {"sessions": sessions, "summary": focus_summary(user, today)}
+
+
+class FocusUpdatePayload(BaseModel):
+    session_name: str | None = Field(default=None, min_length=1, max_length=120)
+    subject: str | None = Field(default=None, max_length=120)
+    objective: str | None = Field(default=None, max_length=500)
+    difficulty: Literal["easy", "medium", "hard"] | None = None
+    completed_work: str | None = Field(default=None, max_length=1000)
+    exercises: int | None = Field(default=None, ge=0, le=10000)
+    pages: int | None = Field(default=None, ge=0, le=10000)
+    progress: int | None = Field(default=None, ge=0, le=100)
+    focus_score: int | None = Field(default=None, ge=1, le=10)
+    next_step: str | None = Field(default=None, max_length=500)
+
+
+@app.get("/api/focus/{session_id}")
+def focus_detail(session_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(user_id)
+    session = next((s for s in user.get("focus_sessions", []) if isinstance(s, dict) and s.get("id") == session_id), None)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Focus session not found")
+    return {"session": session}
+
+
+@app.patch("/api/focus/{session_id}")
+def focus_update(session_id: str, payload: FocusUpdatePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import update_focus_session
+
+    session = update_focus_session(
+        habitflow.get_user(user_id), session_id, payload.model_dump(exclude_unset=True),
+        save=lambda: habitflow.save_data(habitflow.data),
+    )
+    if session is None:
+        raise HTTPException(status_code=404, detail="Focus session not found")
+    return {"session": session}
 
 
 @app.get("/api/daily-report")
