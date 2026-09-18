@@ -3,7 +3,8 @@ import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Tree
 import { completeFocus, getFocusDayHistory, getFocusHistory, updateFocusSession, type FocusSession } from '../api'
 import {
   useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
-  cancelFocusTimer, stopFocusTimer,
+  cancelFocusTimer, stopFocusTimer, getFocusAlarm, setFocusAlarm,
+  subscribeFocusCompletion, type FocusAlarmKey, type FinishedFocusSession,
 } from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
 import './FocusPage.css'
@@ -209,6 +210,7 @@ export default function FocusPage() {
   const [todayMinutes, setTodayMinutes] = useState(0)
   const [toast, setToast] = useState('')
   const [advanced, setAdvanced] = useState(false)
+  const [alarm, setAlarm] = useState<FocusAlarmKey>(() => getFocusAlarm())
   const [sessionName, setSessionName] = useState('')
   const [subject, setSubject] = useState('')
   const [objective, setObjective] = useState('')
@@ -249,6 +251,7 @@ export default function FocusPage() {
     | null
   >(null)
   const audioGenerationRef = useRef(0)
+  const finishedHandlerRef = useRef<(session: FinishedFocusSession) => void>(() => undefined)
 
   const persistFocusState = useCallback(() => {
     const snapshot: PersistedFocusState | null = (() => {
@@ -337,14 +340,42 @@ export default function FocusPage() {
     persistFocusState()
   }, [phase, persistFocusState])
 
-  useEffect(() => { void loadHistory(); return () => { clearInterval(intervalRef.current!); stopAudio() } }, [])
+  useEffect(() => {
+    try {
+      const savedMode = window.localStorage.getItem('zentra-focus-mode-v1')
+      if (savedMode === 'study') setAdvanced(true)
+      const savedDraft = window.localStorage.getItem('zentra-study-draft-v1')
+      if (savedDraft) {
+        const draft = JSON.parse(savedDraft) as Partial<{
+          sessionName: string; subject: string; objective: string
+          difficulty: 'easy' | 'medium' | 'hard'
+        }>
+        setSessionName(draft.sessionName || ''); setSubject(draft.subject || '')
+        setObjective(draft.objective || ''); setDifficulty(draft.difficulty || 'medium')
+      }
+      const completed = window.localStorage.getItem('zentra-focus-completed-v1')
+      if (completed) {
+        window.localStorage.removeItem('zentra-focus-completed-v1')
+        const session = JSON.parse(completed) as FinishedFocusSession
+        window.setTimeout(() => void finishedHandlerRef.current(session), 0)
+      }
+    } catch { /* ignore malformed local state */ }
+    const unsubscribe = subscribeFocusCompletion((session) => void finishedHandlerRef.current(session))
+    void loadHistory()
+    return () => { unsubscribe(); clearInterval(intervalRef.current!); stopAudio() }
+  }, [])
 
   // When active, the shared engine is the source of truth for display.
   const active = shared.status !== 'idle'
   const displayPhase: Phase = active ? shared.status : phase
   const displayRemaining = active ? shared.remainingSec : remaining
 
-  const todayKey = new Date().toISOString().slice(0, 10)
+  function localDateKey() {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  }
+
+  const todayKey = localDateKey()
 
   async function loadHistory(all = fullHistory) {
     try {
@@ -463,6 +494,10 @@ export default function FocusPage() {
       return
     }
     setPreset(mins); setRemaining(mins * 60)
+    if (advanced) {
+      window.localStorage.setItem('zentra-focus-mode-v1', 'study')
+      window.localStorage.setItem('zentra-study-draft-v1', JSON.stringify({ sessionName, subject, objective, difficulty }))
+    }
     activeMinutesRef.current = mins
     startFocusTimer(mins, label)
   }
@@ -532,13 +567,21 @@ export default function FocusPage() {
     clearInterval(intervalRef.current!)
     phaseRef.current = 'idle'
     setPhase('idle'); setRemaining(preset * 60)
+    await handleFinishedSession({ minutes, label: sessionLabel })
+  }
+
+  async function handleFinishedSession(session: FinishedFocusSession) {
+    clearInterval(intervalRef.current!)
+    phaseRef.current = 'idle'
+    setPhase('idle')
+    setRemaining(preset * 60)
     const sessionId = `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
     if (advanced) {
-      setPendingStudy({ minutes, label: sessionLabel, sessionId })
+      setPendingStudy({ minutes: session.minutes, label: session.label, sessionId })
       setReportOpen(true)
       return
     }
-    await saveSession({ minutes, sessionId, sessionLabel })
+    await saveSession({ minutes: session.minutes, sessionId, sessionLabel: session.label })
   }
 
   async function saveSession(input: { minutes: number; sessionId: string; sessionLabel: string }) {
@@ -575,6 +618,8 @@ export default function FocusPage() {
     } catch { setToast('ویرایش جلسه ناموفق بود.') }
   }
 
+  finishedHandlerRef.current = handleFinishedSession
+
   function openSession(session: FocusSession) {
     setSelectedSession(session)
     setSessionName(session.session_name || session.label || '')
@@ -594,6 +639,11 @@ export default function FocusPage() {
     cancelFocusTimer()
   }
 
+  function changeMode(next: boolean) {
+    setAdvanced(next)
+    window.localStorage.setItem('zentra-focus-mode-v1', next ? 'study' : 'simple')
+  }
+
   const mm = String(Math.floor(displayRemaining / 60)).padStart(2, '0')
   const ss = String(displayRemaining % 60).padStart(2, '0')
   const total = preset * 60
@@ -605,12 +655,12 @@ export default function FocusPage() {
       <div className="focus-today">امروز: <b>{todayMinutes}</b> دقیقه</div>
     </header>
     <div className="focus-mode-switch" role="tablist" aria-label="حالت تمرکز">
-      <button className={!advanced ? 'active' : ''} onClick={() => setAdvanced(false)}>Focus ساده</button>
-      <button className={advanced ? 'active' : ''} onClick={() => setAdvanced(true)}>Study Focus پیشرفته</button>
+      <button className={!advanced ? 'active' : ''} onClick={() => changeMode(false)}>Focus ساده</button>
+      <button className={advanced ? 'active' : ''} onClick={() => changeMode(true)}>Study Focus پیشرفته</button>
     </div>
 
     <div className="focus-stage">
-      <section className={`focus-timer-card glass is-${displayPhase}`}>
+      <section className={`focus-timer-card glass ${advanced ? 'is-study' : 'is-simple'} is-${displayPhase}`}>
         <div className="focus-ring-wrap" aria-label={`زمان باقی‌مانده ${mm}:${ss}`}>
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
@@ -666,7 +716,7 @@ export default function FocusPage() {
           {displayPhase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
           {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
-        <p className="focus-note">پایان جلسه خودکار ثبت و امتیاز رشد می‌گیرد. رفرش صفحه جلسه را می‌بَرَد.</p>
+        <p className="focus-note">پایان جلسه خودکار ثبت می‌شود؛ گزارش Study Focus بعد از پایان باز می‌شود.</p>
       </section>
 
       <aside className="focus-soundscape glass">
@@ -687,6 +737,16 @@ export default function FocusPage() {
           </button>
           <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume}
             onChange={(e) => applyVolume(Number(e.target.value))} aria-label="میزان صدا" />
+        </div>
+        <div className="alarm-picker">
+          <b>صدای پایان تایمر</b>
+          <div className="alarm-options">
+            {([
+              ['chime', 'زنگ روشن'], ['bell', 'بل'], ['digital', 'دیجیتال'], ['soft', 'نرم'],
+            ] as [FocusAlarmKey, string][]).map(([key, text]) => (
+              <button key={key} type="button" className={alarm === key ? 'active' : ''} onClick={() => { setAlarm(key); setFocusAlarm(key) }}>{text}</button>
+            ))}
+          </div>
         </div>
         {audioError && <p className="fs-error" role="status">{audioError}</p>}
       </aside>

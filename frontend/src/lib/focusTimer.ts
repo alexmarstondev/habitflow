@@ -9,13 +9,14 @@ export type FocusTimerState = {
   activeMinutes: number
   deadlineMs: number | null
   remainingSec: number
+  finished: FinishedFocusSession | null
 }
 
 export const FOCUS_STORAGE_KEY = 'zentra-focus-shared-v1'
 export const FOCUS_EVENT = 'zentra-focus-change'
 type Listener = (state: FocusTimerState) => void
 
-let state: FocusTimerState = { status: 'idle', preset: 25, label: '', activeMinutes: 25, deadlineMs: null, remainingSec: 0 }
+let state: FocusTimerState = { status: 'idle', preset: 25, label: '', activeMinutes: 25, deadlineMs: null, remainingSec: 0, finished: null }
 let initialized = false
 const listeners = new Set<Listener>()
 let titleInterval: number | null = null
@@ -43,18 +44,38 @@ function readPersisted(): FocusTimerState | null {
       activeMinutes: Number(parsed.activeMinutes) || 25,
       deadlineMs: typeof parsed.deadlineMs === 'number' ? parsed.deadlineMs : null,
       remainingSec: Number(parsed.remainingSec) || 0,
+      finished: null,
     }
   } catch { return null }
 }
 
-function playFocusAlarm(): void {
+export type FocusAlarmKey = 'chime' | 'bell' | 'digital' | 'soft'
+
+const FOCUS_ALARM_KEY = 'zentra-focus-alarm-v1'
+
+export function getFocusAlarm(): FocusAlarmKey {
+  try {
+    const value = localStorage.getItem(FOCUS_ALARM_KEY)
+    return value === 'bell' || value === 'digital' || value === 'soft' ? value : 'chime'
+  } catch { return 'chime' }
+}
+
+export function setFocusAlarm(alarm: FocusAlarmKey): void {
+  try { localStorage.setItem(FOCUS_ALARM_KEY, alarm) } catch { /* storage unavailable */ }
+}
+
+function playFocusAlarm(alarm: FocusAlarmKey = getFocusAlarm()): void {
   try {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return
     const ctx = new Ctor()
     void ctx.resume()
     const now = ctx.currentTime + 0.03
-    const pairs: Array<[number, number]> = [[880, 1320], [880, 1320], [990, 1480]]
+    const pairs: Array<[number, number]> =
+      alarm === 'bell' ? [[523, 784], [659, 988], [784, 1175]]
+        : alarm === 'digital' ? [[1046, 1046], [1318, 1318], [1568, 1568]]
+          : alarm === 'soft' ? [[440, 660], [523, 784]]
+            : [[880, 1320], [880, 1320], [990, 1480]]
     pairs.forEach(([low, high], index) => {
       const start = now + index * 0.42
       ;[low, high].forEach((freq, i) => {
@@ -93,7 +114,7 @@ function updateTitle(): void {
 
 export function startFocusTimer(minutes: number, label = ''): void {
   const mins = Math.min(480, Math.max(1, Math.round(minutes)))
-  state = { status: 'running', preset: mins, label, activeMinutes: mins, deadlineMs: Date.now() + mins * 60_000, remainingSec: mins * 60 }
+  state = { status: 'running', preset: mins, label, activeMinutes: mins, deadlineMs: Date.now() + mins * 60_000, remainingSec: mins * 60, finished: null }
   publish()
   updateTitle()
 }
@@ -119,7 +140,7 @@ export function resumeFocusTimer(): void {
 }
 
 export function cancelFocusTimer(): void {
-  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0 }
+  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: null }
   publish()
   updateTitle()
 }
@@ -127,6 +148,13 @@ export function cancelFocusTimer(): void {
 export type FinishedFocusSession = {
   minutes: number
   label: string
+}
+
+const completionListeners = new Set<(session: FinishedFocusSession) => void>()
+
+export function subscribeFocusCompletion(listener: (session: FinishedFocusSession) => void): () => void {
+  completionListeners.add(listener)
+  return () => completionListeners.delete(listener)
 }
 
 export function stopFocusTimer(): FinishedFocusSession | null {
@@ -138,7 +166,7 @@ export function stopFocusTimer(): FinishedFocusSession | null {
   const elapsedSec = Math.max(60, (state.activeMinutes || state.preset) * 60 - remaining)
   const minutes = Math.max(1, Math.round(elapsedSec / 60))
   const label = state.label
-  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0 }
+  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: null }
   publish()
   updateTitle()
   return { minutes, label }
@@ -146,9 +174,13 @@ export function stopFocusTimer(): FinishedFocusSession | null {
 
 function handleExpiry(): void {
   playFocusAlarm()
-  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0 }
+  const session = { minutes: Math.max(1, state.activeMinutes || state.preset), label: state.label }
+  try { localStorage.setItem('zentra-focus-completed-v1', JSON.stringify(session)) } catch { /* storage unavailable */ }
+  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: session }
   publish()
   updateTitle()
+  completionListeners.forEach((listener) => listener(session))
+  state = { ...state, finished: null }
 }
 
 function engineTick(): void {
@@ -174,7 +206,7 @@ export function initFocusTimerEngine(): void {
   if (persisted) {
     state = persisted
     if (state.status === 'running' && state.deadlineMs && state.deadlineMs <= Date.now()) {
-      state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0 }
+      state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: null }
     }
   }
   engineTimer = window.setInterval(engineTick, 1000)
