@@ -1136,6 +1136,43 @@
 [data-theme] .os-shell::after { position: fixed; z-index: -1; pointer-events: none; content: ""; opacity: var(--theme-atmosphere-opacity); }
 [data-theme] .os-shell::before { inset: -30%; background: var(--theme-wallpaper); filter: blur(30px); animation: theme-drift var(--theme-orbit-duration) ease-in-out infinite alternate; }
 [data-theme] .os-shell::after { inset: 0; background-image: var(--theme-pattern); background-size: 32px 32px; opacity: .45; }
+[data-theme] .theme-graffiti {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 24px;
+  margin-inline-start: auto;
+  overflow: hidden;
+  color: var(--accent-bright);
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: 7px;
+  font: 800 8px/1 var(--mono);
+  letter-spacing: -0.5px;
+  transform: rotate(-6deg);
+  opacity: .8;
+  text-shadow: 0 0 8px var(--accent-glow);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+[data-theme] .theme-graffiti::before { content: '✦ Z'; }
+[data-theme='cyberpunk-2077'] .theme-graffiti::before { content: '01 / 77'; }
+[data-theme='cyber-lab'] .theme-graffiti::before { content: '⌁ 0101'; }
+[data-theme='cosmic'] .theme-graffiti::before { content: '✦ ˚ ✧'; }
+[data-theme='forest'] .theme-graffiti::before,
+[data-theme='nature'] .theme-graffiti::before { content: '⌁ ROOT'; }
+[data-theme='ocean'] .theme-graffiti::before { content: '≈ DEEP'; }
+[data-theme='tokyo-night'] .theme-graffiti::before { content: '夜 01'; }
+[data-theme='pixel'] .theme-graffiti::before { content: '▶ XP'; }
+[data-theme='academia'] .theme-graffiti::before { content: '✦ VOL.1'; }
+[data-theme='dark-rpg'] .theme-graffiti::before { content: '⚔ LVL'; }
+[data-theme='love'] .theme-graffiti::before { content: '♡ Z'; }
+[data-theme='spotify'] .theme-graffiti::before { content: '● PLAY'; }
+[data-theme='duolingo'] .theme-graffiti::before,
+[data-theme='duolingo-dark'] .theme-graffiti::before { content: '★ GO'; }
+[data-theme='frost'] .theme-graffiti::before { content: '❄ ICE'; }
+[data-theme='pastel'] .theme-graffiti::before,
+[data-theme='rose-quartz'] .theme-graffiti::before { content: '✿ BLOOM'; }
+[data-theme='midnight'] .theme-graffiti::before { content: '☾ Z'; }
+[data-theme='midnight'] .theme-graffiti { border-radius: 3px; }
 [data-theme] .card,
 [data-theme] .settings-card,
 [data-theme] .calendar-stage,

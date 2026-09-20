@@ -1,50 +1,6 @@
-import {
-  BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users, Apple, Palette,
-  LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
-} from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
-
-export type View =
-  | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'checklist'
-  | 'challenges' | 'achievements' | 'focus' | 'connections'
-  | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
-  | 'progress' | 'calories'
-
-type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
-
-export type NavSection = { title?: string; view?: View; items: NavItem[] }
-
-export const NAV_SECTIONS: NavSection[] = [
-  {
-    title: 'TRACK',
-    items: [
-      { view: 'dashboard', icon: LayoutDashboard, label: 'خانه', shortcut: 'G D' },
-      { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
-      { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست', shortcut: 'G C' },
-      { view: 'focus', icon: Timer, label: 'تمرکز', shortcut: 'G F' },
-      { view: 'calories', icon: Apple, label: 'کالری‌شمار', shortcut: 'G L' },
-    ],
-  },
-  {
-    title: 'INSIGHTS',
-    items: [
-      { view: 'progress', icon: BarChart3, label: 'پیشرفت', shortcut: 'G N' },
-      { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
-      { view: 'calendar', icon: CalendarDays, label: 'تقویم', shortcut: 'G K' },
-    ],
-  },
-  {
-    title: 'ACCOUNT',
-    items: [
-      { view: 'profile', icon: User, label: 'پروفایل', shortcut: 'G P' },
-      { view: 'settings', icon: Palette, label: 'ظاهر و تنظیمات', shortcut: 'G S' },
-    ],
-  },
-]
-
-export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items)
-
-export const ADMIN_NAV_ITEM: NavItem = { view: 'admin', icon: ShieldCheck, label: 'پنل مدیریت', shortcut: 'G M' }
+import { NAV_SECTIONS, ADMIN_NAV_ITEM, type View } from '../lib/nav'
 
 type SidebarProps = {
   view: View
@@ -69,8 +25,9 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
           <small>Personal Growth OS</small>
         </div>
       )}
+      {!collapsed && <span className="theme-graffiti" aria-hidden="true" />}
       <button className="collapse-btn" onClick={onToggleCollapse}
-        aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Tab + B">
+        aria-label={collapsed ? 'Ø¨Ø§Ø² Ú©Ø±Ø¯Ù† Ù…Ù†Ùˆ' : 'Ø¬Ù…Ø¹ Ú©Ø±Ø¯Ù† Ù…Ù†Ùˆ'} title="Tab + B">
         <ChevronLeft size={15} />
       </button>
     </div>
@@ -82,7 +39,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       </div>
     )}
 
-    <nav className="sidebar-nav" role="navigation" aria-label="ناوبری اصلی">
+    <nav className="sidebar-nav" role="navigation" aria-label="Ù†Ø§ÙˆØ¨Ø±ÛŒ Ø§ØµÙ„ÛŒ">
       {sections.map((section, idx) => (
         <div className="nav-group" key={section.title ?? `sec-${idx}`}>
           {section.title && !collapsed && (
@@ -117,22 +74,9 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 
     {!collapsed && (
       <div className="sidebar-foot">
-        <span className="sf-heart">💜</span>
-        <span className="sf-text">تقدیم به <em>M</em></span>
+        <span className="sf-heart">ðŸ’œ</span>
+        <span className="sf-text">ØªÙ‚Ø¯ÛŒÙ… Ø¨Ù‡ <em>M</em></span>
       </div>
     )}
   </aside>
 }
-
-export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
-  { view: 'dashboard', icon: LayoutDashboard, label: 'خانه' },
-  { view: 'habits', icon: Flame, label: 'عادت‌ها' },
-  { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست' },
-  { view: 'focus', icon: Timer, label: 'تمرکز' },
-  { view: 'progress', icon: BarChart3, label: 'پیشرفت' },
-  { view: 'groups', icon: Users, label: 'گروه‌ها' },
-  { view: 'calendar', icon: CalendarDays, label: 'تقویم' },
-  { view: 'calories', icon: Apple, label: 'کالری‌شمار' },
-  { view: 'profile', icon: User, label: 'پروفایل' },
-  { view: 'settings', icon: Palette, label: 'ظاهر و تنظیمات' },
-]
