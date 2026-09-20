@@ -1125,6 +1125,7 @@
 [data-theme='cyber-lab'] { --logo-filter: hue-rotate(145deg) saturate(1.5); }
 [data-theme='cyberpunk-2077'] { --theme-wallpaper: radial-gradient(ellipse at 80% -10%, rgba(5, 217, 232, 0.16), transparent 40%), radial-gradient(ellipse at 6% 100%, rgba(255, 0, 60, 0.12), transparent 40%); --theme-pattern: linear-gradient(rgba(252, 238, 10, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(252, 238, 10, 0.05) 1px, transparent 1px); --theme-card-sheen: linear-gradient(145deg, rgba(252, 238, 10, 0.05), transparent 44%); }
 .theme-logo { filter: var(--logo-filter); transition: filter var(--motion-normal) var(--ease-standard), transform var(--motion-fast) var(--ease-spring); }
+.brand-logo.theme-logo { filter: none; }
 .theme-logo:hover { transform: translateY(-1px) rotate(-2deg); }
 [data-theme] .os-shell {
   position: relative;

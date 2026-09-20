@@ -13,13 +13,24 @@ import logoUrl from '../assets/brand/zentra-logo.png'
  */
 export function BrandMark({ size = 36, className = '' }: { size?: number; className?: string }) {
   return (
-    <img
-      src={logoUrl}
-      alt="Zentra"
+    <svg
+      className={`brand-logo theme-logo ${className}`}
       width={size}
       height={size}
-      className={`brand-logo theme-logo ${className}`}
-      draggable={false}
-    />
+      viewBox="0 0 768 768"
+      role="img"
+      aria-label="Zentra"
+      style={{ overflow: 'visible' }}
+    >
+      <defs>
+        <filter id="zentra-accent-red" colorInterpolationFilters="sRGB">
+          <feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 -1 0 0 0" result="red-mask" />
+          <feFlood floodColor="var(--accent-bright)" result="accent" />
+          <feComposite in="accent" in2="red-mask" operator="in" />
+        </filter>
+      </defs>
+      <image href={logoUrl} width="768" height="768" preserveAspectRatio="xMidYMid meet" />
+      <image href={logoUrl} width="768" height="768" preserveAspectRatio="xMidYMid meet" filter="url(#zentra-accent-red)" />
+    </svg>
   )
 }
