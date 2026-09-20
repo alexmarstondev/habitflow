@@ -6,7 +6,6 @@
 | --- | --- | --- |
 | Midnight | Dark minimal | Charcoal surfaces, restrained red accent, tactile low-profile controls |
 | Love | Soft romantic focus | Blush paper atmosphere, rounded controls, subtle heart-like particles |
-| Paper | Editorial / retro notebook | Warm ruled paper, serif display type, hard offset button shadows |
 | Cosmic | Spatial focus | Deep navy, moonlit nebula, star field and restrained orbit motion |
 | Cyber Lab | Data-driven focus | Teal neon, technical grid, mono type, sharp controls |
 | Academia | Deep study | Warm paper, serif display, ruled texture, bookish shadows |
@@ -18,7 +17,6 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Midnight | Dark minimal dashboard | Restrained red history heatmap | Dense dark rows | Low-distraction timer | Minimal identity panel | Dark token preview |
 | Love | Soft rounded progress cards | Blush completion cells | Gentle checklist rows | Calm focus timer | Warm profile panel | Romantic palette preview |
-| Paper | Editorial notebook dashboard | Ruled activity ledger | Paper task rows | Study-desk timer | Journal-like profile | Paper swatches and type preview |
 | Cosmic | Nebula progress cards | Constellation-like heatmap | Starry activity rows | Orbit-inspired timer | Night-sky identity panel | Cosmic palette preview |
 | Cyber Lab | Grid-backed telemetry cards | Neon completion cells | Dense scan-list rows | Instrument-panel timer | Diagnostic identity panel | Token preview and reduced motion |
 | Academia | Paper dashboard and editorial hierarchy | Ledger-like heatmap | Notebook rows and calm dividers | Study-desk timer | Library-card profile | Paper swatches and typography preview |
@@ -47,7 +45,7 @@ The gallery intentionally exposes one identity per visual direction:
 
 - `night` is migrated to `midnight`.
 - `light` is migrated to `love`.
-- `retro` is migrated to `paper`.
+- `retro` and `paper` are migrated to `academia`.
 
 The migration happens at startup through `getStoredTheme()`, so existing users
 keep their preference without retaining duplicate theme entries in the UI.

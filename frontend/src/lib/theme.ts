@@ -1,7 +1,7 @@
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
-  | 'rose-quartz' | 'nature' | 'love' | 'frost' | 'paper' | 'cosmic'
+  | 'rose-quartz' | 'nature' | 'love' | 'frost' | 'cosmic'
   | 'cyber-lab' | 'academia' | 'dark-rpg' | 'cyberpunk-2077'
 
 export type ThemeMeta = {
@@ -63,7 +63,6 @@ export const THEMES: ThemeMeta[] = [
   { id: 'nature', emoji: '🌿', label: 'Nature', hint: 'سبز، کرم و آرام', kind: 'light', category: 'core', concept: 'سبز و آرام', swatch: { bg: '#eef5e8', surface: '#fffdf5', accent: '#4e9560', ink: '#20352a' } },
   { id: 'love', emoji: '♡', label: 'Love', hint: 'صورتی ظریف با جزئیات قلبی', kind: 'light', category: 'core', concept: 'صورتی ظریف', swatch: { bg: '#fff5f7', surface: '#fffefe', accent: '#d96b87', ink: '#4b2935' } },
   { id: 'frost', emoji: '🧊', label: 'Frost', hint: 'آبی، سفید و شیشه‌ای', kind: 'light', category: 'core', concept: 'یخ و شفافیت', swatch: { bg: '#edf7ff', surface: '#ffffff', accent: '#4b9fd8', ink: '#183247' } },
-  { id: 'paper', emoji: '📜', label: 'Paper', hint: 'دفتر برنامه‌ریزی واقعی', kind: 'light', category: 'core', concept: 'دفتر برنامه‌ریزی', swatch: { bg: '#f3ead8', surface: '#fffaf0', accent: '#9a6841', ink: '#3d3024' } },
   { id: 'cosmic', emoji: '🌌', label: 'Cosmic', hint: 'سرمه‌ای با ستاره‌های بسیار ظریف', kind: 'dark', category: 'core', concept: 'فضایی و آرام', swatch: { bg: '#090d23', surface: '#12183a', accent: '#9c8cff', ink: '#eef0ff' } },
   { id: 'cyber-lab', emoji: '⌁', label: 'Cyber Lab', hint: 'داده‌محور، نئون و دقیق', kind: 'dark', category: 'premium', concept: 'آزمایشگاه آینده‌نگر', swatch: { bg: '#071014', surface: '#0d1d22', accent: '#20e3c2', ink: '#e4fffa' } },
   { id: 'academia', emoji: '✦', label: 'Academia', hint: 'مطالعه‌محور، کاغذی و ماندگار', kind: 'light', category: 'premium', concept: 'کتابخانه و تمرکز عمیق', swatch: { bg: '#f2ecdf', surface: '#fffaf0', accent: '#8b4f32', ink: '#34261f' } },
@@ -75,7 +74,7 @@ const MOTION_KEY = 'hf_reduce_motion'
 
 export function getStoredTheme(): ThemeId {
   const stored = localStorage.getItem(THEME_KEY)
-  const migrated: Record<string, ThemeId> = { night: 'midnight', light: 'love', retro: 'paper' }
+  const migrated: Record<string, ThemeId> = { night: 'midnight', light: 'love', retro: 'academia', paper: 'academia' }
   const normalized = stored ? (migrated[stored] ?? stored) : null
   return normalized && THEMES.some((t) => t.id === normalized) ? normalized : 'midnight'
 }
