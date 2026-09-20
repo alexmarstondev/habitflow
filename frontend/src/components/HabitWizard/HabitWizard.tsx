@@ -1,7 +1,8 @@
 import { useMemo, useState, type ComponentType, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Flame, Palette, Plus, Sparkles, Target, X } from 'lucide-react'
 import type { HabitSchedule } from '../../api'
-import { ColorPicker, IconPicker, renderHabitIcon } from '../IconColorPicker'
+import { ColorPicker, IconPicker } from '../IconColorPicker'
+import { renderHabitIcon } from '../../lib/habitIcon'
 import './HabitWizard.css'
 
 export type HabitWizardCategory = {

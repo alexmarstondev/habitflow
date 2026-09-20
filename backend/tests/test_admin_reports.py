@@ -206,11 +206,11 @@ class MenuApp:
 
 
 def test_configure_bot_ui_centralizes_webapp_button(monkeypatch):
-    """The persistent chat-menu web_app button is intentionally NOT set here.
+    """The persistent chat-menu web_app button is the single dashboard entry.
 
-    The single Mini-App entry point lives in main_menu_keyboard() so the robot
-    panel never shows more than one website button. configure_bot_ui must still
-    configure the command lists.
+    It must point at the base WEBAPP_URL (the dashboard); deep-link CTAs
+    (focus/achievements) live in main_menu_keyboard(). configure_bot_ui must
+    also configure the command lists.
     """
     import backend.main as habitflow
 
@@ -218,8 +218,10 @@ def test_configure_bot_ui_centralizes_webapp_button(monkeypatch):
     habitflow.WEBAPP_URL = "https://habitflow-production-ec72.up.railway.app"
     bot = MenuRecordingBot()
     asyncio.run(habitflow.configure_bot_ui(MenuApp(bot)))   # type: ignore[arg-type]
-    # No SECOND copy of the web_app button via the chat menu.
-    assert bot.menu_button is None
+    # The chat-menu button is the ONE persistent dashboard entry point.
+    assert bot.menu_button is not None
+    menu_url = getattr(getattr(bot.menu_button, "web_app", None), "url", "")
+    assert menu_url.rstrip("/") == habitflow.WEBAPP_URL.rstrip("/")
     # user-scope commands must include /start; admin-scope must include /admin
     user_cmds = next(c for s, c in bot.command_calls
                       if getattr(s, "type", "") == "default")
@@ -227,11 +229,17 @@ def test_configure_bot_ui_centralizes_webapp_button(monkeypatch):
                       if getattr(s, "type", "") == "all_chat_administrators")
     assert any((cmd.command if hasattr(cmd, "command") else cmd[0]) == "start" for cmd in user_cmds)
     assert any((cmd.command if hasattr(cmd, "command") else cmd[0]) == "admin" for cmd in admin_cmds)
-    # The ONE web_app button is owned by the main menu keyboard.
+    # The dashboard (home) web_app row lives in main_menu_keyboard(); deep-link
+    # CTAs (focus/achievements) are allowed but the home entry point is unique.
     kb = habitflow.main_menu_keyboard()
-    webapp_rows = [row for row in kb.inline_keyboard
-                   if any(getattr(b, "web_app", None) for b in row)]
-    assert len(webapp_rows) == 1, "main menu must contain exactly ONE WebApp button"
+    base = habitflow.WEBAPP_URL
+    dashboard_rows = [
+        row for row in kb.inline_keyboard
+        if any(getattr(b, "web_app", None) is not None
+               and getattr(b.web_app, "url", "").rstrip("/") == base.rstrip("/")
+               for b in row)
+    ]
+    assert len(dashboard_rows) == 1, "main menu must contain exactly ONE dashboard WebApp button"
 
 
 def test_start_keyboard_contains_dashboard_cta(monkeypatch):
@@ -239,7 +247,12 @@ def test_start_keyboard_contains_dashboard_cta(monkeypatch):
 
     habitflow.WEBAPP_URL = "https://example.org"
     keyboard = habitflow.main_menu_keyboard()
-    webapp_rows = [row for row in keyboard.inline_keyboard
-                   if any(getattr(b, "web_app", None) for b in row)]
-    assert webapp_rows, "main menu must contain a WebApp dashboard button"
-    assert len(webapp_rows) == 1, "exactly ONE WebApp dashboard button allowed"
+    base = habitflow.WEBAPP_URL
+    dashboard_rows = [
+        row for row in keyboard.inline_keyboard
+        if any(getattr(b, "web_app", None) is not None
+               and getattr(b.web_app, "url", "").rstrip("/") == base.rstrip("/")
+               for b in row)
+    ]
+    assert dashboard_rows, "main menu must contain a WebApp dashboard button"
+    assert len(dashboard_rows) == 1, "exactly ONE dashboard WebApp button allowed"

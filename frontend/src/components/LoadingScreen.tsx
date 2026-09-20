@@ -70,7 +70,7 @@ export function LoadingScreen({ label = 'Building your growth system…' }: { la
           {/* Subtle floating particles */}
           <g className="ap-particles">
             <circle cx="32" cy="5" r="1.2" style={{ '--px': '8px', '--py': '10px', animationDelay: '0s' } as React.CSSProperties} />
-            <circle cx="58" cy="32" r="1" style={{ '--px': '-6px', '  --py': '8px', animationDelay: '0.8s' } as React.CSSProperties} />
+            <circle cx="58" cy="32" r="1" style={{ '--px': '-6px', '--py': '8px', animationDelay: '0.8s' } as React.CSSProperties} />
             <circle cx="32" cy="59" r="1.1" style={{ '--px': '-5px', '--py': '-7px', animationDelay: '1.6s' } as React.CSSProperties} />
             <circle cx="6" cy="32" r="0.9" style={{ '--px': '7px', '--py': '-9px', animationDelay: '2.2s' } as React.CSSProperties} />
           </g>

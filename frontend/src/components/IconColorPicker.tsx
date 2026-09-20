@@ -2,11 +2,6 @@ import { useState } from 'react'
 import { HABIT_COLORS, HABIT_ICONS, ICON_MAP } from '../lib/habitIcons'
 import './IconColorPicker.css'
 
-export function renderHabitIcon(name: string | undefined, size = 20, color?: string) {
-  const Icon = ICON_MAP[name || ''] ?? ICON_MAP['sun']!
-  return <Icon size={size} style={color ? { color } : undefined} strokeWidth={2} />
-}
-
 export function IconPicker({ value, onPick }: { value: string; onPick: (name: string) => void }) {
   const [open, setOpen] = useState(false)
   const CurrentIcon = ICON_MAP[value] ?? ICON_MAP['sun']!

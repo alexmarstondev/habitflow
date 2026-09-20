@@ -5,6 +5,7 @@ import {
   type LinkStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, applyTheme, getReduceMotion, getStoredTheme, type ThemeId } from '../lib/theme'
+import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import './Profile.css'
 
 export default function SettingsPage({ collapsed, onCollapseChange, section }: {
@@ -15,6 +16,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
   const [me, setMe] = useState<{ display_name: string; username?: string; user_id: string } | null>(null)
   const [theme, setTheme] = useState<ThemeId>(() => getStoredTheme())
   const [reducedMotion, setReducedMotion] = useState(() => getReduceMotion())
+  const [uiSound, setUiSound] = useState(() => isUiSoundEnabled())
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
   const [emailInput, setEmailInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
@@ -33,6 +35,11 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
   function toggleMotion(checked: boolean) {
     applyReduceMotion(checked)
     setReducedMotion(checked)
+  }
+
+  function toggleSound(checked: boolean) {
+    setUiSoundEnabled(checked)
+    setUiSound(checked)
   }
 
   function flash(kind: 'ok' | 'err', text: string) {
@@ -115,6 +122,15 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
         <input type="checkbox" checked={reducedMotion}
           onChange={(e) => toggleMotion(e.target.checked)} />
       </label>
+      <label className="toggle-row motion-row">
+        <span>صدای رابط کاربری</span>
+        <input type="checkbox" checked={uiSound}
+          onChange={(e) => toggleSound(e.target.checked)} />
+      </label>
+      <div className="sound-control-row">
+        <p className="settings-p">هر تم یک هویت صوتی کوتاه دارد؛ با تغییر تم، صدا هم عوض می‌شود.</p>
+        <button className="btn ghost" type="button" data-no-sound onClick={playUiSoundPreview}>تست صدا</button>
+      </div>
     </section>}
 
     {/* ---------- Account ---------- */}

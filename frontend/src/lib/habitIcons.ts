@@ -103,7 +103,7 @@ export const HABIT_ICONS: { name: string; Icon: LucideIcon }[] = _rawIcons.filte
   (entry, index, arr) => arr.findIndex((e) => e.name === entry.name) === index,
 )
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 function _buildIconMap(entries: { name: string; Icon: LucideIcon }[]) {
   const result: Record<string, LucideIcon> = {}
   for (const entry of entries) {

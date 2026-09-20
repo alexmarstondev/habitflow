@@ -20,9 +20,19 @@ export default function ActivityPage() {
   const [nonce, setNonce] = useState(0)
   const [activityMonths, setActivityMonths] = useState<MonthResponse[]>([])
 
-  useEffect(() => {
+  function chooseRange(value: number) {
+    setRangeDays(value)
     setDays(null)
     setErrored(false)
+  }
+
+  function retry() {
+    setDays(null)
+    setErrored(false)
+    setNonce((n) => n + 1)
+  }
+
+  useEffect(() => {
     getActivity(rangeDays)
       .then((data) => { setDays(data.days ?? []); setSummary(data.summary ?? null) })
       .catch((err) => { console.error('Failed to load activity', err); setDays([]); setErrored(true) })
@@ -115,7 +125,7 @@ export default function ActivityPage() {
       <div><span className="section-label">GROWTH ACTIVITY</span><h1>فعالیت <em>من</em></h1></div>
       <div className="range-tabs">
         {RANGES.map(([value, label]) => (
-          <button key={value} className={rangeDays === value ? 'active' : ''} onClick={() => setRangeDays(value)}>{label}</button>
+          <button key={value} className={rangeDays === value ? 'active' : ''} onClick={() => chooseRange(value)}>{label}</button>
         ))}
         <span className="metric-sep" />
         {[['total', 'کل'], ['habits', 'عادت'], ['focus', 'فوکوس']].map(([key, label]) => (
@@ -129,7 +139,7 @@ export default function ActivityPage() {
     {days && (days.length === 0 ? (errored ? <div className="error-state">
       <Illustration kind="growth" size={130} />
       <p>بارگذاری فعالیت با خطا مواجه شد. اتصال اینترنت رو بررسی کن.</p>
-      <button className="btn3d btn3d--ghost" onClick={() => setNonce((n) => n + 1)}>تلاش دوباره</button>
+      <button className="btn3d btn3d--ghost" onClick={retry}>تلاش دوباره</button>
     </div> : <div className="empty-illustrated">
       <Illustration kind="growth" size={150} />
       <p>هنوز فعالیتی ثبت نشده. اولین عادتت رو انجام بده تا نقشه اینجا زنده بشه.</p>

@@ -142,14 +142,16 @@ def _seed_user(uid: int, with_checklist: bool = False):
     return uid
 
 
-def _webapp_button_count(markup) -> int:
+def _dashboard_button_count(markup) -> int:
     if markup is None:
         return 0
+    base = habitflow.WEBAPP_URL
     return sum(
         1
         for row in markup.inline_keyboard
         for btn in row
         if getattr(btn, "web_app", None) is not None
+        and getattr(btn.web_app, "url", "").rstrip("/") == base.rstrip("/")
     )
 
 
@@ -341,16 +343,16 @@ class TestSubmitViaRouter:
 
 
 # ---------------------------------------------------------------------------
-# D. MAIN MENU — exactly ONE website (web_app) button
+# D. MAIN MENU — exactly ONE dashboard (home) web_app button; deep-links allowed
 # ---------------------------------------------------------------------------
 
 
 class TestMainMenuWebsiteButton:
-    def test_main_menu_keyboard_has_single_webapp_button(self, fresh_data):
+    def test_main_menu_keyboard_has_single_dashboard_button(self, fresh_data):
         kb = habitflow.main_menu_keyboard()
-        assert _webapp_button_count(kb) == 1
+        assert _dashboard_button_count(kb) == 1
 
-    def test_router_main_menu_edits_with_single_webapp_button(self, fresh_data):
+    def test_router_main_menu_edits_with_single_dashboard_button(self, fresh_data):
         uid = _seed_user(777)
         rec = CallRecorder()
         q = TQuery("main_menu", rec)
@@ -359,7 +361,7 @@ class TestMainMenuWebsiteButton:
         ))
         assert rec.count_answer() == 1
         assert rec.calls == ["answer", "edit"]
-        assert _webapp_button_count(q.edited_markup) == 1
+        assert _dashboard_button_count(q.edited_markup) == 1
 
 
 # ---------------------------------------------------------------------------

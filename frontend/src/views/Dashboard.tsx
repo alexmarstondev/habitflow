@@ -6,7 +6,7 @@ import {
   getDashboard, getOverview, toggleHabit,
   getActivity, getDailyReport, type ActivityRow, type ActivitySummary, type DashboardResponse, type LevelInfo, type OverviewResponse, type DailyReportResponse,
 } from '../api'
-import type { View } from '../shell/Sidebar'
+import type { View } from '../lib/nav'
 import './Dashboard.css'
 
 type Props = {
@@ -52,7 +52,11 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
 
-  useEffect(() => { if (data) setBoard(data) }, [data])
+  const [lastSynced, setLastSynced] = useState(data)
+  if (data && data !== lastSynced) {
+    setLastSynced(data)
+    setBoard(data)
+  }
 
   useEffect(() => {
     getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))

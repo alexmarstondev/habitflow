@@ -49,7 +49,6 @@ export default function CalendarPage() {
   const [error, setError] = useState('')
 
   async function loadHistory() {
-    setError('')
     try {
       const next = await getCalendarHistory(730)
       setHistory(next)
@@ -59,7 +58,17 @@ export default function CalendarPage() {
       setError('بارگذاری تاریخچه تقویم انجام نشد.')
     }
   }
-  useEffect(() => { void loadHistory() }, [])
+  useEffect(() => {
+    getCalendarHistory(730)
+      .then((next) => {
+        setHistory(next)
+        setSelectedDate((current) => current && next.days.some((row) => row.date === current) ? current : next.today)
+      })
+      .catch((reason) => {
+        console.error('Failed to load calendar history', reason)
+        setError('بارگذاری تاریخچه تقویم انجام نشد.')
+      })
+  }, [])
 
   const rows = history?.days ?? []
   const today = history?.today ?? ''
@@ -109,6 +118,7 @@ export default function CalendarPage() {
   async function completeToday(habit: CalendarHistoryRow['habits'][number]) {
     if (selectedDate !== today || busy) return
     setBusy(habit.id)
+    setError('')
     try { await toggleHabit(habit.id, today); await loadHistory() }
     catch (reason) { console.error('Failed to toggle calendar habit', reason); setError('ثبت تغییر عادت انجام نشد.') }
     finally { setBusy(null) }
@@ -119,7 +129,7 @@ export default function CalendarPage() {
       <div><span className="section-label">HABIT RHYTHM</span><h1>ریتم <em>عادت‌هایت</em></h1><p>تاریخچه واقعی تو؛ جایی برای دیدن استمرار، افت‌ها و روزهای کامل.</p></div>
       <button className="calendar-today btn3d" onClick={jumpToday}><CalendarDays size={16} /> امروز</button>
     </header>
-    {error && <div className="calendar-error" role="alert">{error}<button onClick={() => void loadHistory()}><RefreshCw size={14} /> تلاش دوباره</button></div>}
+    {error && <div className="calendar-error" role="alert">{error}<button onClick={() => { setError(''); void loadHistory() }}><RefreshCw size={14} /> تلاش دوباره</button></div>}
     <div className="calendar-controls">
       <div className="calendar-period"><button aria-label="ماه قبل" onClick={() => moveMonth(-1)}><ChevronRight size={18} /></button><strong>{activeMonthKey ? faMonth.format(dateValue(monthRows[0]?.date ?? today)) : 'تاریخچه'}</strong><button aria-label="ماه بعد" onClick={() => moveMonth(1)}><ChevronLeft size={18} /></button></div>
       <label className="habit-select">تاریخچه <select value={habitId} onChange={(event) => setHabitId(event.target.value)}><option value="all">همه عادت‌ها</option>{history?.habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.icon} {habit.name}</option>)}</select></label>

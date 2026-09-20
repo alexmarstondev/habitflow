@@ -1,11 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Archive, BookOpen, Check, Dumbbell, Flame, Flower2, Heart, Pencil, Plus, Star, Trash2, X, Zap } from 'lucide-react'
+import { Archive, Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
   archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
 import Illustration from '../components/Illustration'
-import { ColorPicker, IconPicker, renderHabitIcon } from '../components/IconColorPicker'
+import { ColorPicker, IconPicker } from '../components/IconColorPicker'
+import { renderHabitIcon } from '../lib/habitIcon'
+import { HABIT_CATEGORIES } from '../lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/HabitWizard'
 import './Habits.css'
 
@@ -37,19 +39,9 @@ function defaultSchedule(type: ScheduleType): HabitSchedule {
 /* ============================================================
    HABIT CATEGORIES — client-persisted (the backend stores
    habits without a category field yet, so this lives on-device
-   keyed by habit id and degrades gracefully).
+   keyed by habit id and degrades gracefully). The category
+   registry itself lives in src/lib/habitCategories.ts.
    ============================================================ */
-
-export const HABIT_CATEGORIES: {
-  value: string; label: string; color: string; icon: typeof Star; hint: string
-}[] = [
-  { value: 'health', label: 'سلامتی', color: '#ef4444', icon: Heart, hint: 'خواب، تغذیه، آب' },
-  { value: 'learning', label: 'یادگیری', color: '#4aa8ff', icon: BookOpen, hint: 'مطالعه، زبان، مهارت' },
-  { value: 'fitness', label: 'تناسب اندام', color: '#34d399', icon: Dumbbell, hint: 'ورزش، پیاده‌روی' },
-  { value: 'mindfulness', label: 'ذهن‌آگاهی', color: '#a78bfa', icon: Flower2, hint: 'مدیتیشن، تنفس' },
-  { value: 'productivity', label: 'بهره‌وری', color: '#e6a23c', icon: Zap, hint: 'تمرکز، برنامه‌ریزی' },
-  { value: 'custom', label: 'سایر', color: '#9a98a6', icon: Star, hint: 'هر عادت دیگری' },
-]
 
 const CATEGORIES_KEY = 'habitflow-habit-categories-v1'
 type CategoryMap = Record<string, string>
@@ -200,7 +192,6 @@ export default function HabitsToday() {
   function load() {
     getDashboard().then(setDashboard).catch(() => undefined)
     getHabits().then((r) => setHabits(r.habits)).catch(() => undefined)
-    setCategories(loadCategories())
   }
   useEffect(() => { load() }, [])
 

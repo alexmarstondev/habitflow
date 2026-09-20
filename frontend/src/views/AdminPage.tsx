@@ -835,7 +835,11 @@ function BotTab() {
     setRefreshing(true)
     return getAdminBot().then(setBot).catch(() => setBot(null)).finally(() => setRefreshing(false))
   }
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    let alive = true
+    getAdminBot().then((next) => { if (alive) setBot(next) }).catch(() => { if (alive) setBot(null) })
+    return () => { alive = false }
+  }, [])
   if (!bot) return <ViewSkeleton />
 
   const live = bot.bot_started

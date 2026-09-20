@@ -96,30 +96,40 @@ def test_summary_stats_from_real_rows():
 # focus sessions
 # ---------------------------------------------------------------------------
 
-def test_focus_session_awards_xp_once():
+def test_focus_sessions_track_minutes_without_awarding_xp():
     data, user = make_user()
-    r1 = pos.complete_focus_session(data, "1", minutes=50,
-                                    session_id="s1",
-                                    today_key="2026-03-10")
-    assert r1["xp_awarded"] is True
-    assert r1["session"]["xp"] == 50
-    assert user["xp_total"] == 50
-
-    r2 = pos.complete_focus_session(data, "1", minutes=50,
-                                    session_id="s2",
-                                    today_key="2026-03-10")
-    assert r2["duplicate"] is False
-    assert r2["session"]["xp"] == 50
+    user["xp_total"] = 75
+    user["xp_events"] = [{"amount": 75, "reason": "historical reward"}]
+    user["xp_by_date"] = {"2026-03-09": 75}
+    user["xp_keys"] = ["historical-reward"]
+    user["stats"] = {"xp_earned_total": 75}
+    user["season_xp"] = 75
+    before = deepcopy(user)
+    for sid in ("s1", "s2"):
+        result = pos.complete_focus_session(data, "1", minutes=50,
+                                           session_id=sid, today_key="2026-03-10")
+        assert result["xp_awarded"] is False
+        assert result["session"]["xp"] == 0
+        assert result["duplicate"] is False
+    duplicate = pos.complete_focus_session(data, "1", minutes=50,
+                                           session_id="s1", today_key="2026-03-10")
+    assert duplicate["duplicate"] is True
+    assert duplicate["xp_awarded"] is False
     assert len(user["focus_sessions"]) == 2
-    assert user["xp_total"] == 100
+    assert pos.focus_summary(user, date(2026, 3, 10))["today_minutes"] == 100
+    for key, value in before.items():
+        if key != "focus_sessions":
+            assert user[key] == value
 
 
 def test_focus_minimum_and_maximum_clamp():
     data, _user = make_user()
     low = pos.complete_focus_session(data, "1", minutes=2, session_id="a", today_key="d")
     high = pos.complete_focus_session(data, "1", minutes=500, session_id="b", today_key="d")
-    assert low["session"]["xp"] == 10
-    assert high["session"]["xp"] == 120
+    assert low["session"]["xp"] == 0
+    assert high["session"]["xp"] == 0
+    assert low["session"]["minutes"] == 2
+    assert high["session"]["minutes"] == 480
 
 
 def test_focus_summary_buckets():

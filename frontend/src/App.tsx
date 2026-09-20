@@ -4,10 +4,11 @@ import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
-import { Sidebar, MOBILE_NAV, ADMIN_NAV_ITEM, type View } from './shell/Sidebar'
+import { Sidebar } from './shell/Sidebar'
+import { MOBILE_NAV, ADMIN_NAV_ITEM, type View } from './lib/nav'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
-import { HABIT_CATEGORIES } from './views/Habits'
+import { HABIT_CATEGORIES } from './lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
@@ -444,7 +445,7 @@ function App() {
       <Plus size={22} />
     </button>
 
-    <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)}
+    <CommandPalette key={paletteOpen ? 'palette-open' : 'palette-close'} open={paletteOpen} onClose={() => setPaletteOpen(false)}
       onNavigate={navigate} onAddHabit={() => guestMode ? requireAccount() : setAddOpen(true)}
       onStartFocus={() => navigate('focus')}
       onToggleFirstPendingHabit={() => void toggleFirstPendingHabit()} />

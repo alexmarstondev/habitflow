@@ -617,6 +617,9 @@
 .link-email-form{grid-template-columns:1fr 1fr auto}
 @media (max-width:640px){.link-email-form{grid-template-columns:1fr}}
 .motion-row{margin-top:12px}
+.sound-control-row{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
+.sound-control-row .settings-p{margin:0}
+.sound-control-row .btn.ghost{min-height:34px;padding:6px 16px;font-size:12px}
 
 /* ---------- smooth theme switching ---------- */
 html.theme-switching body,

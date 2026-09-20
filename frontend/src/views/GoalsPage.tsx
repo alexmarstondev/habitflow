@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Target, Trash2, Check } from 'lucide-react'
 import { createGoal, deleteGoal, getGoals, toggleGoalChecklistItem, updateGoal, type Goal } from '../api'
 import Illustration from '../components/Illustration'
-import { ColorPicker, IconPicker, renderHabitIcon } from '../components/IconColorPicker'
+import { ColorPicker, IconPicker } from '../components/IconColorPicker'
+import { renderHabitIcon } from '../lib/habitIcon'
 
 const CATEGORIES: [string, string][] = [
   ['learning', 'یادگیری'], ['coding', 'کدنویسی'], ['health', 'سلامت'],
