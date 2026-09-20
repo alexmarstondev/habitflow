@@ -1533,19 +1533,22 @@ def telegram_login_start(request: Request) -> dict[str, Any]:
     _auth_limiter_guard(request, "telegram-login")
     from .services import telegram_linking as tlink
 
+    bot_username = os.getenv("BOT_USERNAME", "").strip().lstrip("@")
+    if not bot_username:
+        bot_username = (habitflow.get_bot_stats().get("username") or "").strip().lstrip("@")
+    if not bot_username:
+        raise HTTPException(
+            status_code=503,
+            detail="ورود تلگرام موقتاً در دسترس نیست؛ BOT_USERNAME را در Railway تنظیم کن.",
+        )
+
     browser_nonce = secrets.token_urlsafe(32)
     result = tlink.start_login_request(habitflow.data, browser_nonce)
     habitflow.save_data(habitflow.data)
-    bot_username = os.getenv("BOT_USERNAME", "").strip().lstrip("@")
-    if not bot_username:
-        bot_username = (habitflow.get_bot_stats().get("username") or "")
     payload = {
         **result,
-        "bot_username": bot_username or None,
-        "deep_link": (
-            f"https://t.me/{bot_username}?start={result['code']}"
-            if bot_username else None
-        ),
+        "bot_username": bot_username,
+        "deep_link": f"https://t.me/{bot_username}?start={result['code']}",
     }
     output = Response(content=json.dumps(payload), media_type="application/json")
     output.set_cookie(

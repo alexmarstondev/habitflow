@@ -8,8 +8,6 @@ import {
 import { BrandMark } from '../components/Brand'
 import { applyTheme, getStoredTheme } from '../lib/theme'
 
-const BOT_URL = 'https://t.me/Streak_counteralbot'
-
 type Mode = 'login' | 'register'
 type LinkState = 'idle' | 'waiting' | 'linked' | 'expired' | 'conflict' | 'error'
 
@@ -179,7 +177,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
             {!link.deep_link && <li>این کد را در ربات بفرست:</li>}
           </ol>
           {!link.deep_link && <code className="tg-code">{link.code}</code>}
-          <a className="btn small" href={link.deep_link ?? BOT_URL} target="_blank" rel="noreferrer">
+          <a className="btn small" href={link.deep_link ?? '#'} target="_blank" rel="noreferrer">
             باز کردن دوبارهٔ تلگرام <ExternalLink size={13} />
           </a>
           <small>کد ۱۰ دقیقه اعتبار دارد و فقط یک‌بار قابل استفاده است.</small>

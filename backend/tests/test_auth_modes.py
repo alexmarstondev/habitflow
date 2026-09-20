@@ -9,6 +9,7 @@ from backend.api import app
 
 @pytest.fixture(autouse=True)
 def clear_admin_identity_env(monkeypatch):
+    monkeypatch.setenv("BOT_USERNAME", "test_habitflow_bot")
     for var in ("ADMIN_IDS", "SUPER_ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID",
                 "ADMIN_REPORT_CHAT_ID", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
         monkeypatch.delenv(var, raising=False)
