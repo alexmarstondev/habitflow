@@ -142,10 +142,6 @@
   --bg:#edf7ff;--surface:#ffffff;--surface-2:#f3faff;--elevated:#e0f1ff;--line:#c7e1f2;--line-soft:#dceef9;
   --ink:#183247;--muted:#648098;--accent:#4b9fd8;--accent-bright:#257ebc;--accent-soft:#d9efff;--accent-glow:rgba(75,159,216,.3);
 }
-[data-theme='paper'] {
-  --bg:#f3ead8;--surface:#fffaf0;--surface-2:#f8f0df;--elevated:#eee0c5;--line:#d9c7a5;--line-soft:#eadcc3;
-  --ink:#3d3024;--muted:#806d58;--accent:#9a6841;--accent-bright:#7b4e2e;--accent-soft:#eddbc0;--accent-glow:rgba(154,104,65,.26);
-}
 [data-theme='retro'] {
   --bg:#20242a;--surface:#303842;--surface-2:#39434d;--elevated:#46525e;--line:#596773;--line-soft:#414d58;
   --ink:#f5f1df;--muted:#bbc0b5;--accent:#f3c969;--accent-bright:#ffe08b;--accent-soft:#574d30;--accent-glow:rgba(243,201,105,.3);
@@ -156,7 +152,6 @@
 }
 [data-theme='love'] .os-shell { background-image: radial-gradient(circle at 8% 12%, rgba(217,107,135,.18) 0 3px, transparent 4px), radial-gradient(circle at 92% 20%, rgba(217,107,135,.12) 0 3px, transparent 4px); }
 [data-theme='cosmic'] .os-shell { background-image: radial-gradient(circle at 12% 18%, rgba(255,255,255,.35) 0 1px, transparent 2px), radial-gradient(circle at 82% 28%, rgba(193,183,255,.3) 0 1px, transparent 2px); }
-[data-theme='paper'] .card,[data-theme='paper'] .settings-card { border-radius: 6px; box-shadow: 2px 3px 0 rgba(120,90,50,.12); }
 
 /* Every theme gets the same tactile interaction language. */
 [data-theme] .btn,
@@ -1197,17 +1192,6 @@
   --theme-pattern: linear-gradient(120deg, rgba(75,159,216,.08) 1px, transparent 1px);
   --theme-highlight: #e7f4fd; --theme-highlight-strong: #cfe9f9;
 }
-[data-theme='paper'] {
-  --theme-wallpaper: radial-gradient(circle at 90% 7%, rgba(154,104,65,.16), transparent 24%), repeating-linear-gradient(0deg, rgba(154,104,65,.04) 0 1px, transparent 1px 5px), #f3ead8;
-  --theme-pattern: linear-gradient(90deg, rgba(154,104,65,.045) 1px, transparent 1px);
-  --theme-highlight: #f8f0df; --theme-highlight-strong: #eddbc0;
-}
-[data-theme='paper'] {
-  --theme-wallpaper: radial-gradient(circle at 90% 7%, rgba(154,104,65,.2), transparent 24%), repeating-linear-gradient(0deg, rgba(154,104,65,.06) 0 1px, transparent 1px 5px), #f3ead8;
-  --theme-pattern: linear-gradient(90deg, rgba(154,104,65,.06) 1px, transparent 1px);
-  --theme-highlight: #f8f0df; --theme-highlight-strong: #eddbc0;
-  --font-sans: 'Vazirmatn', Georgia, serif; --font-display: Georgia, 'Vazirmatn', serif;
-}
 [data-theme='cosmic'] {
   --theme-wallpaper: radial-gradient(circle at 14% 15%, rgba(255,255,255,.25) 0 1px, transparent 2px), radial-gradient(circle at 82% 26%, rgba(193,183,255,.3) 0 1px, transparent 2px), radial-gradient(ellipse at 80% 0%, rgba(156,140,255,.24), transparent 36%), #090d23;
   --theme-pattern: radial-gradient(circle, rgba(255,255,255,.13) 0 1px, transparent 1.5px);
@@ -1263,7 +1247,6 @@
 [data-theme='nature'] .btn.secondary,
 [data-theme='love'] .btn.secondary,
 [data-theme='frost'] .btn.secondary,
-[data-theme='paper'] .btn.secondary,
 [data-theme='pastel'] .btn.secondary,
 [data-theme='rose-quartz'] .btn.secondary,
 [data-theme='academia'] .btn.secondary { color: var(--ink); }
@@ -1297,21 +1280,6 @@
 [data-theme='love'] .btn.primary:hover { transform: translateY(-2px) scale(1.015); }
 [data-theme='love'] .btn3d:active,
 [data-theme='love'] .btn.primary:active { transform: translateY(2px) scale(.99); box-shadow: 0 1px 0 #b34d6c; }
-
-[data-theme='paper'] {
-  --theme-card-sheen: linear-gradient(135deg, rgba(255,255,255,.5), transparent 52%);
-}
-[data-theme='paper'] .btn3d,
-[data-theme='paper'] .btn.primary {
-  border-radius: 5px;
-  border: 2px solid #6f492e;
-  box-shadow: 3px 3px 0 #6f492e;
-  font-family: var(--font-display);
-}
-[data-theme='paper'] .btn3d:hover,
-[data-theme='paper'] .btn.primary:hover { transform: translate(-1px, -1px); }
-[data-theme='paper'] .btn3d:active,
-[data-theme='paper'] .btn.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #6f492e; }
 
 [data-theme='cosmic'] {
   --theme-wallpaper: radial-gradient(circle at 82% 12%, rgba(255,255,255,.8) 0 1px, transparent 2px), radial-gradient(circle at 18% 30%, rgba(193,183,255,.65) 0 1px, transparent 2px), radial-gradient(ellipse at 78% -10%, rgba(156,140,255,.32), transparent 38%), radial-gradient(ellipse at 12% 100%, rgba(85,70,190,.26), transparent 45%), #090d23;

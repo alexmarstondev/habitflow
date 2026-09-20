@@ -4,6 +4,7 @@ import { completeFocus, getDailyReport, getFocusDayHistory, getFocusHistory, upd
 import {
   useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
   cancelFocusTimer, stopFocusTimer, getFocusAlarm, setFocusAlarm,
+  previewFocusAlarm, acknowledgeFocusAlarm,
   subscribeFocusCompletion, type FocusAlarmKey, type FinishedFocusSession,
 } from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
@@ -199,6 +200,22 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   return src
 }
 
+type StudyDraft = {
+  sessionName?: string
+  subject?: string
+  objective?: string
+  difficulty?: 'easy' | 'medium' | 'hard'
+}
+
+function readStudyDraft(): StudyDraft | null {
+  try {
+    const raw = window.localStorage.getItem('zentra-study-draft-v1')
+    return raw ? (JSON.parse(raw) as StudyDraft) : null
+  } catch {
+    return null
+  }
+}
+
 export default function FocusPage() {
   const shared = useFocusTimer()
   const [preset, setPreset] = useState(shared.status === 'idle' ? 25 : shared.preset)
@@ -213,10 +230,10 @@ export default function FocusPage() {
     try { return window.localStorage.getItem('zentra-focus-mode-v1') === 'study' } catch { return false }
   })
   const [alarm, setAlarm] = useState<FocusAlarmKey>(() => getFocusAlarm())
-  const [sessionName, setSessionName] = useState('')
-  const [subject, setSubject] = useState('')
-  const [objective, setObjective] = useState('')
-  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium')
+  const [sessionName, setSessionName] = useState(() => readStudyDraft()?.sessionName ?? '')
+  const [subject, setSubject] = useState(() => readStudyDraft()?.subject ?? '')
+  const [objective, setObjective] = useState(() => readStudyDraft()?.objective ?? '')
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(() => readStudyDraft()?.difficulty ?? 'medium')
   const [completedWork, setCompletedWork] = useState('')
   const [exercises, setExercises] = useState<number | ''>('')
   const [pages, setPages] = useState<number | ''>('')
@@ -346,17 +363,6 @@ export default function FocusPage() {
 
   useEffect(() => {
     try {
-      const savedMode = window.localStorage.getItem('zentra-focus-mode-v1')
-      if (savedMode === 'study') setAdvanced(true)
-      const savedDraft = window.localStorage.getItem('zentra-study-draft-v1')
-      if (savedDraft) {
-        const draft = JSON.parse(savedDraft) as Partial<{
-          sessionName: string; subject: string; objective: string
-          difficulty: 'easy' | 'medium' | 'hard'
-        }>
-        setSessionName(draft.sessionName || ''); setSubject(draft.subject || '')
-        setObjective(draft.objective || ''); setDifficulty(draft.difficulty || 'medium')
-      }
       const completed = window.localStorage.getItem('zentra-focus-completed-v1')
       if (completed) {
         window.localStorage.removeItem('zentra-focus-completed-v1')
@@ -615,6 +621,7 @@ export default function FocusPage() {
       setToast(`جلسه ثبت شد · ${input.minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
       window.setTimeout(() => setToast(''), 4000)
       setReportOpen(false); setPendingStudy(null)
+      acknowledgeFocusAlarm()
       setCompletedWork(''); setExercises(''); setPages(''); setStudyProgress(''); setFocusScore(''); setNextStep('')
       void loadHistory()
     } catch { setToast('ثبت جلسه ناموفق بود.') }
@@ -764,9 +771,9 @@ export default function FocusPage() {
           <b>صدای پایان تایمر</b>
           <div className="alarm-options">
             {([
-              ['chime', 'زنگ روشن'], ['bell', 'بل'], ['digital', 'دیجیتال'], ['soft', 'نرم'],
+              ['chime', 'زنگ شاد'], ['bell', 'ناقوس گرم'], ['digital', 'بوق دیجیتال'], ['soft', 'نسیم آرام'],
             ] as [FocusAlarmKey, string][]).map(([key, text]) => (
-              <button key={key} type="button" className={alarm === key ? 'active' : ''} onClick={() => { setAlarm(key); setFocusAlarm(key) }}>{text}</button>
+              <button key={key} type="button" className={alarm === key ? 'active' : ''} onClick={() => { setAlarm(key); setFocusAlarm(key); previewFocusAlarm(key) }}>{text}</button>
             ))}
           </div>
         </div>
@@ -797,7 +804,7 @@ export default function FocusPage() {
         </button>
       ))}
     </div>
-    {reportOpen && pendingStudy && <div className="modal-backdrop" onClick={() => setReportOpen(false)}>
+    {reportOpen && pendingStudy && <div className="modal-backdrop" onClick={() => { acknowledgeFocusAlarm(); setReportOpen(false) }}>
       <div className="modal study-report-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <span className="section-label">SESSION REPORT</span><h2>گزارش جلسه را ثبت کن</h2>
         <p className="modal-subtitle">{sessionName} · {pendingStudy.minutes} دقیقه</p>
@@ -809,7 +816,7 @@ export default function FocusPage() {
           <input type="number" min={1} max={10} value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="کیفیت /۱۰" />
         </div>
         <input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="جلسه بعد چه چیزی را ادامه بدهی؟" maxLength={500} />
-        <div className="modal-actions"><button className="btn ghost" onClick={() => setReportOpen(false)}>بعداً</button><button className="btn primary" onClick={() => void saveSession({ minutes: pendingStudy.minutes, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت گزارش</button></div>
+        <div className="modal-actions"><button className="btn ghost" onClick={() => { acknowledgeFocusAlarm(); setReportOpen(false) }}>تأیید و قطع صدا</button><button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); void saveSession({ minutes: pendingStudy.minutes, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label }) }}>ثبت گزارش و قطع صدا</button></div>
       </div>
     </div>}
     {selectedSession && <div className="modal-backdrop" onClick={() => setSelectedSession(null)}>

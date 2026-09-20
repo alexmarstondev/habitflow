@@ -52,6 +52,8 @@ function readPersisted(): FocusTimerState | null {
 export type FocusAlarmKey = 'chime' | 'bell' | 'digital' | 'soft'
 
 const FOCUS_ALARM_KEY = 'zentra-focus-alarm-v1'
+let alarmContext: AudioContext | null = null
+let alarmInterval: number | null = null
 
 export function getFocusAlarm(): FocusAlarmKey {
   try {
@@ -64,36 +66,78 @@ export function setFocusAlarm(alarm: FocusAlarmKey): void {
   try { localStorage.setItem(FOCUS_ALARM_KEY, alarm) } catch { /* storage unavailable */ }
 }
 
-function playFocusAlarm(alarm: FocusAlarmKey = getFocusAlarm()): void {
+function alarmContextOrNull(): AudioContext | null {
   try {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) return
-    const ctx = new Ctor()
-    void ctx.resume()
-    const now = ctx.currentTime + 0.03
-    const pairs: Array<[number, number]> =
-      alarm === 'bell' ? [[523, 784], [659, 988], [784, 1175]]
-        : alarm === 'digital' ? [[1046, 1046], [1318, 1318], [1568, 1568]]
-          : alarm === 'soft' ? [[440, 660], [523, 784]]
-            : [[880, 1320], [880, 1320], [990, 1480]]
-    pairs.forEach(([low, high], index) => {
-      const start = now + index * 0.42
-      ;[low, high].forEach((freq, i) => {
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
-        osc.type = 'sine'
-        osc.frequency.value = freq
-        gain.gain.setValueAtTime(0.0001, start + i * 0.12)
-        gain.gain.exponentialRampToValueAtTime(0.22, start + i * 0.12 + 0.02)
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + i * 0.12 + 0.4)
-        osc.connect(gain)
-        gain.connect(ctx.destination)
-        osc.start(start + i * 0.12)
-        osc.stop(start + i * 0.12 + 0.42)
-      })
+    if (!Ctor) return null
+    if (!alarmContext) alarmContext = new Ctor()
+    void alarmContext.resume()
+    return alarmContext
+  } catch { return null }
+}
+
+function playAlarmBurst(alarm: FocusAlarmKey, ctx: AudioContext): void {
+  const now = ctx.currentTime + 0.03
+  const pairs: Array<[number, number]> =
+    alarm === 'bell' ? [[523, 784], [659, 988], [784, 1175]]
+      : alarm === 'digital' ? [[1046, 1046], [1318, 1318], [1568, 1568]]
+        : alarm === 'soft' ? [[440, 660], [523, 784]]
+          : [[880, 1320], [880, 1320], [990, 1480]]
+  pairs.forEach(([low, high], index) => {
+    const start = now + index * 0.42
+    ;[low, high].forEach((freq, i) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = alarm === 'digital' ? 'square' : alarm === 'bell' ? 'triangle' : 'sine'
+      osc.frequency.value = freq
+      gain.gain.setValueAtTime(0.0001, start + i * 0.12)
+      gain.gain.exponentialRampToValueAtTime(0.22, start + i * 0.12 + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + i * 0.12 + 0.4)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(start + i * 0.12)
+      osc.stop(start + i * 0.12 + 0.42)
     })
-    window.setTimeout(() => void ctx.close(), 2200)
-  } catch { /* audio unavailable */ }
+  })
+}
+
+export function previewFocusAlarm(alarm: FocusAlarmKey): void {
+  stopFocusAlarm()
+  const ctx = alarmContextOrNull()
+  if (!ctx) return
+  playAlarmBurst(alarm, ctx)
+  window.setTimeout(() => {
+    if (alarmInterval === null && alarmContext === ctx) {
+      void ctx.close()
+      alarmContext = null
+    }
+  }, 2200)
+}
+
+export function acknowledgeFocusAlarm(): void {
+  stopFocusAlarm()
+}
+
+function startFocusAlarm(alarm: FocusAlarmKey = getFocusAlarm()): void {
+  stopFocusAlarm()
+  const ctx = alarmContextOrNull()
+  if (!ctx) return
+  playAlarmBurst(alarm, ctx)
+  alarmInterval = window.setInterval(() => {
+    if (alarmContext) playAlarmBurst(alarm, alarmContext)
+  }, 2400)
+}
+
+function stopFocusAlarm(): void {
+  if (alarmInterval !== null) {
+    window.clearInterval(alarmInterval)
+    alarmInterval = null
+  }
+  if (alarmContext) {
+    const ctx = alarmContext
+    alarmContext = null
+    void ctx.close()
+  }
 }
 
 function updateTitle(): void {
@@ -113,6 +157,7 @@ function updateTitle(): void {
 }
 
 export function startFocusTimer(minutes: number, label = ''): void {
+  stopFocusAlarm()
   const mins = Math.min(480, Math.max(1, Math.round(minutes)))
   state = { status: 'running', preset: mins, label, activeMinutes: mins, deadlineMs: Date.now() + mins * 60_000, remainingSec: mins * 60, finished: null }
   publish()
@@ -140,6 +185,7 @@ export function resumeFocusTimer(): void {
 }
 
 export function cancelFocusTimer(): void {
+  stopFocusAlarm()
   state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: null }
   publish()
   updateTitle()
@@ -173,7 +219,7 @@ export function stopFocusTimer(): FinishedFocusSession | null {
 }
 
 function handleExpiry(): void {
-  playFocusAlarm()
+  startFocusAlarm()
   const session = { minutes: Math.max(1, state.activeMinutes || state.preset), label: state.label }
   try { localStorage.setItem('zentra-focus-completed-v1', JSON.stringify(session)) } catch { /* storage unavailable */ }
   state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: session }
