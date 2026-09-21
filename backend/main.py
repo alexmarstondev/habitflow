@@ -9,7 +9,7 @@ from datetime import datetime, date, timedelta, time as datetime_time
 from functools import wraps
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote
 
 import html
 
@@ -3467,6 +3467,15 @@ async def start(
     record_user_display_name(user.id, user.full_name)
 
     raw_start = " ".join(context.args).strip() if context.args else ""
+    if not raw_start and update.effective_message is not None:
+        # Telegram clients and bridges do not all populate context.args
+        # consistently for deep links. Recover the payload from the command.
+        message_text = (update.effective_message.text or "").strip()
+        if message_text.startswith("/start"):
+            raw_start = message_text[len("/start"):].strip()
+    raw_start = unquote(raw_start)
+    if "start=" in raw_start:
+        raw_start = raw_start.split("start=", 1)[1].split("&", 1)[0].strip()
     if raw_start.startswith("link_"):
         from .services import telegram_linking as tlink
 

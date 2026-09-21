@@ -46,6 +46,16 @@ def test_expired_code_is_rejected(store):
     assert acct.peek_link_code(store, code) is None
 
 
+def test_login_code_accepts_encoded_deep_link(store):
+    started = tlink.start_login_request(store, "browser-nonce")
+    deep_link = f"https://t.me/example_bot?start={started['code']}"
+
+    status, info = tlink.complete_link(store, deep_link, 424242, "tgname")
+
+    assert status == "linked"
+    assert info == {"uid": "424242"}
+
+
 def test_merge_preview_moves_nothing(store):
     _telegram_account(store, "200", xp=70)
     email_user = acct.create_email_account(store, "merge@example.com", "strongpass123")

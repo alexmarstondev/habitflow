@@ -25,6 +25,7 @@ import secrets
 import hashlib
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qs, unquote, urlparse
 
 CODE_TTL_SECONDS = 10 * 60
 POLL_TTL_SECONDS = CODE_TTL_SECONDS + 60
@@ -100,7 +101,10 @@ def find_pending_by_code(data: dict[str, Any], full_code: str) -> dict[str, Any]
     """Look up a still-pending, unexpired request by its full code."""
     if not isinstance(full_code, str):
         return None
-    raw = full_code.strip()
+    raw = unquote(full_code).strip()
+    if "://" in raw:
+        raw = parse_qs(urlparse(raw).query).get("start", [""])[0]
+    raw = raw.strip().split()[0] if raw.strip() else ""
     if raw.startswith(CODE_PREFIX):
         raw = raw[len(CODE_PREFIX):]
     if not raw or len(raw) > 128:
