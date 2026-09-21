@@ -78,7 +78,7 @@ export function LoadingScreen({ label = 'Building your growth system…' }: { la
       </div>
 
       <div className="loading-wordmark">
-        <b>Habit</b><b className="accent">Flow</b>
+        <b>Zentra</b>
       </div>
       <span className="loading-label">{label}</span>
 

@@ -93,7 +93,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
       {c.member_count != null && <span><Users size={12} /> {c.member_count} عضو</span>}
       {c.my_submitted != null && (c.my_submitted
         ? <span className="ok">✓ امروز تحویل دادی</span>
-        : <span>امروز هنوز تحویل ندادی</span>)}
+        : <span>امروز هنوز تحویل نشده است</span>)}
       {!!c.xp_reward && <span className="reward">پاداش: <Star size={12} /> +{c.xp_reward} امتیاز</span>}
       {c.rank != null && <span><Crown size={12} /> رتبه #{c.rank}</span>}
     </div>
