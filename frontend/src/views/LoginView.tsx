@@ -44,11 +44,22 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
 
   async function beginTelegramConnect() {
     setError('')
+    // Open synchronously from the click handler so browsers do not classify
+    // the Telegram deep link as a blocked popup after the API request.
+    const telegramWindow = window.open('', '_blank')
     try {
       const started = await startTelegramLogin()
       setLink(started)
       setLinkState('waiting')
-      if (started.deep_link) window.open(started.deep_link, '_blank', 'noopener')
+      if (started.deep_link) {
+        if (telegramWindow) {
+          telegramWindow.location.href = started.deep_link
+        } else {
+          setError('مرورگر پنجرهٔ تلگرام را مسدود کرد؛ از دکمهٔ «باز کردن دوبارهٔ تلگرام» استفاده کن.')
+        }
+      } else {
+        telegramWindow?.close()
+      }
       if (pollRef.current) window.clearInterval(pollRef.current)
       pollRef.current = window.setInterval(async () => {
         try {
@@ -67,6 +78,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
         } catch { /* transient poll errors are non-fatal */ }
       }, 2500)
     } catch (e) {
+      telegramWindow?.close()
       setLinkState('error')
       setError(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'شروع اتصال ناموفق بود.')
     }

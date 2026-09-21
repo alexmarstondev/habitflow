@@ -156,6 +156,10 @@ logging.basicConfig(
         logging.StreamHandler(),
     ],
 )
+# Telegram Bot API URLs include the bot token. Keep transport logs quiet so
+# credentials cannot be written to Railway logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 logger = logging.getLogger("Zentra")
 
