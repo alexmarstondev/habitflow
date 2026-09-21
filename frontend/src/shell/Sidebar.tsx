@@ -21,13 +21,13 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       <BrandMark size={collapsed ? 30 : 34} />
       {!collapsed && (
         <div className="brand-copy">
-          <b>ZENTRA</b>
-          <small>Personal Growth OS</small>
+          <b>🐺 ZENTRA</b>
+          <small>PERSONAL GROWTH OS</small>
         </div>
       )}
       {!collapsed && <span className="theme-graffiti" aria-hidden="true" />}
       <button className="collapse-btn" onClick={onToggleCollapse}
-        aria-label={collapsed ? 'Ø¨Ø§Ø² Ú©Ø±Ø¯Ù† Ù…Ù†Ùˆ' : 'Ø¬Ù…Ø¹ Ú©Ø±Ø¯Ù† Ù…Ù†Ùˆ'} title="Tab + B">
+        aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Tab + B">
         <ChevronLeft size={15} />
       </button>
     </div>
@@ -39,7 +39,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       </div>
     )}
 
-    <nav className="sidebar-nav" role="navigation" aria-label="Ù†Ø§ÙˆØ¨Ø±ÛŒ Ø§ØµÙ„ÛŒ">
+    <nav className="sidebar-nav" role="navigation" aria-label="ناوبری اصلی">
       {sections.map((section, idx) => (
         <div className="nav-group" key={section.title ?? `sec-${idx}`}>
           {section.title && !collapsed && (
@@ -74,8 +74,8 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 
     {!collapsed && (
       <div className="sidebar-foot">
-        <span className="sf-heart">ðŸ’œ</span>
-        <span className="sf-text">ØªÙ‚Ø¯ÛŒÙ… Ø¨Ù‡ <em>M</em></span>
+        <span className="sf-heart">❤️</span>
+        <span className="sf-text">تقدیم به <em>M</em></span>
       </div>
     )}
   </aside>

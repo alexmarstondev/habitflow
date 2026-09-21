@@ -7,22 +7,22 @@
 :root,
 [data-theme] {
   /* --- surfaces --- */
-  --bg: #0d1118;
-  --surface: #131a24;
-  --surface-2: #192230;
-  --elevated: #202b3a;
-  --line: #293647;
-  --line-soft: #1c2734;
+  --bg: #070708;
+  --surface: #101014;
+  --surface-2: #15151b;
+  --elevated: #1a1a22;
+  --line: rgba(255,255,255,.08);
+  --line-soft: rgba(255,255,255,.05);
 
   /* --- text --- */
-  --ink: #f1eee8;
-  --muted: #9a98a6;
+  --ink: #ffffff;
+  --muted: #8b8b95;
 
   /* --- accent --- */
-  --accent: #4775e8;
-  --accent-bright: #6f96ff;
-  --accent-soft: #1e315b;
-  --accent-glow: rgba(71, 117, 232, 0.32);
+  --accent: #ff3347;
+  --accent-bright: #ff5a6d;
+  --accent-soft: rgba(255,51,71,.15);
+  --accent-glow: rgba(255,51,71,.25);
   --on-accent: #fff;
 
   /* --- status --- */
@@ -51,9 +51,9 @@
   --shadow-3: 0 32px 70px -32px rgba(0, 0, 0, 0.6);
   --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --ring: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
-  --radius: 12px;
-  --radius-lg: 16px;
-  --radius-sm: 8px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-sm: 10px;
   --radius-pill: 999px;
 
   /* --- type --- */
@@ -111,18 +111,18 @@
 
 /* ----------------------------- Midnight (brand) ----------------------------- */
 [data-theme='midnight'] {
-  --bg: #0b0b0d;
-  --surface: #161618;
-  --surface-2: #1d1d20;
-  --elevated: #232327;
-  --line: #2c2c31;
-  --line-soft: #202024;
-  --ink: #f1eee8;
-  --muted: #9a98a6;
-  --accent: #c1494c;
-  --accent-bright: #e05b5e;
-  --accent-soft: #3a2326;
-  --accent-glow: rgba(193, 73, 76, 0.45);
+  --bg: #070708;
+  --surface: #101014;
+  --surface-2: #15151b;
+  --elevated: #1a1a22;
+  --line: rgba(255,255,255,.08);
+  --line-soft: rgba(255,255,255,.05);
+  --ink: #ffffff;
+  --muted: #8b8b95;
+  --accent: #ff3347;
+  --accent-bright: #ff5a6d;
+  --accent-soft: rgba(255,51,71,.15);
+  --accent-glow: rgba(255,51,71,.25);
   --heat-0: #1b1b1e; --heat-1: #2f4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #7df0b8;
 }
 
