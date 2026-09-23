@@ -3463,18 +3463,6 @@ async def start(
 
     user_record = get_user(user.id)
 
-    # First-time onboarding: shown once, until the user taps 🚀 شروع.
-    # Existing users migrated with tutorial_completed=True never see it.
-    if not user_record.get("tutorial_completed"):
-        await update.effective_message.reply_text(
-            TUTORIAL_TEXT,
-            reply_markup=InlineKeyboardMarkup([[
-                InlineKeyboardButton("🚀 شروع", callback_data="tutorial_done"),
-            ]]),
-            parse_mode=ParseMode.HTML,
-        )
-        return
-
     gamification = evaluate_user_gamification(user.id)
     profile = gamification.get("profile", {})
     checkin = gamification.get("checkin", {})
