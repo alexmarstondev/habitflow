@@ -1982,13 +1982,23 @@ def main_menu_keyboard() -> ReplyKeyboardMarkup:
     if WEBAPP_URL:
         keyboard.append([KeyboardButton("🚀 باز کردن سایت", web_app=WebAppInfo(url=WEBAPP_URL))])
     keyboard.extend([
-        ["📅 امروز", "➕ افزودن عادت"],
-        ["📋 چک‌لیست امروز", "📝 توضیحات روز"],
-        ["📊 گزارش امروز", "🎖 پروفایل من"],
-        ["🗂 تاریخچه روزها", "📨 ثبت نهایی روز"],
+        ["📅 امروز"],
+        ["➕ افزودن عادت"],
+        ["📋 چک‌لیست امروز"],
+        ["📝 توضیحات روز"],
+        ["📊 گزارش امروز"],
+        ["🎖 پروفایل من"],
+        ["🗂 تاریخچه روزها"],
+        ["📨 ثبت نهایی روز"],
         ["👥 ورود به گروه Zentra"],
     ])
-    return ReplyKeyboardMarkup(keyboard, resize_keyboard=True, is_persistent=True)
+    return ReplyKeyboardMarkup(
+        keyboard,
+        resize_keyboard=True,
+        one_time_keyboard=True,
+        is_persistent=False,
+        input_field_placeholder="فهرست Zentra",
+    )
 
 
 def habits_keyboard(
