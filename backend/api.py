@@ -147,7 +147,11 @@ def _auth_limiter_guard(request: Request, bucket: str) -> None:
 
 
 SESSION_COOKIE = "habitflow_session"
-SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
+# Browser sessions are durable account sessions, not short-lived login
+# challenges. The session endpoint renews them before expiry so users do not
+# get logged out after an otherwise normal period of use.
+SESSION_TTL_SECONDS = 60 * 60 * 24 * 365
+SESSION_RENEW_WINDOW_SECONDS = 60 * 60 * 24 * 30
 TELEGRAM_LOGIN_NONCE_COOKIE = "habitflow_telegram_login_nonce"
 GOOGLE_STATE_COOKIE = "habitflow_google_state"
 GOOGLE_STATE_TTL_SECONDS = 600
@@ -195,6 +199,27 @@ def _user_from_session(token: Optional[str]) -> Optional[int | str]:
         return None
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def _renew_browser_session(token: str) -> int | str | None:
+    """Renew a valid session close to expiry and persist the new deadline."""
+    user_id = _user_from_session(token)
+    if user_id is None:
+        return None
+    digest = _session_digest(token)
+    record = _session_store().get(digest)
+    if not isinstance(record, dict):
+        return None
+    try:
+        expires_at = int(record.get("expires_at", 0))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if expires_at <= int(time()):
+        return None
+    if expires_at - int(time()) <= SESSION_RENEW_WINDOW_SECONDS:
+        record["expires_at"] = int(time()) + SESSION_TTL_SECONDS
+        habitflow.save_data(habitflow.data)
+    return user_id
 
 
 def _verify_telegram_login(payload: TelegramLoginPayload) -> None:
@@ -1636,10 +1661,15 @@ def debug_session(session_token: Optional[str] = Cookie(default=None, alias=SESS
 
 
 @app.get("/api/auth/session")
-def auth_session(session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
-    user_id = _user_from_session(session_token)
+def auth_session(
+    request: Request,
+    response: Response,
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    user_id = _renew_browser_session(session_token) if session_token else None
     if user_id is None:
         raise HTTPException(status_code=401, detail="Not authenticated.")
+    _set_session_cookie(response, request, session_token or "")
     user = habitflow.get_user(user_id)
     return {
         "authenticated": True,

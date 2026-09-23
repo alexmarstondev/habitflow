@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from backend import api
 from backend.services import accounts as acct
 
 
@@ -148,6 +149,22 @@ def test_register_login_logout_roundtrip(client):
     assert out.json()["authenticated"] is False
     assert client.get("/api/auth/session").status_code == 401
     _ = habitflow
+
+
+def test_session_is_renewed_before_expiry(client):
+    habitflow = _clear_users()
+    response = client.post("/api/auth/register", json={
+        "email": "renew@example.com", "password": "strongpass123", "display_name": "Renew"})
+    assert response.status_code == 200
+    token = client.cookies.get(api.SESSION_COOKIE)
+    assert token
+
+    digest = api._session_digest(token)
+    habitflow.data["sessions"][digest]["expires_at"] = int(api.time()) + 60
+    renewed = client.get("/api/auth/session")
+
+    assert renewed.status_code == 200
+    assert habitflow.data["sessions"][digest]["expires_at"] > int(api.time()) + api.SESSION_RENEW_WINDOW_SECONDS
 
 
 def test_register_rejects_bad_payloads(client):
