@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
+import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, Target, Check, X, Minus, Plus, type LucideIcon } from 'lucide-react'
 import { completeFocus, getDailyReport, getFocusDayHistory, getFocusHistory, updateFocusSession, type DailyReportResponse, type FocusSession } from '../api'
 
 const PENDING_FOCUS_REPORT_KEY = 'zentra-focus-pending-report-v1'
@@ -253,7 +253,7 @@ export default function FocusPage() {
   const [reportOpen, setReportOpen] = useState(false)
   const [pendingStudy, setPendingStudy] = useState<{
     minutes: number; label: string; sessionId: string; targetMinutes: number; actualSeconds: number
-    focusSeconds: number; pausedSeconds: number; startedAt: string | null; endedAt: string
+    focusSeconds: number; pausedSeconds: number; startedAt: string | null; endedAt: string; partType: typeof partType
   } | null>(null)
   const [selectedSession, setSelectedSession] = useState<FocusSession | null>(null)
   const [editingSession, setEditingSession] = useState(false)
@@ -381,6 +381,7 @@ export default function FocusPage() {
         const session = JSON.parse(pending) as typeof pendingStudy
         if (session?.sessionId && session?.endedAt) {
           setPendingStudy(session)
+          if (session.partType) setPartType(session.partType)
           setReportOpen(true)
           setAlarmAcknowledged(true)
         }
@@ -620,8 +621,9 @@ export default function FocusPage() {
     const sessionId = `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
     if (advanced) {
       setAlarmAcknowledged(false)
-      setPendingStudy({ ...session, sessionId })
-      window.localStorage.setItem(PENDING_FOCUS_REPORT_KEY, JSON.stringify({ ...session, sessionId }))
+      const pending = { ...session, sessionId, partType }
+      setPendingStudy(pending)
+      window.localStorage.setItem(PENDING_FOCUS_REPORT_KEY, JSON.stringify(pending))
       setReportOpen(true)
       return
     }
@@ -762,25 +764,26 @@ export default function FocusPage() {
           </>}
         </div>
 
-        <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
-          maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />
+        {!advanced && <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
+          maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />}
         {advanced && phase === 'idle' && <div className="study-fields study-setup">
-          <div className="study-intro"><b>هدف این پارت</b><span>مثلاً: فصل ۳ زیست + ۳۰ تست</span></div>
-          <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف این پارت چیست؟" maxLength={500} />
-          <div className="difficulty-picker" aria-label="نوع پارت">
+          <div className="study-intro"><Target size={18} /><div><b>تنظیم پارت</b><span>قبل از شروع، مقصد این زمان را مشخص کن.</span></div></div>
+          <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="درس، مثلاً ریاضی" maxLength={120} />
+          <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="موضوع / هدف پارت، مثلاً مشتق + ۳۰ تست" maxLength={500} />
+          <div className="part-picker" aria-label="نوع فعالیت">
             {([
               ['study', 'مطالعه'], ['test', 'تست'], ['review', 'مرور'], ['study_test', 'مطالعه + تست'],
             ] as const).map(([value, text]) => (
-              <button key={value} type="button" className={`difficulty ${partType === value ? 'active' : ''}`} onClick={() => setPartType(value)}>{text}</button>
+              <button key={value} type="button" className={`part-option ${partType === value ? 'active' : ''}`} onClick={() => setPartType(value)}>{text}</button>
             ))}
           </div>
         </div>}
 
         <div className="focus-controls">
-          {displayPhase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}
-          {displayPhase === 'running' && <button className="btn" onClick={pause}><Pause size={16} /> توقف</button>}
-          {displayPhase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه</button>}
-          {displayPhase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
+          {displayPhase === 'idle' && <button className="focus-cta" onClick={() => start()}><Play size={18} /> <span>شروع پارت</span><small>{preset} دقیقه{advanced && subject ? ` · ${subject}` : ''}</small></button>}
+          {displayPhase === 'running' && <button className="btn primary" onClick={pause}><Pause size={16} /> توقف موقت</button>}
+          {displayPhase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه مطالعه</button>}
+          {displayPhase !== 'idle' && <button className="btn danger-action" onClick={() => { if (window.confirm(`این پارت همین حالا تمام شود؟\nتمرکز واقعی: ${Math.max(1, Math.ceil((preset * 60 - displayRemaining) / 60))} دقیقه`)) void finish() }}><Square size={15} /> پایان پارت</button>}
           {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
         <p className="focus-note">پایان جلسه خودکار ثبت می‌شود؛ گزارش Study Focus بعد از پایان باز می‌شود.</p>
@@ -844,15 +847,14 @@ export default function FocusPage() {
     </div>
     {reportOpen && pendingStudy && <div className="modal-backdrop">
       <div className="modal study-report-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-        <span className="section-label">PART COMPLETE</span><h2>{alarmAcknowledged ? 'ثبت پارت' : 'زمان پارت تمام شد'}</h2>
-        <p className="modal-subtitle">هدف: {pendingStudy.targetMinutes} دقیقه · تمرکز خالص: {Math.floor(pendingStudy.focusSeconds / 60)} دقیقه</p>
+        <button className="report-close" aria-label="بستن فرم ثبت" onClick={() => setReportOpen(false)}><X size={18} /></button>
+        <span className="section-label">PART COMPLETE</span><h2>{alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}</h2>
+        <div className="completion-summary"><b>{subject || 'پارت تمرکز'}</b><span>{pendingStudy.startedAt ? new Date(pendingStudy.startedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'} → {new Date(pendingStudy.endedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}</span><div><strong>{Math.floor(pendingStudy.focusSeconds / 60)} دقیقه</strong><small>تمرکز خالص از هدف {pendingStudy.targetMinutes} دقیقه</small></div></div>
         {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true) }}>متوجه شدم</button>}
         {alarmAcknowledged && <><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} />
         {partType === 'test' || partType === 'study_test' ? <div className="study-numbers">
-          <input type="number" min={0} value={testsTotal} onChange={(e) => setTestsTotal(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تعداد کل تست" />
-          <input type="number" min={0} value={testsCorrect} onChange={(e) => setTestsCorrect(e.target.value === '' ? '' : Number(e.target.value))} placeholder="درست" />
-          <input type="number" min={0} value={testsWrong} onChange={(e) => setTestsWrong(e.target.value === '' ? '' : Number(e.target.value))} placeholder="غلط" />
-          <span>نزده: {testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))} · درصد صحیح: {testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</span>
+          {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><div><button type="button" aria-label={`کاهش ${name}`} onClick={() => (setter as (v: number) => void)(Math.max(0, Number(value || 0) - 1))}><Minus size={14} /></button><input type="number" min={0} step={1} value={value as number | ''} onChange={(e) => (setter as (v: number | '') => void)(e.target.value === '' ? '' : Math.max(0, Math.floor(Number(e.target.value))))} /><button type="button" aria-label={`افزایش ${name}`} onClick={() => (setter as (v: number) => void)(Number(value || 0) + 1)}><Plus size={14} /></button></div></label>)}
+          <div className="test-summary"><span>نزده <b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b></span><span>درصد صحیح <b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b></span></div>
         </div> : null}
         <div className="study-numbers">
           <input type="number" min={1} max={10} value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="کیفیت /۱۰" />

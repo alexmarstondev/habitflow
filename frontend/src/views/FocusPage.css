@@ -69,6 +69,21 @@
 .focus-mode-switch button.active{background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-button)}
 .study-fields{display:grid;gap:9px;width:min(470px,100%);padding:15px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:var(--radius);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .study-intro{display:grid;gap:3px;text-align:start}.study-intro b{color:var(--accent-bright);font-size:14px}.study-intro span{color:var(--muted);font-size:11px}
+.study-intro{grid-template-columns:auto 1fr;align-items:center}.study-intro svg{color:var(--accent-bright)}
+.part-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.part-option{min-height:44px;padding:8px 6px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:var(--surface-2);font:700 11px var(--font-sans);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease}
+.part-option:hover{transform:translateY(-2px);border-color:var(--accent)}
+.part-option.active{color:var(--on-accent);background:linear-gradient(135deg,var(--accent-bright),var(--accent));border-color:transparent;box-shadow:var(--shadow-button)}
+.focus-cta{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;min-width:min(340px,100%);padding:15px 22px;color:var(--on-accent);background:linear-gradient(135deg,var(--accent-bright),var(--accent));border:0;border-radius:16px;font:800 15px var(--font-sans);cursor:pointer;box-shadow:0 12px 30px -12px var(--accent-glow);transition:transform .2s var(--ease-out-back),box-shadow .2s ease}
+.focus-cta:hover{transform:translateY(-3px);box-shadow:0 16px 34px -12px var(--accent-glow)}.focus-cta:active{transform:translateY(1px)}
+.focus-cta small{grid-column:2;color:color-mix(in srgb,var(--on-accent) 76%,transparent);font-size:10px;font-weight:600;text-align:start}
+.danger-action{border-color:color-mix(in srgb,var(--danger,#ff6678) 45%,var(--line));color:var(--danger,#ff6678)}
+.completion-summary{display:grid;gap:7px;padding:15px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--surface-2));text-align:start}
+.completion-summary>b{font-size:15px}.completion-summary>span{color:var(--muted);font-size:11px}.completion-summary>div{display:grid;gap:2px;margin-top:5px}.completion-summary strong{color:var(--accent-bright);font-size:22px}.completion-summary small{color:var(--muted);font-size:10px}
+.report-close{position:absolute;top:14px;left:14px;display:grid;place-items:center;width:34px;height:34px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:50%;cursor:pointer;transition:color .18s ease,transform .18s ease}.report-close:hover{color:var(--ink);transform:rotate(8deg)}
+.metric-stepper{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}.metric-stepper>span{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:10px}.metric-stepper>span svg{color:var(--accent-bright)}
+.metric-stepper>div{display:grid;grid-template-columns:32px 1fr 32px;gap:5px}.metric-stepper button{display:grid;place-items:center;padding:0;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;cursor:pointer}.metric-stepper button:hover{color:var(--on-accent);background:var(--accent)}.metric-stepper input{text-align:center}
+.test-summary{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;color:var(--muted);font-size:11px}.test-summary b{color:var(--accent-bright);font-size:15px}
 .study-fields input,.study-fields textarea,.study-fields select,.study-report-modal input,.study-report-modal textarea,.study-detail-modal input,.study-detail-modal textarea{width:100%;box-sizing:border-box;padding:11px 12px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font:500 12px/1.7 var(--font-sans)}
 .difficulty-picker{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .difficulty{padding:9px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--muted);background:var(--surface-2);font:700 12px var(--font-sans);cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
