@@ -4283,7 +4283,7 @@ async def submit_report(
     query = update.callback_query
     user = update.effective_user
 
-    if query is None or user is None:
+    if user is None:
         return
 
     today = get_today(user.id)
@@ -4301,10 +4301,11 @@ async def submit_report(
 
     save_data(data)
 
-    try:
-        await query.answer()
-    except TelegramError:
-        pass
+    if query is not None:
+        try:
+            await query.answer()
+        except TelegramError:
+            pass
 
     # --------------------------------------------------------
     # SEND TO ALL ADMIN REPORT DESTINATIONS (queued + tracked)
@@ -4556,16 +4557,14 @@ async def reply_keyboard_router(
         )
         return
     if text == "🗂 تاریخچه روزها":
-        await update.effective_message.reply_text(
-            "🗂 تاریخچه روزها از داخل سایت در دسترس است.",
-            reply_markup=main_menu_keyboard(),
+        await show_historical_day(
+            update,
+            context,
+            (date.fromisoformat(today_key()) - timedelta(days=1)).isoformat(),
         )
         return
     if text == "📨 ثبت نهایی روز":
-        await update.effective_message.reply_text(
-            "برای ثبت نهایی، از گزینه «گزارش امروز» استفاده کن.",
-            reply_markup=main_menu_keyboard(),
-        )
+        await submit_report(update, context)
 
 
 @safe_handler
