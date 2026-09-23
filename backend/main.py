@@ -1995,8 +1995,8 @@ def main_menu_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard,
         resize_keyboard=True,
-        one_time_keyboard=True,
-        is_persistent=False,
+        one_time_keyboard=False,
+        is_persistent=True,
         input_field_placeholder="فهرست Zentra",
     )
 
