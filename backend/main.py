@@ -3530,11 +3530,11 @@ async def tutorial_done_callback(update: Update, context: ContextTypes.DEFAULT_T
         await query.answer()
     except TelegramError:
         pass
-    await safe_edit_or_reply(
-        update,
+    await update.effective_message.reply_text(
         "🏠 <b>منوی اصلی Zentra</b>\n\n"
         "همه‌چیز آماده‌ست. از گزینه‌های زیر استفاده کن 👇",
-        main_menu_keyboard(),
+        reply_markup=main_menu_keyboard(),
+        parse_mode=ParseMode.HTML,
     )
 
 
