@@ -18,7 +18,9 @@ from telegram import (
     Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    MenuButtonWebApp,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+    MenuButtonCommands,
     WebAppInfo,
 )
 from telegram.constants import ParseMode
@@ -1975,67 +1977,18 @@ async def catchup_on_startup(context: ContextTypes.DEFAULT_TYPE) -> None:
 # KEYBOARDS
 # ============================================================
 
-def main_menu_keyboard() -> InlineKeyboardMarkup:
-
-    keyboard = [
-        [
-            InlineKeyboardButton(
-                "📅 امروز",
-                callback_data="today",
-            ),
-            InlineKeyboardButton(
-                "➕ افزودن عادت",
-                callback_data="add_habit",
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                "📋 چک‌لیست امروز",
-                callback_data="show_checklist",
-            ),
-            InlineKeyboardButton(
-                "📝 توضیحات روز",
-                callback_data="daily_note",
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                "📊 گزارش امروز",
-                callback_data="daily_report",
-            ),
-            InlineKeyboardButton(
-                "🎖 پروفایل من",
-                callback_data="profile",
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                "🗂 تاریخچه روزها",
-                callback_data=f"history:{(date.fromisoformat(today_key()) - timedelta(days=1)).isoformat()}",
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                "📨 ثبت نهایی روز",
-                callback_data="submit_report",
-            ),
-        ],
-    ]
-
+def main_menu_keyboard() -> ReplyKeyboardMarkup:
+    keyboard: list[list[KeyboardButton | str]] = []
     if WEBAPP_URL:
-        keyboard.insert(0, [InlineKeyboardButton(
-            "🚀 باز کردن Zentra",
-            web_app=WebAppInfo(url=WEBAPP_URL),
-        )])
-        keyboard.insert(5, [
-            InlineKeyboardButton("🎯 تمرکز", web_app=WebAppInfo(url=f"{WEBAPP_URL}/focus")),
-            InlineKeyboardButton("🏆 دستاوردها", web_app=WebAppInfo(url=f"{WEBAPP_URL}/achievements")),
-        ])
-    keyboard.insert(1, [
-        InlineKeyboardButton("👥 ورود به گروه Zentra", url=ZENTRA_GROUP_INVITE),
+        keyboard.append([KeyboardButton("🚀 باز کردن سایت", web_app=WebAppInfo(url=WEBAPP_URL))])
+    keyboard.extend([
+        ["📅 امروز", "➕ افزودن عادت"],
+        ["📋 چک‌لیست امروز", "📝 توضیحات روز"],
+        ["📊 گزارش امروز", "🎖 پروفایل من"],
+        ["🗂 تاریخچه روزها", "📨 ثبت نهایی روز"],
+        ["👥 ورود به گروه Zentra"],
     ])
-
-    return InlineKeyboardMarkup(keyboard)
+    return ReplyKeyboardMarkup(keyboard, resize_keyboard=True, is_persistent=True)
 
 
 def habits_keyboard(
@@ -4571,6 +4524,41 @@ async def conversation_timeout(
 # ============================================================
 
 @safe_handler
+async def reply_keyboard_router(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+) -> None:
+    text = (update.effective_message.text or "").strip() if update.effective_message else ""
+    handlers = {
+        "📅 امروز": show_today,
+        "📋 چک‌لیست امروز": show_checklist,
+        "📊 گزارش امروز": show_daily_report,
+        "🎖 پروفایل من": personal_stats_command,
+    }
+    handler = handlers.get(text)
+    if handler is not None:
+        await handler(update, context)
+        return
+    if text == "👥 ورود به گروه Zentra":
+        await update.effective_message.reply_text(
+            f"👥 ورود به گروه Zentra:\n{ZENTRA_GROUP_INVITE}",
+            reply_markup=main_menu_keyboard(),
+        )
+        return
+    if text == "🗂 تاریخچه روزها":
+        await update.effective_message.reply_text(
+            "🗂 تاریخچه روزها از داخل سایت در دسترس است.",
+            reply_markup=main_menu_keyboard(),
+        )
+        return
+    if text == "📨 ثبت نهایی روز":
+        await update.effective_message.reply_text(
+            "برای ثبت نهایی، از گزینه «گزارش امروز» استفاده کن.",
+            reply_markup=main_menu_keyboard(),
+        )
+
+
+@safe_handler
 async def unknown_text(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -4620,11 +4608,7 @@ async def error_handler(
 # ============================================================
 
 async def configure_bot_ui(application: Application) -> None:
-    """One-time Bot API surface setup: commands and the Zentra chat menu.
-
-    The main menu remains available in chat while the persistent menu button
-    gives users a fast path into the web app.
-    """
+    """Configure commands and keep the Telegram chat menu on commands."""
     try:
         # User-facing commands (visible to everyone, in private + groups).
         from telegram import BotCommand, BotCommandScopeDefault
@@ -4641,13 +4625,7 @@ async def configure_bot_ui(application: Application) -> None:
             BotCommand("rules", "قوانین گروه"),
             BotCommand("cancel", "لغو عملیات"),
         ], scope=BotCommandScopeDefault())
-        if WEBAPP_URL:
-            await application.bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="🚀 باز کردن Zentra",
-                    web_app=WebAppInfo(url=WEBAPP_URL),
-                )
-            )
+        await application.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
         # Admin-only commands: shown to group administrators (not regular users).
         from telegram import BotCommandScopeAllChatAdministrators
 
@@ -5024,6 +5002,10 @@ def create_application() -> Application:
                 ask_habit_name,
                 pattern=r"^add_habit$",
             ),
+            MessageHandler(
+                filters.Regex(r"^➕ افزودن عادت$"),
+                ask_habit_name,
+            ),
             CallbackQueryHandler(
                 ask_checklist_item,
                 pattern=r"^add_checklist$",
@@ -5031,6 +5013,10 @@ def create_application() -> Application:
             CallbackQueryHandler(
                 ask_daily_note,
                 pattern=r"^daily_note$",
+            ),
+            MessageHandler(
+                filters.Regex(r"^📝 توضیحات روز$"),
+                ask_daily_note,
             ),
         ],
         states={
@@ -5207,6 +5193,15 @@ def create_application() -> Application:
     # --------------------------------------------------------
     # TEXT FALLBACK
     # --------------------------------------------------------
+
+    application.add_handler(
+        MessageHandler(
+            TEXT_FILTER & filters.Regex(
+                r"^(📅 امروز|📋 چک‌لیست امروز|📊 گزارش امروز|🎖 پروفایل من|👥 ورود به گروه Zentra|🗂 تاریخچه روزها|📨 ثبت نهایی روز)$"
+            ),
+            reply_keyboard_router,
+        )
+    )
 
     application.add_handler(
         MessageHandler(
