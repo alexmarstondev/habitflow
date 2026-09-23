@@ -114,11 +114,14 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       <div className="stagger">
         <header className="dash-hero">
           <div className="dash-identity">
-            <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={64} ring />
+            <button className="dash-avatar-action" onClick={() => onNavigate('profile')} aria-label="ویرایش پروفایل و عکس">
+              <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={72} ring />
+              <span aria-hidden="true">ویرایش</span>
+            </button>
             <div className="dash-greet">
               <span className="eyebrow">ZENTRA</span>
               <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
-              <p className="dash-sub">{jalali && <>امروز <b>{jalali}</b> · </>} آماده‌ای ادامه بدی؟</p>
+              <p className="dash-sub">{jalali && <>امروز <b>{jalali}</b> · </>} {submitted ? 'امروزت ثبت شده.' : 'یک قدم کوچک برای امروز انتخاب کن.'}</p>
             </div>
           </div>
           <div className="dash-date-nav" aria-label="انتخاب روز">
@@ -201,17 +204,11 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           )}
         </section>
 
-        <section className="dash-priority card">
-          <div><span className="section-label">TODAY&apos;S PRIORITY</span><h2>{nextHabit ? nextHabit.name : 'اولویت امروزت را مشخص کن'}</h2><p>{nextHabit ? 'یک قدم کوچک برای جلو رفتن.' : 'از عادت‌ها یا چک‌لیست، یک کار اصلی انتخاب کن.'}</p></div>
-          <button className="btn3d" onClick={() => nextHabit ? void completeNext() : onNavigate('habits')}>{nextHabit ? <><Check size={15} /> انجام شد</> : 'انتخاب اولویت'}</button>
-        </section>
-
         <section className="dash-quick" aria-label="دسترسی سریع">
           <QuickCard icon={Flame} label="عادت‌ها" hint="روزتو بساز" onClick={() => onNavigate('habits')} />
           <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
           <QuickCard icon={Timer} label="تمرکز" hint="تمرکز عمیق" onClick={() => onNavigate('focus')} />
           <QuickCard icon={BarChart3} label="پیشرفت" hint="گزارش ماه" onClick={() => onNavigate('progress')} />
-          <QuickCard icon={ClipboardCheck} label="گزارش روز" hint="کپی یا دانلود" onClick={() => void openDailyReport()} />
         </section>
 
         <section className="dash-lower-grid">
@@ -224,14 +221,17 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             <div className="dw-head"><div><span className="section-label">HABIT SNAPSHOT</span><h2>عادت‌های امروز</h2></div><button className="dash-link" onClick={() => onNavigate('habits')}>مشاهده همه</button></div>
             <div className="habit-progress-line"><i style={{ width: `${stats.total_habits ? (stats.completed_habits / stats.total_habits) * 100 : 0}%` }} /></div>
             <b className="habit-count">{stats.completed_habits} / {stats.total_habits} انجام شده</b>
-            <div className="habit-mini-list">{board.habits.slice(0, 3).map((habit) => <span key={habit.id} className={habit.completed ? 'done' : ''}>{habit.completed ? <Check size={13} /> : <CircleDot size={13} />}{habit.name}</span>)}</div>
+            <div className="habit-mini-list">{board.habits.slice(0, 3).map((habit) => <span key={habit.id} className={habit.completed ? 'done' : ''}><i aria-hidden="true">{habit.completed ? <Check size={13} /> : <CircleDot size={13} />}</i><b>{habit.name}</b></span>)}</div>
           </div>
         </section>
 
         {activity && <section className="dash-activity card">
           <div className="dw-head">
             <div><span className="section-label">MY ACTIVITY · 30 DAYS</span><h2>فعالیت من</h2></div>
-            <button className="dash-link" onClick={() => onNavigate('activity')}>جزئیات ←</button>
+            <div className="dash-head-actions">
+              <button className="dash-link" onClick={() => void openDailyReport()}>گزارش روز</button>
+              <button className="dash-link" onClick={() => onNavigate('activity')}>جزئیات ←</button>
+            </div>
           </div>
           <div className="dash-activity-grid">
             {activity.days.slice(-30).map((row) => (
