@@ -187,8 +187,8 @@ async def _process_inner(
     for announcement_id, definition in ANNOUNCEMENTS.items():
         state = ensure_announcement_state(data, announcement_id)
         if retire_legacy and announcement_id == "habitflow_major_update_v1":
-            # Retire the legacy HabitFlow broadcast; never send it again.
-            state["completed_at"] = state.get("completed_at") or "retired"
+            # Retire and forget the legacy broadcast; message IDs were never tracked.
+            data.setdefault("announcements", {}).pop(announcement_id, None)
             _persist()
             continue
         users, groups = pending_destinations(data, announcement_id)

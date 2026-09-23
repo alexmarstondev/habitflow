@@ -3360,6 +3360,8 @@ def admin_announcements(principal: dict = Depends(admin_any)) -> dict[str, Any]:
     registry = habitflow.data.get("announcements", {})
     items = []
     for ann_id, definition in ANNOUNCEMENTS.items():
+        if ann_id == "habitflow_major_update_v1":
+            continue
         state = registry.get(ann_id) or {}
         users_pending, groups_pending = pending_destinations(habitflow.data, ann_id)
         sent_users = sum(1 for e in (state.get("users") or {}).values()
