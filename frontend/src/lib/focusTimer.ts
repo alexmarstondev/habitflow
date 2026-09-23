@@ -9,6 +9,9 @@ export type FocusTimerState = {
   activeMinutes: number
   deadlineMs: number | null
   remainingSec: number
+  startedAtMs: number | null
+  pausedSeconds: number
+  focusSeconds: number
   finished: FinishedFocusSession | null
 }
 
@@ -16,7 +19,7 @@ export const FOCUS_STORAGE_KEY = 'zentra-focus-shared-v1'
 export const FOCUS_EVENT = 'zentra-focus-change'
 type Listener = (state: FocusTimerState) => void
 
-let state: FocusTimerState = { status: 'idle', preset: 25, label: '', activeMinutes: 25, deadlineMs: null, remainingSec: 0, finished: null }
+let state: FocusTimerState = { status: 'idle', preset: 25, label: '', activeMinutes: 25, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: null }
 let initialized = false
 const listeners = new Set<Listener>()
 let titleInterval: number | null = null
@@ -44,6 +47,9 @@ function readPersisted(): FocusTimerState | null {
       activeMinutes: Number(parsed.activeMinutes) || 25,
       deadlineMs: typeof parsed.deadlineMs === 'number' ? parsed.deadlineMs : null,
       remainingSec: Number(parsed.remainingSec) || 0,
+      startedAtMs: typeof parsed.startedAtMs === 'number' ? parsed.startedAtMs : null,
+      pausedSeconds: Number(parsed.pausedSeconds) || 0,
+      focusSeconds: Number(parsed.focusSeconds) || 0,
       finished: null,
     }
   } catch { return null }
@@ -159,18 +165,21 @@ function updateTitle(): void {
 export function startFocusTimer(minutes: number, label = ''): void {
   stopFocusAlarm()
   const mins = Math.min(480, Math.max(1, Math.round(minutes)))
-  state = { status: 'running', preset: mins, label, activeMinutes: mins, deadlineMs: Date.now() + mins * 60_000, remainingSec: mins * 60, finished: null }
+  state = { status: 'running', preset: mins, label, activeMinutes: mins, deadlineMs: Date.now() + mins * 60_000, remainingSec: mins * 60, startedAtMs: Date.now(), pausedSeconds: 0, focusSeconds: 0, finished: null }
   publish()
   updateTitle()
 }
 
 export function pauseFocusTimer(): void {
   if (state.status !== 'running') return
+  const now = Date.now()
+  const focusSeconds = state.startedAtMs ? Math.max(0, Math.round((now - state.startedAtMs) / 1000) - state.pausedSeconds) : state.focusSeconds
   state = {
     ...state,
     status: 'paused',
     remainingSec: Math.max(0, Math.round(((state.deadlineMs ?? Date.now()) - Date.now()) / 1000)),
     deadlineMs: null,
+    focusSeconds,
   }
   publish()
   updateTitle()
@@ -179,14 +188,14 @@ export function pauseFocusTimer(): void {
 export function resumeFocusTimer(): void {
   if (state.status !== 'paused') return
   const remaining = Math.max(1, state.remainingSec)
-  state = { ...state, status: 'running', deadlineMs: Date.now() + remaining * 1000 }
+  state = { ...state, status: 'running', deadlineMs: Date.now() + remaining * 1000, pausedSeconds: state.startedAtMs ? Math.max(0, Math.round((Date.now() - state.startedAtMs) / 1000) - state.focusSeconds) : state.pausedSeconds }
   publish()
   updateTitle()
 }
 
 export function cancelFocusTimer(): void {
   stopFocusAlarm()
-  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: null }
+  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: null }
   publish()
   updateTitle()
 }
@@ -194,6 +203,12 @@ export function cancelFocusTimer(): void {
 export type FinishedFocusSession = {
   minutes: number
   label: string
+  targetMinutes: number
+  actualSeconds: number
+  focusSeconds: number
+  pausedSeconds: number
+  startedAt: string | null
+  endedAt: string
 }
 
 const completionListeners = new Set<(session: FinishedFocusSession) => void>()
@@ -209,20 +224,26 @@ export function stopFocusTimer(): FinishedFocusSession | null {
   const remaining = wasRunning
     ? Math.max(0, Math.round(((state.deadlineMs ?? Date.now()) - Date.now()) / 1000))
     : state.remainingSec
-  const elapsedSec = Math.max(60, (state.activeMinutes || state.preset) * 60 - remaining)
-  const minutes = Math.max(1, Math.round(elapsedSec / 60))
+  const targetMinutes = state.activeMinutes || state.preset
+  const elapsedSeconds = state.startedAtMs ? Math.round((Date.now() - state.startedAtMs) / 1000) : targetMinutes * 60 - remaining
+  const actualSeconds = Math.max(1, elapsedSeconds)
+  const focusSeconds = state.startedAtMs ? Math.max(1, elapsedSeconds - state.pausedSeconds) : actualSeconds
+  const minutes = Math.max(1, Math.ceil(focusSeconds / 60))
   const label = state.label
-  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: null }
+  const session = { minutes, label, targetMinutes, actualSeconds, focusSeconds, pausedSeconds: state.pausedSeconds, startedAt: state.startedAtMs ? new Date(state.startedAtMs).toISOString() : null, endedAt: new Date().toISOString() }
+  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: null }
   publish()
   updateTitle()
-  return { minutes, label }
+  return session
 }
 
 function handleExpiry(): void {
   startFocusAlarm()
-  const session = { minutes: Math.max(1, state.activeMinutes || state.preset), label: state.label }
+  const targetMinutes = Math.max(1, state.activeMinutes || state.preset)
+  const pausedSeconds = state.startedAtMs ? Math.max(0, Math.round((Date.now() - state.startedAtMs) / 1000) - targetMinutes * 60) : state.pausedSeconds
+  const session = { minutes: targetMinutes, label: state.label, targetMinutes, actualSeconds: targetMinutes * 60 + pausedSeconds, focusSeconds: targetMinutes * 60, pausedSeconds, startedAt: state.startedAtMs ? new Date(state.startedAtMs).toISOString() : null, endedAt: new Date().toISOString() }
   try { localStorage.setItem('zentra-focus-completed-v1', JSON.stringify(session)) } catch { /* storage unavailable */ }
-  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: session }
+  state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: session }
   publish()
   updateTitle()
   completionListeners.forEach((listener) => listener(session))
@@ -252,7 +273,7 @@ export function initFocusTimerEngine(): void {
   if (persisted) {
     state = persisted
     if (state.status === 'running' && state.deadlineMs && state.deadlineMs <= Date.now()) {
-      state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, finished: null }
+      state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: null }
     }
   }
   engineTimer = window.setInterval(engineTick, 1000)

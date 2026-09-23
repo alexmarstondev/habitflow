@@ -1074,6 +1074,17 @@ class FocusCompletePayload(BaseModel):
     progress: int | None = Field(default=None, ge=0, le=100)
     focus_score: int | None = Field(default=None, ge=1, le=10)
     next_step: str = Field(default="", max_length=500)
+    target_minutes: int | None = Field(default=None, ge=1, le=480)
+    actual_seconds: int | None = Field(default=None, ge=1, le=28800)
+    started_at: str | None = Field(default=None, max_length=64)
+    ended_at: str | None = Field(default=None, max_length=64)
+    paused_seconds: int = Field(default=0, ge=0, le=28800)
+    focus_seconds: int | None = Field(default=None, ge=1, le=28800)
+    part_type: Literal["study", "test", "review", "study_test"] = "study"
+    tests_total: int | None = Field(default=None, ge=0, le=10000)
+    tests_correct: int | None = Field(default=None, ge=0, le=10000)
+    tests_wrong: int | None = Field(default=None, ge=0, le=10000)
+    tests_unanswered: int | None = Field(default=None, ge=0, le=10000)
 
 
 @app.post("/api/focus/complete")
@@ -1099,6 +1110,17 @@ def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query
         progress=payload.progress,
         focus_score=payload.focus_score,
         next_step=payload.next_step,
+        target_minutes=payload.target_minutes,
+        actual_seconds=payload.actual_seconds,
+        started_at=payload.started_at,
+        ended_at=payload.ended_at,
+        paused_seconds=payload.paused_seconds,
+        focus_seconds=payload.focus_seconds,
+        part_type=payload.part_type,
+        tests_total=payload.tests_total,
+        tests_correct=payload.tests_correct,
+        tests_wrong=payload.tests_wrong,
+        tests_unanswered=payload.tests_unanswered,
         today_key=habitflow.today_key(),
         save=lambda: habitflow.save_data(habitflow.data),
     )

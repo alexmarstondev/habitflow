@@ -526,12 +526,16 @@ export const getActivity = (days = 365) =>
   )
 
 export type FocusSession = {
-  id: string; minutes: number; label?: string; category?: string | null
+  id: string; minutes: number; target_minutes?: number; actual_seconds?: number; focus_seconds?: number; paused_seconds?: number
+  started_at?: string | null; ended_at?: string | null; label?: string; category?: string | null
   session_name?: string; mode?: 'simple' | 'study'
   goal_id?: string | null; date: string; at: string; xp: number
   subject?: string; objective?: string; difficulty?: 'easy' | 'medium' | 'hard'
   completed_work?: string; exercises?: number | null; pages?: number | null
   progress?: number | null; focus_score?: number | null; next_step?: string
+  part_type?: 'study' | 'test' | 'review' | 'study_test'
+  tests_total?: number | null; tests_correct?: number | null; tests_wrong?: number | null
+  tests_unanswered?: number | null; tests_correct_percent?: number | null
 }
 
 export type FocusSummary = {
@@ -543,6 +547,9 @@ export const completeFocus = (payload: {
   session_name?: string; mode?: 'simple' | 'study'
   objective?: string; difficulty?: 'easy' | 'medium' | 'hard'; completed_work?: string
   exercises?: number; pages?: number; progress?: number; focus_score?: number; next_step?: string
+  target_minutes?: number; actual_seconds?: number; started_at?: string | null; ended_at?: string
+  paused_seconds?: number; focus_seconds?: number; part_type?: 'study' | 'test' | 'review' | 'study_test'
+  tests_total?: number; tests_correct?: number; tests_wrong?: number; tests_unanswered?: number
 }) =>
   request<{ session: FocusSession; xp_awarded: boolean; duplicate: boolean }>('/api/focus/complete', {
     method: 'POST', body: JSON.stringify(payload),

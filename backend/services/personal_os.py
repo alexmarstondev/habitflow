@@ -32,6 +32,17 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                            exercises: int | None = None, pages: int | None = None,
                            progress: int | None = None, focus_score: int | None = None,
                            next_step: str = "",
+                           target_minutes: int | None = None,
+                           actual_seconds: int | None = None,
+                           started_at: str | None = None,
+                           ended_at: str | None = None,
+                           paused_seconds: int = 0,
+                           focus_seconds: int | None = None,
+                           part_type: str = "study",
+                           tests_total: int | None = None,
+                           tests_correct: int | None = None,
+                           tests_wrong: int | None = None,
+                           tests_unanswered: int | None = None,
                            now_iso: str | None = None, today_key: str | None = None,
                            save: Any = None) -> dict[str, Any]:
     """Record a finished focus session with idempotent session tracking."""
@@ -42,6 +53,21 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     # Preserve historical service semantics for non-HTTP callers; the API
     # validates the range before reaching this layer.
     minutes = max(1, min(minutes, 480))
+    target = max(1, min(int(target_minutes or minutes), 480))
+    actual = max(1, int(actual_seconds or minutes * 60))
+    paused = max(0, int(paused_seconds or 0))
+    net_focus = max(1, int(focus_seconds or max(1, actual - paused)))
+    valid_part_types = {"study", "test", "review", "study_test"}
+    part_type = part_type if part_type in valid_part_types else "study"
+    if tests_total is not None:
+        tests_total = max(0, int(tests_total))
+        tests_correct = max(0, min(int(tests_correct or 0), tests_total))
+        tests_wrong = max(0, min(int(tests_wrong or 0), tests_total))
+        tests_unanswered = max(0, tests_total - tests_correct - tests_wrong)
+        correct_percent = round(tests_correct * 100 / tests_total, 1) if tests_total else 0
+    else:
+        tests_correct = tests_wrong = tests_unanswered = None
+        correct_percent = None
     sid = str(session_id or uuid.uuid4().hex[:16])
     user = data.setdefault("users", {}).setdefault(uid, {})
     sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
@@ -61,6 +87,12 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     session = {
         "id": sid,
         "minutes": minutes,
+        "target_minutes": target,
+        "actual_seconds": actual,
+        "focus_seconds": net_focus,
+        "paused_seconds": paused,
+        "started_at": started_at,
+        "ended_at": ended_at or now_iso or datetime.now().isoformat(),
         "label": str(label)[:120],
         "session_name": str(session_name or label)[:120],
         "mode": mode if mode in {"simple", "study"} else "simple",
@@ -75,6 +107,12 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
         "progress": progress,
         "focus_score": focus_score,
         "next_step": str(next_step)[:500],
+        "part_type": part_type,
+        "tests_total": tests_total,
+        "tests_correct": tests_correct,
+        "tests_wrong": tests_wrong,
+        "tests_unanswered": tests_unanswered,
+        "tests_correct_percent": correct_percent,
         "date": day_key,
         "at": now_iso or datetime.now().isoformat(),
         "xp": xp_amount if applied else 0,
