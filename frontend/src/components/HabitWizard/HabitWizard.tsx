@@ -2,6 +2,7 @@ import { useMemo, useState, type ComponentType, type CSSProperties } from 'react
 import { ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Flame, Palette, Plus, Sparkles, Target, X } from 'lucide-react'
 import type { HabitSchedule } from '../../api'
 import { ColorPicker, IconPicker } from '../IconColorPicker'
+import { NumberStepper } from '../NumberStepper'
 import { renderHabitIcon } from '../../lib/habitIcon'
 import './HabitWizard.css'
 
@@ -151,8 +152,8 @@ export default function HabitWizard({ categories, initial, busy = false, error =
               <div className="wizard-step-heading"><span>۲</span><div><h2>ریتمی برای زندگی واقعی</h2><p>روزهایی را انتخاب کن که احتمال انجامشان بیشتر است، نه فقط ایده‌آل‌ترین حالت.</p></div></div>
               <div className="wizard-schedule-grid" role="radiogroup" aria-label="نوع برنامه">{SCHEDULES.map((schedule) => <button type="button" key={schedule.value} className={value.schedule.type === schedule.value ? 'active' : ''} onClick={() => update({ schedule: scheduleFor(schedule.value) })}><strong>{schedule.label}</strong><small>{schedule.hint}</small></button>)}</div>
               {value.schedule.type === 'weekdays' && <div className="wizard-weekdays" role="group" aria-label="روزهای هفته">{WEEKDAYS.map((day) => <button type="button" key={day.value} className={selectedDays.has(day.value) ? 'selected' : ''} style={{ '--day-color': day.color } as CSSProperties} onClick={() => toggleDay(day.value)} aria-pressed={selectedDays.has(day.value)}><b>{day.short}</b><span>{day.label}</span></button>)}</div>}
-              {value.schedule.type === 'times_per_week' && <label className="wizard-inline-number"><span>تعداد دفعات در هفته</span><input type="number" min={1} max={7} value={value.schedule.target_count ?? 3} onChange={(event) => update({ schedule: { ...value.schedule, target_count: Number(event.target.value) || 1 } })} /></label>}
-              {value.schedule.type === 'interval' && <label className="wizard-inline-number"><span>هر چند روز یک‌بار؟</span><input type="number" min={2} max={30} value={value.schedule.interval_days ?? 2} onChange={(event) => update({ schedule: { ...value.schedule, interval_days: Number(event.target.value) || 2 } })} /></label>}
+              {value.schedule.type === 'times_per_week' && <label className="wizard-inline-number"><span>تعداد دفعات در هفته</span><NumberStepper value={value.schedule.target_count ?? 3} min={1} max={7} label="تعداد دفعات در هفته" onChange={(next) => update({ schedule: { ...value.schedule, target_count: typeof next === 'number' ? next : 1 } })} /></label>}
+              {value.schedule.type === 'interval' && <label className="wizard-inline-number"><span>هر چند روز یک‌بار؟</span><NumberStepper value={value.schedule.interval_days ?? 2} min={2} max={30} label="فاصلهٔ عادت" onChange={(next) => update({ schedule: { ...value.schedule, interval_days: typeof next === 'number' ? next : 2 } })} /></label>}
               <div className="wizard-schedule-insights"><div><Check size={15} /><span>{value.schedule.type === 'weekdays' && selectedDays.size === 0 ? 'هنوز روزی انتخاب نشده' : 'این عادت برای امروز برنامه دارد'}</span></div><div><Target size={15} /><span>نوبت بعدی: {nextWeekday}</span></div><div><Flame size={15} /><span>{scheduleSummary(value.schedule)}</span></div></div>
             </section>}
 

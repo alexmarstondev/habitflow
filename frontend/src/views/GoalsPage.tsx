@@ -3,6 +3,7 @@ import { Plus, Target, Trash2, Check } from 'lucide-react'
 import { createGoal, deleteGoal, getGoals, toggleGoalChecklistItem, updateGoal, type Goal } from '../api'
 import Illustration from '../components/Illustration'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
+import { NumberStepper } from '../components/NumberStepper'
 import { renderHabitIcon } from '../lib/habitIcon'
 
 const CATEGORIES: [string, string][] = [
@@ -228,7 +229,7 @@ function CreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
       </button>
 
       {!useChecklist && <div className="modal-grid">
-        <label>مقدار هدف<input type="number" min={1} value={target} onChange={(e) => setTarget(e.target.value === '' ? '' : Number(e.target.value))} required /></label>
+        <label>مقدار هدف<NumberStepper value={target} min={1} label="مقدار هدف" onChange={setTarget} /></label>
         <label>واحد<input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="ساعت / جلسه / …" maxLength={24} /></label>
         <label>دسته<select value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, Target, Check, X, Minus, Plus, type LucideIcon } from 'lucide-react'
+import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, Target, Check, X, type LucideIcon } from 'lucide-react'
 import { completeFocus, getDailyReport, getFocusDayHistory, getFocusHistory, updateFocusSession, type DailyReportResponse, type FocusSession } from '../api'
 
 const PENDING_FOCUS_REPORT_KEY = 'zentra-focus-pending-report-v1'
@@ -10,6 +10,7 @@ import {
   subscribeFocusCompletion, type FocusAlarmKey, type FinishedFocusSession,
 } from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
+import { NumberStepper } from '../components/NumberStepper'
 import './FocusPage.css'
 
 type Phase = 'idle' | 'running' | 'paused'
@@ -754,13 +755,8 @@ export default function FocusPage() {
             </button>
           ))}
           {phase === 'idle' && <>
-            <button className="preset-step" type="button" aria-label="کاهش پنج دقیقه"
-              onClick={() => updateCustomMinutes(Math.max(1, (typeof customMinutes === 'number' ? customMinutes : preset) - 1))}>−</button>
-            <input type="number" min={1} max={480} step={5} value={customMinutes}
-              onChange={(e) => updateCustomMinutes(e.target.value === '' ? '' : Number(e.target.value))}
-              aria-label="مدت دلخواه (دقیقه)" />
-            <button className="preset-step" type="button" aria-label="افزایش پنج دقیقه"
-              onClick={() => updateCustomMinutes(Math.min(480, (typeof customMinutes === 'number' ? customMinutes : preset) + 1))}>+</button>
+            <NumberStepper value={customMinutes} min={1} max={480} step={5} label="مدت دلخواه (دقیقه)"
+              onChange={updateCustomMinutes} />
           </>}
         </div>
 
@@ -853,11 +849,11 @@ export default function FocusPage() {
         {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true) }}>متوجه شدم</button>}
         {alarmAcknowledged && <><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} />
         {partType === 'test' || partType === 'study_test' ? <div className="study-numbers">
-          {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><div><button type="button" aria-label={`کاهش ${name}`} onClick={() => (setter as (v: number) => void)(Math.max(0, Number(value || 0) - 1))}><Minus size={14} /></button><input type="number" min={0} step={1} value={value as number | ''} onChange={(e) => (setter as (v: number | '') => void)(e.target.value === '' ? '' : Math.max(0, Math.floor(Number(e.target.value))))} /><button type="button" aria-label={`افزایش ${name}`} onClick={() => (setter as (v: number) => void)(Number(value || 0) + 1)}><Plus size={14} /></button></div></label>)}
+          {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><NumberStepper value={value} min={0} label={name} onChange={setter} /></label>)}
           <div className="test-summary"><span>نزده <b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b></span><span>درصد صحیح <b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b></span></div>
         </div> : null}
         <div className="study-numbers">
-          <input type="number" min={1} max={10} value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="کیفیت /۱۰" />
+          <NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} />
         </div>
         <div className="modal-actions"><button className="btn primary" onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div></>}
       </div>
@@ -865,7 +861,7 @@ export default function FocusPage() {
     {selectedSession && <div className="modal-backdrop" onClick={() => setSelectedSession(null)}>
       <div className="modal study-detail-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <div className="detail-top"><span className="section-label">FOCUS SESSION</span><button className="btn ghost" onClick={() => setEditingSession(!editingSession)}>{editingSession ? 'لغو ویرایش' : 'ویرایش'}</button></div>
-        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" /><div className="study-numbers"><input type="number" value={exercises} onChange={(e) => setExercises(e.target.value === '' ? '' : Number(e.target.value))} placeholder="تست" /><input type="number" value={pages} onChange={(e) => setPages(e.target.value === '' ? '' : Number(e.target.value))} placeholder="صفحه" /><input type="number" value={studyProgress} onChange={(e) => setStudyProgress(e.target.value === '' ? '' : Number(e.target.value))} placeholder="پیشرفت ٪" /><input type="number" value={focusScore} onChange={(e) => setFocusScore(e.target.value === '' ? '' : Number(e.target.value))} placeholder="کیفیت /۱۰" /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><h2>{selectedSession.session_name || selectedSession.label}</h2><p className="modal-subtitle">{selectedSession.subject} · {selectedSession.minutes} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{selectedSession.exercises ?? '—'} / {selectedSession.pages ?? '—'}</span><b>پیشرفت</b><span>{selectedSession.progress ?? '—'}٪ · کیفیت {selectedSession.focus_score ?? '—'}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
+        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><h2>{selectedSession.session_name || selectedSession.label}</h2><p className="modal-subtitle">{selectedSession.subject} · {selectedSession.minutes} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{selectedSession.exercises ?? '—'} / {selectedSession.pages ?? '—'}</span><b>پیشرفت</b><span>{selectedSession.progress ?? '—'}٪ · کیفیت {selectedSession.focus_score ?? '—'}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
       </div>
     </div>}
     {dailyReportOpen && dailyReport && <DailyReportDialog report={dailyReport} onClose={() => setDailyReportOpen(false)} />}

@@ -157,19 +157,16 @@
 [data-theme] .btn,
 [data-theme] .btn3d,
 [data-theme] .side-item,
-[data-theme] .preset-step,
 [data-theme] .preset-tab {
   transition: transform var(--motion-fast) var(--ease-spring), box-shadow var(--motion-normal) var(--ease-standard), filter var(--motion-fast) var(--ease-standard);
 }
 [data-theme] .btn:hover:not(:disabled),
 [data-theme] .btn3d:hover:not(:disabled),
 [data-theme] .side-item:hover,
-[data-theme] .preset-step:hover,
 [data-theme] .preset-tab:hover { transform: translateY(-2px); filter: brightness(1.04); }
 [data-theme] .btn:active:not(:disabled),
 [data-theme] .btn3d:active:not(:disabled),
 [data-theme] .side-item:active,
-[data-theme] .preset-step:active,
 [data-theme] .preset-tab:active { transform: translateY(1px) scale(.98); }
 
 /* ----------------------------- Spotify Dark -------------------------------- */

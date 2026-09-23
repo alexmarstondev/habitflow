@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { MagneticButton } from '../components/MagneticButton'
+import { NumberStepper } from '../components/NumberStepper'
 import {
   Activity as ActivityIcon, BarChart3, Bot, FileText, Gauge, Globe,
   Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Terminal, Users,
@@ -321,8 +322,7 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
       </label>
       <label className="field">
         <span>حذف خودکار Welcome (ثانیه)</span>
-        <input type="number" min={10} max={86400} value={deleteSeconds}
-          onChange={(e) => setDeleteSeconds(Number(e.target.value))} dir="ltr" />
+        <NumberStepper value={deleteSeconds} min={10} max={86400} label="زمان حذف خودکار" onChange={(next) => setDeleteSeconds(typeof next === 'number' ? next : 10)} />
       </label>
       <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره زمان‌بندی</button>
     </div>
@@ -750,9 +750,9 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
               <option value="warn">اخطار</option><option value="delete">حذف</option><option value="mute">ساکت کردن</option>
             </select></label>
           <label className="field"><span>آستانه (پیام)</span>
-            <input type="number" min={1} value={m.threshold} onChange={(e) => setM({ ...m, threshold: Number(e.target.value) })} dir="ltr" /></label>
+            <NumberStepper value={m.threshold} min={1} label="آستانه پیام" onChange={(next) => setM({ ...m, threshold: typeof next === 'number' ? next : 1 })} /></label>
           <label className="field"><span>پنجره (ثانیه)</span>
-            <input type="number" min={1} value={m.window} onChange={(e) => setM({ ...m, window: Number(e.target.value) })} dir="ltr" /></label>
+            <NumberStepper value={m.window} min={1} label="پنجره زمانی" onChange={(next) => setM({ ...m, window: typeof next === 'number' ? next : 1 })} /></label>
         </div>
         <div className="admin-feature-grid">
           {MOD_TOGGLES.map(([key, label]) => (
@@ -773,7 +773,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
         <label className="feature-toggle"><span>حذف خودکار پیام</span>
           <input type="checkbox" checked={g.auto_delete} onChange={(e) => setG({ ...g, auto_delete: e.target.checked })} disabled={busy} /><i /></label>
         {g.auto_delete && <label className="field"><span>حذف بعد از (ثانیه)</span>
-          <input type="number" min={10} value={g.delete_after_seconds} onChange={(e) => setG({ ...g, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>}
+          <NumberStepper value={g.delete_after_seconds} min={10} label="زمان حذف پیام خداحافظی" onChange={(next) => setG({ ...g, delete_after_seconds: typeof next === 'number' ? next : 10 })} /></label>}
       </>}
     </section>
 
@@ -782,7 +782,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
       <label className="feature-toggle"><span>منشن خودکار عضو جدید در خوش‌آمدگویی</span>
         <input type="checkbox" checked={tag.mention_new_member} onChange={(e) => setTag({ ...tag, mention_new_member: e.target.checked })} disabled={busy} /><i /></label>
       <label className="field"><span>حذف خودکار منشن‌ها (ثانیه)</span>
-        <input type="number" min={10} value={tag.delete_after_seconds} onChange={(e) => setTag({ ...tag, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>
+        <NumberStepper value={tag.delete_after_seconds} min={10} label="زمان حذف منشن" onChange={(next) => setTag({ ...tag, delete_after_seconds: typeof next === 'number' ? next : 10 })} /></label>
     </section>
 
     <div className="onboard-row">

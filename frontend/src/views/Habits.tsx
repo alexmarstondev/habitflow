@@ -9,6 +9,7 @@ import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
 import { HABIT_CATEGORIES } from '../lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/HabitWizard'
+import { NumberStepper } from '../components/NumberStepper'
 import './Habits.css'
 
 // The API uses Python's weekday numbering: Monday=0 ... Sunday=6.
@@ -106,23 +107,23 @@ export function ScheduleEditor({ value, onChange }: {
 
     {value.type === 'times_per_week' && (
       <label className="schedule-count">
-        <input type="number" min={1} max={7} value={value.target_count ?? 3}
-          onChange={(e) => onChange({ ...value, target_count: Math.max(1, Math.min(7, Number(e.target.value) || 1)) })} />
+        <NumberStepper value={value.target_count ?? 3} min={1} max={7} label="تعداد دفعات در هفته"
+          onChange={(next) => onChange({ ...value, target_count: typeof next === 'number' ? next : 1 })} />
         بار در هفته
       </label>
     )}
     {value.type === 'times_per_month' && (
       <label className="schedule-count">
-        <input type="number" min={1} max={31} value={value.target_count ?? 8}
-          onChange={(e) => onChange({ ...value, target_count: Math.max(1, Math.min(31, Number(e.target.value) || 1)) })} />
+        <NumberStepper value={value.target_count ?? 8} min={1} max={31} label="تعداد دفعات در ماه"
+          onChange={(next) => onChange({ ...value, target_count: typeof next === 'number' ? next : 1 })} />
         بار در ماه
       </label>
     )}
     {value.type === 'interval' && (
       <label className="schedule-count">
         هر
-        <input type="number" min={2} max={30} value={value.interval_days ?? 2}
-          onChange={(e) => onChange({ ...value, interval_days: Math.max(2, Math.min(30, Number(e.target.value) || 2)) })} />
+        <NumberStepper value={value.interval_days ?? 2} min={2} max={30} label="فاصلهٔ عادت"
+          onChange={(next) => onChange({ ...value, interval_days: typeof next === 'number' ? next : 2 })} />
         روز یک‌بار
       </label>
     )}
