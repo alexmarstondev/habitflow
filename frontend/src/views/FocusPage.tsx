@@ -1,26 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BellRing, CheckCircle2, CloudRain, Coffee, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, type LucideIcon } from 'lucide-react'
-import { completeFocus, getFocusHistory, getGoals, saveReview, type FocusSession, type Goal } from '../api'
+import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, Target, Check, X, type LucideIcon } from 'lucide-react'
+import { completeFocus, getDailyReport, getFocusDayHistory, getFocusHistory, updateFocusSession, type DailyReportResponse, type FocusSession } from '../api'
+
+const PENDING_FOCUS_REPORT_KEY = 'zentra-focus-pending-report-v1'
+import {
+  useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
+  cancelFocusTimer, stopFocusTimer, getFocusAlarm, setFocusAlarm,
+  previewFocusAlarm, acknowledgeFocusAlarm,
+  subscribeFocusCompletion, type FocusAlarmKey, type FinishedFocusSession,
+} from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
+import { NumberStepper } from '../components/NumberStepper'
 import './FocusPage.css'
 
 type Phase = 'idle' | 'running' | 'paused'
-type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard'
+type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard' | 'library' | 'fire'
 
 const PRESETS = [25, 50, 90]
 const FOCUS_STORAGE_KEY = 'habitflow-focus-session-v1'
-const FOCUS_CATEGORIES = [
-  { value: 'focus', label: 'تمرکز عمیق' },
-  { value: 'study', label: 'مطالعه / یادگیری' },
-  { value: 'creative', label: 'خلاقیت' },
-  { value: 'planning', label: 'برنامه‌ریزی' },
-  { value: 'admin', label: 'کارهای اجرایی' },
-  { value: 'personal', label: 'شخصی' },
-]
-
-function toDateKey(date: Date) {
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-}
 
 type PersistedFocusState = {
   status: Phase
@@ -29,6 +26,9 @@ type PersistedFocusState = {
   activeMinutes: number
   deadlineMs: number | null
   remainingSec: number
+  startedAtMs?: number | null
+  pausedSeconds?: number
+  focusSeconds?: number
 }
 
 const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
@@ -38,6 +38,8 @@ const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
   { key: 'ocean', label: 'اقیانوس', icon: Waves },
   { key: 'brown', label: 'نویز قهوه‌ای', icon: Volume2 },
   { key: 'keyboard', label: 'کیبورد', icon: Keyboard },
+  { key: 'library', label: 'کتابخانه', icon: BookOpen },
+  { key: 'fire', label: 'آتش', icon: Flame },
 ]
 
 /* ---- Web Audio soundscape (generated, no asset files) ---- */
@@ -71,28 +73,84 @@ function makeClickBuffer(ctx: AudioContext) {
 
 function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
   const src = ctx.createBufferSource()
-  const brown = key === 'brown' || key === 'cafe' || key === 'ocean'
+  const delayedTimers: number[] = []
+  const extraSources: AudioScheduledSourceNode[] = []
+  const extraTimers: number[] = []
+  const usesNoise = key === 'rain' || key === 'ocean' || key === 'brown'
+  const brown = key === 'brown' || key === 'ocean'
   src.buffer = makeNoiseBuffer(ctx, brown ? 'brown' : 'white')
   src.loop = true
 
   const out = ctx.createGain()
-  out.gain.value = 1
+  // These soundscapes use their own tone layers; leaving the generic noise
+  // connected made cafe, library and fire all sound like wind.
+  out.gain.value = usesNoise ? 1 : 0
   let node: AudioNode = src
 
   const connect = (n: AudioNode) => { node.connect(n); node = n }
+  const playTone = (frequency: number, duration: number, level: number, type: OscillatorType = 'sine') => {
+    const tone = ctx.createOscillator()
+    const gain = ctx.createGain()
+    tone.type = type
+    tone.frequency.value = frequency
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(level, ctx.currentTime + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration)
+    tone.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + duration + 0.03)
+    extraSources.push(tone)
+  }
+
+  const playNoiseTone = (frequency: number, duration: number, level: number) => {
+    const tone = ctx.createBufferSource()
+    tone.buffer = makeClickBuffer(ctx)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = frequency
+    filter.Q.value = 1.2
+    const gain = ctx.createGain()
+    gain.gain.value = level
+    tone.connect(filter); filter.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + duration)
+    extraSources.push(tone)
+  }
+
+  const playAmbientChime = (frequency: number, level = 0.08) => {
+    const tone = ctx.createOscillator()
+    const gain = ctx.createGain()
+    tone.type = 'sine'
+    tone.frequency.value = frequency
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(level, ctx.currentTime + 0.08)
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.7)
+    tone.connect(gain); gain.connect(dest)
+    tone.start(); tone.stop(ctx.currentTime + 0.75)
+    extraSources.push(tone)
+  }
 
   if (key === 'rain') {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8200
     connect(hp); connect(lp)
   } else if (key === 'cafe') {
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 0.6
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180
-    connect(hp); connect(lp)
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600
+    connect(bp); connect(lp)
+    const cafeTicker = window.setInterval(() => {
+      playNoiseTone(240 + Math.random() * 500, 0.11, 0.045)
+      if (Math.random() > 0.5) playTone(620 + Math.random() * 400, 0.05, 0.012, 'sine')
+    }, 420)
+    playNoiseTone(480, 0.16, 0.12)
+    extraTimers.push(cafeTicker)
   } else if (key === 'forest') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.7
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200
     connect(bp); connect(lp)
+    const forestTicker = window.setInterval(() => {
+      playTone(1200 + Math.random() * 700, 0.16, 0.035, 'sine')
+    }, 3200 + Math.random() * 2400)
+    playAmbientChime(1680, 0.12)
+    extraTimers.push(forestTicker)
   } else if (key === 'ocean') {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480; lp.Q.value = 0.8
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09
@@ -108,13 +166,33 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
       const c = ctx.createBufferSource(); c.buffer = click
       const g = ctx.createGain(); g.gain.value = 0.55
       c.connect(g); g.connect(dest)
-      c.start(at)
+      try { c.start(at) } catch { /* context was closed between ticks */ }
     }
     const ticker = window.setInterval(() => {
       playClick()
-      if (Math.random() < 0.45) window.setTimeout(playClick, 120)
+      if (Math.random() < 0.45) {
+        delayedTimers.push(window.setTimeout(() => playClick(), 120))
+      }
     }, 260)
     ;(src as unknown as { _ticker?: number })._ticker = ticker as unknown as number
+  } else if (key === 'library') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 620
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90
+    connect(hp); connect(lp)
+    const libraryTicker = window.setInterval(() => {
+      playNoiseTone(700 + Math.random() * 300, 0.045, 0.025)
+    }, 5200)
+    playNoiseTone(760, 0.08, 0.08)
+    extraTimers.push(libraryTicker)
+  } else if (key === 'fire') {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.8
+    connect(bp)
+    const fireTicker = window.setInterval(() => {
+      playNoiseTone(120 + Math.random() * 220, 0.07, 0.06)
+      if (Math.random() > 0.6) playTone(500 + Math.random() * 1000, 0.025, 0.03, 'square')
+    }, 180)
+    playNoiseTone(180, 0.12, 0.14)
+    extraTimers.push(fireTicker)
   } else {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460
     connect(lp)
@@ -122,39 +200,72 @@ function buildGraph(ctx: AudioContext, key: SoundKey, dest: AudioNode) {
 
   node.connect(out); out.connect(dest)
   src.start()
+  ;(src as unknown as { _delayedTimers?: number[] })._delayedTimers = delayedTimers
+  ;(src as unknown as { _extraSources?: AudioScheduledSourceNode[]; _extraTimers?: number[] })._extraSources = extraSources
+  ;(src as unknown as { _extraSources?: AudioScheduledSourceNode[]; _extraTimers?: number[] })._extraTimers = extraTimers
   return src
 }
 
+type StudyDraft = {
+  sessionName?: string
+  subject?: string
+  objective?: string
+  difficulty?: 'easy' | 'medium' | 'hard'
+}
+
+function readStudyDraft(): StudyDraft | null {
+  try {
+    const raw = window.localStorage.getItem('zentra-study-draft-v1')
+    return raw ? (JSON.parse(raw) as StudyDraft) : null
+  } catch {
+    return null
+  }
+}
+
 export default function FocusPage() {
-  const [preset, setPreset] = useState(25)
-  const [customMinutes, setCustomMinutes] = useState<number | ''>(25)
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [remaining, setRemaining] = useState(25 * 60)
-  const [label, setLabel] = useState('')
+  const shared = useFocusTimer()
+  const [preset, setPreset] = useState(shared.status === 'idle' ? 25 : shared.preset)
+  const [customMinutes, setCustomMinutes] = useState<number | ''>(shared.status === 'idle' ? 25 : shared.preset)
+  const [phase, setPhase] = useState<Phase>(shared.status)
+  const [remaining, setRemaining] = useState(shared.status === 'idle' ? 25 * 60 : shared.remainingSec)
+  const [label, setLabel] = useState(shared.label)
   const [history, setHistory] = useState<FocusSession[]>([])
   const [todayMinutes, setTodayMinutes] = useState(0)
   const [toast, setToast] = useState('')
-  const [advanced, setAdvanced] = useState(false)
-  const [sessionMeta, setSessionMeta] = useState({
-    category: 'focus',
-    goalId: '',
-    objective: '',
-    blockers: '',
-    wins: '',
-    nextAction: '',
-    review: '',
+  const [advanced, setAdvanced] = useState(() => {
+    try { return window.localStorage.getItem('zentra-focus-mode-v1') === 'study' } catch { return false }
   })
-  const [goals, setGoals] = useState<Goal[]>([])
-  const [reportSaved, setReportSaved] = useState(false)
-  const [readyToReport, setReadyToReport] = useState(false)
-  const [partComplete, setPartComplete] = useState(false)
-  const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null)
-  const [sessionEndedAt, setSessionEndedAt] = useState<string | null>(null)
-  const [testMeta, setTestMeta] = useState({ hasTests: false, plannedTests: 0, attempted: 0, correct: 0, wrong: 0, quality: 0, notes: '' })
+  const [alarm, setAlarm] = useState<FocusAlarmKey>(() => getFocusAlarm())
+  const [sessionName, setSessionName] = useState(() => readStudyDraft()?.sessionName ?? '')
+  const [subject, setSubject] = useState(() => readStudyDraft()?.subject ?? '')
+  const [objective, setObjective] = useState(() => readStudyDraft()?.objective ?? '')
+  const [partType, setPartType] = useState<'study' | 'test' | 'review' | 'study_test'>('study')
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(() => readStudyDraft()?.difficulty ?? 'medium')
+  const [completedWork, setCompletedWork] = useState('')
+  const [exercises, setExercises] = useState<number | ''>('')
+  const [pages, setPages] = useState<number | ''>('')
+  const [studyProgress, setStudyProgress] = useState<number | ''>('')
+  const [focusScore, setFocusScore] = useState<number | ''>('')
+  const [testsTotal, setTestsTotal] = useState<number | ''>('')
+  const [testsCorrect, setTestsCorrect] = useState<number | ''>('')
+  const [testsWrong, setTestsWrong] = useState<number | ''>('')
+  const [alarmAcknowledged, setAlarmAcknowledged] = useState(false)
+  const [nextStep, setNextStep] = useState('')
+  const [reportOpen, setReportOpen] = useState(false)
+  const [pendingStudy, setPendingStudy] = useState<{
+    minutes: number; label: string; sessionId: string; targetMinutes: number; actualSeconds: number
+    focusSeconds: number; pausedSeconds: number; startedAt: string | null; endedAt: string; partType: typeof partType
+  } | null>(null)
+  const [selectedSession, setSelectedSession] = useState<FocusSession | null>(null)
+  const [editingSession, setEditingSession] = useState(false)
+  const [fullHistory, setFullHistory] = useState(false)
+  const [dailyReport, setDailyReport] = useState<DailyReportResponse | null>(null)
+  const [dailyReportOpen, setDailyReportOpen] = useState(false)
 
   const [sound, setSound] = useState<SoundKey | null>(null)
   const [volume, setVolume] = useState(0.5)
   const [muted, setMuted] = useState(false)
+  const [audioError, setAudioError] = useState('')
 
   const intervalRef = useRef<number | null>(null)
   // Timestamp-based timer state: the remaining time is ALWAYS derived from
@@ -169,7 +280,13 @@ export default function FocusPage() {
   const activeMinutesRef = useRef<number>(0)
   const phaseRef = useRef<Phase>('idle')
   const tickRef = useRef<() => void>(() => undefined)
-  const audioRef = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode } | null>(null)
+  const audioRef = useRef<
+    | { kind: 'asset'; element: HTMLAudioElement }
+    | { kind: 'generated'; ctx: AudioContext; src: AudioBufferSourceNode; master: GainNode }
+    | null
+  >(null)
+  const audioGenerationRef = useRef(0)
+  const finishedHandlerRef = useRef<(session: FinishedFocusSession) => void>(() => undefined)
 
   const persistFocusState = useCallback(() => {
     const snapshot: PersistedFocusState | null = (() => {
@@ -258,31 +375,87 @@ export default function FocusPage() {
     persistFocusState()
   }, [phase, persistFocusState])
 
-  useEffect(() => { void loadHistory(); void loadGoals(); return () => { clearInterval(intervalRef.current!); stopAudio() } }, [])
-
-  async function loadHistory() {
+  useEffect(() => {
     try {
-      const data = await getFocusHistory(20)
+      const pending = window.localStorage.getItem(PENDING_FOCUS_REPORT_KEY)
+      if (pending) {
+        const session = JSON.parse(pending) as typeof pendingStudy
+        if (session?.sessionId && session?.endedAt) {
+          setPendingStudy(session)
+          if (session.partType) setPartType(session.partType)
+          setReportOpen(true)
+          setAlarmAcknowledged(true)
+        }
+      }
+      const completed = window.localStorage.getItem('zentra-focus-completed-v1')
+      if (completed) {
+        window.localStorage.removeItem('zentra-focus-completed-v1')
+        const session = JSON.parse(completed) as FinishedFocusSession
+        window.setTimeout(() => void finishedHandlerRef.current(session), 0)
+      }
+    } catch { /* ignore malformed local state */ }
+    const unsubscribe = subscribeFocusCompletion((session) => void finishedHandlerRef.current(session))
+    void loadHistory()
+    return () => { unsubscribe(); clearInterval(intervalRef.current!); stopAudio() }
+  }, [])
+
+  // When active, the shared engine is the source of truth for display.
+  const active = shared.status !== 'idle'
+  const displayPhase: Phase = active ? shared.status : phase
+  const displayRemaining = active ? shared.remainingSec : remaining
+
+  function localDateKey() {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  }
+
+  const todayKey = localDateKey()
+
+  async function loadHistory(all = fullHistory) {
+    try {
+      const data = all ? await getFocusHistory(100) : await getFocusDayHistory(todayKey, 100)
       setHistory(data.sessions); setTodayMinutes(data.summary.today_minutes)
     } catch { /* silent */ }
   }
 
-  async function loadGoals() {
+  async function openDailyReport() {
     try {
-      const data = await getGoals()
-      setGoals(data.goals)
-    } catch { /* silent */ }
+      const report = await getDailyReport(todayKey)
+      setDailyReport(report)
+      setDailyReportOpen(true)
+    } catch {
+      setToast('گزارش روز بارگذاری نشد.')
+      window.setTimeout(() => setToast(''), 3500)
+    }
   }
 
   function stopAudio() {
+    audioGenerationRef.current += 1
     const a = audioRef.current
     if (a) {
-    try { a.src.stop() } catch { /* */ }
-    const lfo = (a.src as unknown as { _lfo?: OscillatorNode })._lfo
-    try { lfo?.stop() } catch { /* */ }
-    const ticker = (a.src as unknown as { _ticker?: number })._ticker
-    if (ticker) window.clearInterval(ticker)
-    a.ctx.close()
+      if (a.kind === 'asset') {
+        a.element.pause()
+        a.element.currentTime = 0
+        a.element.removeAttribute('src')
+        a.element.load()
+        audioRef.current = null
+        return
+      }
+      try { a.src.stop() } catch { /* source may already be stopped */ }
+      const sourceMeta = a.src as unknown as {
+        _lfo?: OscillatorNode
+        _ticker?: number
+        _delayedTimers?: number[]
+        _extraSources?: AudioScheduledSourceNode[]
+        _extraTimers?: number[]
+      }
+      try { sourceMeta._lfo?.stop() } catch { /* oscillator may already be stopped */ }
+      if (sourceMeta._ticker) window.clearInterval(sourceMeta._ticker)
+      sourceMeta._delayedTimers?.forEach((timer) => window.clearTimeout(timer))
+      sourceMeta._extraTimers?.forEach((timer) => window.clearInterval(timer))
+      sourceMeta._extraSources?.forEach((source) => { try { source.stop() } catch { /* already stopped */ } })
+      try { a.src.disconnect() } catch { /* graph may already be disconnected */ }
+      void a.ctx.close()
       audioRef.current = null
     }
   }
@@ -290,47 +463,97 @@ export default function FocusPage() {
   async function toggleSound(key: SoundKey) {
     if (sound === key && audioRef.current) { stopAudio(); setSound(null); return }
     stopAudio()
+    setSound(null)
+    setAudioError('')
+    const generation = audioGenerationRef.current
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      const ctx = new Ctx()
-      await ctx.resume()
-      const master = ctx.createGain()
-      master.gain.value = muted ? 0 : volume
-      master.connect(ctx.destination)
-      const src = buildGraph(ctx, key, master)
-      audioRef.current = { ctx, src, master }
+      const asset = new Audio(`/audio/${key}.mp3`)
+      asset.loop = true
+      asset.preload = 'auto'
+      asset.volume = muted ? 0 : volume
+      await asset.play()
+      if (generation !== audioGenerationRef.current) {
+        asset.pause()
+        asset.removeAttribute('src')
+        asset.load()
+        return
+      }
+      audioRef.current = { kind: 'asset', element: asset }
       setSound(key)
-    } catch { /* audio unavailable */ }
+    } catch {
+      try {
+        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (!Ctx) throw new Error('Web Audio API is unavailable')
+        const ctx = new Ctx()
+        await ctx.resume()
+        const master = ctx.createGain()
+        master.gain.value = muted ? 0 : volume
+        master.connect(ctx.destination)
+        const src = buildGraph(ctx, key, master)
+        if (generation !== audioGenerationRef.current) {
+          try { src.stop() } catch { /* source was not started */ }
+          await ctx.close()
+          return
+        }
+        audioRef.current = { kind: 'generated', ctx, src, master }
+        setSound(key)
+        setAudioError('نسخهٔ فایل در دسترس نبود؛ صدای سازگار مرورگر فعال شد.')
+      } catch {
+        setAudioError('پخش صدا در این مرورگر در دسترس نیست. یک‌بار دیگر امتحان کن.')
+      }
+    }
   }
 
   useEffect(() => {
     const a = audioRef.current
-    if (a) a.master.gain.value = muted ? 0 : volume
+    if (!a) return
+    if (a.kind === 'asset') a.element.volume = muted ? 0 : volume
+    else a.master.gain.value = muted ? 0 : volume
   }, [volume, muted])
 
   function applyVolume(v: number) {
     setVolume(v)
     setMuted(false)
     const a = audioRef.current
-    if (a) a.master.gain.value = v
+    if (a) {
+      if (a.kind === 'asset') a.element.volume = v
+      else a.master.gain.value = v
+    }
   }
 
   function applyMute(m: boolean) {
     setMuted(m)
     const a = audioRef.current
-    if (a) a.master.gain.value = m ? 0 : volume
+    if (a) {
+      if (a.kind === 'asset') a.element.volume = m ? 0 : volume
+      else a.master.gain.value = m ? 0 : volume
+    }
   }
 
   function start(minutes?: number) {
-    const mins = minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset)
+    const mins = Math.min(480, Math.max(1, Math.round(minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset))))
     if (mins < 1) return
-    setPreset(mins); setRemaining(mins * 60); setSessionStartedAt(new Date().toISOString()); setPartComplete(false)
+    if (advanced && !objective.trim()) {
+      setToast('هدف این پارت را وارد کن.')
+      window.setTimeout(() => setToast(''), 3500)
+      return
+    }
+    setPreset(mins); setRemaining(mins * 60)
+    if (advanced) {
+      window.localStorage.setItem('zentra-focus-mode-v1', 'study')
+      window.localStorage.setItem('zentra-study-draft-v1', JSON.stringify({ sessionName, subject, objective, difficulty }))
+    }
     activeMinutesRef.current = mins
-    deadlineRef.current = Date.now() + mins * 60_000
-    phaseRef.current = 'running'
-    setPhase('running')
-    clearInterval(intervalRef.current!)
-    intervalRef.current = window.setInterval(tick, 1000)
+    startFocusTimer(mins, label)
+  }
+
+  function updateCustomMinutes(value: number | '') {
+    setCustomMinutes(value)
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const mins = Math.min(480, Math.max(1, Math.round(value)))
+      setPreset(mins)
+      setRemaining(mins * 60)
+    }
   }
 
   function tick() {
@@ -349,10 +572,10 @@ export default function FocusPage() {
   function pause() {
     if (phase !== 'running') return
     clearInterval(intervalRef.current!)
-    // Snapshot the remaining time at pause; resume re-derives a new deadline.
     pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
     phaseRef.current = 'paused'
     setPhase('paused')
+    pauseFocusTimer()
   }
 
   function resume() {
@@ -363,9 +586,7 @@ export default function FocusPage() {
     phaseRef.current = 'running'
     setPhase('running')
     clearInterval(intervalRef.current!)
-    intervalRef.current = window.setInterval(tick, 1000)
-    // Recompute immediately so the display is correct without waiting 1s.
-    tick()
+    resumeFocusTimer()
   }
 
   // When the phone screen locks or the tab is backgrounded, setInterval is
@@ -385,146 +606,144 @@ export default function FocusPage() {
   }, [])
 
   async function finish() {
-    const wasRunning = phaseRef.current === 'running'
-    const notElapsedSec = wasRunning
-      ? Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
-      : pausedRemainingRef.current
+    const session = stopFocusTimer()
+    if (!session) return
     clearInterval(intervalRef.current!)
-    stopAudio()
     phaseRef.current = 'idle'
-    const elapsedSec = Math.max(60, (activeMinutesRef.current || preset) * 60 - notElapsedSec)
-    const minutes = Math.max(1, Math.round(elapsedSec / 60))
-    const endedAt = new Date().toISOString()
-    const sessionId = `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-    setSessionEndedAt(endedAt)
-    setPartComplete(true)
     setPhase('idle'); setRemaining(preset * 60)
-    if (testMeta.hasTests && testMeta.correct + testMeta.wrong > testMeta.attempted) {
-      setToast('تعداد پاسخ‌های صحیح و غلط نمی‌تواند از تلاش‌شده بیشتر باشد.')
+    await handleFinishedSession(session)
+  }
+
+  async function handleFinishedSession(session: FinishedFocusSession) {
+    clearInterval(intervalRef.current!)
+    phaseRef.current = 'idle'
+    setPhase('idle')
+    setRemaining(preset * 60)
+    const sessionId = `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+    if (advanced) {
+      setAlarmAcknowledged(false)
+      const pending = { ...session, sessionId, partType }
+      setPendingStudy(pending)
+      window.localStorage.setItem(PENDING_FOCUS_REPORT_KEY, JSON.stringify(pending))
+      setReportOpen(true)
+      return
+    }
+    await saveSession({ ...session, sessionId, sessionLabel: session.label })
+  }
+
+  async function saveSession(input: FinishedFocusSession & { sessionId: string; sessionLabel: string }) {
+    if (advanced && (partType === 'test' || partType === 'study_test') && testsTotal !== '' &&
+      Number(testsCorrect || 0) + Number(testsWrong || 0) > testsTotal) {
+      setToast('مجموع درست و غلط نمی‌تواند از تعداد کل بیشتر باشد.')
       return
     }
     try {
       const result = await completeFocus({
-        minutes,
-        planned_minutes: preset,
-        session_id: sessionId,
-        label: label || sessionMeta.objective || 'Focus session',
-        category: sessionMeta.category || 'focus',
-        goal_id: sessionMeta.goalId || undefined,
-        started_at: sessionStartedAt,
-        ended_at: endedAt,
-        has_tests: testMeta.hasTests,
-        planned_tests: testMeta.plannedTests,
-        attempted: testMeta.attempted,
-        correct: testMeta.correct,
-        wrong: testMeta.wrong,
-        quality: testMeta.quality,
-        notes: testMeta.notes,
+        minutes: input.minutes, session_id: input.sessionId,
+        label: input.sessionLabel || 'Focus session', category: 'focus', mode: advanced ? 'study' : 'simple',
+        session_name: advanced ? sessionName : input.sessionLabel,
+        subject: advanced ? subject : undefined, objective: advanced ? objective : undefined,
+        difficulty: advanced ? difficulty : undefined, completed_work: advanced ? completedWork : undefined,
+        exercises: advanced && exercises !== '' ? exercises : undefined, pages: advanced && pages !== '' ? pages : undefined,
+        progress: advanced && studyProgress !== '' ? studyProgress : undefined,
+        focus_score: advanced && focusScore !== '' ? focusScore : undefined,
+        next_step: advanced ? nextStep : undefined,
+        target_minutes: pendingStudy?.targetMinutes ?? input.targetMinutes,
+        actual_seconds: pendingStudy?.actualSeconds ?? input.actualSeconds,
+        focus_seconds: pendingStudy?.focusSeconds ?? input.focusSeconds,
+        paused_seconds: pendingStudy?.pausedSeconds ?? input.pausedSeconds,
+        started_at: pendingStudy?.startedAt ?? input.startedAt,
+        ended_at: pendingStudy?.endedAt ?? input.endedAt,
+        part_type: advanced ? partType : 'study',
+        tests_total: advanced && testsTotal !== '' ? testsTotal : undefined,
+        tests_correct: advanced && testsCorrect !== '' ? testsCorrect : undefined,
+        tests_wrong: advanced && testsWrong !== '' ? testsWrong : undefined,
       })
-      setToast(`جلسه تمرکز کامل شد · ${minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
-      setReadyToReport(true)
+      setToast(`جلسه ثبت شد · ${input.minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
       window.setTimeout(() => setToast(''), 4000)
+      setReportOpen(false); setPendingStudy(null)
+      window.localStorage.removeItem(PENDING_FOCUS_REPORT_KEY)
+      acknowledgeFocusAlarm()
+      setCompletedWork(''); setExercises(''); setPages(''); setStudyProgress(''); setFocusScore(''); setNextStep('')
+      setTestsTotal(''); setTestsCorrect(''); setTestsWrong('')
       void loadHistory()
     } catch { setToast('ثبت جلسه ناموفق بود.') }
   }
 
+  async function saveEditedSession() {
+    if (!selectedSession) return
+    try {
+      const result = await updateFocusSession(selectedSession.id, {
+        session_name: sessionName, subject, objective, difficulty, completed_work: completedWork,
+        exercises: exercises === '' ? null : exercises, pages: pages === '' ? null : pages,
+        progress: studyProgress === '' ? null : studyProgress, focus_score: focusScore === '' ? null : focusScore, next_step: nextStep,
+      })
+      setSelectedSession(result.session); setEditingSession(false); void loadHistory()
+      setToast('گزارش جلسه ویرایش شد.')
+    } catch { setToast('ویرایش جلسه ناموفق بود.') }
+  }
+
+  finishedHandlerRef.current = handleFinishedSession
+
+  function openSession(session: FocusSession) {
+    setSelectedSession(session)
+    setSessionName(session.session_name || session.label || '')
+    setSubject(session.subject || ''); setObjective(session.objective || '')
+    setDifficulty(session.difficulty || 'medium'); setCompletedWork(session.completed_work || '')
+    setExercises(session.exercises ?? ''); setPages(session.pages ?? '')
+    setStudyProgress(session.progress ?? ''); setFocusScore(session.focus_score ?? '')
+    setNextStep(session.next_step || '')
+    setEditingSession(false)
+  }
+
   function abort() {
     clearInterval(intervalRef.current!)
-    stopAudio()
     phaseRef.current = 'idle'
     deadlineRef.current = 0
-    setPhase('idle'); setRemaining(preset * 60); setPartComplete(false); setSessionStartedAt(null); setSessionEndedAt(null)
+    setPhase('idle'); setRemaining(preset * 60)
+    cancelFocusTimer()
   }
 
-  async function saveDailyReport() {
-    const reviewText = [
-      sessionMeta.objective && `هدف: ${sessionMeta.objective}`,
-      sessionMeta.blockers && `مسدودکننده‌ها: ${sessionMeta.blockers}`,
-      sessionMeta.wins && `پیروزی‌ها: ${sessionMeta.wins}`,
-      sessionMeta.nextAction && `کار بعدی: ${sessionMeta.nextAction}`,
-      sessionMeta.review && `بازبینی: ${sessionMeta.review}`,
-    ].filter(Boolean).join('\n')
-
-    if (!reviewText.trim()) return
-    const dayKey = toDateKey(new Date())
-    try {
-      await saveReview(dayKey, sessionMeta.wins || '', sessionMeta.review || sessionMeta.blockers || '')
-      setReportSaved(true)
-      setReadyToReport(false)
-      window.setTimeout(() => setReportSaved(false), 2500)
-    } catch { setToast('ذخیره گزارش روزانه ناموفق بود.') }
+  function changeMode(next: boolean) {
+    setAdvanced(next)
+    window.localStorage.setItem('zentra-focus-mode-v1', next ? 'study' : 'simple')
   }
 
-  const mm = String(Math.floor(remaining / 60)).padStart(2, '0')
-  const ss = String(remaining % 60).padStart(2, '0')
+  const mm = String(Math.floor(displayRemaining / 60)).padStart(2, '0')
+  const ss = String(displayRemaining % 60).padStart(2, '0')
   const total = preset * 60
-  const progress = phase === 'idle' ? 0 : 1 - remaining / total
-  const testAccuracy = testMeta.attempted > 0 ? Math.round(testMeta.correct / testMeta.attempted * 100) : 0
-  const setField = <K extends keyof typeof sessionMeta>(key: K, value: string) => {
-    setSessionMeta((prev) => ({ ...prev, [key]: value }))
-  }
-
-  const buildSummary = () => {
-    const lines = [
-      `تاریخ: ${new Date().toLocaleDateString('fa-IR')}`,
-      `نوع: ${FOCUS_CATEGORIES.find((c) => c.value === sessionMeta.category)?.label ?? sessionMeta.category}`,
-      `هدف: ${sessionMeta.objective || '—'}`,
-      `مسدودکننده‌ها: ${sessionMeta.blockers || '—'}`,
-      `پیروزی‌ها: ${sessionMeta.wins || '—'}`,
-      `کار بعدی: ${sessionMeta.nextAction || '—'}`,
-      `بازبینی: ${sessionMeta.review || '—'}`,
-    ]
-    return lines.join('\n')
-  }
-
-  const copySummary = async () => {
-    const text = buildSummary()
-    try {
-      await navigator.clipboard.writeText(text)
-      setToast('خلاصه جلسه کپی شد.')
-      window.setTimeout(() => setToast(''), 2200)
-    } catch {
-      setToast('کپی متن در این مرورگر ممکن نیست.')
-      window.setTimeout(() => setToast(''), 2200)
-    }
-  }
-
-  const exportSummary = () => {
-    const text = buildSummary()
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `focus-session-${toDateKey(new Date())}.txt`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const timerProgress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
 
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
       <div><span className="section-label">DEEP WORK</span><h1>تمرکز <em>عمیق</em></h1></div>
       <div className="focus-today">امروز: <b>{todayMinutes}</b> دقیقه</div>
     </header>
-
-    <div className="focus-advanced-toggle">
-      <button className={advanced ? 'active' : ''} onClick={() => setAdvanced((v) => !v)}>
-        {advanced ? 'بستن حالت پیشرفته' : 'حالت پیشرفته'}
-      </button>
+    <div className="focus-mode-switch" role="tablist" aria-label="حالت تمرکز">
+      <button className={!advanced ? 'active' : ''} onClick={() => changeMode(false)}>Focus ساده</button>
+      <button className={advanced ? 'active' : ''} onClick={() => changeMode(true)}>Study Focus پیشرفته</button>
+    </div>
+    <div className="focus-actions-bar">
+      <div className={`focus-mode-card ${advanced ? 'active' : ''}`}>
+        <b>{advanced ? 'Study Focus پیشرفته فعال است' : 'Focus ساده فعال است'}</b>
+        <span>{advanced ? 'جلسه را نام‌گذاری کن و بعد از پایان گزارشش را ثبت کن.' : 'برای یک تایمر سریع و بدون فرم اضافه آماده است.'}</span>
+      </div>
+      <button className="btn report-entry" onClick={() => void openDailyReport()}>گزارش روز <small>کپی / دانلود</small></button>
     </div>
 
     <div className="focus-stage">
-      <section className={`focus-timer-card glass is-${phase}`}>
-        <div className="focus-ring-wrap">
+      <section className={`focus-timer-card glass ${advanced ? 'is-study' : 'is-simple'} is-${displayPhase}`}>
+        <div className="focus-ring-wrap" aria-label={`زمان باقی‌مانده ${mm}:${ss}`}>
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
             <circle className="focus-ring-fg" cx="120" cy="120" r="110"
-              style={{ strokeDashoffset: 691.15 * (1 - progress) }} />
+              style={{ strokeDashoffset: 691.15 * (1 - timerProgress) }} />
           </svg>
           <div className="timer-display" role="timer" aria-live="off">
             <span key={mm} className="tick num">{mm}</span>
             <span className="tick-colon">:</span>
             <span key={ss} className="tick num">{ss}</span>
-            <small>{phase === 'running' ? 'در حال اجرا' : phase === 'paused' ? 'متوقف' : 'آماده'}</small>
+            <small>{displayPhase === 'running' ? 'در حال اجرا' : displayPhase === 'paused' ? 'متوقف' : 'آماده'}</small>
           </div>
         </div>
 
@@ -536,28 +755,39 @@ export default function FocusPage() {
             </button>
           ))}
           {phase === 'idle' && <>
-            <input type="text" inputMode="numeric" value={customMinutes}
-              onChange={(e) => { const value = e.target.value.replace(/[^0-9]/g, ''); setCustomMinutes(value === '' ? '' : Math.min(480, Math.max(1, Number(value)))) }}
-              aria-label="مدت دلخواه (دقیقه)" />
+            <NumberStepper value={customMinutes} min={1} max={480} step={5} label="مدت دلخواه (دقیقه)"
+              onChange={updateCustomMinutes} />
           </>}
         </div>
 
-        <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
-          maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />
+        {!advanced && <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
+          maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />}
+        {advanced && phase === 'idle' && <div className="study-fields study-setup">
+          <div className="study-intro"><Target size={18} /><div><b>تنظیم پارت</b><span>قبل از شروع، مقصد این زمان را مشخص کن.</span></div></div>
+          <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="درس، مثلاً ریاضی" maxLength={120} />
+          <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="موضوع / هدف پارت، مثلاً مشتق + ۳۰ تست" maxLength={500} />
+          <div className="part-picker" aria-label="نوع فعالیت">
+            {([
+              ['study', 'مطالعه'], ['test', 'تست'], ['review', 'مرور'], ['study_test', 'مطالعه + تست'],
+            ] as const).map(([value, text]) => (
+              <button key={value} type="button" className={`part-option ${partType === value ? 'active' : ''}`} onClick={() => setPartType(value)}>{text}</button>
+            ))}
+          </div>
+        </div>}
 
         <div className="focus-controls">
-          {phase === 'idle' && <button className="btn primary" onClick={() => start()}><Play size={16} /> شروع</button>}
-          {phase === 'running' && <button className="btn" onClick={pause}><Pause size={16} /> توقف</button>}
-          {phase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه</button>}
-          {phase !== 'idle' && <button className="btn" onClick={() => void finish()}><Square size={15} /> پایان و ثبت</button>}
-          {phase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
+          {displayPhase === 'idle' && <button className="focus-cta" onClick={() => start()}><Play size={18} /> <span>شروع پارت</span><small>{preset} دقیقه{advanced && subject ? ` · ${subject}` : ''}</small></button>}
+          {displayPhase === 'running' && <button className="btn primary" onClick={pause}><Pause size={16} /> توقف موقت</button>}
+          {displayPhase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه مطالعه</button>}
+          {displayPhase !== 'idle' && <button className="btn danger-action" onClick={() => { if (window.confirm(`این پارت همین حالا تمام شود؟\nتمرکز واقعی: ${Math.max(1, Math.ceil((preset * 60 - displayRemaining) / 60))} دقیقه`)) void finish() }}><Square size={15} /> پایان پارت</button>}
+          {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
-        <p className="focus-note">پایان جلسه خودکار ثبت و امتیاز رشد می‌گیرد. رفرش صفحه جلسه را می‌بَرَد.</p>
+        <p className="focus-note">پایان جلسه خودکار ثبت می‌شود؛ گزارش Study Focus بعد از پایان باز می‌شود.</p>
       </section>
 
       <aside className="focus-soundscape glass">
         <div className="fs-head"><Waves size={16} /> <b>محیط صوتی</b></div>
-        <p className="fs-sub">با نویز سفیدِ تولید‌شده تمرکز کن — بدون فایل صوتی.</p>
+        <p className="fs-sub">هر محیط صوتی با لایه‌های جدا و کنترل صدای مستقل ساخته می‌شود؛ برای شروع روی یک گزینه بزن.</p>
         <div className="fs-grid">
           {SOUNDS.map((s) => (
             <button key={s.key} className={`fs-tile ${sound === s.key ? 'active' : ''}`} onClick={() => void toggleSound(s.key)}>
@@ -574,103 +804,95 @@ export default function FocusPage() {
           <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume}
             onChange={(e) => applyVolume(Number(e.target.value))} aria-label="میزان صدا" />
         </div>
+        <div className="alarm-picker">
+          <b>صدای پایان تایمر</b>
+          <div className="alarm-options">
+            {([
+              ['chime', 'زنگ شاد'], ['bell', 'ناقوس گرم'], ['digital', 'بوق دیجیتال'], ['soft', 'نسیم آرام'],
+            ] as [FocusAlarmKey, string][]).map(([key, text]) => (
+              <button key={key} type="button" className={alarm === key ? 'active' : ''} onClick={() => { setAlarm(key); setFocusAlarm(key); previewFocusAlarm(key) }}>{text}</button>
+            ))}
+          </div>
+        </div>
+        {audioError && <p className="fs-error" role="status">{audioError}</p>}
       </aside>
     </div>
 
-    {partComplete && !readyToReport && <section className="focus-complete-card" role="status">
-      <div className="focus-complete-icon"><CheckCircle2 size={22} /></div>
-      <div><span className="section-label">PART COMPLETE</span><h2>بخش تمام شد.</h2><p>ثبت جلسه در حال انجام است؛ لازم نیست برای خاموش‌کردن هشدار منتظر گزارش بمانی.</p></div>
-      <button className="btn primary" onClick={() => { setPartComplete(false); setReadyToReport(true) }}><BellRing size={15} /> خاموش‌کردن هشدار و بازبینی</button>
-    </section>}
-
-    {advanced && (
-      <section className="focus-advanced-panel glass">
-        <div className="focus-advanced-head">
-          <strong>پیش‌جلسه و گزارش نهایی</strong>
-          <small>{readyToReport ? 'جلسه تمام شد — گزارش آماده است' : 'قبل از شروع، هدف و زمینه جلسه را ثبت کن'}</small>
-        </div>
-        <div className="focus-advanced-form">
-          <label>
-            دسته‌بندی
-            <select value={sessionMeta.category} onChange={(e) => setField('category', e.target.value)}>
-              {FOCUS_CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-            </select>
-          </label>
-          <label>
-            هدف مرتبط
-            <select value={sessionMeta.goalId} onChange={(e) => setField('goalId', e.target.value)}>
-              <option value="">بدون هدف خاص</option>
-              {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
-            </select>
-          </label>
-          <label className="full">
-            هدف جلسه
-            <input value={sessionMeta.objective} onChange={(e) => setField('objective', e.target.value)} placeholder="می‌خواهم در این جلسه ..." />
-          </label>
-          <label className="full">
-            مانع‌ها / حواس‌پرتی‌ها
-            <textarea value={sessionMeta.blockers} onChange={(e) => setField('blockers', e.target.value)} placeholder="چه چیزهایی تمرکز را خراب کرد؟" />
-          </label>
-          <label className="full">
-            دستاوردها / پیروزی‌ها
-            <textarea value={sessionMeta.wins} onChange={(e) => setField('wins', e.target.value)} placeholder="چه چیزی خوب پیش رفت؟" />
-          </label>
-          <label className="full">
-            کار بعدی
-            <textarea value={sessionMeta.nextAction} onChange={(e) => setField('nextAction', e.target.value)} placeholder="بعد از این جلسه چه کاری انجام می‌شود؟" />
-          </label>
-          <label className="full">
-            بازبینی نهایی
-            <textarea value={sessionMeta.review} onChange={(e) => setField('review', e.target.value)} placeholder="در یک جمله، نتیجه جلسه چه بود؟" />
-          </label>
-          <label className="test-toggle full"><input type="checkbox" checked={testMeta.hasTests} onChange={(event) => setTestMeta({ ...testMeta, hasTests: event.target.checked })} /><span>این بخش تست دارد</span></label>
-        </div>
-        {testMeta.hasTests && <div className="focus-test-panel">
-          <div className="focus-test-head"><div><span className="section-label">TEST REVIEW</span><b>آمار تست</b></div><strong>{testAccuracy}٪ دقت</strong></div>
-          <div className="focus-test-grid">
-            <label>تست‌های برنامه‌ریزی‌شده<input inputMode="numeric" value={testMeta.plannedTests} onChange={(event) => setTestMeta({ ...testMeta, plannedTests: Math.max(0, Number(event.target.value) || 0) })} /></label>
-            <label>تلاش‌شده<input inputMode="numeric" value={testMeta.attempted} onChange={(event) => setTestMeta({ ...testMeta, attempted: Math.max(0, Number(event.target.value) || 0) })} /></label>
-            <label>صحیح<input inputMode="numeric" value={testMeta.correct} onChange={(event) => setTestMeta({ ...testMeta, correct: Math.max(0, Number(event.target.value) || 0) })} /></label>
-            <label>غلط<input inputMode="numeric" value={testMeta.wrong} onChange={(event) => setTestMeta({ ...testMeta, wrong: Math.max(0, Number(event.target.value) || 0) })} /></label>
-            <label>بی‌پاسخ<input value={Math.max(0, testMeta.plannedTests - testMeta.attempted)} readOnly /></label>
-            <label>کیفیت جلسه<select value={testMeta.quality} onChange={(event) => setTestMeta({ ...testMeta, quality: Number(event.target.value) })}><option value={0}>ثبت نشده</option><option value={1}>خیلی ضعیف</option><option value={2}>ضعیف</option><option value={3}>قابل قبول</option><option value={4}>خوب</option><option value={5}>عالی</option></select></label>
-          </div>
-          {testMeta.correct + testMeta.wrong > testMeta.attempted && <p className="focus-test-error">صحیح + غلط نمی‌تواند از تلاش‌شده بیشتر باشد.</p>}
-          <label className="full">یادداشت تست<textarea value={testMeta.notes} onChange={(event) => setTestMeta({ ...testMeta, notes: event.target.value })} placeholder="خطاهای پرتکرار یا نکته‌ی مهم این تست" /></label>
-        </div>}
-      </section>
-    )}
-
-    {readyToReport && (
-      <section className="focus-report-card">
-        <div className="focus-advanced-head">
-          <strong>گزارش جلسه</strong>
-          <small>{sessionStartedAt && sessionEndedAt ? `${new Date(sessionStartedAt).toLocaleTimeString('fa-IR')} تا ${new Date(sessionEndedAt).toLocaleTimeString('fa-IR')}` : reportSaved ? 'گزارش ذخیره شد' : 'خلاصه را کپی یا ذخیره کن'}</small>
-        </div>
-        <div className="focus-report-actions">
-          <button className="primary" onClick={() => void saveDailyReport()}>ذخیره گزارش روزانه</button>
-          <button onClick={() => void copySummary()}>کپی خلاصه</button>
-          <button onClick={exportSummary}>خروجی .txt</button>
-        </div>
-      </section>
-    )}
-
     {toast && <div className="xp-toast">{toast}</div>}
 
-    <div className="section-head"><div><span className="section-label">SESSION HISTORY</span><h2>تاریخچه جلسات</h2></div></div>
+    <div className="section-head focus-history-head">
+      <div><span className="section-label">{fullHistory ? 'ALL SESSIONS' : 'TODAY SESSIONS'}</span><h2>{fullHistory ? 'تمام تاریخچه' : 'جلسه‌های امروز'}</h2></div>
+      <button className="btn ghost" onClick={() => { const next = !fullHistory; setFullHistory(next); void loadHistory(next) }}>
+        {fullHistory ? 'فقط امروز' : 'مشاهده تمام تاریخچه'}
+      </button>
+    </div>
     <div className="focus-history">
       {history.length === 0 && <div className="empty-state illustrated calm">
         <Illustration kind="focus" />
         <p>هنوز جلسه‌ای ثبت نشده. اولین جلسه تمرکز عمیق را شروع کن.</p>
       </div>}
       {history.map((s) => (
-        <div key={s.id} className="focus-row">
+        <button key={s.id} className={`focus-row ${s.mode === 'study' ? 'study-session-row' : ''}`} onClick={() => openSession(s)}>
           <b>{s.minutes} دقیقه</b>
-          <span>{s.label || 'Focus session'}</span>
+          <span><strong>{s.session_name || s.label || 'Focus session'}</strong><small>{s.subject || 'Focus ساده'}</small></span>
           <time>{new Date(s.at).toLocaleDateString('fa-IR')}</time>
+          {s.mode === 'study' && <i className={`difficulty-dot difficulty-${s.difficulty || 'medium'}`}>{s.difficulty === 'easy' ? 'آسان' : s.difficulty === 'hard' ? 'سخت' : 'متوسط'}</i>}
           <i>+{s.xp} امتیاز</i>
-        </div>
+        </button>
       ))}
+    </div>
+    {reportOpen && pendingStudy && <div className="modal-backdrop">
+      <div className="modal study-report-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+        <button className="report-close" aria-label="بستن فرم ثبت" onClick={() => setReportOpen(false)}><X size={18} /></button>
+        <span className="section-label">PART COMPLETE</span><h2>{alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}</h2>
+        <div className="completion-summary"><b>{subject || 'پارت تمرکز'}</b><span>{pendingStudy.startedAt ? new Date(pendingStudy.startedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'} → {new Date(pendingStudy.endedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}</span><div><strong>{Math.floor(pendingStudy.focusSeconds / 60)} دقیقه</strong><small>تمرکز خالص از هدف {pendingStudy.targetMinutes} دقیقه</small></div></div>
+        {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true) }}>متوجه شدم</button>}
+        {alarmAcknowledged && <><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} />
+        {partType === 'test' || partType === 'study_test' ? <div className="study-numbers">
+          {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><NumberStepper value={value} min={0} label={name} onChange={setter} /></label>)}
+          <div className="test-summary"><span>نزده <b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b></span><span>درصد صحیح <b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b></span></div>
+        </div> : null}
+        <div className="study-numbers">
+          <NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} />
+        </div>
+        <div className="modal-actions"><button className="btn primary" onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div></>}
+      </div>
+    </div>}
+    {selectedSession && <div className="modal-backdrop" onClick={() => setSelectedSession(null)}>
+      <div className="modal study-detail-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+        <div className="detail-top"><span className="section-label">FOCUS SESSION</span><button className="btn ghost" onClick={() => setEditingSession(!editingSession)}>{editingSession ? 'لغو ویرایش' : 'ویرایش'}</button></div>
+        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><h2>{selectedSession.session_name || selectedSession.label}</h2><p className="modal-subtitle">{selectedSession.subject} · {selectedSession.minutes} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{selectedSession.exercises ?? '—'} / {selectedSession.pages ?? '—'}</span><b>پیشرفت</b><span>{selectedSession.progress ?? '—'}٪ · کیفیت {selectedSession.focus_score ?? '—'}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
+      </div>
+    </div>}
+    {dailyReportOpen && dailyReport && <DailyReportDialog report={dailyReport} onClose={() => setDailyReportOpen(false)} />}
+  </div>
+}
+
+function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    await navigator.clipboard.writeText(report.text)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1800)
+  }
+  function download() {
+    const url = URL.createObjectURL(new Blob([report.text], { type: 'text/plain;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `zentra-daily-report-${report.date}.txt`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+  return <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal wide report-modal" role="dialog" aria-modal="true" aria-label="گزارش روز" onClick={(event) => event.stopPropagation()}>
+      <button className="modal-close" onClick={onClose} aria-label="بستن">×</button>
+      <span className="section-label">DAILY REPORT</span>
+      <h2>گزارش کامل روز</h2>
+      <pre className="daily-report-preview">{report.text}</pre>
+      <div className="report-actions">
+        <button className="btn3d" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
+        <button className="btn" onClick={download}>دانلود فایل txt</button>
+      </div>
     </div>
   </div>
 }

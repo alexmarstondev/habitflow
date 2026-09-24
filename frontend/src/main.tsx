@@ -9,8 +9,10 @@ import './design-system.css'
 import App from './App.tsx'
 import { initializeTelegram } from './lib/telegram'
 import { initAppearance } from './lib/theme'
+import { initUiSound } from './lib/uiSound'
 
 initAppearance()
+initUiSound()
 initializeTelegram()
 
 createRoot(document.getElementById('root')!).render(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from backend.services import accounts as acct
+from backend.services import telegram_linking as tlink
 
 
 @pytest.fixture()
@@ -43,6 +44,16 @@ def test_expired_code_is_rejected(store):
     row = store["link_codes"][code]
     row["expires_at"] = (datetime.utcnow() - timedelta(seconds=1)).isoformat()
     assert acct.peek_link_code(store, code) is None
+
+
+def test_login_code_accepts_encoded_deep_link(store):
+    started = tlink.start_login_request(store, "browser-nonce")
+    deep_link = f"https://t.me/example_bot?start={started['code']}"
+
+    status, info = tlink.complete_link(store, deep_link, 424242, "tgname")
+
+    assert status == "linked"
+    assert info == {"uid": "424242"}
 
 
 def test_merge_preview_moves_nothing(store):
@@ -86,6 +97,32 @@ def test_merge_is_idempotent_safe_on_second_call_with_same_source_gone(store):
     # source is now a tombstone without habits; a second call must not crash
     result = acct.merge_accounts(store, "email:idem@example.com", "400")
     assert result["xp_total"] >= 0
+
+
+def test_google_account_linking_telegram_merges_existing_telegram_data():
+    store = {
+        "users": {
+            "google:sub-1": {
+                "google_auth": {"sub": "sub-1", "email": "g@example.com"},
+                "habits": [], "days": {}, "xp_total": 5,
+            },
+            "424242": {
+                "habits": [{"id": "telegram-habit"}], "days": {},
+                "xp_total": 17,
+            },
+        },
+        "groups": {},
+    }
+    started = tlink.start_link_request(store, "google:sub-1")
+    status, info = tlink.complete_link(store, started["code"], 424242, "tgname")
+
+    assert status == "linked"
+    assert info == {"uid": "google:sub-1"}
+    target = store["users"]["google:sub-1"]
+    assert target["xp_total"] == 22
+    assert target["habits"][0]["id"] == "telegram-habit"
+    assert target["email_auth"]["telegram_linked_id"] == "424242"
+    assert store["users"]["424242"]["merged_into"] == "google:sub-1"
 
 
 # ---------------------------------------------------------------------------

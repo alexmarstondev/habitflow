@@ -1,6 +1,6 @@
-import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react'
-import { Camera, Flame, Link2, LockKeyhole, Medal, Palette, ShieldCheck, SlidersHorizontal, Snowflake, Sparkles, Star, Trash2, Trophy, User } from 'lucide-react'
-import { getAnalytics, getMe, removeAvatar, uploadAvatar, type AnalyticsResponse, type LevelInfo } from '../api'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { Camera, Flame, Link2, Medal, ShieldCheck, SlidersHorizontal, Snowflake, Star, Trash2, User } from 'lucide-react'
+import { getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type AnalyticsResponse, type LevelInfo } from '../api'
 import { Avatar } from '../components/Avatar'
 import { getTelegramWebApp } from '../lib/telegram'
 import SettingsPage from './SettingsPage'
@@ -9,7 +9,7 @@ import './Profile.css'
 
 type ProfileData = Awaited<ReturnType<typeof getMe>>
 
-type TabKey = 'account' | 'connections' | 'appearance' | 'security' | 'preferences'
+type TabKey = 'account' | 'connections' | 'security' | 'preferences'
 
 function ProgressLine({ value }: { value: number }) {
   return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
@@ -26,7 +26,7 @@ function XPRing({ level }: { level: LevelInfo }) {
         <circle cx={65} cy={65} r={radius} className="xp-ring-fg" strokeDasharray={circumference} strokeDashoffset={offset} />
       </svg>
       <div className="xp-ring-center">
-        <span className="xp-emoji" aria-hidden="true"><Sparkles size={16} /></span>
+        <span className="xp-emoji">{level.emoji}</span>
         <b>{'Lv.' + level.level}</b>
         <small>{level.title}</small>
       </div>
@@ -65,7 +65,7 @@ export function Heatmap({ days }: { days: { date: string; completed: number; tot
 }
 
 /** Account / identity / hero content. */
-function AccountPanel({ profile, analytics, onAvatarChange, onAvatarRemove, avatarBusy }: { profile: ProfileData; analytics: AnalyticsResponse | null; onAvatarChange: (event: ChangeEvent<HTMLInputElement>) => void; onAvatarRemove: () => void; avatarBusy: boolean }) {
+function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics: AnalyticsResponse | null }) {
   const { level, checkin_streak, perfect_days, achievements } = profile
   const weekly = profile.weekly_challenge
   const season = profile.season
@@ -75,23 +75,84 @@ function AccountPanel({ profile, analytics, onAvatarChange, onAvatarRemove, avat
     [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ') ||
     'کاربر زنترا'
   const handle = profile.username || (tgUser?.username ? `@${tgUser.username}` : '') || ''
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(profile.display_name || '')
+  const [photoUrl, setPhotoUrl] = useState(profile.photo_url || '')
+  const [avatarIcon, setAvatarIcon] = useState(profile.avatar_icon || '')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const avatarInput = useRef<HTMLInputElement>(null)
+
+  async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || avatarBusy) return
+    if (file.size > 2_000_000) { setSaveError('حجم تصویر باید کمتر از ۲ مگابایت باشد.'); return }
+    setAvatarBusy(true); setSaveError('')
+    const reader = new FileReader()
+    reader.onload = async () => {
+      try {
+        await uploadAvatar(String(reader.result || ''))
+        window.location.reload()
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره تصویر انجام نشد.')
+      } finally { setAvatarBusy(false) }
+    }
+    reader.onerror = () => { setAvatarBusy(false); setSaveError('خواندن تصویر انجام نشد.') }
+    reader.readAsDataURL(file)
+  }
+
+  async function handleAvatarRemove() {
+    setAvatarBusy(true)
+    try { await removeAvatar(); window.location.reload() } catch (error) { setSaveError(error instanceof Error ? error.message : 'حذف تصویر انجام نشد.') } finally { setAvatarBusy(false) }
+  }
+
+  async function saveProfile() {
+    setSaving(true); setSaveError(''); setSaved(false)
+    try {
+      await updateMe({ display_name: name, photo_url: photoUrl, avatar_icon: avatarIcon })
+      setSaved(true)
+      setEditing(false)
+      window.setTimeout(() => window.location.reload(), 350)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره پروفایل انجام نشد.')
+    } finally { setSaving(false) }
+  }
 
   return <div className="profile-view">
     <section className="profile-hero">
       <div className="profile-hero__avatar">
-        <button className="avatar-edit-button" onClick={() => document.getElementById('zentra-avatar-input')?.click()} aria-label="تغییر تصویر پروفایل"><Avatar photoUrl={profile.photo_url} name={displayName} size={104} ring /><span><Camera size={14} /></span></button>
-        <input id="zentra-avatar-input" className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => onAvatarChange(event)} />
+        <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={displayName} size={104} ring />
       </div>
-      {profile.photo_url && <button className="profile-remove-avatar" onClick={onAvatarRemove} disabled={avatarBusy}><Trash2 size={12} /> حذف تصویر</button>}
       <div className="profile-hero__id">
         <span className="section-label">PROFILE</span>
         <h1 className="profile-hero__name">{displayName}</h1>
         {handle && <p className="profile-hero__handle">@{handle}</p>}
       </div>
       <div className="profile-hero__xp"><XPRing level={level} /></div>
+      <button className="profile-edit-trigger" onClick={() => setEditing((value) => !value)}>{editing ? 'بستن' : 'ویرایش پروفایل'}</button>
     </section>
+    {editing && <section className="account-card profile-edit-card">
+      <span className="section-label">EDIT PROFILE</span>
+      <label>نام نمایشی<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="نامی که دیگران می‌بینند" /></label>
+      <label>آدرس تصویر پروفایل<input value={photoUrl} onChange={(event) => setPhotoUrl(event.target.value)} placeholder="https://..." dir="ltr" /></label>
+      <div className="profile-avatar-actions"><input ref={avatarInput} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void handleAvatarUpload(event)} /><button type="button" className="btn secondary" onClick={() => avatarInput.current?.click()} disabled={avatarBusy}><Camera size={14} /> انتخاب از دستگاه</button>{photoUrl && <button type="button" className="btn ghost" onClick={() => void handleAvatarRemove()} disabled={avatarBusy}><Trash2 size={14} /> حذف تصویر</button>}</div>
+      <div className="avatar-picker" aria-label="انتخاب آیکون پروفایل">
+        <span>یا یک آیکون انتخاب کن</span>
+        <div className="avatar-picker-options">
+          {['🌱', '⭐', '🔥', '🌙', '🦊', '🐼', '🪴', '🎯', '🧠', '💎'].map((icon) => (
+            <button type="button" key={icon} className={avatarIcon === icon ? 'selected' : ''} onClick={() => { setAvatarIcon(icon); setPhotoUrl('') }} aria-label={`انتخاب ${icon}`}>{icon}</button>
+          ))}
+        </div>
+      </div>
+      {saveError && <p className="inline-error">{saveError}</p>}
+      {saved && <p className="inline-success">پروفایل ذخیره شد.</p>}
+      <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>
+    </section>}
     <ProgressLine value={level.progress} />
-    <p className="profile-hero__sub">{level.xp_total.toLocaleString()} امتیاز رشد · تا سطح بعدی {level.xp_for_next} امتیاز ({level.next_title})</p>
+    <p className="profile-hero__sub">{level.xp_total.toLocaleString()} امتیاز رشد · تا سطح بعدی {level.xp_for_next} امتیاز ({level.next_emoji} {level.next_title})</p>
 
     {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
       <div className="milestone-banner" role="status">
@@ -156,7 +217,7 @@ function AccountPanel({ profile, analytics, onAvatarChange, onAvatarRemove, avat
     <div className="achievement-grid">
       {achievements.map((a) => (
         <div key={a.key} className={'achievement-card ' + (a.unlocked ? 'unlocked' : '')} title={a.description}>
-          <span className="ach-emoji" aria-hidden="true">{a.unlocked ? <Trophy size={20} /> : <LockKeyhole size={18} />}</span>
+          <span className="ach-emoji">{a.emoji}</span>
           <b>{a.title}</b>
           <small>{a.description}</small>
           {a.unlocked && <i className="ach-check">✓</i>}
@@ -169,7 +230,6 @@ function AccountPanel({ profile, analytics, onAvatarChange, onAvatarRemove, avat
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
   { key: 'account', label: 'حساب', icon: <User size={15} /> },
   { key: 'connections', label: 'اتصال‌ها', icon: <Link2 size={15} /> },
-  { key: 'appearance', label: 'ظاهر', icon: <Palette size={15} /> },
   { key: 'preferences', label: 'ترجیحات', icon: <SlidersHorizontal size={15} /> },
   { key: 'security', label: 'امنیت', icon: <ShieldCheck size={15} /> },
 ]
@@ -180,46 +240,6 @@ export function ProfileView() {
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
   const [error, setError] = useState('')
-  const [avatarBusy, setAvatarBusy] = useState(false)
-
-  async function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file || avatarBusy) return
-    if (file.size > 2_000_000) {
-      setError('حجم تصویر باید کمتر از ۲ مگابایت باشد.')
-      return
-    }
-    setAvatarBusy(true)
-    setError('')
-    const reader = new FileReader()
-    reader.onload = async () => {
-      try {
-        const dataUrl = typeof reader.result === 'string' ? reader.result : ''
-        const result = await uploadAvatar(dataUrl)
-        setProfile((current) => current ? { ...current, photo_url: result.photo_url } : current)
-      } catch {
-        setError('ذخیره تصویر انجام نشد.')
-      } finally {
-        setAvatarBusy(false)
-      }
-    }
-    reader.onerror = () => { setAvatarBusy(false); setError('خواندن تصویر انجام نشد.') }
-    reader.readAsDataURL(file)
-  }
-
-  async function handleAvatarRemove() {
-    if (avatarBusy) return
-    setAvatarBusy(true)
-    try {
-      await removeAvatar()
-      setProfile((current) => current ? { ...current, photo_url: null } : current)
-    } catch {
-      setError('حذف تصویر انجام نشد.')
-    } finally {
-      setAvatarBusy(false)
-    }
-  }
 
   useEffect(() => {
     Promise.all([getMe(), getAnalytics(180)])
@@ -227,12 +247,12 @@ export function ProfileView() {
       .catch(() => setError('بارگذاری پروفایل انجام نشد.'))
   }, [])
 
+  if (error) return <div className="empty-state">{error}</div>
   if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
 
   const settingsProps = { collapsed, onCollapseChange: setCollapsed }
 
   return <div className="profile-center">
-    {error && <div className="inline-toast err" role="alert">{error}</div>}
     <nav className="pc-tabs stagger" role="tablist" aria-label="بخش‌های پروفایل">
       {TABS.map((t) => (
         <button key={t.key} role="tab" aria-selected={tab === t.key}
@@ -245,9 +265,8 @@ export function ProfileView() {
     </nav>
 
     <div className="pc-panel" role="tabpanel" key={tab}>
-      {tab === 'account' && <AccountPanel profile={profile} analytics={analytics} onAvatarChange={handleAvatarChange} onAvatarRemove={handleAvatarRemove} avatarBusy={avatarBusy} />}
+      {tab === 'account' && <AccountPanel profile={profile} analytics={analytics} />}
       {tab === 'connections' && <ConnectionsPage />}
-      {tab === 'appearance' && <SettingsPage section="appearance" {...settingsProps} />}
       {tab === 'preferences' && <SettingsPage section="preferences" {...settingsProps} />}
       {tab === 'security' && <SettingsPage section="security" {...settingsProps} />}
     </div>

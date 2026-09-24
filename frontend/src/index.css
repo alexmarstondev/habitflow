@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Estedad:wght@400;500;600;700;800&family=Vazirmatn:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=DM+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Estedad:wght@400;500;600;700;800&family=Vazirmatn:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=DM+Mono:wght@400;500&family=Rajdhani:wght@500;600;700&display=swap');
 
 :root {
   --font-body: var(--font-sans);
@@ -24,7 +24,7 @@ html {
 }
 body {
   min-width: 320px;
-  background: #0b0b0d;
+  background: var(--bg, #0b0b0d);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.75;
@@ -33,6 +33,20 @@ body {
 
 button, textarea, input, select { font: inherit; }
 button { border: 0; cursor: pointer; }
+select {
+  color: var(--ink);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+select:focus-visible { border-color: var(--accent); box-shadow: var(--ring); outline: none; }
 
 /* ---- typographic scale ---- */
 h1, h2, h3, h4 {
@@ -42,6 +56,7 @@ h1, h2, h3, h4 {
   letter-spacing: -0.015em;
   margin: 0;
   font-weight: 700;
+  text-wrap: balance;
 }
 h1 { font-size: clamp(26px, 3.4vw, 34px); }
 h2 { font-size: clamp(19px, 2.4vw, 23px); }
@@ -64,4 +79,5 @@ html { scroll-behavior: smooth; }
 #root { min-height: 100vh; }
 
 .bottom-nav { padding-bottom: env(safe-area-inset-bottom); height: calc(78px + env(safe-area-inset-bottom)); }
-#root .bottom-nav { padding-bottom: env(safe-area-inset-bottom) !important; height: calc(78px + env(safe-area-inset-bottom)) !important; }
+#root .bottom-nav { padding-bottom: env(safe-area-inset-bottom) !important; height: calc(70px + env(safe-area-inset-bottom)) !important; }
+@media (min-width: 901px) { #root .bottom-nav { display: none !important; } }

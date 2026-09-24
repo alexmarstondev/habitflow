@@ -41,8 +41,8 @@ export default function Onboarding({ onDone }: {
     onDone(goal)
   }
 
-  return <div className="onboard-backdrop" role="dialog" aria-modal="true">
-    <div className="onboard-card">
+  return <div className="onboard-backdrop" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) skip(); }}>
+    <div className="onboard-card" onClick={(e) => e.stopPropagation()}>
       <button className="onboard-skip" onClick={skip} aria-label="رد کردن"><X size={16} /></button>
 
       <div className="onboard-progress" aria-hidden="true">

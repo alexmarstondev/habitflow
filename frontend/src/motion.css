@@ -100,6 +100,7 @@
   --btn-line: color-mix(in srgb, var(--accent-bright) 55%, transparent);
   --btn-glow: var(--accent-glow);
   background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  box-shadow: 0 10px 30px rgba(255,40,60,.3);
 }
 .btn.primary:hover {
   box-shadow:

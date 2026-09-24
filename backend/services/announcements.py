@@ -150,6 +150,7 @@ async def process_announcements(app: Any, data: dict[str, Any] | None = None) ->
     if _pass_running:
         return 0
 
+    live_data = data is None
     if data is None:
         from .. import main as habitflow
         from .admin_auth import global_enabled
@@ -160,12 +161,17 @@ async def process_announcements(app: Any, data: dict[str, Any] | None = None) ->
 
     _pass_running = True
     try:
-        return await _process_inner(app, data)
+        return await _process_inner(app, data, retire_legacy=live_data)
     finally:
         _pass_running = False
 
 
-async def _process_inner(app: Any, data: dict[str, Any] | None) -> int:
+async def _process_inner(
+    app: Any,
+    data: dict[str, Any] | None,
+    *,
+    retire_legacy: bool = False,
+) -> int:
     sent_total = 0
     if data is None:
         from .. import main as habitflow
@@ -180,6 +186,11 @@ async def _process_inner(app: Any, data: dict[str, Any] | None) -> int:
 
     for announcement_id, definition in ANNOUNCEMENTS.items():
         state = ensure_announcement_state(data, announcement_id)
+        if retire_legacy and announcement_id == "habitflow_major_update_v1":
+            # Retire and forget the legacy broadcast; message IDs were never tracked.
+            data.setdefault("announcements", {}).pop(announcement_id, None)
+            _persist()
+            continue
         users, groups = pending_destinations(data, announcement_id)
         if not users and not groups:
             continue

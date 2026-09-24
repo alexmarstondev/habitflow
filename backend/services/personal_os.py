@@ -20,74 +20,101 @@ MAX_NOTIFICATIONS_KEPT = 100
 # ---------------------------------------------------------------------------
 
 def focus_xp_for_minutes(minutes: int) -> int:
-    return max(10, min(int(minutes), 120))
+    return 0
 
 
 def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                            session_id: str | None = None, label: str = "",
+                           session_name: str = "", mode: str = "simple",
                            category: str | None = None, goal_id: str | None = None,
-                           planned_minutes: int | None = None, started_at: str | None = None,
-                           ended_at: str | None = None, has_tests: bool = False,
-                           planned_tests: int = 0, attempted: int = 0, correct: int = 0,
-                           wrong: int = 0, quality: int = 0, notes: str = "",
+                           subject: str = "", objective: str = "",
+                           difficulty: str = "medium", completed_work: str = "",
+                           exercises: int | None = None, pages: int | None = None,
+                           progress: int | None = None, focus_score: int | None = None,
+                           next_step: str = "",
+                           target_minutes: int | None = None,
+                           actual_seconds: int | None = None,
+                           started_at: str | None = None,
+                           ended_at: str | None = None,
+                           paused_seconds: int = 0,
+                           focus_seconds: int | None = None,
+                           part_type: str = "study",
+                           tests_total: int | None = None,
+                           tests_correct: int | None = None,
+                           tests_wrong: int | None = None,
+                           tests_unanswered: int | None = None,
                            now_iso: str | None = None, today_key: str | None = None,
                            save: Any = None) -> dict[str, Any]:
-    """Record a finished focus session. Idempotent per client ``session_id``.
-
-    Awards XP (+1/min, clamped 10..120) with a dedup context key and returns
-    the stored session row plus award info.
-    """
-    minutes = max(1, min(int(minutes), 480))
-    if planned_minutes is not None:
-        planned_minutes = max(1, min(int(planned_minutes), 480))
-    if has_tests:
-        planned_tests = max(0, int(planned_tests))
-        attempted = max(0, min(int(attempted), planned_tests))
-        correct = max(0, min(int(correct), attempted))
-        wrong = max(0, min(int(wrong), attempted))
-        if correct + wrong > attempted:
-            raise ValueError("correct and wrong cannot exceed attempted")
+    """Record a finished focus session with idempotent session tracking."""
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("minutes must be an integer") from exc
+    # Preserve historical service semantics for non-HTTP callers; the API
+    # validates the range before reaching this layer.
+    minutes = max(1, min(minutes, 480))
+    target = max(1, min(int(target_minutes or minutes), 480))
+    actual = max(1, int(actual_seconds or minutes * 60))
+    paused = max(0, int(paused_seconds or 0))
+    net_focus = max(1, int(focus_seconds or max(1, actual - paused)))
+    valid_part_types = {"study", "test", "review", "study_test"}
+    part_type = part_type if part_type in valid_part_types else "study"
+    if tests_total is not None:
+        tests_total = max(0, int(tests_total))
+        tests_correct = max(0, min(int(tests_correct or 0), tests_total))
+        tests_wrong = max(0, min(int(tests_wrong or 0), tests_total))
+        tests_unanswered = max(0, tests_total - tests_correct - tests_wrong)
+        correct_percent = round(tests_correct * 100 / tests_total, 1) if tests_total else 0
     else:
-        planned_tests = attempted = correct = wrong = 0
-    accuracy = round(correct / attempted * 100, 1) if attempted else 0
+        tests_correct = tests_wrong = tests_unanswered = None
+        correct_percent = None
     sid = str(session_id or uuid.uuid4().hex[:16])
     user = data.setdefault("users", {}).setdefault(uid, {})
     sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
 
     if any(s.get("id") == sid for s in sessions):
         existing = next(s for s in sessions if s["id"] == sid)
-        return {"session": existing, "xp_awarded": False, "xp": int(existing.get("xp", 0))}
+        return {"session": existing, "xp_awarded": False, "xp": int(existing.get("xp", 0)),
+                "duplicate": True}
 
-    xp_amount = focus_xp_for_minutes(minutes)
     day_key = today_key or date_cls.today().isoformat()
+    xp_amount = focus_xp_for_minutes(minutes)
     accessor = UserXPAccessor(user, save=save, today=lambda: day_key)
     applied, total_after = accessor.award(
-        xp_amount,
-        reason="focus session",
-        context_key=f"focus:{uid}:{sid}",
+        xp_amount, reason="focus session", context_key=f"focus:{uid}:{sid}",
     )
 
     session = {
         "id": sid,
         "minutes": minutes,
+        "target_minutes": target,
+        "actual_seconds": actual,
+        "focus_seconds": net_focus,
+        "paused_seconds": paused,
+        "started_at": started_at,
+        "ended_at": ended_at or now_iso or datetime.now().isoformat(),
         "label": str(label)[:120],
+        "session_name": str(session_name or label)[:120],
+        "mode": mode if mode in {"simple", "study"} else "simple",
         "category": category,
         "goal_id": goal_id,
+        "subject": str(subject)[:120],
+        "objective": str(objective)[:500],
+        "difficulty": difficulty if difficulty in {"easy", "medium", "hard"} else "medium",
+        "completed_work": str(completed_work)[:1000],
+        "exercises": exercises,
+        "pages": pages,
+        "progress": progress,
+        "focus_score": focus_score,
+        "next_step": str(next_step)[:500],
+        "part_type": part_type,
+        "tests_total": tests_total,
+        "tests_correct": tests_correct,
+        "tests_wrong": tests_wrong,
+        "tests_unanswered": tests_unanswered,
+        "tests_correct_percent": correct_percent,
         "date": day_key,
         "at": now_iso or datetime.now().isoformat(),
-        "planned_minutes": planned_minutes,
-        "actual_minutes": minutes,
-        "started_at": started_at,
-        "ended_at": ended_at,
-        "has_tests": bool(has_tests),
-        "planned_tests": planned_tests,
-        "attempted": attempted,
-        "correct": correct,
-        "wrong": wrong,
-        "unanswered": max(0, planned_tests - attempted) if has_tests else 0,
-        "accuracy": accuracy,
-        "quality": max(0, min(int(quality), 5)),
-        "notes": str(notes)[:2000],
         "xp": xp_amount if applied else 0,
     }
     sessions.append(session)
@@ -97,18 +124,10 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     if goal_id:
         _bump_goal_progress(data, uid, str(goal_id), minutes, save=save)
 
-    # season mirror for consistency with the rest of the economy
-    try:
-        from .progression import add_season_xp
-
-        add_season_xp(user, xp_amount if applied else 0,
-                      data.get("seasons", {}).get("current"))
-    except Exception:
-        pass
-
     if save is not None:
         save()
-    return {"session": session, "xp_awarded": applied, "total_after": total_after}
+    return {"session": session, "xp_awarded": applied, "duplicate": False,
+            "total_after": total_after}
 
 
 def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
@@ -116,8 +135,14 @@ def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
     today_iso = today.isoformat()
     week_start_d = week_start(today)
     today_min = sum(int(s.get("minutes", 0)) for s in sessions if str(s.get("date", ""))[:10] == today_iso)
-    week_min = sum(int(s.get("minutes", 0)) for s in sessions
-                   if week_start_d <= date_cls.fromisoformat(str(s.get("date"))[:10]) <= today)
+    week_min = 0
+    for session in sessions:
+        try:
+            session_date = date_cls.fromisoformat(str(session.get("date", ""))[:10])
+        except ValueError:
+            continue
+        if week_start_d <= session_date <= today:
+            week_min += int(session.get("minutes", 0) or 0)
     total_min = sum(int(s.get("minutes", 0)) for s in sessions)
     return {
         "today_minutes": today_min,
@@ -127,9 +152,32 @@ def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
     }
 
 
-def focus_history(user: dict[str, Any], limit: int = 30) -> list[dict[str, Any]]:
-    rows = [s for s in reversed(user.get("focus_sessions", [])) if isinstance(s, dict)]
+def focus_history(user: dict[str, Any], limit: int = 30, day_key: str | None = None) -> list[dict[str, Any]]:
+    rows = [
+        s for s in reversed(user.get("focus_sessions", []))
+        if isinstance(s, dict) and (day_key is None or str(s.get("date", ""))[:10] == day_key)
+    ]
     return rows[:limit]
+
+
+def update_focus_session(user: dict[str, Any], session_id: str,
+                         changes: dict[str, Any], *, save: Any = None) -> dict[str, Any] | None:
+    """Update report metadata for an owned session without changing its reward."""
+    session = next(
+        (s for s in user.get("focus_sessions", [])
+         if isinstance(s, dict) and str(s.get("id")) == session_id),
+        None,
+    )
+    if session is None:
+        return None
+    for key, value in changes.items():
+        if key in {"session_name", "subject", "objective", "completed_work", "next_step"}:
+            session[key] = str(value or "")[:1000]
+        elif key in {"difficulty", "exercises", "pages", "progress", "focus_score"}:
+            session[key] = value
+    if save is not None:
+        save()
+    return session
 
 
 # ---------------------------------------------------------------------------

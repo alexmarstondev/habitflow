@@ -4,13 +4,23 @@ import { getActivity, getWeeklyReview, type ActivityRow, type WeeklyReviewRespon
 const RANGES = [7, 30, 90, 365] as const
 const WEEKDAYS_FA = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه']
 
+function Bars({ rows, field }: { rows: ActivityRow[]; field: 'xp' | 'focus_minutes' }) {
+  const max = Math.max(...rows.map((r) => r[field]), 1)
+  return <div className="bar-chart" dir="ltr">
+    {rows.map((r) => (
+      <div key={r.date} className="bar-col" title={`${r.date}: ${r[field]}`}>
+        <i style={{ height: `${Math.max(r[field] / max * 100, r[field] ? 4 : 0)}%` }} />
+      </div>
+    ))}
+  </div>
+}
+
 export default function AnalyticsPage() {
   const [range, setRange] = useState<number>(30)
   const [days, setDays] = useState<ActivityRow[] | null>(null)
   const [weekly, setWeekly] = useState<WeeklyReviewResponse | null>(null)
 
   useEffect(() => {
-    setDays(null)
     getActivity(range).then((d) => setDays(d.days)).catch(() => setDays([]))
     getWeeklyReview().then(setWeekly).catch(() => undefined)
   }, [range])
@@ -40,15 +50,9 @@ export default function AnalyticsPage() {
     return out
   }, [days, range])
 
-  function Bars({ rows, field }: { rows: ActivityRow[]; field: 'xp' | 'focus_minutes' }) {
-    const max = Math.max(...rows.map((r) => r[field]), 1)
-    return <div className="bar-chart" dir="ltr">
-      {rows.map((r) => (
-        <div key={r.date} className="bar-col" title={`${r.date}: ${r[field]}`}>
-          <i style={{ height: `${Math.max(r[field] / max * 100, r[field] ? 4 : 0)}%` }} />
-        </div>
-      ))}
-    </div>
+  function chooseRange(value: number) {
+    setRange(value)
+    setDays(null)
   }
 
   return <div className="page-view">
@@ -56,7 +60,7 @@ export default function AnalyticsPage() {
       <div><span className="section-label">GROWTH ANALYTICS</span><h1>تحلیل <em>پیشرفت</em></h1></div>
       <div className="range-tabs">
         {RANGES.map((value) => (
-          <button key={value} className={range === value ? 'active' : ''} onClick={() => setRange(value)}>
+          <button key={value} className={range === value ? 'active' : ''} onClick={() => chooseRange(value)}>
             {value === 365 ? 'یک سال' : `${value} روز`}
           </button>
         ))}

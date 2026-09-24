@@ -10,7 +10,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
-BOT_URL = "https://t.me/Streak_counteralbot"
+BOT_URL = "https://t.me/Streak_counteralbot?startapp=zentra"
 DEFAULT_DELETE_AFTER_SECONDS = 600
 MAX_DELETE_ATTEMPTS = 5
 
@@ -199,9 +199,9 @@ def welcome_text(first_name: str | None) -> str:
         "اینجا قراره با هم برای بهتر شدن، ساختن عادت‌های خوب و پیشرفت روزانه تلاش کنیم. 🚀",
         "",
         f"برای ثبت پیشرفت و استفاده از امکانات گروه، اول وارد ربات شو و حسابت رو فعال کن:",
-        f'🤖 <a href="{BOT_URL}">@Streak_counteralbot</a>',
+        f'🤖 <a href="{BOT_URL}">باز کردن Zentra</a>',
         "",
-        "بعد از فعال‌سازی، فعالیتت در گروه می‌تونه وارد سیستم پیشرفت HabitFlow بشه. 🔥",
+        "بعد از فعال‌سازی، فعالیتت در گروه می‌تونه وارد سیستم پیشرفت Zentra بشه. 🔥",
     ])
 
 
@@ -281,7 +281,7 @@ def is_already_gone_error(error: BaseException) -> bool:
 
 import logging
 
-logger = logging.getLogger("HabitFlow.group_extras")
+logger = logging.getLogger("Zentra.group_extras")
 
 
 def _parse_iso(value: Any) -> datetime | None:

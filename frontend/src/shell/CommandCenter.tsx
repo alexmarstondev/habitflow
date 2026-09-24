@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Search, Sparkles, X } from 'lucide-react'
-import { NAV_ITEMS, type View } from './Sidebar'
-import { syncProvider, type ActivityRow } from '../api'
+import { NAV_ITEMS, type View } from '../lib/nav'
+import { syncProvider } from '../api'
 
 type Command = {
   id: string
@@ -26,7 +26,7 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (open) { setQuery(''); setCursor(0); window.setTimeout(() => inputRef.current?.focus(), 30) }
+    if (open) { window.setTimeout(() => inputRef.current?.focus(), 30) }
   }, [open])
 
   if (!open) return null
@@ -146,14 +146,4 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
       </div>
     ))}
   </div>
-}
-
-export function useWeekActivity(): ActivityRow[] | null {
-  const [rows, setRows] = useState<ActivityRow[] | null>(null)
-  useEffect(() => {
-    void import('../api').then(({ getActivity }) =>
-      getActivity(30).then((data) => setRows(data.days)).catch(() => undefined),
-    )
-  }, [])
-  return rows
 }

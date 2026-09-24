@@ -1,49 +1,6 @@
-import {
-  Apple, BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users,
-  LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
-} from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
-
-export type View =
-  | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'checklist'
-  | 'challenges' | 'achievements' | 'focus' | 'connections' | 'calories'
-  | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
-  | 'progress'
-
-type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
-
-export type NavSection = { title?: string; view?: View; items: NavItem[] }
-
-export const NAV_SECTIONS: NavSection[] = [
-  {
-    title: 'TRACK',
-    items: [
-      { view: 'dashboard', icon: LayoutDashboard, label: 'خانه', shortcut: 'G D' },
-      { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
-      { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست', shortcut: 'G C' },
-      { view: 'focus', icon: Timer, label: 'تمرکز', shortcut: 'G F' },
-      { view: 'calories', icon: Apple, label: 'تغذیه', shortcut: 'G N' },
-    ],
-  },
-  {
-    title: 'INSIGHTS',
-    items: [
-      { view: 'progress', icon: BarChart3, label: 'پیشرفت', shortcut: 'G N' },
-      { view: 'groups', icon: Users, label: 'گروه‌ها', shortcut: 'G U' },
-      { view: 'calendar', icon: CalendarDays, label: 'تقویم', shortcut: 'G K' },
-    ],
-  },
-  {
-    title: 'ACCOUNT',
-    items: [
-      { view: 'profile', icon: User, label: 'پروفایل', shortcut: 'G P' },
-    ],
-  },
-]
-
-export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items)
-
-export const ADMIN_NAV_ITEM: NavItem = { view: 'admin', icon: ShieldCheck, label: 'پنل مدیریت', shortcut: 'G M' }
+import { NAV_SECTIONS, ADMIN_NAV_ITEM, type View } from '../lib/nav'
 
 type SidebarProps = {
   view: View
@@ -65,9 +22,10 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       {!collapsed && (
         <div className="brand-copy">
           <b>ZENTRA</b>
-          <small>Personal Growth OS</small>
+          <small>PERSONAL GROWTH OS</small>
         </div>
       )}
+      {!collapsed && <span className="theme-graffiti" aria-hidden="true" />}
       <button className="collapse-btn" onClick={onToggleCollapse}
         aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Tab + B">
         <ChevronLeft size={15} />
@@ -121,12 +79,3 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
     )}
   </aside>
 }
-
-export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
-  { view: 'dashboard', icon: LayoutDashboard, label: 'خانه' },
-  { view: 'habits', icon: Flame, label: 'عادت‌ها' },
-  { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست' },
-  { view: 'focus', icon: Timer, label: 'تمرکز' },
-  { view: 'calories', icon: Apple, label: 'تغذیه' },
-  { view: 'profile', icon: User, label: 'پروفایل' },
-]

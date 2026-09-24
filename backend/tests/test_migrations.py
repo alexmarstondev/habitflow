@@ -55,6 +55,7 @@ def test_migration_upgrades_version_and_adds_fields():
     assert isinstance(payload["admin_report_queue"], list)
     assert user["email_auth"] == {}
     assert user["onboarding"]["done"] is False
+    assert user["daily_reports"] == {}
 
 
 def test_migration_preserves_existing_data():

@@ -74,6 +74,17 @@
   margin-top: 2px;
   animation: view-in var(--motion-normal) var(--ease-out-quint) both;
 }
+.profile-hero { position: relative; }
+.profile-edit-trigger { position: absolute; inset-inline-end: 0; bottom: 8px; padding: 8px 12px; color: var(--accent-bright); background: var(--accent-soft); border: 1px solid var(--line); border-radius: var(--radius-pill); }
+.profile-edit-card { display: grid; gap: 12px; }
+.profile-edit-card label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.profile-edit-card input { width: 100%; padding: 11px 12px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.avatar-picker { display: grid; gap: 8px; color: var(--muted); font-size: 12px; }
+.avatar-picker-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatar-picker-options button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); cursor: pointer; font-size: 20px; transition: transform var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.avatar-picker-options button:hover { transform: translateY(-2px); border-color: var(--accent); }
+.avatar-picker-options button.selected { border-color: var(--accent-bright); box-shadow: 0 0 0 2px var(--accent-soft); }
+.inline-error { color: var(--danger); }.inline-success { color: var(--success); }
 .pc-panel > .page-view {
   border: none;
   box-shadow: none;
@@ -234,4 +245,4 @@
   }
 }
 
-.avatar-edit-button{position:relative;display:inline-flex;padding:0;background:transparent;border:0;border-radius:50%;cursor:pointer}.avatar-edit-button>span{position:absolute;inset-inline-end:-2px;bottom:0;display:grid;place-items:center;width:28px;height:28px;color:var(--ink);background:var(--accent);border:3px solid var(--surface);border-radius:50%;transition:transform var(--motion-fast),background var(--motion-fast)}.avatar-edit-button:hover>span{transform:scale(1.08);background:var(--accent-bright)}.profile-remove-avatar{justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:5px 8px;color:var(--muted);background:transparent;border:0;border-radius:7px;font-size:10px;cursor:pointer}.profile-remove-avatar:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,transparent)}.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.avatar-edit-button{position:relative;display:inline-flex;padding:0;background:transparent;border:0;border-radius:50%;cursor:pointer}.avatar-edit-button>span{position:absolute;inset-inline-end:-2px;bottom:0;display:grid;place-items:center;width:28px;height:28px;color:var(--ink);background:var(--accent);border:3px solid var(--surface);border-radius:50%;transition:transform var(--motion-fast),background var(--motion-fast)}.avatar-edit-button:hover>span{transform:scale(1.08);background:var(--accent-bright)}.profile-remove-avatar{justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:5px 8px;color:var(--muted);background:transparent;border:0;border-radius:7px;font-size:10px;cursor:pointer}.profile-remove-avatar:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,transparent)}.profile-avatar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

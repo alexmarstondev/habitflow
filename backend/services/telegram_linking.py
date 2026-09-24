@@ -22,8 +22,10 @@ Security properties:
 from __future__ import annotations
 
 import secrets
+import hashlib
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qs, unquote, urlparse
 
 CODE_TTL_SECONDS = 10 * 60
 POLL_TTL_SECONDS = CODE_TTL_SECONDS + 60
@@ -86,11 +88,23 @@ def start_link_request(data: dict[str, Any], uid: str) -> dict[str, Any]:
     }
 
 
+def start_login_request(data: dict[str, Any], browser_nonce: str) -> dict[str, Any]:
+    """Create a short-lived Telegram login request for an unauthenticated browser."""
+    result = start_link_request(data, "")
+    row = data["telegram_link_requests"][result["request_id"]]
+    row["mode"] = "login"
+    row["browser_nonce_hash"] = hashlib.sha256(browser_nonce.encode("utf-8")).hexdigest()
+    return result
+
+
 def find_pending_by_code(data: dict[str, Any], full_code: str) -> dict[str, Any] | None:
     """Look up a still-pending, unexpired request by its full code."""
     if not isinstance(full_code, str):
         return None
-    raw = full_code.strip()
+    raw = unquote(full_code).strip()
+    if "://" in raw:
+        raw = parse_qs(urlparse(raw).query).get("start", [""])[0]
+    raw = raw.strip().split()[0] if raw.strip() else ""
     if raw.startswith(CODE_PREFIX):
         raw = raw[len(CODE_PREFIX):]
     if not raw or len(raw) > 128:
@@ -125,6 +139,24 @@ def complete_link(
     uid = str(request["uid"])
     tg_id = str(telegram_user_id)
 
+    if request.get("mode") == "login":
+        users = data.setdefault("users", {})
+        user = users.setdefault(tg_id, {
+            "habits": {},
+            "days": {},
+            "created_at": _now_iso(),
+            "display_name": "",
+            "streaks": {},
+        })
+        if not isinstance(user, dict):
+            return "invalid", None
+        request["status"] = "linked"
+        request["uid"] = tg_id
+        request["telegram_user_id"] = tg_id
+        request["telegram_username"] = telegram_username
+        request["completed_at"] = _now_iso()
+        return "linked", {"uid": tg_id}
+
     # A Telegram id may only ever be bound to ONE live account.
     existing_holder = None
     for candidate_uid, candidate in (data.get("users") or {}).items():
@@ -146,7 +178,7 @@ def complete_link(
         # The standalone numeric Telegram account currently owns this identity
         # and the target is a web account — this is the common "tried the Mini
         # App first, now linking to web" case and is resolved by merging below.
-        if existing_holder == tg_id and uid.startswith(("email:", "test:")):
+        if existing_holder == tg_id and uid.startswith(("email:", "google:", "test:")):
             pass
         else:
             # Genuinely bound to a different account — require an explicit unlink.
@@ -162,7 +194,7 @@ def complete_link(
 
     # Numeric Telegram ids become the canonical account key (legacy layout);
     # email-keyed accounts keep their key and record the binding explicitly.
-    if uid.startswith(("email:", "test:")):
+    if uid.startswith(("email:", "google:", "test:")):
         # If a standalone numeric Telegram account already holds this identity
         # (common: user tried the Mini App first, then links to their web
         # account), fold it into the web account so there is ONE identity and
@@ -213,6 +245,27 @@ def link_status(data: dict[str, Any], uid: str, request_id: str) -> dict[str, An
         status = "expired"
     return {
         "status": status,
+        "expires_at": row.get("expires_at"),
+        "telegram_username": row.get("telegram_username") or None,
+    }
+
+
+def login_status(data: dict[str, Any], request_id: str, browser_nonce: str) -> dict[str, Any] | None:
+    """Read an anonymous login request only from the browser that created it."""
+    row = (data.get("telegram_link_requests") or {}).get(str(request_id))
+    if not isinstance(row, dict) or row.get("mode") != "login":
+        return None
+    expected_hash = str(row.get("browser_nonce_hash") or "")
+    actual_hash = hashlib.sha256(browser_nonce.encode("utf-8")).hexdigest()
+    if not expected_hash or not secrets.compare_digest(expected_hash, actual_hash):
+        return None
+    status = str(row.get("status", "pending"))
+    if status == "pending" and str(row.get("expires_at", "")) < _now_iso():
+        row["status"] = "expired"
+        status = "expired"
+    return {
+        "status": status,
+        "uid": row.get("uid") if status == "linked" else None,
         "expires_at": row.get("expires_at"),
         "telegram_username": row.get("telegram_username") or None,
     }

@@ -118,3 +118,32 @@ def test_report_delivery_attempts_live_bot(monkeypatch):
         loop.close()
         set_bot_runtime(None, None)
         monkeypatch.delenv("ADMIN_REPORT_DESTINATIONS", raising=False)
+
+
+def test_report_group_target_requires_numeric_chat_id(monkeypatch):
+    client = _authed_client("778")
+    monkeypatch.setenv("ADMIN_REPORT_GROUP_CHAT_ID", "https://t.me/c/123/456")
+    response = client.post(
+        "/api/report",
+        json={"message": "send to group", "destination": "group"},
+    )
+    assert response.status_code == 503
+
+
+def test_report_group_target_is_explicit_and_only_uses_configured_chat(monkeypatch):
+    import backend.api as api
+
+    monkeypatch.setenv("ADMIN_REPORT_GROUP_CHAT_ID", "-1001234567890")
+    client = _authed_client("779")
+    response = client.post(
+        "/api/report",
+        json={"message": "send to group", "destination": "group"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["destination"] == "group"
+    report = next(
+        r for r in ar.ensure_report_store(api.habitflow.data)
+        if r["id"] == body["report_id"]
+    )
+    assert list(report["destinations"]) == ["-1001234567890"]

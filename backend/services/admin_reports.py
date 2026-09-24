@@ -45,6 +45,23 @@ REPORTS_KEPT = 200
 # submission must reach this id in addition to any configured admin identities.
 PRIMARY_ADMIN_ID = "7151518943"
 
+def report_group_destination() -> str | None:
+    """Return the configured group chat id, never a topic URL.
+
+    Telegram's ``send_message`` API needs the numeric chat id.  In particular,
+    a private topic URL is not a valid destination and must not be guessed or
+    parsed into one.
+    """
+    for name in (
+        "ADMIN_REPORT_GROUP_CHAT_ID",
+        "REPORT_GROUP_CHAT_ID",
+        "TELEGRAM_REPORT_GROUP_CHAT_ID",
+    ):
+        value = os.getenv(name, "").strip()
+        if value and (value.lstrip("-").isdigit()):
+            return value
+    return None
+
 
 def report_destinations() -> list[str]:
     """Admin report chat ids.

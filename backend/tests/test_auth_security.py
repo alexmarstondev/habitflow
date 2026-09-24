@@ -186,6 +186,63 @@ def test_google_oauth_callback_sets_session_on_returned_redirect(monkeypatch):
     assert f"{GOOGLE_STATE_COOKIE}=" in callback.headers["set-cookie"]
 
 
+def test_google_link_merges_existing_google_account_into_telegram_account(monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend import api
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
+    target_uid = "987654321"
+    source_uid = "google:merge-sub"
+    api.habitflow.data.setdefault("users", {})[target_uid] = {
+        "display_name": "Telegram", "habits": [], "days": {}, "xp_total": 3,
+    }
+    api.habitflow.data["users"][source_uid] = {
+        "google_auth": {"sub": "merge-sub", "email": "merge@example.com"},
+        "habits": [{"id": "google-habit"}], "days": {}, "xp_total": 11,
+    }
+
+    client = TestClient(api.app)
+    token = api._create_browser_session(target_uid)
+    client.cookies.set(api.SESSION_COOKIE, token)
+    start = client.get("/api/auth/google?mode=link")
+    state = client.cookies.get(api.GOOGLE_STATE_COOKIE)
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def post(self, *_args, **_kwargs):
+            return FakeResponse({"access_token": "access-token"})
+
+        def get(self, *_args, **_kwargs):
+            return FakeResponse({
+                "sub": "merge-sub", "email": "merge@example.com", "name": "Merged Google",
+            })
+
+    monkeypatch.setattr(api.httpx, "Client", lambda **_kwargs: FakeClient())
+    callback = client.get(
+        "/api/auth/google/callback",
+        params={"code": "valid-code", "state": state},
+        follow_redirects=False,
+    )
+
+    assert callback.status_code == 307
+    assert api.habitflow.data["users"][target_uid]["xp_total"] == 14
+    assert api.habitflow.data["users"][target_uid]["habits"][0]["id"] == "google-habit"
+    assert api.habitflow.data["users"][source_uid]["merged_into"] == target_uid
+
+
 def test_avatar_proxy_cache_contains_bytes_not_token_url(monkeypatch):
     from backend import api
 

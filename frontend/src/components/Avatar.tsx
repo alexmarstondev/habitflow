@@ -9,12 +9,14 @@ function initialsOf(name: string): string {
 
 export function Avatar({
   photoUrl,
+  icon,
   name,
   size = 64,
   className = '',
   ring = false,
 }: {
   photoUrl?: string | null
+  icon?: string | null
   name: string
   size?: number
   className?: string
@@ -51,7 +53,7 @@ export function Avatar({
       aria-label={name}
       role="img"
     >
-      {initialsOf(name)}
+      {icon || initialsOf(name)}
     </span>
   )
 }

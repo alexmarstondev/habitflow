@@ -83,11 +83,13 @@ def test_full_personal_journey(client, authed):
     notes_list = api.get(f"/api/notes?year={today.year}&month={today.month}")
     assert notes_list.status_code == 200
 
-    # focus session completes and awards XP
+    # Focus sessions track minutes; they do not award XP (by design).
     focus = api.post("/api/focus/complete", json={
         "minutes": 25, "session_id": "sess-1", "label": "deep work"})
     assert focus.status_code == 200
-    assert focus.json()["xp_awarded"] is True
+    assert focus.json()["xp_awarded"] is False
+    assert focus.json()["session"]["xp"] == 0
+    assert focus.json()["duplicate"] is False
     duplicate = api.post("/api/focus/complete", json={
         "minutes": 25, "session_id": "sess-1", "label": "deep work"})
     assert duplicate.json()["duplicate"] is True     # idempotent
@@ -163,4 +165,4 @@ def test_daily_report_includes_email_users():
     user["habits"] = [{"id": "h9", "name": "Run", "active": True,
                        "created_at": "2026-01-01T00:00:00"}]
     report = habitflow.build_admin_daily_report(day_key)
-    assert isinstance(report, str) and "HabitFlow" in report
+    assert isinstance(report, str) and "Zentra" in report
