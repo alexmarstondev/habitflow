@@ -11,6 +11,8 @@ import {
 } from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
 import { NumberStepper } from '../components/NumberStepper'
+import { QualityScale } from '../components/QualityScale'
+import { ZentraTextarea } from '../components/ZentraTextarea'
 import './FocusPage.css'
 
 type Phase = 'idle' | 'running' | 'paused'
@@ -847,15 +849,13 @@ export default function FocusPage() {
         <span className="section-label">PART COMPLETE</span><h2>{alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}</h2>
         <div className="completion-summary"><b>{subject || 'پارت تمرکز'}</b><span>{pendingStudy.startedAt ? new Date(pendingStudy.startedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'} → {new Date(pendingStudy.endedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}</span><div><strong>{Math.floor(pendingStudy.focusSeconds / 60)} دقیقه</strong><small>تمرکز خالص از هدف {pendingStudy.targetMinutes} دقیقه</small></div></div>
         {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true) }}>متوجه شدم</button>}
-        {alarmAcknowledged && <><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} />
-        {partType === 'test' || partType === 'study_test' ? <div className="study-numbers">
+        {alarmAcknowledged && <><ZentraTextarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} rows={3} />
+        {partType === 'test' || partType === 'study_test' ? <div className="study-numbers test-stats">
           {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><NumberStepper value={value} min={0} label={name} onChange={setter} /></label>)}
-          <div className="test-summary"><span>نزده <b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b></span><span>درصد صحیح <b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b></span></div>
+          <div className="test-summary"><span><b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b><small>نزده</small></span><span className="accuracy-stat"><b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b><small>درصد صحیح</small></span></div>
         </div> : null}
-        <div className="study-numbers">
-          <NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} />
-        </div>
-        <div className="modal-actions"><button className="btn primary" onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div></>}
+        <QualityScale value={focusScore} onChange={setFocusScore} />
+        <div className="modal-actions"><button className="btn primary report-submit" onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت <span aria-hidden="true">←</span></button></div></>}
       </div>
     </div>}
     {selectedSession && <div className="modal-backdrop" onClick={() => setSelectedSession(null)}>

@@ -255,7 +255,15 @@ function App() {
 
   async function addHabit(value: HabitWizardValue) {
     try {
-      const created = await createHabit(value.name.trim(), value.schedule, value.icon || undefined, value.color || undefined)
+      const created = await createHabit(
+        value.name.trim(),
+        value.schedule,
+        value.icon || undefined,
+        value.color || undefined,
+        value.description || undefined,
+        value.goal || undefined,
+        value.reminder || undefined,
+      )
       if (created?.id) {
         const key = 'habitflow-habit-categories-v1'
         const existing = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, string>

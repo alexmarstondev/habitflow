@@ -60,6 +60,9 @@ export type Habit = {
   streak?: { current: number; best: number }
   icon?: string
   color?: string
+  description?: string
+  goal?: string
+  reminder?: string
 }
 
 export type HabitSchedule = {
@@ -280,18 +283,26 @@ export const startTelegramLogin = () =>
 export const getTelegramLoginStatus = (requestId: string) =>
   request<TelegramLoginStatus>(`/api/auth/telegram/status?request_id=${encodeURIComponent(requestId)}`)
 
-export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string) {
+export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string, description?: string, goal?: string, reminder?: string) {
   return request<Habit>('/api/habits', {
     method: 'POST',
-    body: JSON.stringify({ name, schedule: schedule ?? null, icon: icon ?? '', color: color ?? '' }),
+    body: JSON.stringify({
+      name,
+      schedule: schedule ?? null,
+      icon: icon ?? '',
+      color: color ?? '',
+      description: description ?? '',
+      goal: goal ?? '',
+      reminder: reminder ?? '',
+    }),
   })
 }
 
 export const getHabits = () =>
   request<{ habits: HabitWithSchedule[] }>('/api/habits')
 
-export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string }) =>
-  request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string } }>(
+export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string }) =>
+  request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string } }>(
     `/api/habits/${encodeURIComponent(habitId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },
   )

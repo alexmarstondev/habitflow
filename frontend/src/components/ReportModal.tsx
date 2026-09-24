@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { LifeBuoy, Send, Check, X, AlertTriangle } from 'lucide-react'
 import { submitReport, type ReportKind } from '../api'
+import { ZentraTextarea } from './ZentraTextarea'
 
 const KINDS: { value: ReportKind; label: string }[] = [
   { value: 'bug', label: 'مشکل فنی' },
@@ -70,7 +71,7 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
             </div>
             <input value={subject} maxLength={160} onChange={(e) => setSubject(e.target.value)}
               placeholder="موضوع (اختیاری)" />
-            <textarea value={message} maxLength={2000} onChange={(e) => setMessage(e.target.value)}
+            <ZentraTextarea value={message} maxLength={2000} onChange={(e) => setMessage(e.target.value)}
               rows={5} placeholder="مشکل یا پیشنهادت را بنویس…" />
             <div className="report-destination" role="radiogroup" aria-label="مقصد گزارش">
               <span>ارسال به</span>

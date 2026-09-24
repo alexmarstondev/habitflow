@@ -1,25 +1,27 @@
 .number-stepper{
   display:inline-grid;
-  grid-template-columns:32px minmax(42px,1fr) 32px;
+  grid-template-columns:28px minmax(34px,1fr) 28px;
   align-items:center;
-  min-height:40px;
-  overflow:hidden;
+  gap:3px;
+  min-height:36px;
+  padding:3px;
   color:var(--ink);
-  background:color-mix(in srgb,var(--surface-2) 92%,transparent);
+  background:var(--surface-2);
   border:1px solid var(--line);
-  border-radius:var(--radius-sm);
+  border-radius:10px;
   transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard);
 }
 .number-stepper:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
 .number-stepper-button{
   display:grid;
   place-items:center;
-  width:32px;
-  height:38px;
+  width:28px;
+  height:28px;
   padding:0;
   color:var(--muted);
   background:transparent;
-  border:0;
+  border:1px solid transparent;
+  border-radius:7px;
   cursor:pointer;
   transition:color .14s ease,background-color .14s ease,transform .14s ease;
 }
@@ -30,13 +32,13 @@
 .number-stepper-input{
   width:100%;
   min-width:0;
-  height:38px;
-  padding:0 4px;
+  height:28px;
+  padding:0 2px;
   color:var(--ink);
   background:transparent;
   border:0;
   outline:0;
-  font:700 14px var(--font-num);
+  font:700 13px var(--font-num);
   text-align:center;
   -moz-appearance:textfield;
 }
@@ -44,7 +46,7 @@
 .number-stepper-input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none}
 .number-stepper[data-disabled="true"]{opacity:.55}
 @media (max-width:560px){
-  .number-stepper{grid-template-columns:38px minmax(48px,1fr) 38px;min-height:44px}
-  .number-stepper-button{width:38px;height:42px}
-  .number-stepper-input{height:42px;font-size:15px}
+  .number-stepper{grid-template-columns:32px minmax(38px,1fr) 32px;min-height:42px}
+  .number-stepper-button{width:32px;height:34px}
+  .number-stepper-input{height:34px;font-size:14px}
 }

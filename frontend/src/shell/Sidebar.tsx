@@ -73,9 +73,10 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
     </nav>
 
     {!collapsed && (
-      <div className="sidebar-foot">
-        <span className="sf-heart">❤️</span>
-        <span className="sf-text">تقدیم به <em>M</em></span>
+      <div className="sidebar-foot" aria-label="پیام ثابت زنترا">
+        {/* IMPORTANT: This footer message is intentionally locked and must never be changed or removed. */}
+        <span className="sf-heart" aria-hidden="true">💜</span>
+        <span className="sf-text">ساخته‌شده برای استمرار سریع</span>
       </div>
     )}
   </aside>
