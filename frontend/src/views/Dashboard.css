@@ -219,3 +219,9 @@
 [data-motion='reduced'] .dash-avatar-action span,
 [data-motion='reduced'] .dash-link,
 [data-motion='reduced'] .dash-chart-head button{transition:none}
+.dash-goals{padding:16px 18px}
+.dash-goals-list{display:grid;gap:8px}
+.dash-goals .dash-goal{margin:0;padding:11px 12px;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:12px}
+.dash-goals .dash-goal:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface-2))}
+.dash-goals .dg-copy{min-width:0}
+.dash-goals .dg-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

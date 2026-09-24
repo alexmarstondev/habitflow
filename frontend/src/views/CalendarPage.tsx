@@ -52,6 +52,7 @@ export default function CalendarPage() {
     try {
       const next = await getCalendarHistory(730)
       setHistory(next)
+      setMonthIndex(Math.max(0, new Set(next.days.map((row) => monthKey(row.date))).size - 1))
       setSelectedDate((current) => current && next.days.some((row) => row.date === current) ? current : next.today)
     } catch (reason) {
       console.error('Failed to load calendar history', reason)
@@ -62,6 +63,7 @@ export default function CalendarPage() {
     getCalendarHistory(730)
       .then((next) => {
         setHistory(next)
+        setMonthIndex(Math.max(0, new Set(next.days.map((row) => monthKey(row.date))).size - 1))
         setSelectedDate((current) => current && next.days.some((row) => row.date === current) ? current : next.today)
       })
       .catch((reason) => {
@@ -97,6 +99,7 @@ export default function CalendarPage() {
   const selectedMetric = habitId !== 'all' ? history?.metrics[habitId] : undefined
   const monthRate = visibleRows.length ? Math.round(visibleRows.reduce((sum, row) => sum + completion(filtered(row)), 0) / visibleRows.length) : 0
   const perfectDays = visibleRows.filter((row) => completion(filtered(row)) === 100 && filtered(row).total_habits > 0).length
+  const recordedRows = visibleRows.filter((row) => row.total_habits > 0 && (row.completed > 0 || row.habits.some((habit) => habit.completed))).length
   const weekdayStats = useMemo(() => {
     const stats = weekdays.map((name, index) => {
       const matching = visibleRows.filter((row) => ((dateValue(row.date).getDay() + 1) % 7) === index && filtered(row).total_habits > 0)
@@ -137,7 +140,7 @@ export default function CalendarPage() {
     </div>
     <div className="calendar-layout">
       <main className="calendar-stage">
-        <div className="calendar-toolbar"><div><span className="stage-kicker">{range === 'year' ? 'نمای سالانه' : range === 'quarter' ? 'سه ماه گذشته' : 'ماه انتخاب‌شده'}</span><strong>{toFa(visibleRows.length)} روز با داده واقعی</strong></div><div className="calendar-views" role="tablist">{([['month', 'ماه', LayoutGrid], ['week', 'هفته', CalendarDays], ['year', 'سال', Grid3X3]] as const).map(([value, label, Icon]) => <button key={value} role="tab" aria-selected={view === value} className={view === value ? 'active' : ''} onClick={() => setView(value)}><Icon size={14} />{label}</button>)}</div></div>
+        <div className="calendar-toolbar"><div><span className="stage-kicker">{range === 'year' ? 'نمای سالانه' : range === 'quarter' ? 'سه ماه گذشته' : 'ماه انتخاب‌شده'}</span><strong>{toFa(recordedRows)} روز با فعالیت ثبت‌شده</strong></div><div className="calendar-views" role="tablist">{([['month', 'ماه', LayoutGrid], ['week', 'هفته', CalendarDays], ['year', 'سال', Grid3X3]] as const).map(([value, label, Icon]) => <button key={value} role="tab" aria-selected={view === value} className={view === value ? 'active' : ''} onClick={() => setView(value)}><Icon size={14} />{label}</button>)}</div></div>
         {view === 'month' && <section className="calendar-heatmap"><div className="calendar-weekdays">{weekdays.map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-grid-new">{cellsForMonth().map((item, index) => item ? <button key={item.date} title={`${faWeekday.format(dateValue(item.date))}، ${faCalendar.format(dateValue(item.date))} · ${toFa(completion(filtered(item)))}٪`} onClick={() => setSelectedDate(item.date)} className={`calendar-day ${level(completion(filtered(item)), item.date > today)} ${selectedDate === item.date ? 'selected' : ''} ${item.date === today ? 'today' : ''}`}><span>{toFa(new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric' }).format(dateValue(item.date)))}</span><i /></button> : <span className="calendar-day-spacer" key={`blank-${index}`} />)}</div><div className="calendar-legend"><span><i className="empty" />۰٪</span><span><i className="trace" />۱–۴۹٪</span><span><i className="medium" />۵۰–۷۴٪</span><span><i className="complete" />۱۰۰٪</span></div></section>}
         {view === 'week' && <section className="calendar-week-view">{Array.from({ length: 7 }, (_, index) => addDays(selectedDate || today, index - 3)).map((date) => { const row = rowByDate.get(date); return <button key={date} onClick={() => setSelectedDate(date)} className={`week-focus ${level(completion(filtered(row)), date > today)} ${date === selectedDate ? 'selected' : ''}`}><span>{faWeekday.format(dateValue(date))}</span><strong>{toFa(new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric' }).format(dateValue(date)))}</strong><i /><small>{date === today ? 'امروز' : `${toFa(completion(filtered(row)))}٪ تکمیل`}</small></button> })}</section>}
         {view === 'year' && <section className="calendar-year-view"><div className="year-intro"><span>هر خانه یک روز واقعی است</span><strong>{toFa(new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric' }).format(dateValue(today)))}</strong></div><div className="year-heatmap">{rows.map((row) => <button key={row.date} title={`${faCalendar.format(dateValue(row.date))} · ${toFa(completion(filtered(row)))}٪`} onClick={() => setSelectedDate(row.date)} className={`year-cell ${level(completion(filtered(row)), row.date > today)} ${selectedDate === row.date ? 'selected' : ''}`} />)}</div></section>}

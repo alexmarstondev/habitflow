@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
-  BarChart3, Check, ClipboardCheck, Clock, Flame, Timer, ArrowUpLeft, CircleDot,
+  Apple, Check, ClipboardCheck, Clock, Flame, Plus, Timer, ArrowUpLeft, CircleDot,
 } from 'lucide-react'
 import {
-  getDashboard, getOverview, toggleHabit,
-  getActivity, getDailyReport, type ActivityRow, type ActivitySummary, type DashboardResponse, type LevelInfo, type OverviewResponse, type DailyReportResponse,
+  getDashboard, getGoals, getOverview, toggleHabit,
+  getActivity, getDailyReport, type ActivityRow, type ActivitySummary, type DashboardResponse, type Goal, type LevelInfo, type OverviewResponse, type DailyReportResponse,
 } from '../api'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/Avatar'
@@ -17,6 +17,9 @@ type Props = {
   unread: number
   selectedDate?: string
   onDateChange?: (date: string) => void
+  onAddHabit?: () => void
+  onOpenNotifications?: () => void
+  onDashboardChanged?: (data: DashboardResponse) => void
 }
 
 function shiftDate(date: string, amount: number): string {
@@ -30,7 +33,7 @@ function timeGreeting(hour: number): string {
 }
 const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
 
-export default function Dashboard({ onNavigate, data, loading, unread, onDateChange }: Props) {
+export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onAddHabit, onOpenNotifications, onDashboardChanged }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [error, setError] = useState('')
@@ -39,6 +42,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const [activity, setActivity] = useState<{ days: ActivityRow[]; summary: ActivitySummary } | null>(null)
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
+  const [goals, setGoals] = useState<Goal[]>([])
 
   const [lastSynced, setLastSynced] = useState(data)
   if (data && data !== lastSynced) {
@@ -49,6 +53,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   useEffect(() => {
     getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
     getActivity(30).then(({ days, summary }) => setActivity({ days, summary })).catch(() => undefined)
+    getGoals().then(({ goals: nextGoals }) => setGoals(nextGoals.filter((goal) => !goal.done).slice(0, 3))).catch(() => undefined)
   }, [])
 
   const nextHabit = board?.habits.find((h) => !h.completed) ?? null
@@ -79,6 +84,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
 
       const [fresh, ov] = await Promise.all([getDashboard(), getOverview().catch(() => prevOverview)])
       setBoard(fresh)
+      onDashboardChanged?.(fresh)
       if (ov) setOverview(ov)
     } catch {
       setBoard(prevBoard)
@@ -108,6 +114,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const hour = new Date().getHours()
   const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
   const viewingToday = board.selected_date === board.today
+  const selectedDateLabel = viewingToday ? 'امروز' : board.selected_jalali_date
+  const weekLabel = viewingToday ? 'این هفته' : 'هفته جاری · زمینه امروز'
 
   return (
     <div className="dash-view">
@@ -126,7 +134,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           </div>
           <div className="dash-date-nav" aria-label="انتخاب روز">
             <button aria-label="روز بعد" onClick={() => onDateChange?.(shiftDate(board.selected_date, 1))}><ChevronRightIcon /></button>
-            <b>{viewingToday ? 'امروز' : board.selected_date}</b>
+             <b>{selectedDateLabel}</b>
             <button aria-label="روز قبل" onClick={() => onDateChange?.(shiftDate(board.selected_date, -1))}><ChevronLeftIcon /></button>
           </div>
 
@@ -151,7 +159,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
         <section className="dash-overview">
           <div className="dash-overview-copy">
             <span className="section-label">WEEKLY OVERVIEW</span>
-            <h2>این هفته</h2>
+             <h2>{weekLabel}</h2>
             <strong className="dash-score">{weeklyAverage}<small>٪</small></strong>
             <span className="dash-muted">میانگین عملکرد از داده‌های ثبت‌شده</span>
             <div className="dash-overview-meta"><span><Clock size={14} /> {focus.week_minutes} دقیقه تمرکز</span><span><Flame size={14} /> {activeWeekDays} روز فعال</span></div>
@@ -170,7 +178,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
         </section>
 
         {unread > 0 && (
-          <button className="dash-unread hover-lift" onClick={() => onNavigate('dashboard')}>
+           <button className="dash-unread hover-lift" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
             {unread} پیام جدید داری
           </button>
         )}
@@ -181,8 +189,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           </div>
           <div className="dt-body">
             <span className="section-label">TODAY&apos;S PROGRESS</span>
-            <h2>پیشرفت امروز</h2>
-            <p>{submitted ? 'امروز ثبت شد' : 'وضعیت امروزت را همین‌جا جلو ببر.'}</p>
+             <h2>{viewingToday ? 'پیشرفت امروز' : `پیشرفت ${selectedDateLabel}`}</h2>
+             <p>{viewingToday ? (submitted ? 'امروز ثبت شد' : 'وضعیت امروزت را همین‌جا جلو ببر.') : 'این خلاصه از روز انتخاب‌شده است؛ اقدام بعدی فقط برای امروز فعال است.'}</p>
             <div className="dt-stats">
               <button className="dt-stat" onClick={() => onNavigate('habits')}>
                 <small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b>
@@ -204,12 +212,12 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           )}
         </section>
 
-        <section className="dash-quick" aria-label="دسترسی سریع">
-          <QuickCard icon={Flame} label="عادت‌ها" hint="روزتو بساز" onClick={() => onNavigate('habits')} />
-          <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
-          <QuickCard icon={Timer} label="تمرکز" hint="تمرکز عمیق" onClick={() => onNavigate('focus')} />
-          <QuickCard icon={BarChart3} label="پیشرفت" hint="گزارش ماه" onClick={() => onNavigate('progress')} />
-        </section>
+         <section className="dash-quick" aria-label="دسترسی سریع">
+           <QuickCard icon={Timer} label="شروع Focus" hint="یک جلسه عمیق" onClick={() => onNavigate('focus')} />
+           <QuickCard icon={Plus} label="افزودن عادت" hint="یک قدم جدید" onClick={onAddHabit ?? (() => onNavigate('habits'))} />
+           <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
+           <QuickCard icon={Apple} label="ثبت غذا" hint="سفره امروز" onClick={() => onNavigate('calories')} />
+         </section>
 
         <section className="dash-lower-grid">
           <div className="dash-momentum card">
@@ -223,9 +231,14 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             <b className="habit-count">{stats.completed_habits} / {stats.total_habits} انجام شده</b>
             <div className="habit-mini-list">{board.habits.slice(0, 3).map((habit) => <span key={habit.id} className={habit.completed ? 'done' : ''}><i aria-hidden="true">{habit.completed ? <Check size={13} /> : <CircleDot size={13} />}</i><b>{habit.name}</b></span>)}</div>
           </div>
-        </section>
+         </section>
 
-        {activity && <section className="dash-activity card">
+         {goals.length > 0 && <section className="dash-goals card">
+           <div className="dw-head"><div><span className="section-label">ACTIVE GOALS</span><h2>هدف‌های فعال</h2></div><button className="dash-link" onClick={() => onNavigate('progress')}>جزئیات ←</button></div>
+           <div className="dash-goals-list">{goals.map((goal) => <button key={goal.id} className="dash-goal" onClick={() => onNavigate('progress')}><span className="dg-ico"><CircleDot size={18} /></span><span className="dg-copy"><small>{goal.category}</small><b>{goal.title}</b></span><span className="dg-pct">{Math.round(goal.progress_pct)}٪</span></button>)}</div>
+         </section>}
+
+         {activity && <section className="dash-activity card">
           <div className="dw-head">
             <div><span className="section-label">MY ACTIVITY · 30 DAYS</span><h2>فعالیت من</h2></div>
             <div className="dash-head-actions">

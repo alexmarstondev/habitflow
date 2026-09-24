@@ -5,8 +5,12 @@ import { getAchievements, type AchievementView } from '../api'
 export default function AchievementsPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getAchievements>> | null>(null)
   const [filter, setFilter] = useState('all')
+  const [error, setError] = useState('')
+  const [nonce, setNonce] = useState(0)
 
-  useEffect(() => { getAchievements().then(setData).catch(() => undefined) }, [])
+  useEffect(() => {
+    getAchievements().then(setData).catch(() => setError('بارگذاری دستاوردها انجام نشد.'))
+  }, [nonce])
 
   const items = useMemo(() => {
     if (!data) return []
@@ -14,7 +18,9 @@ export default function AchievementsPage() {
       filter === 'all' || (a.category ?? 'consistency') === filter)
   }, [data, filter])
 
-  if (!data) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+  if (!data && !error) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+  if (error) return <div className="error-state"><Trophy size={26} /><b>دستاوردها در دسترس نیستند</b><p>{error}</p><button className="btn secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</button></div>
+  if (!data) return null
 
   const unlockedCount = data.unlocked_count
   const total = data.achievements.length

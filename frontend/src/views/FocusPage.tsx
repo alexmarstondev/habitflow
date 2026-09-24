@@ -376,27 +376,29 @@ export default function FocusPage() {
   }, [phase, persistFocusState])
 
   useEffect(() => {
-    try {
-      const pending = window.localStorage.getItem(PENDING_FOCUS_REPORT_KEY)
-      if (pending) {
-        const session = JSON.parse(pending) as typeof pendingStudy
-        if (session?.sessionId && session?.endedAt) {
-          setPendingStudy(session)
-          if (session.partType) setPartType(session.partType)
-          setReportOpen(true)
-          setAlarmAcknowledged(true)
+    const restorePending = window.setTimeout(() => {
+      try {
+        const pending = window.localStorage.getItem(PENDING_FOCUS_REPORT_KEY)
+        if (pending) {
+          const session = JSON.parse(pending) as typeof pendingStudy
+          if (session?.sessionId && session?.endedAt) {
+            setPendingStudy(session)
+            if (session.partType) setPartType(session.partType)
+            setReportOpen(true)
+            setAlarmAcknowledged(true)
+          }
         }
-      }
-      const completed = window.localStorage.getItem('zentra-focus-completed-v1')
-      if (completed) {
-        window.localStorage.removeItem('zentra-focus-completed-v1')
-        const session = JSON.parse(completed) as FinishedFocusSession
-        window.setTimeout(() => void finishedHandlerRef.current(session), 0)
-      }
-    } catch { /* ignore malformed local state */ }
+        const completed = window.localStorage.getItem('zentra-focus-completed-v1')
+        if (completed) {
+          window.localStorage.removeItem('zentra-focus-completed-v1')
+          const session = JSON.parse(completed) as FinishedFocusSession
+          window.setTimeout(() => void finishedHandlerRef.current(session), 0)
+        }
+      } catch { /* ignore malformed local state */ }
+    }, 0)
     const unsubscribe = subscribeFocusCompletion((session) => void finishedHandlerRef.current(session))
     void loadHistory()
-    return () => { unsubscribe(); clearInterval(intervalRef.current!); stopAudio() }
+    return () => { window.clearTimeout(restorePending); unsubscribe(); clearInterval(intervalRef.current!); stopAudio() }
   }, [])
 
   // When active, the shared engine is the source of truth for display.
@@ -648,13 +650,13 @@ export default function FocusPage() {
         progress: advanced && studyProgress !== '' ? studyProgress : undefined,
         focus_score: advanced && focusScore !== '' ? focusScore : undefined,
         next_step: advanced ? nextStep : undefined,
-        target_minutes: pendingStudy?.targetMinutes ?? input.targetMinutes,
-        actual_seconds: pendingStudy?.actualSeconds ?? input.actualSeconds,
-        focus_seconds: pendingStudy?.focusSeconds ?? input.focusSeconds,
-        paused_seconds: pendingStudy?.pausedSeconds ?? input.pausedSeconds,
-        started_at: pendingStudy?.startedAt ?? input.startedAt,
-        ended_at: pendingStudy?.endedAt ?? input.endedAt,
-        part_type: advanced ? partType : 'study',
+         target_minutes: advanced ? pendingStudy?.targetMinutes ?? input.targetMinutes : input.targetMinutes,
+         actual_seconds: advanced ? pendingStudy?.actualSeconds ?? input.actualSeconds : input.actualSeconds,
+         focus_seconds: advanced ? pendingStudy?.focusSeconds ?? input.focusSeconds : input.focusSeconds,
+         paused_seconds: advanced ? pendingStudy?.pausedSeconds ?? input.pausedSeconds : input.pausedSeconds,
+         started_at: advanced ? pendingStudy?.startedAt ?? input.startedAt : input.startedAt,
+         ended_at: advanced ? pendingStudy?.endedAt ?? input.endedAt : input.endedAt,
+         part_type: advanced ? partType : undefined,
         tests_total: advanced && testsTotal !== '' ? testsTotal : undefined,
         tests_correct: advanced && testsCorrect !== '' ? testsCorrect : undefined,
         tests_wrong: advanced && testsWrong !== '' ? testsWrong : undefined,

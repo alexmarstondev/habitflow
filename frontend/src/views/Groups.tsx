@@ -30,9 +30,11 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
 
   useEffect(() => {
     if (!selected) return
+    let active = true
     getGroupLeaderboard(selected, period)
-      .then((data) => { setRows(data.rows); setTitle(data.title) })
-      .catch(() => setError('بارگذاری لیدربورد انجام نشد.'))
+      .then((data) => { if (active) { setRows(data.rows); setTitle(data.title) } })
+      .catch(() => { if (active) setError('بارگذاری لیدربورد انجام نشد.') })
+    return () => { active = false }
   }, [selected, period])
 
   if (loading) return <div className="loading-inline">در حال بارگذاری…</div>
@@ -50,12 +52,12 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   const hoursLeft = group ? Math.max(0, Math.round(group.minutes_left / 60)) : 0
   const submitted = group?.my_submitted
 
-  return <div className="groups-view">
-    <div className="page-title"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div></div>
+  return <div className="page-view groups-view">
+     <div className="page-header"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div></div>
 
     <div className="group-tabs">
       {groups.map((g) => (
-        <button key={g.id} className={'group-tab ' + (g.id === selected ? 'active' : '')} onClick={() => setSelected(g.id)}>
+        <button key={g.id} className={'group-tab ' + (g.id === selected ? 'active' : '')} onClick={() => { setError(''); setSelected(g.id) }}>
           <Users size={14} /> {g.title}
         </button>
       ))}
@@ -83,7 +85,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
     <div className="section-head"><div><span className="section-label">LEADERBOARD / {title}</span><h2>جدول قهرمانان</h2></div></div>
     <div className="period-tabs">
       {periods.map(([key, label]) => (
-        <button key={key} className={period === key ? 'active' : ''} onClick={() => setPeriod(key)}>{label}</button>
+        <button key={key} className={period === key ? 'active' : ''} onClick={() => { setError(''); setPeriod(key) }}>{label}</button>
       ))}
     </div>
     <div className="leaderboard">

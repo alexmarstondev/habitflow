@@ -4,10 +4,16 @@ import { getChallenges, type ChallengeItem } from '../api'
 
 export default function ChallengesPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getChallenges>> | null>(null)
+  const [error, setError] = useState('')
+  const [nonce, setNonce] = useState(0)
 
-  useEffect(() => { getChallenges().then(setData).catch(() => undefined) }, [])
+  useEffect(() => {
+    getChallenges().then(setData).catch(() => setError('بارگذاری چالش‌ها انجام نشد.'))
+  }, [nonce])
 
-  if (!data) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+  if (!data && !error) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+  if (error) return <div className="error-state"><Swords size={26} /><b>چالش‌ها در دسترس نیستند</b><p>{error}</p><button className="btn secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</button></div>
+  if (!data) return null
 
   const official = data.official
   const groups = data.groups

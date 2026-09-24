@@ -58,7 +58,16 @@ export function LeaderboardPage() {
   const rows = data?.leaderboard ?? []
   const showPodium = rows.length >= 3
   const top3 = showPodium ? rows.slice(0, 3) : []
-  const listRows = showPodium ? rows.slice(3) : rows
+  const meIndex = rows.findIndex((row) => String(row.user_id) === meId)
+  const listRows = showPodium
+    ? (meIndex >= 3 ? rows.slice(Math.max(3, meIndex - 2), meIndex + 3) : rows.slice(3, 6))
+    : rows
+
+  function choosePeriod(next: typeof period) {
+    setLoading(true)
+    setError('')
+    setPeriod(next)
+  }
 
   return (
     <div className="page-view leaderboard-view">
@@ -72,7 +81,7 @@ export function LeaderboardPage() {
             <button
               key={p.key}
               className={period === p.key ? 'active' : ''}
-              onClick={() => setPeriod(p.key)}
+               onClick={() => choosePeriod(p.key)}
             >
               {p.label}
             </button>
@@ -84,7 +93,7 @@ export function LeaderboardPage() {
         <div className="error-state">
           <Trophy size={34} />
           <p>{error}</p>
-          <button className="btn3d btn3d--ghost" onClick={() => setNonce((n) => n + 1)}>تلاش دوباره</button>
+          <button className="btn3d btn3d--ghost" onClick={() => { setLoading(true); setError(''); setNonce((n) => n + 1) }}>تلاش دوباره</button>
         </div>
       )}
 

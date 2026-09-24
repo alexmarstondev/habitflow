@@ -218,11 +218,16 @@ function App() {
     initFocusTimerEngine()
   }, [])
 
-  // Keep the URL in sync with the active view (replaceState, no history spam).
   useEffect(() => {
     const path = pathForView(view)
     if (window.location.pathname !== path) window.history.replaceState(null, '', path + window.location.search + window.location.hash)
   }, [view])
+
+  useEffect(() => {
+    const restoreView = () => setView(viewFromPath())
+    window.addEventListener('popstate', restoreView)
+    return () => window.removeEventListener('popstate', restoreView)
+  }, [])
 
   function toggleSidebar() {
     setSidebarCollapsed((c) => {
@@ -245,8 +250,12 @@ function App() {
       requireAccount()
       return
     }
+    const path = pathForView(nextView)
+    if (window.location.pathname !== path) {
+      window.history.pushState(null, '', path + window.location.search + window.location.hash)
+    }
     setView(nextView)
-  }, [guestMode, isAdmin])
+  }, [isAdmin])
 
   async function changeHabit(id: string) {
     if (!dashboard) return
@@ -321,7 +330,8 @@ function App() {
     }
     switch (view) {
       case 'dashboard': return <Dashboard onNavigate={navigate} data={dashboard} loading={loading} unread={unread}
-        selectedDate={selectedDate} onDateChange={setSelectedDate} />
+        selectedDate={selectedDate} onDateChange={setSelectedDate} onAddHabit={() => setAddOpen(true)}
+        onOpenNotifications={() => setNotifOpen(true)} onDashboardChanged={setDashboard} />
       case 'habits': return <HabitsToday />
       case 'activity': return <ActivityPage />
       case 'leaderboard': return <LeaderboardPage />

@@ -74,7 +74,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
     profile.display_name ||
     [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ') ||
     'کاربر زنترا'
-  const handle = profile.username || (tgUser?.username ? `@${tgUser.username}` : '') || ''
+  const handle = (profile.username || tgUser?.username || '').replace(/^@/, '')
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(profile.display_name || '')
   const [photoUrl, setPhotoUrl] = useState(profile.photo_url || '')
@@ -242,9 +242,8 @@ export function ProfileView() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([getMe(), getAnalytics(180)])
-      .then(([me, a]) => { setProfile(me); setAnalytics(a) })
-      .catch(() => setError('بارگذاری پروفایل انجام نشد.'))
+    getMe().then(setProfile).catch(() => setError('بارگذاری پروفایل انجام نشد.'))
+    getAnalytics(180).then(setAnalytics).catch(() => setAnalytics(null))
   }, [])
 
   if (error) return <div className="empty-state">{error}</div>

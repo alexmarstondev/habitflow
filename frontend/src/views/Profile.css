@@ -75,6 +75,9 @@
   animation: view-in var(--motion-normal) var(--ease-out-quint) both;
 }
 .profile-hero { position: relative; }
+.progress-line{height:7px;margin:0;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.progress-line i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width var(--motion-slow) var(--ease-out-quint)}
+@media (max-width:680px){.profile-edit-trigger{position:static;justify-self:start;margin-top:4px}}
 .profile-edit-trigger { position: absolute; inset-inline-end: 0; bottom: 8px; padding: 8px 12px; color: var(--accent-bright); background: var(--accent-soft); border: 1px solid var(--line); border-radius: var(--radius-pill); }
 .profile-edit-card { display: grid; gap: 12px; }
 .profile-edit-card label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }

@@ -10,6 +10,10 @@ const FA_MONTHS = ['ژانویه', 'فوریه', 'مارس', 'آپریل', 'می
 type Metric = 'total' | 'habits' | 'focus'
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
 const toFa = (value: number | string) => String(value).replace(/[0-9]/g, (digit) => FA_DIGITS[Number(digit)] ?? digit)
+const jalaliMonth = (date: Date) => {
+  const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric' }).formatToParts(date)
+  return { year: Number(parts.find((part) => part.type === 'year')?.value), month: Number(parts.find((part) => part.type === 'month')?.value) }
+}
 
 export default function ActivityPage() {
   const [rangeDays, setRangeDays] = useState<number>(365)
@@ -19,6 +23,7 @@ export default function ActivityPage() {
   const [errored, setErrored] = useState(false)
   const [nonce, setNonce] = useState(0)
   const [activityMonths, setActivityMonths] = useState<MonthResponse[]>([])
+  const [selected, setSelected] = useState<ActivityRow | null>(null)
 
   function chooseRange(value: number) {
     setRangeDays(value)
@@ -34,7 +39,7 @@ export default function ActivityPage() {
 
   useEffect(() => {
     getActivity(rangeDays)
-      .then((data) => { setDays(data.days ?? []); setSummary(data.summary ?? null) })
+      .then((data) => { setDays(data.days ?? []); setSelected(data.days?.at(-1) ?? null); setSummary(data.summary ?? null) })
       .catch((err) => { console.error('Failed to load activity', err); setDays([]); setErrored(true) })
   }, [rangeDays, nonce])
 
@@ -42,7 +47,7 @@ export default function ActivityPage() {
     const now = new Date()
     const months = Array.from({ length: 3 }, (_, index) => {
       const date = new Date(now.getFullYear(), now.getMonth() - index, 1)
-      return { year: date.getFullYear(), month: date.getMonth() + 1 }
+      return jalaliMonth(date)
     })
     Promise.all(months.map(({ year, month }) => getMonth(year, month)))
       .then(setActivityMonths)
@@ -102,7 +107,7 @@ export default function ActivityPage() {
     for (const month of activityMonths) {
       for (const habit of month.habits) {
         const existing = byId.get(habit.id) ?? { name: habit.name, color: habit.color, days: {} }
-        Object.assign(existing.days, habit.days)
+        for (const day of month.days) existing.days[day.date] = Boolean(habit.days[String(day.day)])
         byId.set(habit.id, existing)
       }
     }
@@ -165,11 +170,16 @@ export default function ActivityPage() {
                 tabIndex={0}
                 role="gridcell"
                 aria-label={tip || 'روز خالی'}
+                aria-selected={selected?.date === row?.date}
                 data-tip={tip}
+                onClick={() => row && setSelected(row)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && row) { /* focusable cells expose tooltip to screen readers */ }
+                  if ((e.key === 'Enter' || e.key === ' ') && row) {
+                    e.preventDefault()
+                    setSelected(row)
+                  }
                 }}
-                className={`heat-cell l${lvl}${row?.perfect && metric === 'total' ? ' perfect' : ''}`}
+                className={`heat-cell l${lvl}${row?.perfect && metric === 'total' ? ' perfect' : ''}${selected?.date === row?.date ? ' selected' : ''}`}
               >{row?.perfect && metric === 'total' ? 'عالی' : ''}</span>
             })}
           </div>)}
@@ -181,6 +191,18 @@ export default function ActivityPage() {
         {[0, 1, 2, 3, 4].map((l) => <span key={l} className={`heat-cell l${l}`} />)}
         <small>بیشتر · روز عالی</small>
       </div>
+
+      {selected && <section className="activity-detail-card" aria-live="polite">
+        <div className="activity-detail-head"><div><span className="section-label">DAY DETAIL</span><h2>{selected.date}</h2></div><span className={`activity-status ${selected.perfect ? 'perfect' : selected.submitted ? 'submitted' : ''}`}>{selected.perfect ? 'روز کامل' : selected.submitted ? 'تحویل‌شده' : 'در جریان'}</span></div>
+        <div className="activity-detail-grid">
+          <div><small>امتیاز فعالیت</small><b>{rowMetric(selected)}</b></div>
+          <div><small>عادت‌ها</small><b>{selected.completed}/{selected.total_habits}</b></div>
+          <div><small>چک‌لیست</small><b>{selected.checklist_done}/{selected.checklist_total}</b></div>
+          <div><small>فوکوس</small><b>{selected.focus_minutes} دقیقه</b></div>
+          <div><small>XP رشد</small><b>{selected.xp.toLocaleString('fa-IR')}</b></div>
+          <div><small>رویداد خارجی</small><b>{selected.external_events}</b></div>
+        </div>
+      </section>}
 
       {habitActivity.length ? <section className="habit-activity-card">
         <div className="section-head">

@@ -1993,28 +1993,21 @@ async def catchup_on_startup(context: ContextTypes.DEFAULT_TYPE) -> None:
 # KEYBOARDS
 # ============================================================
 
-def main_menu_keyboard() -> ReplyKeyboardMarkup:
-    keyboard: list[list[KeyboardButton | str]] = []
+def main_menu_keyboard() -> InlineKeyboardMarkup:
+    keyboard: list[list[InlineKeyboardButton]] = []
     if WEBAPP_URL:
-        keyboard.append([KeyboardButton("🚀 باز کردن سایت", web_app=WebAppInfo(url=WEBAPP_URL))])
+        keyboard.append([InlineKeyboardButton("🚀 باز کردن سایت", web_app=WebAppInfo(url=WEBAPP_URL))])
     keyboard.extend([
-        ["📅 امروز"],
-        ["➕ افزودن عادت"],
-        ["📋 چک‌لیست امروز"],
-        ["📝 توضیحات روز"],
-        ["📊 گزارش امروز"],
-        ["🎖 پروفایل من"],
-        ["🗂 تاریخچه روزها"],
-        ["📨 ثبت نهایی روز"],
-        ["👥 ورود به گروه Zentra"],
+        [InlineKeyboardButton("📅 امروز", callback_data="today")],
+        [InlineKeyboardButton("➕ افزودن عادت", callback_data="add_habit")],
+        [InlineKeyboardButton("📋 چک‌لیست امروز", callback_data="show_checklist"), InlineKeyboardButton("📝 توضیحات روز", callback_data="daily_note")],
+        [InlineKeyboardButton("📊 گزارش امروز", callback_data="daily_report"), InlineKeyboardButton("📨 ثبت نهایی روز", callback_data="submit_report")],
+        [InlineKeyboardButton("🎖 پروفایل من", callback_data="profile")],
+        [InlineKeyboardButton("🗂 تاریخچه روزها", callback_data=f"history:{today_key()}")],
+        [InlineKeyboardButton("👥 ورود به گروه Zentra", url=ZENTRA_GROUP_INVITE)],
+        [InlineKeyboardButton("🏠 منوی اصلی", callback_data="main_menu")],
     ])
-    return ReplyKeyboardMarkup(
-        keyboard,
-        resize_keyboard=True,
-        one_time_keyboard=False,
-        is_persistent=True,
-        input_field_placeholder="فهرست Zentra",
-    )
+    return InlineKeyboardMarkup(keyboard)
 
 
 def habits_keyboard(
@@ -4624,7 +4617,7 @@ async def configure_bot_ui(application: Application) -> None:
     """Configure commands and keep the Telegram chat menu on commands."""
     try:
         # User-facing commands (visible to everyone, in private + groups).
-        from telegram import BotCommand, BotCommandScopeDefault
+        from telegram import BotCommand, BotCommandScopeDefault, MenuButtonWebApp
 
         await application.bot.set_my_commands([
             BotCommand("start", "شروع / منوی اصلی"),
@@ -4638,7 +4631,13 @@ async def configure_bot_ui(application: Application) -> None:
             BotCommand("rules", "قوانین گروه"),
             BotCommand("cancel", "لغو عملیات"),
         ], scope=BotCommandScopeDefault())
-        await application.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+        if WEBAPP_URL:
+            await application.bot.set_chat_menu_button(menu_button=MenuButtonWebApp(
+                text="باز کردن Zentra",
+                web_app=WebAppInfo(url=WEBAPP_URL),
+            ))
+        else:
+            await application.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
         # Admin-only commands: shown to group administrators (not regular users).
         from telegram import BotCommandScopeAllChatAdministrators
 
