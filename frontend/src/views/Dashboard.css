@@ -11,7 +11,7 @@
 
 .dash-level{display:flex;align-items:center;gap:16px;padding:16px 20px;min-width:300px}
 .dl-badge{display:flex;align-items:center;gap:10px}
-.dl-emoji{font-size:34px;line-height:1;filter:drop-shadow(0 4px 10px var(--accent-glow))}
+.dl-emoji{display:grid;place-items:center;width:38px;height:38px;color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));border-radius:10px}.dl-emoji svg{filter:none}
 .dl-badge small{display:block;font-size:10px;color:var(--muted);letter-spacing:1px}
 .dl-badge b{font-family:var(--font-num);font-size:22px}
 .dl-xp{flex:1;min-width:0}
@@ -129,6 +129,10 @@
   .dash-level{min-width:0}
   .dash-today{padding:18px}
 }
+.dash-profile{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;min-width:320px;padding:14px 16px;color:var(--ink);text-align:right;cursor:pointer}.dash-profile-copy{display:grid;gap:2px;min-width:0}.dash-profile-copy small{color:var(--muted);font-size:10px}.dash-profile-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.dash-profile-copy em{color:var(--accent-bright);font-size:10px;font-style:normal}.dash-profile-stats{display:flex;gap:10px}.dash-profile-stats>span{display:grid;justify-items:center;gap:1px;min-width:42px}.dash-profile-stats b{font:600 15px var(--font-num)}.dash-profile-stats small{color:var(--muted);font-size:9px}.dash-profile:hover{border-color:var(--accent)}
 @media (max-width:420px){
   .dash-quick{grid-template-columns:1fr}
+  .dash-profile{grid-template-columns:auto 1fr;min-width:0}
+  .dash-profile-stats{grid-column:1/-1;justify-content:space-between;padding-top:9px;border-top:1px solid var(--line-soft)}
+  .dash-profile-stats>span{display:flex;align-items:baseline;justify-content:center;gap:5px}
 }

@@ -69,7 +69,12 @@ class UserXPAccessor:
         if context_key:
             if context_key in keys:
                 return False, self.total()
-            self.user["xp_keys"] = list(self.user.get("xp_keys", [])) + [context_key]
+            stored_keys = list(self.user.get("xp_keys", []))
+            stored_keys.append(context_key)
+            max_keys = rules.MAX_XP_EVENTS_KEPT * 10
+            if len(stored_keys) > max_keys:
+                del stored_keys[: len(stored_keys) - max_keys]
+            self.user["xp_keys"] = stored_keys
 
         event = {
             "id": uuid.uuid4().hex[:12],
@@ -86,15 +91,6 @@ class UserXPAccessor:
         events.append(event)
         if len(events) > rules.MAX_XP_EVENTS_KEPT:
             del events[: len(events) - rules.MAX_XP_EVENTS_KEPT]
-
-        # Dedup keys MUST far outlive the trimmed event history so retries
-        # after weeks/months still cannot double-award.
-        keys: list[str] = self.user.get("xp_keys", [])
-        keys.append(context_key)
-        max_keys = rules.MAX_XP_EVENTS_KEPT * 10
-        if len(keys) > max_keys:
-            del keys[: len(keys) - max_keys]
-        self.user["xp_keys"] = keys
 
         self.user["xp_total"] = int(self.user.get("xp_total", 0)) + int(amount)
         by_date: dict[str, int] = self.user.setdefault("xp_by_date", {})

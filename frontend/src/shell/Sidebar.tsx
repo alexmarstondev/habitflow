@@ -1,12 +1,12 @@
 import {
-  BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users,
+  Apple, BarChart3, CalendarDays, Flame, ClipboardCheck, Timer, User, Users,
   LayoutDashboard, ChevronLeft, ShieldCheck, type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
 
 export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'checklist'
-  | 'challenges' | 'achievements' | 'focus' | 'connections'
+  | 'challenges' | 'achievements' | 'focus' | 'connections' | 'calories'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
   | 'progress'
 
@@ -22,6 +22,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { view: 'habits', icon: Flame, label: 'عادت‌ها', shortcut: 'G H' },
       { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست', shortcut: 'G C' },
       { view: 'focus', icon: Timer, label: 'تمرکز', shortcut: 'G F' },
+      { view: 'calories', icon: Apple, label: 'تغذیه', shortcut: 'G N' },
     ],
   },
   {
@@ -115,8 +116,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 
     {!collapsed && (
       <div className="sidebar-foot">
-        <span className="sf-heart">💜</span>
-        <span className="sf-text">تقدیم به <em>M</em></span>
+        <span className="sf-text">ساخته‌شده برای استمرار</span>
       </div>
     )}
   </aside>
@@ -127,5 +127,6 @@ export const MOBILE_NAV: { view: View; icon: LucideIcon; label: string }[] = [
   { view: 'habits', icon: Flame, label: 'عادت‌ها' },
   { view: 'checklist', icon: ClipboardCheck, label: 'چک‌لیست' },
   { view: 'focus', icon: Timer, label: 'تمرکز' },
+  { view: 'calories', icon: Apple, label: 'تغذیه' },
   { view: 'profile', icon: User, label: 'پروفایل' },
 ]

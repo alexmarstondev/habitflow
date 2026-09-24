@@ -478,19 +478,79 @@ export const getActivity = (days = 365) =>
 export type FocusSession = {
   id: string; minutes: number; label?: string; category?: string | null
   goal_id?: string | null; date: string; at: string; xp: number
+  planned_minutes?: number | null; actual_minutes?: number | null
+  started_at?: string | null; ended_at?: string | null
+  has_tests?: boolean; planned_tests?: number; attempted?: number
+  correct?: number; wrong?: number; unanswered?: number; accuracy?: number
+  quality?: number; notes?: string
 }
 
 export type FocusSummary = {
   today_minutes: number; week_minutes: number; total_minutes: number; sessions_count: number
 }
 
-export const completeFocus = (payload: { minutes: number; session_id: string; label?: string; category?: string }) =>
+export const completeFocus = (payload: {
+  minutes: number
+  planned_minutes?: number
+  session_id: string
+  label?: string
+  category?: string
+  goal_id?: string | null
+  started_at?: string | null
+  ended_at?: string | null
+  has_tests?: boolean
+  planned_tests?: number
+  attempted?: number
+  correct?: number
+  wrong?: number
+  quality?: number
+  notes?: string
+}) =>
   request<{ session: FocusSession; xp_awarded: boolean; duplicate: boolean }>('/api/focus/complete', {
     method: 'POST', body: JSON.stringify(payload),
   })
 
 export const getFocusHistory = (limit = 30) =>
   request<{ sessions: FocusSession[]; summary: FocusSummary }>(`/api/focus/history?limit=${limit}`)
+
+export type NutritionTargets = { calories: number; protein: number; carbs: number; fat: number }
+export type NutritionPortion = { unit: string; label: string; grams: number }
+export type FoodResult = {
+  id: string; name: string; category: string; unit: string; portion: string
+  quantity: number; grams: number; calories: number; protein: number; carbs: number; fat: number
+  portions: NutritionPortion[]; favorite: boolean
+}
+export type NutritionEntry = {
+  id: string; date: string; meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'
+  food_id: string; food_name: string; quantity: number; unit: string; grams: number
+  calories: number; protein: number; carbs: number; fat: number; at: string
+}
+export type NutritionMeal = { label: string; calories: number; entries: NutritionEntry[] }
+export type NutritionDay = {
+  date: string; targets: NutritionTargets
+  totals: NutritionTargets; remaining: NutritionTargets
+  meals: Record<NutritionEntry['meal'], NutritionMeal>
+  favorites: string[]; recent: string[]
+}
+export const getNutritionFoods = (query = '', limit = 12) =>
+  request<{ foods: FoodResult[]; categories: string[] }>(`/api/nutrition/foods?query=${encodeURIComponent(query)}&limit=${limit}`)
+export const getNutritionDay = (date?: string) =>
+  request<NutritionDay>(`/api/nutrition/day${date ? `?date=${encodeURIComponent(date)}` : ''}`)
+export const addNutritionEntry = (payload: { food_id: string; meal: NutritionEntry['meal']; quantity: number; unit: string; date?: string }) =>
+  request<{ ok: true; entry: NutritionEntry }>('/api/nutrition/entries', { method: 'POST', body: JSON.stringify(payload) })
+export const updateNutritionEntry = (id: string, payload: { quantity: number; unit: string }) =>
+  request<{ ok: true; entry: NutritionEntry }>(`/api/nutrition/entries/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) })
+export const deleteNutritionEntry = (id: string) =>
+  request<{ ok: true }>(`/api/nutrition/entries/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const updateNutritionTargets = (payload: NutritionTargets) =>
+  request<{ ok: true; targets: NutritionTargets }>('/api/nutrition/targets', { method: 'PUT', body: JSON.stringify(payload) })
+export const setNutritionFavorite = (foodId: string, favorite: boolean) =>
+  request<{ ok: true; favorite: boolean }>(`/api/nutrition/favorites/${encodeURIComponent(foodId)}?value=${favorite}`, { method: 'POST' })
+export const uploadAvatar = (dataUrl: string) =>
+  request<{ ok: true; photo_url: string; updated_at: string }>('/api/profile/avatar', { method: 'POST', body: JSON.stringify({ data_url: dataUrl }) })
+export const removeAvatar = () => request<{ ok: true }>('/api/profile/avatar', { method: 'DELETE' })
+export type XPEvent = { id: string; amount: number; reason: string; at: string; context_key?: string }
+export const getXPHistory = (limit = 100) => request<{ events: XPEvent[]; total: number }>(`/api/xp/history?limit=${limit}`)
 
 export type Goal = {
   id: string; title: string; description: string; category: string

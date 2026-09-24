@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Crown, Flame, Medal, Trophy } from 'lucide-react'
+import { Crown, Flame, Medal, Sparkles, Trophy } from 'lucide-react'
 import {
-  getLeaderboard,
+  getLeaderboard, getMe,
   type LeaderboardResponse,
   type GlobalLeaderboardRow,
 } from '../api'
 import { Avatar } from '../components/Avatar'
-import { resolveUserId } from '../lib/telegram'
 
 const PERIODS: { key: 'today' | 'week' | 'month' | 'all'; label: string }[] = [
   { key: 'today', label: 'امروز' },
@@ -28,7 +27,7 @@ function Row({ row, me }: { row: GlobalLeaderboardRow; me: boolean }) {
         <b>{row.name}</b>
         {row.username && <small>@{row.username}</small>}
       </div>
-      <span className="lb-badge" title={`سطح ${row.level}`}>{row.emoji} {row.level}</span>
+      <span className="lb-badge" title={`سطح ${row.level}`}><Sparkles size={12} /> {row.level}</span>
       <span className="lb-streak" title="استریک"><Flame size={13} /> {row.streak}</span>
       <b className="lb-xp">{xp(row.xp)} امتیاز</b>
     </div>
@@ -41,7 +40,11 @@ export function LeaderboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [nonce, setNonce] = useState(0)
-  const meId = String(resolveUserId())
+  const [meId, setMeId] = useState('')
+
+  useEffect(() => {
+    getMe().then((profile) => setMeId(String(profile.user_id))).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     let active = true

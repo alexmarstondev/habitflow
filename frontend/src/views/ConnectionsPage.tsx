@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Link2, Loader2, Plane, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { AlertTriangle, Check, CircleDot, Github, Globe2, Link2, Loader2, Plane, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   connectProvider, disconnectProvider, getConnections, getTelegramConnection,
   startTelegramLink, syncProvider, unlinkTelegram,
@@ -130,7 +130,7 @@ export default function ConnectionsPage() {
         const syncing = busy === `${info.provider}:sync`
         return <section key={info.provider} className={`conn-card ${connected ? 'connected' : ''} ${upcoming ? 'upcoming' : ''}`}>
           <div className="conn-head">
-            <span className="conn-emoji">{info.emoji}</span>
+            <span className="conn-emoji" aria-hidden="true">{info.provider === 'github' ? <Github size={18} /> : info.provider === 'duolingo' ? <Globe2 size={18} /> : <CircleDot size={18} />}</span>
             <b>{info.title}</b>
             {upcoming && <i className="chip-soon">به‌زودی</i>}
             {!upcoming && <i className={`chip-${chip.cls}`}>{chip.label}</i>}

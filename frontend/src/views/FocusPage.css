@@ -87,8 +87,29 @@
 .fs-mute:hover{color:var(--ink);border-color:var(--accent)}
 .fs-volume input[type=range]{flex:1;accent-color:var(--accent-bright);height:4px}
 
+.focus-advanced-toggle{display:flex;justify-content:center;margin:10px 0 0}
+.focus-advanced-toggle button{padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--ink);cursor:pointer}
+.focus-advanced-toggle button.active{background:linear-gradient(135deg,var(--accent-bright),var(--accent));color:var(--on-accent);border-color:transparent}
+
+.focus-advanced-panel{display:grid;gap:12px;padding:18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--surface) 72%, transparent);margin-top:16px}
+.focus-advanced-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.focus-advanced-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.focus-advanced-form label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.focus-advanced-form input,.focus-advanced-form textarea,.focus-advanced-form select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--surface-2);font:inherit;resize:vertical}
+.focus-advanced-form textarea{min-height:88px}
+.focus-advanced-form .full{grid-column:1 / -1}
+
+.focus-report-card{display:grid;gap:12px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 28%, var(--line));border-radius:var(--radius-lg);background:color-mix(in srgb,var(--accent) 8%, var(--surface));margin-top:18px}
+.focus-report-actions{display:flex;flex-wrap:wrap;gap:10px}
+.focus-report-actions button{padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
+.focus-report-actions button.primary{background:linear-gradient(135deg,var(--accent-bright),var(--accent));color:var(--on-accent);border-color:transparent}
+
+.focus-complete-card{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:18px 20px;background:color-mix(in srgb,var(--success) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--success) 45%,var(--line));border-radius:var(--radius-lg);animation:viewIn var(--motion-normal) var(--ease-out-quint) both}.focus-complete-icon{display:grid;place-items:center;width:44px;height:44px;color:var(--success);background:color-mix(in srgb,var(--success) 14%,transparent);border-radius:50%}.focus-complete-card h2{margin:3px 0;font-size:18px}.focus-complete-card p{margin:0;color:var(--muted);font-size:11px;line-height:1.7}.focus-test-panel{display:grid;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft)}.focus-test-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.focus-test-head b{display:block;margin-top:3px;font-size:14px}.focus-test-head strong{color:var(--accent-bright);font:600 14px var(--font-num)}.focus-test-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.focus-test-grid label,.focus-test-panel>label{display:grid;gap:5px;color:var(--muted);font-size:11px}.focus-test-grid input,.focus-test-grid select,.focus-test-panel textarea{width:100%;padding:9px 10px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;font:12px var(--font-sans)}.focus-test-panel textarea{min-height:70px;resize:vertical}.focus-test-error{margin:0;color:var(--danger);font-size:11px}.test-toggle{display:flex!important;grid-template-columns:auto 1fr;align-items:center;gap:8px!important;padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;color:var(--ink)!important}.test-toggle input{width:17px;height:17px;accent-color:var(--accent-bright)}
 @media (max-width:560px){
   .focus-timer-card{padding:24px 16px 20px}
   .fs-grid{grid-template-columns:1fr 1fr}
   .focus-controls .btn{min-width:0;flex:1}
+  .focus-advanced-form{grid-template-columns:1fr}
+  .focus-complete-card{grid-template-columns:auto 1fr}.focus-complete-card .btn{grid-column:1/-1}
+  .focus-test-grid{grid-template-columns:1fr 1fr}
 }

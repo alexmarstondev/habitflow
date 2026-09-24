@@ -707,6 +707,8 @@ def get_user(user_id: int) -> dict:
     key = resolve_canonical_uid(user_id)
 
     if key not in data["users"]:
+        from .migrations import ensure_latest_user_shape
+
         data["users"][key] = {
             "habits": [],
             "days": {},
@@ -714,6 +716,7 @@ def get_user(user_id: int) -> dict:
             "display_name": "",
             "streaks": {},
         }
+        ensure_latest_user_shape(data["users"][key])
         save_data(data)
 
     return data["users"][key]
@@ -995,7 +998,7 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
         unlocked.append({"key": key, "title": definition["title"], "emoji": definition["emoji"]})
         accessor = UserXPAccessor(user)
         accessor.award(
-            ACHIEVEMENT_XP,
+            ach.xp_reward(key),
             reason=f"achievement:{key}",
             context_key=f"ach:{key}:{uid}",
         )
@@ -1106,17 +1109,30 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
     except Exception:
         logger.exception("Weekly challenge block failed")
 
+    habit_best_streak = max(
+        (habit_streaks(uid, str(habit.get("id")))["best"] for habit in user.get("habits", [])),
+        default=0,
+    )
+    achievement_context = ach.build_context(
+        total_xp=int(user.get("xp_total", 0)),
+        user_stats=user.get("stats", {}),
+        habit_best_streak=habit_best_streak,
+        checkin=checkin,
+        perfect=perfect,
+        habits_completed_total=habits_completed_total(uid),
+    )
+
     return {
         "user_id": uid,
         "display_name": user.get("display_name", ""),
         "username": user.get("username") or None,
-        "first_name": user.get("first_name") or "",
-        "last_name": user.get("last_name") or "",
+        "first_name": user.get("first_name", ""),
+        "last_name": user.get("last_name", ""),
         "photo_url": user.get("photo_url") or None,
         "level": profile,
         "checkin_streak": checkin,
         "perfect_days": perfect,
-        "achievements": ach.public_view(user),
+        "achievements": ach.public_view_with_context(user, achievement_context),
         "achievements_unlocked": len(user.get("achievements", {})),
         "groups": groups_view,
         "streak_freezes": int(user.get("streak_freezes", 0)),

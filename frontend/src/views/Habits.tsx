@@ -110,14 +110,14 @@ export function ScheduleEditor({ value, onChange }: {
 
     {value.type === 'times_per_week' && (
       <label className="schedule-count">
-        <input type="number" min={1} max={7} value={value.target_count ?? 3}
+        <input type="text" inputMode="numeric" value={value.target_count ?? 3}
           onChange={(e) => onChange({ ...value, target_count: Math.max(1, Math.min(7, Number(e.target.value) || 1)) })} />
         بار در هفته
       </label>
     )}
     {value.type === 'times_per_month' && (
       <label className="schedule-count">
-        <input type="number" min={1} max={31} value={value.target_count ?? 8}
+        <input type="text" inputMode="numeric" value={value.target_count ?? 8}
           onChange={(e) => onChange({ ...value, target_count: Math.max(1, Math.min(31, Number(e.target.value) || 1)) })} />
         بار در ماه
       </label>
@@ -125,7 +125,7 @@ export function ScheduleEditor({ value, onChange }: {
     {value.type === 'interval' && (
       <label className="schedule-count">
         هر
-        <input type="number" min={2} max={30} value={value.interval_days ?? 2}
+        <input type="text" inputMode="numeric" value={value.interval_days ?? 2}
           onChange={(e) => onChange({ ...value, interval_days: Math.max(2, Math.min(30, Number(e.target.value) || 2)) })} />
         روز یک‌بار
       </label>

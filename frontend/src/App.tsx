@@ -24,14 +24,17 @@ const VIEW_BY_PATH: Record<string, View> = {
   '': 'dashboard', dashboard: 'dashboard', habits: 'habits', activity: 'activity',
   leaderboard: 'leaderboard', analytics: 'analytics', checklist: 'checklist', focus: 'focus',
   challenges: 'challenges', achievements: 'achievements', connections: 'connections',
-  groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
+  groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin', calories: 'calories',
   progress: 'progress',
 }
 function viewFromPath(): View {
-  const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
-  return VIEW_BY_PATH[p] ?? 'dashboard'
+  return viewForPath(window.location.pathname)
 }
 function pathForView(view: View): string { return view === 'dashboard' ? '/' : '/' + view }
+function viewForPath(path: string): View {
+  const clean = (path || '/').replace(/^\/+|\/+$/g, '')
+  return VIEW_BY_PATH[clean] ?? 'dashboard'
+}
 
 const Dashboard = lazy(() => import('./views/Dashboard'))
 const HabitsToday = lazy(() => import('./views/Habits'))
@@ -48,6 +51,7 @@ const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
 const ProgressView = lazy(() => import('./views/Progress'))
+const CaloriesPage = lazy(() => import('./views/CaloriesPage'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
 
 function ViewSkeleton() {
@@ -61,6 +65,12 @@ function ViewSkeleton() {
 function App() {
   const [view, setView] = useState<View>(() => viewFromPath())
   const [loginRequested, setLoginRequested] = useState(() => window.location.hash === '#login')
+
+  useEffect(() => {
+    const syncPath = () => setView(viewFromPath())
+    window.addEventListener('popstate', syncPath)
+    return () => window.removeEventListener('popstate', syncPath)
+  }, [])
 
   useEffect(() => {
     const syncAuthPage = () => setLoginRequested(window.location.hash === '#login')
@@ -252,9 +262,15 @@ function App() {
     </div>
   </main>
 
+  function navigate(next: View) {
+    if (next === view) return
+    window.history.pushState(null, '', `${pathForView(next)}${window.location.search}${window.location.hash}`)
+    setView(next)
+  }
+
   const currentView = () => {
     switch (view) {
-      case 'dashboard': return <Dashboard onNavigate={(v) => setView(v)} data={dashboard} loading={loading} unread={unread} />
+      case 'dashboard': return <Dashboard onNavigate={navigate} data={dashboard} loading={loading} unread={unread} />
       case 'habits': return <HabitsToday />
       case 'activity': return <ActivityPage />
       case 'leaderboard': return <LeaderboardPage />
@@ -267,6 +283,7 @@ function App() {
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView />
+      case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} />
       case 'admin': return <AdminPage />
@@ -274,7 +291,7 @@ function App() {
   }
 
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
-    <Sidebar view={view} onNavigate={setView} collapsed={sidebarCollapsed}
+    <Sidebar view={view} onNavigate={navigate} collapsed={sidebarCollapsed}
       onToggleCollapse={toggleSidebar} isAdmin={isAdmin} />
 
     <div className="os-main">
@@ -336,7 +353,7 @@ function App() {
 
     <nav className="bottom-nav mobile-only">
       {[...MOBILE_NAV, ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
+        <button key={key} className={view === key ? 'active' : ''} onClick={() => navigate(key)}>
           <Icon size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}
@@ -347,8 +364,8 @@ function App() {
     </button>
 
     <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)}
-      onNavigate={(v) => { if (!v.startsWith('admin') || isAdmin) setView(v) }} onAddHabit={() => setAddOpen(true)}
-      onStartFocus={() => setView('focus')}
+      onNavigate={(v) => { if (!v.startsWith('admin') || isAdmin) navigate(v) }} onAddHabit={() => setAddOpen(true)}
+      onStartFocus={() => navigate('focus')}
       onToggleFirstPendingHabit={() => void toggleFirstPendingHabit()} />
 
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}

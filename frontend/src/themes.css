@@ -94,18 +94,18 @@
 
 /* ----------------------------- Midnight (brand) ----------------------------- */
 [data-theme='midnight'] {
-  --bg: #0b0b0d;
-  --surface: #161618;
-  --surface-2: #1d1d20;
-  --elevated: #232327;
-  --line: #2c2c31;
-  --line-soft: #202024;
-  --ink: #f1eee8;
-  --muted: #9a98a6;
-  --accent: #c1494c;
-  --accent-bright: #e05b5e;
-  --accent-soft: #3a2326;
-  --accent-glow: rgba(193, 73, 76, 0.45);
+  --bg: #0c1018;
+  --surface: #141a25;
+  --surface-2: #1b2330;
+  --elevated: #222d3d;
+  --line: #2d3a4d;
+  --line-soft: #202a38;
+  --ink: #edf1f6;
+  --muted: #96a3b5;
+  --accent: #5d7cff;
+  --accent-bright: #87a1ff;
+  --accent-soft: #202f60;
+  --accent-glow: rgba(93, 124, 255, 0.22);
   --heat-0: #1b1b1e; --heat-1: #2f4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #7df0b8;
 }
 

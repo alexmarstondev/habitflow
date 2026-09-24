@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Lock, Trophy, Zap } from 'lucide-react'
+import { LockKeyhole, Trophy, Zap } from 'lucide-react'
 import { getAchievements, type AchievementView } from '../api'
 
 export default function AchievementsPage() {
@@ -63,7 +63,7 @@ export default function AchievementsPage() {
 function AchievementCard({ a }: { a: AchievementView }) {
   const progress = a.progress
   return <div className={`achievement-card premium ${a.unlocked ? 'unlocked' : ''}`}>
-    <span className="ach-emoji">{a.emoji}</span>
+    <span className="ach-emoji" aria-hidden="true">{a.unlocked ? <Trophy size={20} /> : <LockKeyhole size={18} />}</span>
     <b>{a.title}</b>
     <small>{a.description}</small>
 
@@ -78,7 +78,7 @@ function AchievementCard({ a }: { a: AchievementView }) {
       <span className="ach-xp-chip"><Zap size={12} /> +{a.xp ?? 25} امتیاز</span>
       {a.unlocked
         ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString('fa-IR') : ''}</time>
-        : <i className="locked-tag"><Lock size={10} /> قفل</i>}
+        : <i className="locked-tag"><LockKeyhole size={10} /> قفل</i>}
     </div>
   </div>
 }

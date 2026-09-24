@@ -7,6 +7,7 @@ import {
   type ActivityRow, type DashboardResponse, type LevelInfo, type OverviewResponse,
 } from '../api'
 import type { View } from '../shell/Sidebar'
+import { Avatar } from '../components/Avatar'
 import './Dashboard.css'
 
 type Props = {
@@ -16,21 +17,8 @@ type Props = {
   unread: number
 }
 
-/* A small rotating set of Farsi "mottos" so the home screen feels alive
-   without changing on every refresh (deterministic per calendar day). */
-const MOTTOS = [
-  { text: 'امروز یک فرصت تازه برای جلو رفتنه' },
-  { text: 'استریک‌ات منتظرته؛ نشکنش' },
-  { text: 'قدم‌های کوچک، مسیرهای بزرگ' },
-  { text: 'هر روز یک درصد بهتر' },
-  { text: 'امروز روزِ رکورد زدنه' },
-]
-
 function timeGreeting(hour: number): string {
   return hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
-}
-function dayMotto(): { text: string } {
-  return MOTTOS[Math.floor(Date.now() / 86_400_000) % MOTTOS.length]
 }
 const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
 
@@ -93,7 +81,6 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
   const streak = profile.checkin_streak.current
   const hour = new Date().getHours()
   const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
-  const motto = dayMotto()
 
   return (
     <div className="dash-view">
@@ -103,27 +90,15 @@ export default function Dashboard({ onNavigate, data, loading, unread }: Props) 
             <span className="eyebrow">ZENTRA</span>
             <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
             <p className="dash-sub">
-              {jalali && <>امروز <b>{jalali}</b> · </>}
-              <span className="dash-motto">{motto.text}</span>
+              {jalali && <>امروز <b>{jalali}</b></>}
             </p>
           </div>
 
-          <div className="dash-level card hover-lift">
-            <div className="dl-badge">
-              <span className="dl-emoji">{level.emoji}</span>
-              <div><small>سطح</small><b className="font-num">{level.level}</b></div>
-            </div>
-            <div className="dl-xp">
-              <div className="dl-xp-top">
-                <span>{level.title}</span>
-                <span className="dl-xp-num font-num">{level.xp_into_level} / {level.xp_for_next}</span>
-              </div>
-              <div className="dl-xp-bar" role="progressbar" aria-valuenow={Math.round(level.progress)} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${Math.max(0, Math.min(100, level.progress))}%` }} />
-              </div>
-              <small className="dl-xp-sub">{Math.round(level.progress)}٪ تا سطح {level.level + 1} · {level.next_emoji} {level.next_title}</small>
-            </div>
-          </div>
+          <button className="dash-profile card hover-lift" onClick={() => onNavigate('profile')} aria-label="باز کردن پروفایل">
+            <Avatar photoUrl={profile.photo_url} name={profile.display_name} size={58} ring />
+            <span className="dash-profile-copy"><small>پروفایل امروز</small><b>{profile.display_name || 'کاربر زنترا'}</b><em>سطح {level.level} · {level.title}</em></span>
+            <span className="dash-profile-stats"><span><b>{streak}</b><small>استریک</small></span><span><b>{focus.today_minutes}′</b><small>فوکوس</small></span><span><b>{stats.progress}٪</b><small>تکمیل</small></span></span>
+          </button>
         </header>
 
         {unread > 0 && (

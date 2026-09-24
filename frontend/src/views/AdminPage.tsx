@@ -321,7 +321,7 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
       </label>
       <label className="field">
         <span>حذف خودکار Welcome (ثانیه)</span>
-        <input type="number" min={10} max={86400} value={deleteSeconds}
+        <input type="text" inputMode="numeric" value={deleteSeconds}
           onChange={(e) => setDeleteSeconds(Number(e.target.value))} dir="ltr" />
       </label>
       <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره زمان‌بندی</button>
@@ -750,9 +750,9 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
               <option value="warn">اخطار</option><option value="delete">حذف</option><option value="mute">ساکت کردن</option>
             </select></label>
           <label className="field"><span>آستانه (پیام)</span>
-            <input type="number" min={1} value={m.threshold} onChange={(e) => setM({ ...m, threshold: Number(e.target.value) })} dir="ltr" /></label>
+            <input type="text" inputMode="numeric" value={m.threshold} onChange={(e) => setM({ ...m, threshold: Number(e.target.value) })} dir="ltr" /></label>
           <label className="field"><span>پنجره (ثانیه)</span>
-            <input type="number" min={1} value={m.window} onChange={(e) => setM({ ...m, window: Number(e.target.value) })} dir="ltr" /></label>
+            <input type="text" inputMode="numeric" value={m.window} onChange={(e) => setM({ ...m, window: Number(e.target.value) })} dir="ltr" /></label>
         </div>
         <div className="admin-feature-grid">
           {MOD_TOGGLES.map(([key, label]) => (
@@ -773,7 +773,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
         <label className="feature-toggle"><span>حذف خودکار پیام</span>
           <input type="checkbox" checked={g.auto_delete} onChange={(e) => setG({ ...g, auto_delete: e.target.checked })} disabled={busy} /><i /></label>
         {g.auto_delete && <label className="field"><span>حذف بعد از (ثانیه)</span>
-          <input type="number" min={10} value={g.delete_after_seconds} onChange={(e) => setG({ ...g, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>}
+          <input type="text" inputMode="numeric" value={g.delete_after_seconds} onChange={(e) => setG({ ...g, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>}
       </>}
     </section>
 
@@ -782,7 +782,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
       <label className="feature-toggle"><span>منشن خودکار عضو جدید در خوش‌آمدگویی</span>
         <input type="checkbox" checked={tag.mention_new_member} onChange={(e) => setTag({ ...tag, mention_new_member: e.target.checked })} disabled={busy} /><i /></label>
       <label className="field"><span>حذف خودکار منشن‌ها (ثانیه)</span>
-        <input type="number" min={10} value={tag.delete_after_seconds} onChange={(e) => setTag({ ...tag, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>
+        <input type="text" inputMode="numeric" value={tag.delete_after_seconds} onChange={(e) => setTag({ ...tag, delete_after_seconds: Number(e.target.value) })} dir="ltr" /></label>
     </section>
 
     <div className="onboard-row">

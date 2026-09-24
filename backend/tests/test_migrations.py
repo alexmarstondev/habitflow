@@ -31,7 +31,7 @@ def _v2_payload() -> dict:
 def test_migration_upgrades_version_and_adds_fields():
     payload = _v2_payload()
     applied = run_migrations(payload)
-    assert applied == ["v2->v3", "v3->v4", "v4->v5", "v5->v6", "v6->v7"]
+    assert applied == ["v2->v3", "v3->v4", "v4->v5", "v5->v6", "v6->v7", "v7->v8"]
     assert payload["version"] == LATEST_VERSION
 
     user = payload["users"]["111"]
@@ -75,7 +75,7 @@ def test_migration_is_idempotent():
     payload = _v2_payload()
     first = run_migrations(payload)
     second = run_migrations(payload)
-    assert first == ["v2->v3", "v3->v4", "v4->v5", "v5->v6", "v6->v7"]
+    assert first == ["v2->v3", "v3->v4", "v4->v5", "v5->v6", "v6->v7", "v7->v8"]
     assert second == []
     assert payload["version"] == LATEST_VERSION
 

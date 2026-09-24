@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Calendar, CalendarDays, ChevronLeft, ChevronRight, Clock, ListTodo, Plus,
+  Calendar, CalendarDays, ChevronLeft, ChevronRight, Clock, FileText, History, ListTodo, Plus,
   Sparkles, Target, Trash2, Zap,
 } from 'lucide-react'
 import {
@@ -11,8 +11,7 @@ import {
 } from '../api'
 import './CalendarPage.css'
 
-// Persian names for Gregorian months (1-12) — the API returns Gregorian month numbers
-const monthNames = ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'می', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر']
+const monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 const weekDays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
@@ -20,8 +19,14 @@ function toFa(value: string | number): string {
   return String(value).replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)] ?? d)
 }
 
+function currentJalali(): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', month: 'numeric' }).formatToParts(new Date())
+  const year = Number(parts.find((part) => part.type === 'year')?.value)
+  const month = Number(parts.find((part) => part.type === 'month')?.value)
+  return { year, month }
+}
+
 type CalView = 'month' | 'week' | 'day'
-type Props = Record<string, never>
 
 /* ------------------------------------------------------------------ */
 /* Local "plan ahead" storage — future day planning lives on-device    */
@@ -86,7 +91,7 @@ function weekDates(dateStr: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i))
 }
 
-export default function CalendarPage(_: Props = {}) {
+export default function CalendarPage() {
   const [view, setView] = useState<CalView>('month')
   const [month, setMonth] = useState<MonthResponse | null>(null)
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
@@ -122,7 +127,8 @@ export default function CalendarPage(_: Props = {}) {
   }
 
   useEffect(() => {
-    loadMonth(new Date().getFullYear(), new Date().getMonth() + 1).catch(() => undefined).then(async (mon) => {
+    const now = currentJalali()
+    loadMonth(now.year, now.month).catch(() => undefined).then(async (mon) => {
       if (!mon) return
       const activityData = await getActivity(180).catch(() => null)
       if (activityData) setActivity(activityData.days)
@@ -130,7 +136,7 @@ export default function CalendarPage(_: Props = {}) {
   }, [])
 
   useEffect(() => {
-    getFocusHistory(240).then((r) => setFocusSessions(r.sessions)).catch(() => undefined)
+    getFocusHistory(100).then((r) => setFocusSessions(r.sessions)).catch(() => undefined)
   }, [])
 
   useEffect(() => {
@@ -491,14 +497,14 @@ export default function CalendarPage(_: Props = {}) {
           </div>
         ) : <div className="empty-state inline calm">جلسهٔ تمرکزی ثبت نشده.</div>}
 
-        <label className="field-label">📝 {isFuture ? 'برنامهٔ روز' : 'یادداشت روز'}</label>
+        <label className="field-label"><FileText size={13} /> {isFuture ? 'برنامهٔ روز' : 'یادداشت روز'}</label>
         <textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} readOnly={isPast}
           placeholder={isFuture ? 'برنامه‌ات را برای این روز بنویس…' : 'امروز چه چیزی خوب پیش رفت؟'}
           rows={3} maxLength={4000} />
         {!isPast && <button className="mini-save btn secondary" onClick={() => void persistNote()}
           disabled={!noteDraft.trim()}>{isFuture ? 'ذخیرهٔ برنامه' : 'ذخیره یادداشت'}</button>}
 
-        <label className="field-label">🔮 مرور روز</label>
+        <label className="field-label"><History size={13} /> مرور روز</label>
         <div className="review-two-col">
           <input value={review.good} onChange={(e) => setReview({ ...review, good: e.target.value })} maxLength={2000}
             placeholder="چه چیزی خوب پیش رفت؟" />

@@ -241,6 +241,7 @@ def merge_preview(data: dict[str, Any], target_uid: str, source_uid: str) -> dic
             "day_records": len(source.get("days", {})),
             "focus_sessions": len(source.get("focus_sessions", [])),
             "goals": len(source.get("goals", {})),
+            "nutrition_entries": len((source.get("nutrition") or {}).get("entries", [])),
             "achievements": len(source.get("achievements", {})),
         },
         "xp": {
@@ -278,6 +279,9 @@ def merge_accounts(data: dict[str, Any], target_uid: str, source_uid: str) -> di
         by_date_target[day_key] = int(by_date_target.get(day_key, 0)) + int(value or 0)
     events_target = target.setdefault("xp_events", [])
     events_target.extend(source.get("xp_events", [])[-200:])
+    target["xp_keys"] = sorted(set(target.get("xp_keys", [])) | set(source.get("xp_keys", [])))
+    target.setdefault("focus_sessions", []).extend(source.get("focus_sessions", [])[-200:])
+    target.setdefault("notifications", []).extend(source.get("notifications", [])[-100:])
     achievements = target.setdefault("achievements", {})
     for key, meta in (source.get("achievements") or {}).items():
         achievements.setdefault(key, meta)
@@ -287,6 +291,11 @@ def merge_accounts(data: dict[str, Any], target_uid: str, source_uid: str) -> di
     target.setdefault("season_xp", {})
     for season_id, value in (source.get("season_xp") or {}).items():
         target["season_xp"][season_id] = int(target["season_xp"].get(season_id, 0)) + int(value or 0)
+    source_nutrition = source.get("nutrition") or {}
+    target_nutrition = target.setdefault("nutrition", {})
+    target_nutrition.setdefault("entries", []).extend(source_nutrition.get("entries", []))
+    target_nutrition["favorites"] = sorted(set(target_nutrition.get("favorites", [])) | set(source_nutrition.get("favorites", [])))
+    target_nutrition["recent"] = list(dict.fromkeys([*target_nutrition.get("recent", []), *source_nutrition.get("recent", [])]))[:12]
 
     # group memberships move across
     for group in data.get("groups", {}).values():

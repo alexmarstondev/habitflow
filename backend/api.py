@@ -1,5 +1,7 @@
 from datetime import date, datetime, timedelta, time as datetime_time
 import asyncio
+import base64
+import binascii
 import hashlib
 import hmac
 import html
@@ -119,6 +121,30 @@ class ReportPayload(BaseModel):
     subject: str = Field(default="", max_length=160)
     message: str = Field(min_length=2, max_length=2000)
     page: str = Field(default="", max_length=80)
+
+
+class AvatarPayload(BaseModel):
+    data_url: str = Field(min_length=32, max_length=3_000_000)
+
+
+class NutritionEntryPayload(BaseModel):
+    food_id: str = Field(min_length=1, max_length=64)
+    meal: str = Field(min_length=1, max_length=20)
+    quantity: float = Field(gt=0, le=50)
+    unit: str = Field(min_length=1, max_length=20)
+    date: str | None = Field(default=None, max_length=10)
+
+
+class NutritionEntryUpdatePayload(BaseModel):
+    quantity: float = Field(gt=0, le=50)
+    unit: str = Field(min_length=1, max_length=20)
+
+
+class NutritionTargetsPayload(BaseModel):
+    calories: float = Field(ge=800, le=6000)
+    protein: float = Field(ge=0, le=600)
+    carbs: float = Field(ge=0, le=1000)
+    fat: float = Field(ge=0, le=300)
 
 
 def _client_ip(request: Request) -> str:
@@ -572,8 +598,43 @@ def persistence_status() -> dict[str, Any]:
 def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
     view = habitflow.build_profile_view(user_id)
-    view["photo_url"] = _avatar_proxy_url(habitflow.get_user(user_id), user_id)
+    user = habitflow.get_user(user_id)
+    view["photo_url"] = user.get("avatar_data") or _avatar_proxy_url(user, user_id)
     return view
+
+
+def _validate_avatar_data_url(data_url: str) -> str:
+    prefix, encoded = data_url.split(",", 1)
+    if not prefix.startswith("data:image/") or not prefix.endswith(";base64") or not encoded:
+        raise HTTPException(status_code=422, detail="فرمت تصویر معتبر نیست.")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error) as error:
+        raise HTTPException(status_code=422, detail="تصویر قابل خواندن نیست.") from error
+    if not raw or len(raw) > 2_000_000:
+        raise HTTPException(status_code=413, detail="حجم تصویر باید کمتر از ۲ مگابایت باشد.")
+    return data_url
+
+
+@app.post("/api/profile/avatar")
+def upload_avatar(payload: AvatarPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    data_url = _validate_avatar_data_url(payload.data_url)
+    user = habitflow.get_user(user_id)
+    user["avatar_data"] = data_url
+    user["avatar_updated_at"] = datetime.now().isoformat()
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "photo_url": data_url, "updated_at": user["avatar_updated_at"]}
+
+
+@app.delete("/api/profile/avatar")
+def remove_avatar(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    user = habitflow.get_user(user_id)
+    user.pop("avatar_data", None)
+    user.pop("avatar_updated_at", None)
+    habitflow.save_data(habitflow.data)
+    return {"ok": True}
 
 
 @app.get("/api/achievements")
@@ -801,6 +862,85 @@ def get_analytics(days: int = Query(default=180, ge=30, le=365), user_id: Option
     }
 
 
+@app.get("/api/nutrition/foods")
+def nutrition_foods(query: str = Query(default="", max_length=80), limit: int = Query(default=12, ge=1, le=50), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.nutrition import FOODS, search_foods
+
+    favorites = set(habitflow.get_user(user_id).get("nutrition", {}).get("favorites", []))
+    foods = search_foods(query, limit)
+    for food in foods:
+        food["favorite"] = food["id"] in favorites
+    return {"foods": foods, "categories": sorted({food["category"] for food in FOODS})}
+
+
+@app.get("/api/nutrition/day")
+def nutrition_day(date_value: str | None = Query(default=None, alias="date", max_length=10), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.nutrition import day_payload
+
+    if date_value:
+        parse_date(date_value)
+    return day_payload(habitflow.get_user(user_id), date_value or habitflow.today_key())
+
+
+@app.post("/api/nutrition/entries")
+def create_nutrition_entry(payload: NutritionEntryPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.nutrition import add_entry
+
+    if payload.date:
+        parse_date(payload.date)
+    user = habitflow.get_user(user_id)
+    entry = add_entry(user, food_id=payload.food_id, meal=payload.meal, quantity=payload.quantity, unit=payload.unit, day=payload.date or habitflow.today_key())
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "entry": entry}
+
+
+@app.patch("/api/nutrition/entries/{entry_id}")
+def update_nutrition_entry(entry_id: str, payload: NutritionEntryUpdatePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.nutrition import update_entry
+
+    user = habitflow.get_user(user_id)
+    entry = update_entry(user, entry_id, quantity=payload.quantity, unit=payload.unit)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="ثبت غذا پیدا نشد.")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "entry": entry}
+
+
+@app.delete("/api/nutrition/entries/{entry_id}")
+def delete_nutrition_entry(entry_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.nutrition import delete_entry
+
+    if not delete_entry(habitflow.get_user(user_id), entry_id):
+        raise HTTPException(status_code=404, detail="ثبت غذا پیدا نشد.")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True}
+
+
+@app.put("/api/nutrition/targets")
+def update_nutrition_targets(payload: NutritionTargetsPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.nutrition import update_targets
+
+    targets = update_targets(habitflow.get_user(user_id), payload.model_dump())
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "targets": targets}
+
+
+@app.post("/api/nutrition/favorites/{food_id}")
+def set_nutrition_favorite(food_id: str, value: bool = Query(default=True), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.nutrition import toggle_favorite
+
+    if toggle_favorite(habitflow.get_user(user_id), food_id, value):
+        habitflow.save_data(habitflow.data)
+    return {"ok": True, "favorite": value}
+
+
 def _user_group_or_403(chat_id: str, user_id: Any) -> dict[str, Any]:
     from .services.groups import active_members, get_group
 
@@ -950,7 +1090,7 @@ def get_leaderboard(
             "emoji": profile["emoji"],
             "xp": xp,
             "total_xp": int(user.get("xp_total", 0)),
-            "streak": int((user.get("checkin") or {}).get("current", 0)),
+            "streak": int(user.get("checkin_streak_current", 0) or 0),
         })
 
     rows.sort(key=lambda r: -r["xp"])
@@ -960,10 +1100,20 @@ def get_leaderboard(
 
 class FocusCompletePayload(BaseModel):
     minutes: int = Field(ge=1, le=480)
+    planned_minutes: int | None = Field(default=None, ge=1, le=480)
     session_id: str | None = Field(default=None, max_length=64)
     label: str = Field(default="", max_length=120)
     category: str | None = Field(default=None, max_length=32)
     goal_id: str | None = Field(default=None, max_length=64)
+    started_at: str | None = Field(default=None, max_length=40)
+    ended_at: str | None = Field(default=None, max_length=40)
+    has_tests: bool = False
+    planned_tests: int = Field(default=0, ge=0, le=10000)
+    attempted: int = Field(default=0, ge=0, le=10000)
+    correct: int = Field(default=0, ge=0, le=10000)
+    wrong: int = Field(default=0, ge=0, le=10000)
+    quality: int = Field(default=0, ge=0, le=5)
+    notes: str = Field(default="", max_length=2000)
 
 
 @app.post("/api/focus/complete")
@@ -971,16 +1121,29 @@ def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query
     user_id = require_authenticated_user(user_id, authorization, session_token)
     from .services.personal_os import complete_focus_session
 
-    result = complete_focus_session(
-        habitflow.data, str(user_id),
-        minutes=payload.minutes,
-        session_id=payload.session_id or None,
-        label=payload.label,
-        category=payload.category,
-        goal_id=payload.goal_id or None,
-        today_key=habitflow.today_key(),
-        save=lambda: habitflow.save_data(habitflow.data),
-    )
+    try:
+        result = complete_focus_session(
+            habitflow.data, str(user_id),
+            minutes=payload.minutes,
+            session_id=payload.session_id or None,
+            label=payload.label,
+            category=payload.category,
+            goal_id=payload.goal_id or None,
+            planned_minutes=payload.planned_minutes,
+            started_at=payload.started_at,
+            ended_at=payload.ended_at,
+            has_tests=payload.has_tests,
+            planned_tests=payload.planned_tests,
+            attempted=payload.attempted,
+            correct=payload.correct,
+            wrong=payload.wrong,
+            quality=payload.quality,
+            notes=payload.notes,
+            today_key=habitflow.today_key(),
+            save=lambda: habitflow.save_data(habitflow.data),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     return {
         "session": result["session"],
         "xp_awarded": result["xp_awarded"],
@@ -1327,6 +1490,7 @@ def telegram_login(payload: TelegramLoginPayload, request: Request, response: Re
         httponly=True,
         secure=_secure_cookie_for_request(request),
         samesite="lax",
+        path="/",
     )
     return {"authenticated": True, "user": {"id": payload.id, "name": user.get("display_name", "")}}
 
@@ -1448,6 +1612,7 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
 def guest_login(payload: GuestLoginPayload, request: Request, response: Response) -> dict[str, Any]:
     import uuid
 
+    from .migrations import ensure_latest_user_shape
     from .services.admin_auth import audit_log
 
     guest_id = f"guest:{uuid.uuid4().hex[:12]}"
@@ -1460,6 +1625,7 @@ def guest_login(payload: GuestLoginPayload, request: Request, response: Response
         "streaks": {},
         "created_at": datetime.utcnow().isoformat(),
     }
+    ensure_latest_user_shape(habitflow.data["users"][guest_id])
     audit_log(habitflow.data, "account.guest", guest_id, target=guest_id,
               summary="Guest session created")
     habitflow.save_data(habitflow.data)

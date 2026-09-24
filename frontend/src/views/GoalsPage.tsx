@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Plus, Target, Trash2, Check } from 'lucide-react'
+import { ListChecks, Plus, Target, Trash2, Check } from 'lucide-react'
 import { createGoal, deleteGoal, getGoals, toggleGoalChecklistItem, updateGoal, type Goal } from '../api'
 import Illustration from '../components/Illustration'
 import { ColorPicker, IconPicker, renderHabitIcon } from '../components/IconColorPicker'
@@ -210,7 +210,7 @@ function CreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
         <span>رنگ</span><ColorPicker value={color} onPick={setColor} />
       </div>
 
-      <label className="field-label">📝 چک‌لیست گام‌ها <small className="muted">(خالی بگذاری، هدف عددی می‌شود)</small></label>
+      <label className="field-label"><ListChecks size={13} /> چک‌لیست گام‌ها <small className="muted">(خالی بگذاری، هدف عددی می‌شود)</small></label>
       {checklist.map((item, index) => (
         <div className="checklist-input-row" key={index}>
           <input
@@ -227,7 +227,7 @@ function CreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
       </button>
 
       {!useChecklist && <div className="modal-grid">
-        <label>مقدار هدف<input type="number" min={1} value={target} onChange={(e) => setTarget(e.target.value === '' ? '' : Number(e.target.value))} required /></label>
+        <label>مقدار هدف<input type="text" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value === '' ? '' : Number(e.target.value))} required /></label>
         <label>واحد<input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="ساعت / جلسه / …" maxLength={24} /></label>
         <label>دسته<select value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}

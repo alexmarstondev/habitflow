@@ -26,6 +26,10 @@ def focus_xp_for_minutes(minutes: int) -> int:
 def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                            session_id: str | None = None, label: str = "",
                            category: str | None = None, goal_id: str | None = None,
+                           planned_minutes: int | None = None, started_at: str | None = None,
+                           ended_at: str | None = None, has_tests: bool = False,
+                           planned_tests: int = 0, attempted: int = 0, correct: int = 0,
+                           wrong: int = 0, quality: int = 0, notes: str = "",
                            now_iso: str | None = None, today_key: str | None = None,
                            save: Any = None) -> dict[str, Any]:
     """Record a finished focus session. Idempotent per client ``session_id``.
@@ -34,6 +38,18 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     the stored session row plus award info.
     """
     minutes = max(1, min(int(minutes), 480))
+    if planned_minutes is not None:
+        planned_minutes = max(1, min(int(planned_minutes), 480))
+    if has_tests:
+        planned_tests = max(0, int(planned_tests))
+        attempted = max(0, min(int(attempted), planned_tests))
+        correct = max(0, min(int(correct), attempted))
+        wrong = max(0, min(int(wrong), attempted))
+        if correct + wrong > attempted:
+            raise ValueError("correct and wrong cannot exceed attempted")
+    else:
+        planned_tests = attempted = correct = wrong = 0
+    accuracy = round(correct / attempted * 100, 1) if attempted else 0
     sid = str(session_id or uuid.uuid4().hex[:16])
     user = data.setdefault("users", {}).setdefault(uid, {})
     sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
@@ -59,6 +75,19 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
         "goal_id": goal_id,
         "date": day_key,
         "at": now_iso or datetime.now().isoformat(),
+        "planned_minutes": planned_minutes,
+        "actual_minutes": minutes,
+        "started_at": started_at,
+        "ended_at": ended_at,
+        "has_tests": bool(has_tests),
+        "planned_tests": planned_tests,
+        "attempted": attempted,
+        "correct": correct,
+        "wrong": wrong,
+        "unanswered": max(0, planned_tests - attempted) if has_tests else 0,
+        "accuracy": accuracy,
+        "quality": max(0, min(int(quality), 5)),
+        "notes": str(notes)[:2000],
         "xp": xp_amount if applied else 0,
     }
     sessions.append(session)

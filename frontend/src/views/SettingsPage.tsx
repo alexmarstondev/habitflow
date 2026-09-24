@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Info, Link2, Mail } from 'lucide-react'
+import { Check, Info, Link2, Mail, Monitor, User } from 'lucide-react'
 import {
   attachEmail, getLinkStatus,
   type LinkStatus,
@@ -118,7 +118,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
 
     {/* ---------- Account ---------- */}
     {!section && <section className="settings-card">
-      <b>👤 حساب</b>
+      <b><User size={14} /> حساب</b>
       {me ? (
         <ul className="settings-list">
           <li><span>نام نمایشی</span><b>{me.display_name || '—'}</b></li>
@@ -130,7 +130,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
 
     {/* ---------- Connections: Telegram link / email ---------- */}
     {show('security') && <section className="settings-card wide">
-      <b>🔗 اتصال حساب‌ها</b>
+      <b><Link2 size={14} /> اتصال حساب‌ها</b>
       {linkStatus && <>
         <div className={`link-account-row ${linkStatus.telegram.connected ? 'connected' : ''}`}>
           <span>Telegram</span>
@@ -163,7 +163,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
     </section>}
 
     {show('preferences') && <section className="settings-card">
-      <b>🖥 رابط کاربری</b>
+      <b><Monitor size={14} /> رابط کاربری</b>
       <label className="toggle-row">
         <span>Sidebar جمع‌شده (دسکتاپ)</span>
         <input type="checkbox" checked={collapsed} onChange={(e) => onCollapseChange(e.target.checked)} />
