@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import {
-  Apple, Check, ClipboardCheck, Clock, Flame, Plus, Timer, ArrowUpLeft, CircleDot,
+  Apple, ArrowUpLeft, Check, CircleDot, ClipboardCheck,
+  Flame, Plus, Target, Timer, Trophy, Utensils, Zap,
 } from 'lucide-react'
 import {
-  getDashboard, getDailyReport, getGoals, getOverview, toggleHabit,
-  type ActivityRow, type DailyReportResponse, type DashboardResponse, type Goal, type LevelInfo, type OverviewResponse,
+  getAchievements, getActivity, getChallenges, getDashboard, getDailyReport, getFocusHistory,
+  getGoals, getNutritionDay, getOverview, toggleHabit,
+  type AchievementView, type ActivityRow, type ChallengeItem, type DailyReportResponse,
+  type DashboardResponse, type FocusSession, type Goal, type LevelInfo, type NutritionDay,
+  type OverviewResponse,
 } from '../api'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/Avatar'
@@ -22,55 +26,143 @@ type Props = {
   onDashboardChanged?: (data: DashboardResponse) => void
 }
 
-function shiftDate(date: string, amount: number): string {
-  const value = new Date(`${date}T12:00:00`)
-  value.setDate(value.getDate() + amount)
-  return value.toISOString().slice(0, 10)
-}
+type HomeEventKind = 'focus' | 'habit' | 'checklist' | 'achievement' | 'challenge'
+type HomeEvent = { id: string; kind: HomeEventKind; title: string; detail: string; at: string; timestamp: number }
+
+type HomeMetricProps = { icon: typeof Target; label: string; value: string; hint: string; onClick: () => void }
+
+const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
 
 function timeGreeting(hour: number): string {
   return hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
 }
-const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
+
+function formatNumber(value: number): string {
+  return value.toLocaleString('fa-IR', { maximumFractionDigits: 1 })
+}
+
+function formatDate(value: string): string {
+  const date = new Date(`${value}T12:00:00`)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'short', day: 'numeric' }).format(date)
+}
+
+function timestampOf(value: string | null | undefined): number {
+  const timestamp = Date.parse(value ?? '')
+  return Number.isFinite(timestamp) ? timestamp : 0
+}
+
+function buildRecentActivity(
+  days: ActivityRow[],
+  sessions: FocusSession[],
+  achievements: AchievementView[],
+  challenges: ChallengeItem[],
+): HomeEvent[] {
+  const events: HomeEvent[] = []
+  const latestDay = [...days].sort((a, b) => b.date.localeCompare(a.date)).find((row) => row.completed > 0 || row.checklist_done > 0)
+  if (latestDay) {
+    const timestamp = timestampOf(`${latestDay.date}T23:59:00`)
+    if (latestDay.completed > 0) events.push({ id: `habit-${latestDay.date}`, kind: 'habit', title: 'عادت‌ها انجام شد', detail: `${latestDay.completed} از ${latestDay.total_habits} عادت`, at: formatDate(latestDay.date), timestamp })
+    if (latestDay.checklist_done > 0) events.push({ id: `checklist-${latestDay.date}`, kind: 'checklist', title: 'چک‌لیست پیش رفت', detail: `${latestDay.checklist_done} مورد تکمیل شد`, at: formatDate(latestDay.date), timestamp: timestamp - 1 })
+  }
+  sessions.slice(0, 4).forEach((session) => {
+    const timestamp = timestampOf(session.at)
+    if (!timestamp) return
+    events.push({
+      id: `focus-${session.id}`,
+      kind: 'focus',
+      title: session.session_name || session.label || 'جلسه تمرکز',
+      detail: `${session.minutes} دقیقه تمرکز`,
+      at: new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(timestamp)),
+      timestamp,
+    })
+  })
+  achievements.filter((item) => item.unlocked && item.unlocked_at).slice(0, 3).forEach((item) => {
+    const timestamp = timestampOf(item.unlocked_at)
+    if (!timestamp) return
+    events.push({
+      id: `achievement-${item.key}`,
+      kind: 'achievement',
+      title: item.title,
+      detail: 'دستاورد باز شد',
+      at: new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(timestamp)),
+      timestamp,
+    })
+  })
+  challenges.filter((item) => item.status === 'active' || item.status === 'completed').slice(0, 2).forEach((item) => events.push({
+    id: `challenge-${item.id}`,
+    kind: 'challenge',
+    title: item.title,
+    detail: item.status === 'completed' ? 'چالش تکمیل شد' : 'چالش فعال',
+    at: item.status === 'completed' ? 'اخیر' : 'فعال',
+    timestamp: item.status === 'completed' ? 1 : 0,
+  }))
+  return events.sort((a, b) => b.timestamp - a.timestamp).slice(0, 5)
+}
+
+function buildInsight(week: ActivityRow[], focusMinutes: number, average: number, activeDays: number): string {
+  if (!week.length) return ''
+  if (average >= 80) return `این هفته ${formatNumber(average)}٪ پیشرفت داری؛ ریمت تا امروز حفظ شده است.`
+  if (focusMinutes > 0 && activeDays < week.length) return `${formatNumber(focusMinutes)} دقیقه تمرکز ثبت شده؛ فقط روزهای باقی‌مانده را کامل کن.`
+  return `${activeDays} روز فعال از ${week.length} روز؛ قدم بعدی را از بخش امروز انتخاب کن.`
+}
 
 export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onAddHabit, onOpenNotifications, onDashboardChanged }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [board, setBoard] = useState<DashboardResponse | null>(data)
+  const [activity, setActivity] = useState<ActivityRow[]>([])
+  const [focusSessions, setFocusSessions] = useState<FocusSession[]>([])
+  const [achievements, setAchievements] = useState<AchievementView[]>([])
+  const [challenges, setChallenges] = useState<ChallengeItem[]>([])
+  const [nutrition, setNutrition] = useState<NutritionDay | null>(null)
+  const [goals, setGoals] = useState<Goal[]>([])
   const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
-  const [goals, setGoals] = useState<Goal[]>([])
-
+  const [notice, setNotice] = useState('')
   const [lastSynced, setLastSynced] = useState(data)
+
   if (data && data !== lastSynced) {
     setLastSynced(data)
     setBoard(data)
   }
 
   useEffect(() => {
-    getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
-    getGoals().then(({ goals: nextGoals }) => setGoals(nextGoals.filter((goal) => !goal.done).slice(0, 3))).catch(() => undefined)
-  }, [])
+    let active = true
+    const keep = <T,>(request: Promise<T>, apply: (value: T) => void) => {
+      void request.then((value) => { if (active) apply(value) }).catch(() => undefined)
+    }
+    const overviewRequest = getOverview()
+    keep(overviewRequest, (value) => { setOverview(value); setError('') })
+    keep(getGoals(), ({ goals: nextGoals }) => setGoals(nextGoals.filter((goal) => !goal.done).slice(0, 3)))
+    keep(getActivity(30), (value) => setActivity(value.days))
+    keep(getFocusHistory(20), (value) => setFocusSessions(value.sessions))
+    keep(getAchievements(), (value) => setAchievements(value.achievements))
+    keep(getChallenges(), (value) => setChallenges([...value.official, ...value.groups]))
+    keep(getNutritionDay(), setNutrition)
+    void overviewRequest.catch(() => { if (active) setError('اطلاعات Home بارگذاری نشد.') })
+    return () => { active = false }
+  }, [reloadKey])
 
-  const nextHabit = board?.habits.find((h) => !h.completed) ?? null
+  const nextHabit = board?.habits.find((habit) => !habit.completed) ?? null
+  const viewingToday = board?.selected_date === board?.today
 
   async function completeNext() {
-    if (!nextHabit || completing || !board) return
+    if (!nextHabit || completing || !board || !viewingToday) return
     setCompleting(true)
-    const prevBoard = board
-    const prevOverview = overview
+    const previousBoard = board
+    const previousOverview = overview
     setBoard({
       ...board,
-      habits: board.habits.map((h) => h.id === nextHabit.id ? { ...h, completed: true } : h),
+      habits: board.habits.map((habit) => habit.id === nextHabit.id ? { ...habit, completed: true } : habit),
       stats: {
         ...board.stats,
         completed_habits: board.stats.completed_habits + 1,
         completed_items: board.stats.completed_items + 1,
-        progress: board.stats.total_items > 0
-          ? Math.round(((board.stats.completed_items + 1) / board.stats.total_items) * 100)
-          : board.stats.progress,
+        progress: board.stats.total_items > 0 ? Math.round(((board.stats.completed_items + 1) / board.stats.total_items) * 100) : board.stats.progress,
       },
     })
     try {
@@ -79,169 +171,155 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
         setCelebrate(true)
         window.setTimeout(() => setCelebrate(false), 950)
       }
-
-      const [fresh, ov] = await Promise.all([getDashboard(), getOverview().catch(() => prevOverview)])
+      const [fresh, freshOverview] = await Promise.all([getDashboard(), getOverview().catch(() => previousOverview)])
       setBoard(fresh)
       onDashboardChanged?.(fresh)
-      if (ov) setOverview(ov)
+      if (freshOverview) setOverview(freshOverview)
     } catch {
-      setBoard(prevBoard)
-      setOverview(prevOverview)
-    } finally { setCompleting(false) }
+      setBoard(previousBoard)
+      setOverview(previousOverview)
+    } finally {
+      setCompleting(false)
+    }
   }
 
   async function openDailyReport() {
+    setNotice('')
     try {
       setReport(await getDailyReport(board?.selected_date))
       setReportOpen(true)
-    } catch { setError('گزارش روز بارگذاری نشد.') }
+    } catch {
+      setNotice('گزارش روز بارگذاری نشد.')
+    }
   }
 
-  if (error) return <div className="empty-state">{error}</div>
-  if (loading || !overview || !board) return <DashSkeleton />
+  if (error && (!overview || !board)) return <HomeError message={error} onRetry={() => { setError(''); setReloadKey((value) => value + 1) }} />
+  if (loading || !overview || !board) return <HomeSkeleton />
 
   const { profile, week_activity: week, focus } = overview
   const level: LevelInfo = profile.level
   const stats = board.stats
-  const firstName = profile.display_name.trim().split(/\s+/)[0] || ''
-  const pending = stats.progress
-  const weeklyAverage = week.length ? Math.round(week.reduce((sum, row) => sum + row.score, 0) / week.length) : 0
-  const activeWeekDays = week.filter((row) => row.score > 0).length
-  const submitted = profile.today.submitted
+  const firstName = profile.display_name.trim().split(/\s+/)[0] || 'کاربر'
   const streak = profile.checkin_streak.current
-  const hour = new Date().getHours()
-  const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
-  const viewingToday = board.selected_date === board.today
+  const weeklyAverage = week.length ? Math.round(week.reduce((sum, row) => sum + row.score, 0) / week.length) : 0
+  const activeDays = week.filter((row) => row.score > 0).length
+  const consistency = week.length ? Math.round(activeDays / week.length * 100) : 0
+  const pendingHabits = Math.max(0, stats.total_habits - stats.completed_habits)
+  const pendingChecklist = Math.max(0, stats.total_checklist - stats.completed_checklist)
+  const recentEvents = buildRecentActivity(activity, focusSessions, achievements, challenges)
+  const insight = buildInsight(week, focus.week_minutes, weeklyAverage, activeDays)
+  const calorieValue = nutrition ? `${formatNumber(nutrition.totals.calories)} / ${formatNumber(nutrition.targets.calories)}` : '—'
   const selectedDateLabel = viewingToday ? 'امروز' : board.selected_jalali_date
-  const weekLabel = viewingToday ? 'این هفته' : 'هفته جاری · زمینه امروز'
+  const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
+  const primaryAction = !viewingToday
+    ? { label: 'بازگشت به امروز', hint: 'این روز فقط برای مشاهده است', icon: Target, run: () => onDateChange?.(board.today) }
+    : nextHabit
+      ? { label: nextHabit.name, hint: 'تکمیل عادت بعدی', icon: Check, run: () => void completeNext() }
+      : { label: 'شروع Focus', hint: 'یک پارت برای کار مهم بعدی', icon: Timer, run: () => onNavigate('focus') }
+  const PrimaryIcon = primaryAction.icon
 
-  return (
-    <div className="dash-view">
-      <div className="stagger">
-        <header className="dash-hero">
-          <div className="dash-identity">
-            <button className="dash-avatar-action" onClick={() => onNavigate('profile')} aria-label="ویرایش پروفایل و عکس">
-              <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={72} ring />
-              <span aria-hidden="true">ویرایش</span>
+  return <div className="home-view">
+    <div className="home-stagger">
+      <div className="home-top-grid">
+        <header className="home-header">
+          <div className="home-profile">
+            <button className="home-avatar-action" onClick={() => onNavigate('profile')} aria-label="باز کردن پروفایل">
+              <Avatar photoUrl={profile.photo_url} name={profile.display_name} size={68} ring />
             </button>
-            <div className="dash-greet">
-              <span className="eyebrow">ZENTRA</span>
-              <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
-              <p className="dash-sub">{jalali && <>امروز <b>{jalali}</b> · </>} {submitted ? 'امروزت ثبت شده.' : 'یک قدم کوچک برای امروز انتخاب کن.'}</p>
-            </div>
+            <div className="home-greeting"><span className="home-kicker">ZENTRA · {jalali}</span><h1>{timeGreeting(new Date().getHours())}، {firstName}</h1><p>{profile.today.submitted ? 'امروز ثبت شده؛ ادامه‌ی مسیر با توست.' : 'یک قدم کوچک برای امروز انتخاب کن.'}</p></div>
           </div>
-          <div className="dash-date-nav" aria-label="انتخاب روز">
-            <button aria-label="روز بعد" onClick={() => onDateChange?.(shiftDate(board.selected_date, 1))}><ChevronRightIcon /></button>
-             <b>{selectedDateLabel}</b>
-            <button aria-label="روز قبل" onClick={() => onDateChange?.(shiftDate(board.selected_date, -1))}><ChevronLeftIcon /></button>
-          </div>
-
-          <div className="dash-level card hover-lift">
-            <div className="dl-badge">
-              <span className="dl-mark"><CircleDot size={22} /></span>
-              <div><small>سطح</small><b className="font-num">{level.level}</b></div>
-            </div>
-            <div className="dl-xp">
-              <div className="dl-xp-top">
-                <span>{level.title}</span>
-                <span className="dl-xp-num font-num">{level.xp_into_level} / {level.xp_for_next}</span>
-              </div>
-              <div className="dl-xp-bar" role="progressbar" aria-valuenow={Math.round(level.progress)} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${Math.max(0, Math.min(100, level.progress))}%` }} />
-              </div>
-              <small className="dl-xp-sub">{Math.round(level.progress)}٪ تا سطح {level.level + 1} · {level.next_emoji} {level.next_title}</small>
-            </div>
+          <div className="home-header-stats">
+            <div className="home-level"><div className="home-stat-label"><Zap size={14} /> سطح {level.level}</div><div className="home-level-line"><b>{formatNumber(level.xp_total)} XP</b><span>{level.xp_into_level} / {level.xp_for_next}</span></div><div className="home-progress" role="progressbar" aria-valuenow={Math.round(level.progress)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.max(0, Math.min(100, level.progress))}%` }} /></div><small>{level.title}</small></div>
+            <div className="home-streak"><Flame size={17} /><b>{formatNumber(streak)}</b><span>استریک فعلی</span></div>
           </div>
         </header>
 
-        <section className="dash-overview">
-          <div className="dash-overview-copy">
-            <span className="section-label">WEEKLY OVERVIEW</span>
-             <h2>{weekLabel}</h2>
-            <strong className="dash-score">{weeklyAverage}<small>٪</small></strong>
-            <span className="dash-muted">میانگین عملکرد از داده‌های ثبت‌شده</span>
-            <div className="dash-overview-meta"><span><Clock size={14} /> {focus.week_minutes} دقیقه تمرکز</span><span><Flame size={14} /> {activeWeekDays} روز فعال</span></div>
-          </div>
-          <div className="dash-overview-chart" aria-label="فعالیت هفت روز اخیر">
-            <div className="dash-chart-head"><span>فعالیت ۷ روز اخیر</span><button onClick={() => onNavigate('activity')}>جزئیات <ArrowUpLeft size={14} /></button></div>
-            <div className="week-bars">
-              {week.map((row: ActivityRow) => (
-                <div key={row.date} className={`week-bar l${row.level}`} title={`${row.date} · ${row.score}%`}>
-                  <i style={{ height: `${Math.max(row.score, 4)}%` }} />
-                  <small>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</small>
-                </div>
-              ))}
-            </div>
-          </div>
+        <section className="home-chart-panel">
+          <div className="home-section-head"><div><span className="home-kicker">WEEKLY OVERVIEW</span><h2>روند ۷ روز اخیر</h2></div><button className="home-link" onClick={() => onNavigate('activity')}>جزئیات <ArrowUpLeft size={14} /></button></div>
+          <WeeklyChart rows={week} />
+          <div className="home-chart-footer"><span><strong>{formatNumber(weeklyAverage)}٪</strong> میانگین هفته</span><span><strong>{formatNumber(focus.week_minutes)}′</strong> تمرکز هفته</span><span><strong>{activeDays}</strong> روز فعال</span></div>
         </section>
+      </div>
 
-        {unread > 0 && (
-           <button className="dash-unread hover-lift" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
-            {unread} پیام جدید داری
-          </button>
-        )}
+      {unread > 0 && <button className="home-unread" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>{unread} پیام جدید داری <ArrowUpLeft size={14} /></button>}
+      {notice && <div className="home-notice" role="alert">{notice}</div>}
 
-        <section className="dash-today card hover-lift">
-          <div className="dt-ring">
-            <ProgressRing pct={pending} done={submitted} />
-          </div>
-          <div className="dt-body">
-            <span className="section-label">TODAY&apos;S PROGRESS</span>
-             <h2>{viewingToday ? 'پیشرفت امروز' : `پیشرفت ${selectedDateLabel}`}</h2>
-             <p>{viewingToday ? (submitted ? 'امروز ثبت شد' : 'وضعیت امروزت را همین‌جا جلو ببر.') : 'این خلاصه از روز انتخاب‌شده است؛ اقدام بعدی فقط برای امروز فعال است.'}</p>
-             <button className="dash-link dt-report-link" onClick={() => void openDailyReport()}>گزارش روز</button>
-             <div className="dt-stats">
-              <button className="dt-stat" onClick={() => onNavigate('habits')}>
-                <small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b>
-              </button>
-              <button className="dt-stat" onClick={() => onNavigate('checklist')}>
-                <small>چک‌لیست</small><b className="font-num">{stats.completed_checklist}/{stats.total_checklist}</b>
-              </button>
-              <button className="dt-stat" onClick={() => onNavigate('focus')}>
-                <small>فوکوس</small><b className="font-num">{focus.today_minutes}′</b>
-              </button>
-              <div className="dt-stat"><small>استریک</small><b className="font-num">{streak} روز</b></div>
-            </div>
-          </div>
-          {nextHabit && (
-            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing || !viewingToday}>
-              <span className="dt-next-check">{completing ? '…' : <Check size={15} strokeWidth={3} />}</span>
-              <span className="dt-next-copy"><small>گام بعدی</small><b>{nextHabit.name}</b></span>
-            </button>
-          )}
-        </section>
+      <section className="home-today">
+        <div className="home-section-head"><div><span className="home-kicker">TODAY</span><h2>{viewingToday ? 'امروز تو' : `روز ${selectedDateLabel}`}</h2></div><button className="home-link" onClick={() => void openDailyReport()}>گزارش روز <ArrowUpLeft size={14} /></button></div>
+        <div className="home-summary-grid">
+          <HomeMetric icon={CircleDot} label="عادت‌ها" value={`${stats.completed_habits}/${stats.total_habits}`} hint={pendingHabits ? `${formatNumber(pendingHabits)} باقی مانده` : 'کامل شده'} onClick={() => onNavigate('habits')} />
+          <HomeMetric icon={ClipboardCheck} label="چک‌لیست" value={`${stats.completed_checklist}/${stats.total_checklist}`} hint={pendingChecklist ? `${formatNumber(pendingChecklist)} باقی مانده` : 'کامل شده'} onClick={() => onNavigate('checklist')} />
+          <HomeMetric icon={Timer} label="تمرکز" value={`${formatNumber(focus.today_minutes)}′`} hint="امروز" onClick={() => onNavigate('focus')} />
+          <HomeMetric icon={Utensils} label="کالری" value={calorieValue} hint="مصرف / هدف" onClick={() => onNavigate('calories')} />
+        </div>
+        <div className={`home-next-action${celebrate ? ' celebrate' : ''}`}><span className="home-next-icon"><PrimaryIcon size={18} /></span><div><span>NEXT ACTION</span><b>{primaryAction.label}</b><small>{primaryAction.hint}</small></div><button className="btn primary" onClick={primaryAction.run} disabled={completing}>{completing ? '...' : 'انجام'}</button></div>
+      </section>
 
-         <section className="dash-quick" aria-label="دسترسی سریع">
-           <QuickCard icon={Timer} label="شروع Focus" hint="یک جلسه عمیق" onClick={() => onNavigate('focus')} />
-           <QuickCard icon={Plus} label="افزودن عادت" hint="یک قدم جدید" onClick={onAddHabit ?? (() => onNavigate('habits'))} />
-           <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
-           <QuickCard icon={Apple} label="ثبت غذا" hint="سفره امروز" onClick={() => onNavigate('calories')} />
-         </section>
+      <section className="home-quick-actions" aria-label="دسترسی سریع">
+        <QuickAction icon={Timer} label="Focus" hint="جلسه عمیق" onClick={() => onNavigate('focus')} />
+        <QuickAction icon={Plus} label="عادت" hint="افزودن مورد" onClick={onAddHabit ?? (() => onNavigate('habits'))} />
+        <QuickAction icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
+        <QuickAction icon={Apple} label="غذا" hint="ثبت سریع" onClick={() => onNavigate('calories')} />
+      </section>
 
-        <section className="dash-lower-grid">
-          <div className="dash-momentum card">
-            <div className="dw-head"><div><span className="section-label">MOMENTUM</span><h2>ریتم تو</h2></div><Flame size={19} className="dash-accent-icon" /></div>
-            <div className="momentum-stats"><div><b className="font-num">{streak}</b><span>روز پیوسته</span></div><div><b className="font-num">{profile.checkin_streak.best}</b><span>بهترین رکورد</span></div></div>
-            <div className="momentum-dots">{week.map((row) => <span key={row.date} className={row.score > 0 ? 'is-active' : ''} title={row.date} />)}</div>
-          </div>
-          <div className="dash-habits card">
-            <div className="dw-head"><div><span className="section-label">HABIT SNAPSHOT</span><h2>عادت‌های امروز</h2></div><button className="dash-link" onClick={() => onNavigate('habits')}>مشاهده همه</button></div>
-            <div className="habit-progress-line"><i style={{ width: `${stats.total_habits ? (stats.completed_habits / stats.total_habits) * 100 : 0}%` }} /></div>
-            <b className="habit-count">{stats.completed_habits} / {stats.total_habits} انجام شده</b>
-            <div className="habit-mini-list">{board.habits.slice(0, 3).map((habit) => <span key={habit.id} className={habit.completed ? 'done' : ''}><i aria-hidden="true">{habit.completed ? <Check size={13} /> : <CircleDot size={13} />}</i><b>{habit.name}</b></span>)}</div>
-          </div>
-         </section>
+      <div className="home-secondary-grid">
+        <section className="home-momentum"><div className="home-section-head"><div><span className="home-kicker">MOMENTUM</span><h2>ریتم تو</h2></div><Flame size={18} className="home-accent-icon" /></div><div className="home-momentum-stats"><div><b>{formatNumber(streak)}</b><span>استریک فعلی</span></div><div><b>{formatNumber(profile.checkin_streak.best)}</b><span>بهترین رکورد</span></div><div><b>{formatNumber(consistency)}٪</b><span>تداوم هفته</span></div></div><div className="home-week-dots">{week.map((row) => <span key={row.date} className={row.score > 0 ? 'active' : ''} title={`${row.date} · ${row.score}%`} />)}</div></section>
+        <section className="home-recent"><div className="home-section-head"><div><span className="home-kicker">RECENT ACTIVITY</span><h2>آخرین فعالیت‌ها</h2></div></div>{recentEvents.length ? <div className="home-event-list">{recentEvents.map((event) => <div className="home-event" key={event.id}><span className={`home-event-icon ${event.kind}`}><EventIcon kind={event.kind} /></span><div><b>{event.title}</b><small>{event.detail}</small></div><time>{event.at}</time></div>)}</div> : <div className="home-empty">هنوز فعالیتی ثبت نشده است.</div>}</section>
+      </div>
 
-         {goals.length > 0 && <section className="dash-goals card">
-           <div className="dw-head"><div><span className="section-label">ACTIVE GOALS</span><h2>هدف‌های فعال</h2></div><button className="dash-link" onClick={() => onNavigate('progress')}>جزئیات ←</button></div>
-           <div className="dash-goals-list">{goals.map((goal) => <button key={goal.id} className="dash-goal" onClick={() => onNavigate('progress')}><span className="dg-ico"><CircleDot size={18} /></span><span className="dg-copy"><small>{goal.category}</small><b>{goal.title}</b></span><span className="dg-pct">{Math.round(goal.progress_pct)}٪</span></button>)}</div>
-         </section>}
+      <div className="home-bottom-grid">
+        {goals.length > 0 && <section className="home-goals"><div className="home-section-head"><div><span className="home-kicker">GOALS</span><h2>هدف‌های فعال</h2></div><button className="home-link" onClick={() => onNavigate('progress')}>همه <ArrowUpLeft size={14} /></button></div><div className="home-goal-list">{goals.map((goal) => <button className="home-goal" key={goal.id} onClick={() => onNavigate('progress')}><span className="home-goal-icon"><Target size={17} /></span><span><b>{goal.title}</b><small>{goal.category}</small></span><strong>{Math.round(goal.progress_pct)}٪</strong></button>)}</div></section>}
+        {insight && <section className="home-insight"><div className="home-insight-icon"><Trophy size={18} /></div><div><span className="home-kicker">INSIGHT</span><p>{insight}</p></div></section>}
+      </div>
+    </div>
+    {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
+  </div>
+}
 
-       </div>
-       {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
-     </div>
-   )
- }
+function WeeklyChart({ rows }: { rows: ActivityRow[] }) {
+  const [activeIndex, setActiveIndex] = useState(Math.max(0, rows.length - 1))
+  const width = 620
+  const height = 190
+  const points = rows.map((row, index) => ({ row, x: rows.length > 1 ? index / (rows.length - 1) * width : width / 2, y: height - Math.max(0, Math.min(100, row.score)) / 100 * (height - 24) - 12 }))
+  const active = points[Math.min(activeIndex, Math.max(0, points.length - 1))]
+  const line = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+  const area = points.length ? `${line} L ${width} ${height} L 0 ${height} Z` : ''
+  return <div className="home-chart">
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="نمودار فعالیت هفت روز اخیر">
+      <defs><linearGradient id="home-area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent-bright)" stopOpacity=".25" /><stop offset="1" stopColor="var(--accent-bright)" stopOpacity="0" /></linearGradient></defs>
+      <path className="home-chart-area" d={area} />
+      <path className="home-chart-grid" d={`M0 24 H${width} M0 82 H${width} M0 140 H${width}`} />
+      <path className="home-chart-line" d={line} />
+      {points.map((point, index) => <g key={point.row.date} className="home-chart-point" tabIndex={0} role="button" aria-label={`${formatDate(point.row.date)}؛ امتیاز ${point.row.score} درصد`} onMouseEnter={() => setActiveIndex(index)} onFocus={() => setActiveIndex(index)} onClick={() => setActiveIndex(index)}><circle cx={point.x} cy={point.y} r={activeIndex === index ? 6 : 4} /><title>{`${formatDate(point.row.date)} · ${point.row.score}%`}</title></g>)}
+    </svg>
+    {active && <div className="home-chart-tooltip" role="status"><b>{formatDate(active.row.date)}</b><span><Timer size={12} /> {formatNumber(active.row.focus_minutes)} دقیقه Focus</span><span><CircleDot size={12} /> {active.row.completed}/{active.row.total_habits} عادت</span><span><ClipboardCheck size={12} /> {formatNumber(active.row.checklist_done)} چک‌لیست</span><span><Zap size={12} /> امتیاز روز {formatNumber(active.row.score)}</span></div>}
+    <div className="home-chart-labels">{rows.map((row) => <span key={row.date}>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</span>)}</div>
+  </div>
+}
+
+function HomeMetric({ icon: Icon, label, value, hint, onClick }: HomeMetricProps) {
+  return <button className="home-metric" onClick={onClick}><span className="home-metric-icon"><Icon size={17} /></span><span><small>{label}</small><b>{value}</b><em>{hint}</em></span><ArrowUpLeft size={14} /></button>
+}
+
+function QuickAction({ icon: Icon, label, hint, onClick }: { icon: typeof Timer; label: string; hint: string; onClick: () => void }) {
+  return <button className="home-quick-action" onClick={onClick}><span><Icon size={18} /></span><b>{label}</b><small>{hint}</small></button>
+}
+
+function EventIcon({ kind }: { kind: HomeEventKind }) {
+  if (kind === 'focus') return <Timer size={15} />
+  if (kind === 'habit') return <CircleDot size={15} />
+  if (kind === 'checklist') return <ClipboardCheck size={15} />
+  if (kind === 'achievement') return <Trophy size={15} />
+  return <Target size={15} />
+}
+
+function HomeSkeleton() {
+  return <div className="home-skeleton" aria-busy="true"><div className="skeleton-home-header" /><div className="skeleton-home-chart" /><div className="skeleton-home-row"><div /><div /><div /><div /></div><div className="skeleton-home-panel" /></div>
+}
+
+function HomeError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return <div className="home-error"><CircleDot size={25} /><h2>Home در دسترس نیست</h2><p>{message}</p><button className="btn primary" onClick={onRetry}>تلاش دوباره</button></div>
+}
 
 function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -259,63 +337,5 @@ function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; o
     anchor.click()
     URL.revokeObjectURL(url)
   }
-  return <div className="modal-backdrop" onClick={onClose}>
-    <div className="modal wide report-modal" role="dialog" aria-modal="true" aria-label="گزارش روز" onClick={(event) => event.stopPropagation()}>
-      <button className="modal-close" onClick={onClose} aria-label="بستن">×</button>
-      <span className="section-label">DAILY REPORT</span>
-      <h2>گزارش روز</h2>
-      <pre className="daily-report-preview">{report.text}</pre>
-      <div className="report-actions">
-        <button className="btn primary" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
-        <button className="btn ghost" onClick={download}>دانلود فایل txt</button>
-      </div>
-    </div>
-  </div>
-}
-
-function ChevronLeftIcon() { return <span aria-hidden="true">‹</span> }
-function ChevronRightIcon() { return <span aria-hidden="true">›</span> }
-
-function QuickCard({ icon: Icon, label, hint, onClick }: {
-  icon: typeof Flame
-  label: string
-  hint: string
-  onClick: () => void
-}) {
-  return (
-    <button className="dquick hover-lift" onClick={onClick}>
-      <span className="dq-ico"><Icon size={18} strokeWidth={2} /></span>
-      <span className="dq-label">{label}</span>
-      <span className="dq-hint">{hint}</span>
-    </button>
-  )
-}
-
-function ProgressRing({ pct, done }: { pct: number; done: boolean }) {
-  const radius = 62
-  const circ = 2 * Math.PI * radius
-  const value = Math.max(0, Math.min(100, pct))
-  return (
-    <div className="dp-ring">
-      <svg viewBox="0 0 150 150" width={148} height={148} role="img" aria-label={`${value}%`}>
-        <circle cx={75} cy={75} r={radius} className="ring-bg" />
-        <circle cx={75} cy={75} r={radius} className="ring-fg" strokeDasharray={circ} strokeDashoffset={circ * (1 - value / 100)} />
-      </svg>
-      <div className="dp-ring-center">
-        <b className="font-num">{value}%</b>
-        <small>{done ? 'تحویل شد ✓' : 'در جریان'}</small>
-      </div>
-    </div>
-  )
-}
-
-function DashSkeleton() {
-  return (
-    <div className="skeleton-view" aria-busy="true">
-      <div className="skel skel-title" />
-      <div className="skel-row"><div className="skel skel-tile" /><div className="skel skel-tile" /></div>
-      <div className="skel skel-card tall" />
-      <div className="skel skel-title" style={{ height: 70 }} />
-    </div>
-  )
+  return <div className="modal-backdrop" onClick={onClose}><div className="modal wide report-modal" role="dialog" aria-modal="true" aria-label="گزارش روز" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="بستن">×</button><span className="section-label">DAILY REPORT</span><h2>گزارش روز</h2><pre className="daily-report-preview">{report.text}</pre><div className="report-actions"><button className="btn primary" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button><button className="btn ghost" onClick={download}>دانلود فایل txt</button></div></div></div>
 }
