@@ -162,17 +162,10 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             <span className="dash-muted">میانگین عملکرد از داده‌های ثبت‌شده</span>
             <div className="dash-overview-meta"><span><Clock size={14} /> {focus.week_minutes} دقیقه تمرکز</span><span><Flame size={14} /> {activeWeekDays} روز فعال</span></div>
           </div>
-          <div className="dash-overview-chart" aria-label="فعالیت هفت روز اخیر">
-            <div className="dash-chart-head"><span>فعالیت ۷ روز اخیر</span><button onClick={() => onNavigate('activity')}>جزئیات <ArrowUpLeft size={14} /></button></div>
-            <div className="week-bars">
-              {week.map((row: ActivityRow) => (
-                <div key={row.date} className={`week-bar l${row.level}`} title={`${row.date} · ${row.score}%`}>
-                  <i style={{ height: `${Math.max(row.score, 4)}%` }} />
-                  <small>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</small>
-                </div>
-              ))}
-            </div>
-          </div>
+           <div className="dash-overview-chart" aria-label="فعالیت هفت روز اخیر">
+             <div className="dash-chart-head"><span>روند ۷ روز اخیر</span><button onClick={() => onNavigate('activity')}>جزئیات <ArrowUpLeft size={14} /></button></div>
+             <WeekChart rows={week} />
+           </div>
         </section>
 
         {unread > 0 && (
@@ -211,11 +204,14 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           )}
         </section>
 
-         <section className="dash-quick" aria-label="دسترسی سریع">
-           <QuickCard icon={Timer} label="شروع Focus" hint="یک جلسه عمیق" onClick={() => onNavigate('focus')} />
-           <QuickCard icon={Plus} label="افزودن عادت" hint="یک قدم جدید" onClick={onAddHabit ?? (() => onNavigate('habits'))} />
-           <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
-           <QuickCard icon={Apple} label="ثبت غذا" hint="سفره امروز" onClick={() => onNavigate('calories')} />
+         <section className="dash-focus-panel card hover-lift">
+           <div className="dash-focus-copy"><span className="section-label">FOCUS SESSION</span><h2>امروز چه چیزی را کامل می‌کنی؟</h2><p>{focus.today_minutes ? `${focus.today_minutes} دقیقه تمرکز ثبت شده؛ ادامه بده.` : 'یک پارت کوتاه برای کار مهم بعدی بساز.'}</p></div>
+           <div className="dash-focus-action"><span className="focus-action-icon"><Timer size={20} /></span><div><b>شروع تمرکز</b><small>تایمر عمیق · ۲۵ دقیقه</small></div><button className="btn primary" onClick={() => onNavigate('focus')}>شروع <ArrowUpLeft size={15} /></button></div>
+           <div className="dash-quick" aria-label="دسترسی سریع">
+             <QuickCard icon={Plus} label="افزودن عادت" hint="یک قدم جدید" onClick={onAddHabit ?? (() => onNavigate('habits'))} />
+             <QuickCard icon={ClipboardCheck} label="چک‌لیست" hint="وظایف امروز" onClick={() => onNavigate('checklist')} />
+             <QuickCard icon={Apple} label="ثبت غذا" hint="سفره امروز" onClick={() => onNavigate('calories')} />
+           </div>
          </section>
 
         <section className="dash-lower-grid">
@@ -242,6 +238,28 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
      </div>
    )
  }
+
+function WeekChart({ rows }: { rows: ActivityRow[] }) {
+  const width = 360
+  const height = 122
+  const points = rows.map((row, index) => {
+    const x = rows.length > 1 ? index / (rows.length - 1) * width : width / 2
+    const y = height - Math.max(0, Math.min(100, row.score)) / 100 * (height - 18) - 9
+    return { x, y, row }
+  })
+  const line = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+  const area = points.length ? `${line} L ${width} ${height} L 0 ${height} Z` : ''
+  return <div className="week-line-chart">
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="نمودار فعالیت هفت روز اخیر">
+      <defs><linearGradient id="home-chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent-bright)" stopOpacity=".28" /><stop offset="1" stopColor="var(--accent-bright)" stopOpacity="0" /></linearGradient></defs>
+      <path className="week-chart-area" d={area} />
+      <path className="week-chart-grid" d="M0 24 H360 M0 61 H360 M0 98 H360" />
+      <path className="week-chart-line" d={line} />
+      {points.map((point) => <circle key={point.row.date} className="week-chart-point" cx={point.x} cy={point.y} r="4"><title>{`${point.row.date} · ${point.row.score}%`}</title></circle>)}
+    </svg>
+    <div className="week-line-labels">{rows.map((row) => <span key={row.date}>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</span>)}</div>
+  </div>
+}
 
 function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
