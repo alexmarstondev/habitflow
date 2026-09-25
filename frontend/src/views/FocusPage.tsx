@@ -397,8 +397,12 @@ export default function FocusPage() {
       } catch { /* ignore malformed local state */ }
     }, 0)
     const unsubscribe = subscribeFocusCompletion((session) => void finishedHandlerRef.current(session))
-    void loadHistory()
-    return () => { window.clearTimeout(restorePending); unsubscribe(); clearInterval(intervalRef.current!); stopAudio() }
+    void getFocusDayHistory(localDateKey(), 100).then((data) => {
+      setHistory(data.sessions)
+      setTodayMinutes(data.summary.today_minutes)
+    }).catch(() => undefined)
+    const interval = intervalRef
+    return () => { window.clearTimeout(restorePending); unsubscribe(); clearInterval(interval.current!); stopAudio() }
   }, [])
 
   // When active, the shared engine is the source of truth for display.
@@ -634,9 +638,8 @@ export default function FocusPage() {
   }
 
   async function saveSession(input: FinishedFocusSession & { sessionId: string; sessionLabel: string }) {
-    if (advanced && (partType === 'test' || partType === 'study_test') && testsTotal !== '' &&
-      Number(testsCorrect || 0) + Number(testsWrong || 0) > testsTotal) {
-      setToast('مجموع درست و غلط نمی‌تواند از تعداد کل بیشتر باشد.')
+    if (advanced && !testReportValid) {
+      setToast('برای ثبت تست، تعداد کل و درست/غلط را کامل و درست وارد کن.')
       return
     }
     try {
@@ -715,6 +718,9 @@ export default function FocusPage() {
   const ss = String(displayRemaining % 60).padStart(2, '0')
   const total = preset * 60
   const timerProgress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
+  const testTotal = testsTotal === '' ? 0 : testsTotal
+  const testAnswered = (testsCorrect === '' ? 0 : testsCorrect) + (testsWrong === '' ? 0 : testsWrong)
+  const testReportValid = (partType !== 'test' && partType !== 'study_test') || (testTotal > 0 && testAnswered <= testTotal)
 
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
@@ -852,12 +858,14 @@ export default function FocusPage() {
         {alarmAcknowledged && <><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} />
         {partType === 'test' || partType === 'study_test' ? <div className="study-numbers">
           {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><NumberStepper value={value} min={0} label={name} onChange={setter} /></label>)}
-          <div className="test-summary"><span>نزده <b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b></span><span>درصد صحیح <b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b></span></div>
-        </div> : null}
-        <div className="study-numbers">
-          <NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} />
-        </div>
-        <div className="modal-actions"><button className="btn primary" onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div></>}
+           <div className="test-summary"><span>نزده <b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b></span><span>درصد صحیح <b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b></span></div>
+           {!testReportValid && <small className="inline-error">برای ثبت تست، تعداد کل باید بیشتر از صفر باشد و مجموع درست و غلط از آن بیشتر نشود.</small>}
+         </div> : null}
+         <div className="study-numbers">
+           <NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} />
+         </div>
+         <div className="modal-actions"><button className="btn primary" disabled={!testReportValid} onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div></>}
+
       </div>
     </div>}
     {selectedSession && <div className="modal-backdrop" onClick={() => setSelectedSession(null)}>

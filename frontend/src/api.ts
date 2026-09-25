@@ -584,6 +584,8 @@ export type NutritionDay = {
 }
 export const getNutritionFoods = (query = '', limit = 12) =>
   request<{ foods: FoodResult[]; categories: string[] }>(`/api/nutrition/foods?query=${encodeURIComponent(query)}&limit=${limit}`)
+export const createNutritionCustomFood = (payload: { name: string; category: string; calories: number; protein: number; carbs: number; fat: number }) =>
+  request<{ ok: true; food: FoodResult }>('/api/nutrition/custom-foods', { method: 'POST', body: JSON.stringify(payload) })
 export const getNutritionDay = (date?: string) =>
   request<NutritionDay>(`/api/nutrition/day${date ? `?date=${encodeURIComponent(date)}` : ''}`)
 export const addNutritionEntry = (payload: { food_id: string; meal: NutritionEntry['meal']; quantity: number; unit: string; date?: string }) =>

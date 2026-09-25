@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Check, Flame, Grid3X3, LayoutGrid, RefreshCw, Trophy } from 'lucide-react'
 import { getCalendarHistory, toggleHabit, type CalendarHistoryResponse, type CalendarHistoryRow } from '../api'
 import './CalendarPage.css'
@@ -72,7 +72,7 @@ export default function CalendarPage() {
       })
   }, [])
 
-  const rows = history?.days ?? []
+  const rows = useMemo(() => history?.days ?? [], [history?.days])
   const today = history?.today ?? ''
   const rowByDate = useMemo(() => new Map(rows.map((row) => [row.date, row])), [rows])
   const monthKeys = useMemo(() => Array.from(new Set(rows.map((row) => monthKey(row.date)))), [rows])
@@ -85,7 +85,7 @@ export default function CalendarPage() {
     const keys = new Set(monthKeys.slice(start, monthIndex + 1))
     return rows.filter((row) => keys.has(monthKey(row.date)))
   }, [monthIndex, monthKeys, range, rows])
-  const filtered = (row: CalendarHistoryRow | undefined) => {
+  const filtered = useCallback((row: CalendarHistoryRow | undefined) => {
     const source = row ?? { date: '', completed: 0, total_habits: 0, habits: [] }
     return habitId === 'all' ? source : {
       ...source,
@@ -93,7 +93,7 @@ export default function CalendarPage() {
       completed: source.habits.filter((habit) => habit.id === habitId && habit.completed).length,
       total_habits: source.habits.some((habit) => habit.id === habitId) ? 1 : 0,
     }
-  }
+  }, [habitId])
   const selected = selectedDate ? filtered(rowByDate.get(selectedDate) ?? { date: selectedDate, completed: 0, total_habits: 0, habits: [] }) : undefined
   const selectedRate = completion(selected)
   const selectedMetric = habitId !== 'all' ? history?.metrics[habitId] : undefined
@@ -106,7 +106,7 @@ export default function CalendarPage() {
       return { name, average: matching.length ? Math.round(matching.reduce((sum, row) => sum + completion(filtered(row)), 0) / matching.length) : 0, count: matching.length }
     })
     return stats.filter((item) => item.count >= 2)
-  }, [visibleRows, habitId])
+  }, [visibleRows, filtered])
   const bestWeekday = weekdayStats.length ? weekdayStats.reduce((best, item) => item.average > best.average ? item : best) : undefined
   const weakestWeekday = weekdayStats.length ? weekdayStats.reduce((best, item) => item.average < best.average ? item : best) : undefined
 

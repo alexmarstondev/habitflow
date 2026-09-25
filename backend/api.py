@@ -154,6 +154,15 @@ class NutritionTargetsPayload(BaseModel):
     fat: float = Field(ge=0, le=300)
 
 
+class NutritionCustomFoodPayload(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    category: str = Field(default="غذای سفارشی", max_length=40)
+    calories: float = Field(ge=0, le=1000)
+    protein: float = Field(ge=0, le=100)
+    carbs: float = Field(ge=0, le=100)
+    fat: float = Field(ge=0, le=100)
+
+
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
@@ -720,11 +729,26 @@ def nutrition_foods(query: str = Query(default="", max_length=80), limit: int = 
     user_id = require_registered_user(user_id, authorization, session_token)
     from .services.nutrition import FOODS, search_foods
 
-    favorites = set(habitflow.get_user(user_id).get("nutrition", {}).get("favorites", []))
-    foods = search_foods(query, limit)
+    user = habitflow.get_user(user_id)
+    custom_foods = user.get("nutrition", {}).get("custom_foods", [])
+    favorites = set(user.get("nutrition", {}).get("favorites", []))
+    foods = search_foods(query, limit, custom_foods)
     for food in foods:
         food["favorite"] = food["id"] in favorites
-    return {"foods": foods, "categories": sorted({food["category"] for food in FOODS})}
+    categories = {food["category"] for food in FOODS}
+    categories.update(str(food.get("category", "")) for food in custom_foods if isinstance(food, dict))
+    return {"foods": foods, "categories": sorted(category for category in categories if category)}
+
+
+@app.post("/api/nutrition/custom-foods")
+def create_nutrition_custom_food(payload: NutritionCustomFoodPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_registered_user(user_id, authorization, session_token)
+    from .services.nutrition import create_custom_food
+
+    food = create_custom_food(habitflow.get_user(user_id), name=payload.name, category=payload.category, calories=payload.calories, protein=payload.protein, carbs=payload.carbs, fat=payload.fat)
+    food["favorite"] = False
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "food": food}
 
 
 @app.get("/api/nutrition/day")
@@ -1254,6 +1278,15 @@ class FocusCompletePayload(BaseModel):
 def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
     from .services.personal_os import complete_focus_session, focus_summary
+
+    if payload.part_type in {"test", "study_test"}:
+        total = payload.tests_total
+        correct = payload.tests_correct
+        wrong = payload.tests_wrong
+        if total is None or total < 1 or correct is None or wrong is None:
+            raise HTTPException(status_code=422, detail="برای پارت تست، تعداد کل، درست و غلط الزامی است.")
+        if correct + wrong > total:
+            raise HTTPException(status_code=422, detail="مجموع درست و غلط نمی‌تواند از تعداد کل بیشتر باشد.")
 
     result = complete_focus_session(
         habitflow.data, str(user_id),

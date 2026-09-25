@@ -21,11 +21,39 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  async function loadGroups() {
+    try {
+      const response = await getMyGroups()
+      setGroups(response.groups)
+      setSelected((current) => response.groups.some((group) => group.id === current) ? current : response.groups[0]?.id ?? null)
+    } catch {
+      setError('بارگذاری گروه‌ها انجام نشد.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function refreshGroups() {
+    setLoading(true)
+    setError('')
+    await loadGroups()
+  }
+
   useEffect(() => {
+    let active = true
     getMyGroups()
-      .then(({ groups }) => { setGroups(groups); setSelected(groups[0]?.id ?? null) })
-      .catch(() => setError('بارگذاری گروه‌ها انجام نشد.'))
-      .finally(() => setLoading(false))
+      .then((response) => {
+        if (!active) return
+        setGroups(response.groups)
+        setSelected(response.groups[0]?.id ?? null)
+        setLoading(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setError('بارگذاری گروه‌ها انجام نشد.')
+        setLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
   useEffect(() => {
@@ -44,6 +72,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
       <Swords size={26} />
       <b>هنوز در هیچ چالش گروهی نیستی</b>
       <p>ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده.</p>
+      <button className="btn secondary" onClick={() => void refreshGroups()}>تلاش دوباره</button>
       {telegramName && <small>شناسه تلگرام: {telegramName}</small>}
     </div>
   )
@@ -53,7 +82,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   const submitted = group?.my_submitted
 
   return <div className="page-view groups-view">
-     <div className="page-header"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div></div>
+     <div className="page-header"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div><button className="btn ghost" onClick={() => void refreshGroups()}>به‌روزرسانی</button></div>
 
     <div className="group-tabs">
       {groups.map((g) => (

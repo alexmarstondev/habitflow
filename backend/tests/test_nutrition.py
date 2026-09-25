@@ -18,6 +18,15 @@ def test_day_payload_does_not_create_nan_or_infinity():
     assert all(isinstance(value, (int, float)) for value in payload["totals"].values())
 
 
+def test_custom_food_is_searchable_and_can_be_logged():
+    user = {"nutrition": {"version": 1, "targets": {"calories": 2000, "protein": 120, "carbs": 250, "fat": 65}, "entries": [], "favorites": [], "recent": []}}
+    food = nutrition.create_custom_food(user, name="آش خانگی", category="خانه", calories=180, protein=8, carbs=25, fat=4)
+    assert nutrition.search_foods("آش خانگی", custom_foods=user["nutrition"]["custom_foods"])[0]["id"] == food["id"]
+    entry = nutrition.add_entry(user, food_id=food["id"], meal="dinner", quantity=1, unit="g", day="2026-03-02")
+    assert entry["food_name"] == "آش خانگی"
+    assert entry["calories"] == 180
+
+
 def test_invalid_test_totals_are_not_created_in_nutrition():
     user = {"nutrition": {"version": 1, "targets": {"calories": 2000, "protein": 120, "carbs": 250, "fat": 65}, "entries": [], "favorites": [], "recent": []}}
     entry = nutrition.add_entry(user, food_id="tea", meal="snack", quantity=1, unit="cup", day="2026-03-02")

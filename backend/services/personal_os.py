@@ -62,7 +62,7 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     if tests_total is not None:
         tests_total = max(0, int(tests_total))
         tests_correct = max(0, min(int(tests_correct or 0), tests_total))
-        tests_wrong = max(0, min(int(tests_wrong or 0), tests_total))
+        tests_wrong = max(0, min(int(tests_wrong or 0), tests_total - tests_correct))
         tests_unanswered = max(0, tests_total - tests_correct - tests_wrong)
         correct_percent = round(tests_correct * 100 / tests_total, 1) if tests_total else 0
     else:

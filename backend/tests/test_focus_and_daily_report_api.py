@@ -38,6 +38,20 @@ def test_focus_complete_rejects_blank_session_id():
     assert response.status_code == 422
 
 
+def test_focus_test_part_requires_consistent_results():
+    client = _client("focus-test-validation")
+    response = client.post("/api/focus/complete", json={
+        "minutes": 25,
+        "session_id": "test-invalid",
+        "mode": "study",
+        "part_type": "test",
+        "tests_total": 10,
+        "tests_correct": 8,
+        "tests_wrong": 4,
+    })
+    assert response.status_code == 422
+
+
 def test_daily_report_returns_real_structured_data_and_text():
     uid = "report-api-user"
     api.habitflow.data.setdefault("users", {})[uid] = {

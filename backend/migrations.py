@@ -197,6 +197,7 @@ def ensure_latest_user_shape(user: dict[str, Any]) -> None:
     nutrition.setdefault("entries", [])
     nutrition.setdefault("favorites", [])
     nutrition.setdefault("recent", [])
+    nutrition.setdefault("custom_foods", [])
 
 
 MIGRATIONS: dict[int, Any] = {

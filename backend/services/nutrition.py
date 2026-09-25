@@ -72,8 +72,9 @@ def ensure_nutrition(user: dict[str, Any]) -> dict[str, Any]:
     return user["nutrition"]
 
 
-def _food_by_id(food_id: str) -> dict[str, Any] | None:
-    return next((food for food in FOODS if food["id"] == food_id), None)
+def _food_by_id(user: dict[str, Any], food_id: str) -> dict[str, Any] | None:
+    foods = [*FOODS, *[food for food in ensure_nutrition(user).get("custom_foods", []) if isinstance(food, dict)]]
+    return next((food for food in foods if food.get("id") == food_id), None)
 
 
 def _portion(food: dict[str, Any], unit: str) -> tuple[str, float]:
@@ -106,12 +107,29 @@ def food_result(food: dict[str, Any], quantity: float = 1, unit: str | None = No
     }
 
 
-def search_foods(query: str = "", limit: int = 12) -> list[dict[str, Any]]:
+def search_foods(query: str = "", limit: int = 12, custom_foods: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     needle = normalize_query(query)
-    rows = FOODS
+    rows = [*FOODS, *[food for food in (custom_foods or []) if isinstance(food, dict)]]
     if needle:
-        rows = [food for food in rows if needle in normalize_query(food["name"]) or needle in normalize_query(food["category"])]
+        rows = [food for food in rows if needle in normalize_query(str(food.get("name", ""))) or needle in normalize_query(str(food.get("category", "")))]
     return [food_result(food) for food in rows[: max(1, min(limit, 50))]]
+
+
+def create_custom_food(user: dict[str, Any], *, name: str, category: str, calories: float, protein: float, carbs: float, fat: float) -> dict[str, Any]:
+    nutrition = ensure_nutrition(user)
+    clean_name = name.strip()[:80]
+    if not clean_name:
+        raise HTTPException(status_code=422, detail="نام غذا الزامی است.")
+    stamp = datetime.now().timestamp()
+    food = {
+        "id": f"custom-{base64.urlsafe_b64encode(f'{clean_name}:{stamp}'.encode()).decode().rstrip('=')[:16]}",
+        "name": clean_name,
+        "category": category.strip()[:40] or "غذای سفارشی",
+        "per_100g": (max(0, round(float(calories), 1)), max(0, round(float(protein), 1)), max(0, round(float(carbs), 1)), max(0, round(float(fat), 1))),
+        "portions": [("g", "۱۰۰ گرم", 100), ("piece", "۱ واحد", 100)],
+    }
+    nutrition.setdefault("custom_foods", []).append(food)
+    return food_result(food)
 
 
 def add_entry(user: dict[str, Any], *, food_id: str, meal: str, quantity: float, unit: str, day: str | None = None, now_iso: str | None = None) -> dict[str, Any]:
@@ -119,7 +137,7 @@ def add_entry(user: dict[str, Any], *, food_id: str, meal: str, quantity: float,
         raise HTTPException(status_code=422, detail="وعده معتبر نیست.")
     if quantity <= 0 or quantity > 50:
         raise HTTPException(status_code=422, detail="مقدار باید بین ۰٫۱ تا ۵۰ باشد.")
-    food = _food_by_id(food_id)
+    food = _food_by_id(user, food_id)
     if food is None:
         raise HTTPException(status_code=404, detail="غذا پیدا نشد.")
     result = food_result(food, quantity, unit)
@@ -149,7 +167,7 @@ def update_entry(user: dict[str, Any], entry_id: str, *, quantity: float, unit: 
     entry = next((item for item in nutrition["entries"] if item.get("id") == entry_id), None)
     if entry is None:
         return None
-    food = _food_by_id(str(entry.get("food_id", "")))
+    food = _food_by_id(user, str(entry.get("food_id", "")))
     if food is None:
         return None
     result = food_result(food, quantity, unit)
