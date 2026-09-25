@@ -220,8 +220,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
 
   return <div className="home-view">
     <div className="home-stagger">
-      <div className="home-top-grid">
-        <header className="home-header">
+      <div className="home-command-center">
+        <header className="home-header home-profile-panel">
           <div className="home-profile">
             <button className="home-avatar-action" onClick={() => onNavigate('profile')} aria-label="باز کردن پروفایل">
               <Avatar photoUrl={profile.photo_url} name={profile.display_name} size={68} ring />
@@ -280,10 +280,12 @@ function WeeklyChart({ rows }: { rows: ActivityRow[] }) {
   const [activeIndex, setActiveIndex] = useState(Math.max(0, rows.length - 1))
   const width = 620
   const height = 190
+  const hasData = rows.length >= 3 && rows.some((row) => row.score > 0 || row.completed > 0 || row.checklist_done > 0 || row.focus_minutes > 0)
   const points = rows.map((row, index) => ({ row, x: rows.length > 1 ? index / (rows.length - 1) * width : width / 2, y: height - Math.max(0, Math.min(100, row.score)) / 100 * (height - 24) - 12 }))
   const active = points[Math.min(activeIndex, Math.max(0, points.length - 1))]
   const line = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
   const area = points.length ? `${line} L ${width} ${height} L 0 ${height} Z` : ''
+  if (!hasData) return <div className="home-chart-empty"><div className="home-chart-empty-mark"><CircleDot size={19} /></div><b>روند هفتگی هنوز شکل نگرفته</b><p>{rows.length ? 'داده کافی برای رسم خطی معنادار وجود ندارد.' : 'اولین فعالیت‌هایت را ثبت کن تا نمودار واقعی شکل بگیرد.'}</p><div className="home-chart-empty-days">{rows.map((row) => <span key={row.date}>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</span>)}</div></div>
   return <div className="home-chart">
     <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="نمودار فعالیت هفت روز اخیر">
       <defs><linearGradient id="home-area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent-bright)" stopOpacity=".25" /><stop offset="1" stopColor="var(--accent-bright)" stopOpacity="0" /></linearGradient></defs>
@@ -292,7 +294,7 @@ function WeeklyChart({ rows }: { rows: ActivityRow[] }) {
       <path className="home-chart-line" d={line} />
       {points.map((point, index) => <g key={point.row.date} className="home-chart-point" tabIndex={0} role="button" aria-label={`${formatDate(point.row.date)}؛ امتیاز ${point.row.score} درصد`} onMouseEnter={() => setActiveIndex(index)} onFocus={() => setActiveIndex(index)} onClick={() => setActiveIndex(index)}><circle cx={point.x} cy={point.y} r={activeIndex === index ? 6 : 4} /><title>{`${formatDate(point.row.date)} · ${point.row.score}%`}</title></g>)}
     </svg>
-    {active && <div className="home-chart-tooltip" role="status"><b>{formatDate(active.row.date)}</b><span><Timer size={12} /> {formatNumber(active.row.focus_minutes)} دقیقه Focus</span><span><CircleDot size={12} /> {active.row.completed}/{active.row.total_habits} عادت</span><span><ClipboardCheck size={12} /> {formatNumber(active.row.checklist_done)} چک‌لیست</span><span><Zap size={12} /> امتیاز روز {formatNumber(active.row.score)}</span></div>}
+    <div className="home-chart-detail" aria-live="polite">{active ? <><b>{formatDate(active.row.date)}</b><span><Timer size={12} /> {formatNumber(active.row.focus_minutes)}′ Focus</span><span><CircleDot size={12} /> {active.row.completed}/{active.row.total_habits} عادت</span><span><ClipboardCheck size={12} /> {formatNumber(active.row.checklist_done)} چک‌لیست</span><span><Zap size={12} /> امتیاز {formatNumber(active.row.score)}</span></> : <span>برای دیدن جزئیات، یک روز را انتخاب کن.</span>}</div>
     <div className="home-chart-labels">{rows.map((row) => <span key={row.date}>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</span>)}</div>
   </div>
 }
