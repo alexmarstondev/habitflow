@@ -1508,3 +1508,104 @@
 
 /* Pixel numeric punctuations: counters read as game digits */
 [data-theme='pixel'] { --font-num: 'Courier New', ui-monospace, monospace; }
+
+:root,
+[data-theme] {
+  --color-scheme: dark;
+  --background: var(--bg);
+  --background-secondary: var(--surface);
+  --surface-raised: var(--elevated);
+  --surface-overlay: color-mix(in srgb, var(--elevated) 92%, transparent);
+  --surface-hover: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  --surface-active: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  --surface-selected: var(--theme-highlight);
+  --text-primary: var(--ink);
+  --text-secondary: var(--muted);
+  --text-muted: var(--muted);
+  --text-disabled: color-mix(in srgb, var(--muted) 55%, transparent);
+  --border: var(--line);
+  --border-subtle: var(--line-soft);
+  --border-strong: color-mix(in srgb, var(--line) 80%, var(--ink) 20%);
+  --accent-hover: var(--accent-bright);
+  --accent-active: color-mix(in srgb, var(--accent) 82%, var(--ink));
+  --success-soft: color-mix(in srgb, var(--success) 14%, var(--surface));
+  --warning-soft: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  --danger-soft: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  --info-soft: color-mix(in srgb, var(--info) 14%, var(--surface));
+  --focus-ring: var(--ring);
+  --on-success: #fff;
+  --on-warning: #2a1c08;
+  --on-danger: #fff;
+  --on-info: #fff;
+  --control-knob: var(--ink);
+  --on-heat-perfect: #241a00;
+  --scrim: color-mix(in srgb, var(--bg) 78%, transparent);
+  --button-primary-bg: var(--accent);
+  --button-primary-hover: var(--accent-bright);
+  --button-primary-ink: var(--on-accent);
+  --button-secondary-bg: var(--surface-2);
+  --button-secondary-hover: var(--surface-hover);
+  --button-ghost-hover: var(--surface-hover);
+  --input-bg: var(--surface-2);
+  --input-hover-border: color-mix(in srgb, var(--accent) 28%, var(--border));
+  --card-bg: var(--surface);
+  --card-raised-bg: var(--surface-raised);
+  --card-overlay-bg: var(--surface-overlay);
+  --nav-bg: color-mix(in srgb, var(--surface) 92%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --nav-active-indicator: var(--accent);
+  --modal-bg: var(--surface-raised);
+  --dropdown-bg: var(--surface-raised);
+  --tooltip-bg: var(--ink);
+  --tooltip-ink: var(--bg);
+  --tabs-active-bg: var(--surface-selected);
+  --badge-bg: var(--accent-soft);
+  --chart-grid: var(--border-subtle);
+  --chart-axis: var(--muted);
+  --chart-tooltip-bg: var(--surface-raised);
+  --chart-tooltip-ink: var(--ink);
+  --progress-track: var(--surface-2);
+  --progress-fill: var(--accent);
+  --achievement-locked-bg: var(--surface-2);
+  --achievement-unlocked-bg: var(--surface-selected);
+  --leaderboard-current-bg: var(--surface-selected);
+  --rank-1-bg: linear-gradient(135deg, #ffd66b, #f2b134);
+  --rank-2-bg: linear-gradient(135deg, #e3e8ef, #b9c2cf);
+  --rank-3-bg: linear-gradient(135deg, #e8b27a, #c98a4e);
+  --rank-1-ink: #1c1408;
+  --rank-2-ink: #15181c;
+  --rank-3-ink: #1c1208;
+  --focus-bg: var(--surface);
+  --calorie-bg: var(--surface);
+  --profile-cover: var(--theme-wallpaper);
+  --analytics-bg: var(--surface);
+  --shadow-button: var(--button-shadow);
+}
+
+[data-theme='duolingo'],
+[data-theme='pastel'],
+[data-theme='rose-quartz'],
+[data-theme='nature'],
+[data-theme='love'],
+[data-theme='frost'],
+[data-theme='academia'] { --color-scheme: light; }
+
+[data-theme='midnight'] {
+  --bg: #080b12;
+  --surface: #0f1520;
+  --surface-2: #151d2a;
+  --elevated: #1b2635;
+  --line: rgba(196, 214, 239, .14);
+  --line-soft: rgba(196, 214, 239, .08);
+  --ink: #f3f6fb;
+  --muted: #9aa8bc;
+  --accent: #c1494c;
+  --accent-bright: #e06a6d;
+  --accent-soft: rgba(193, 73, 76, .18);
+  --accent-glow: rgba(193, 73, 76, .3);
+  --theme-wallpaper: radial-gradient(ellipse at 82% -10%, rgba(193, 73, 76, .2), transparent 36%), linear-gradient(145deg, #080b12, #111a27);
+  --theme-pattern: radial-gradient(circle, rgba(220, 235, 255, .08) 0 1px, transparent 1.5px);
+  --theme-card-sheen: linear-gradient(145deg, rgba(255, 255, 255, .035), transparent 48%);
+  --radius: 14px;
+  --radius-lg: 20px;
+}

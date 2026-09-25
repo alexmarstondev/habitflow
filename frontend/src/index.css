@@ -5,8 +5,8 @@
   --font-display: 'Estedad', 'Vazirmatn', Tahoma, sans-serif;
   --font-num: 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
   font-family: var(--font-sans);
-  color: #f1eee8;
-  background: #0b0b0d;
+  color: var(--text-primary, #f1eee8);
+  background: var(--background, #0b0b0d);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

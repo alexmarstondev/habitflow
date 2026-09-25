@@ -46,6 +46,6 @@ export default function WelcomePage({ theme, onContinue }: WelcomePageProps) {
         </article>)}
       </div>
     </section>
-    <footer className="welcome-footer"><p>یک قدم کوچک، شروع یک مسیر تازه است.</p><button type="button" className="btn primary" onClick={onContinue}>بزن بریم</button></footer>
+    <footer className="welcome-footer"><p>تقدیم به M 💜</p><button type="button" className="btn primary" onClick={onContinue}>بزن بریم</button></footer>
   </main>
 }

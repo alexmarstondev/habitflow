@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react'
-import { Check, Info, Link2, Mail, Monitor, User } from 'lucide-react'
+import { Check, Info, Link2, Mail, Monitor, Moon, Sun, User } from 'lucide-react'
 import {
   attachEmail, getLinkStatus,
   type LinkStatus,
 } from '../api'
-import { THEMES, applyReduceMotion, applyTheme, getReduceMotion, getStoredTheme, type ThemeId } from '../lib/theme'
+import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import './Profile.css'
 
-export default function SettingsPage({ collapsed, onCollapseChange, section }: {
+type SettingsPageProps = {
   collapsed: boolean
   onCollapseChange: (value: boolean) => void
   section?: 'appearance' | 'security' | 'preferences'
-}) {
+  theme?: ThemeId
+  appearanceMode?: AppearanceMode
+  onThemeChange?: (id: ThemeId) => void
+  onAppearanceModeChange?: (mode: AppearanceMode) => void
+}
+
+export default function SettingsPage({ collapsed, onCollapseChange, section, theme = 'midnight', appearanceMode = 'dark', onThemeChange = () => undefined, onAppearanceModeChange = () => undefined }: SettingsPageProps) {
   const [me, setMe] = useState<{ display_name: string; username?: string; user_id: string } | null>(null)
-  const [theme, setTheme] = useState<ThemeId>(() => getStoredTheme())
   const [reducedMotion, setReducedMotion] = useState(() => getReduceMotion())
   const [uiSound, setUiSound] = useState(() => isUiSoundEnabled())
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
@@ -26,11 +31,6 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
     import('../api').then(({ getMe }) => getMe().then(setMe).catch(() => undefined))
     getLinkStatus().then(setLinkStatus).catch(() => setLinkStatus(null))
   }, [])
-
-  function pickTheme(id: ThemeId) {
-    applyTheme(id)
-    setTheme(id)
-  }
 
   function toggleMotion(checked: boolean) {
     applyReduceMotion(checked)
@@ -71,13 +71,18 @@ export default function SettingsPage({ collapsed, onCollapseChange, section }: {
 
     {/* ---------- Appearance / Theme Gallery ---------- */}
     {show('appearance') && <section className="settings-card wide">
-      <b>تم و ظاهر</b>
-      <p className="settings-p">هر تم یک پالت کامل دارد؛ انتخاب تو ذخیره می‌شود.</p>
-      <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
+       <b>تم و ظاهر</b>
+       <p className="settings-p">حالت روشن، تاریک یا هماهنگ با دستگاه را انتخاب کن؛ انتخاب تو ذخیره می‌شود.</p>
+       <div className="appearance-mode" role="radiogroup" aria-label="حالت ظاهر">
+         <button type="button" role="radio" aria-checked={appearanceMode === 'light'} className={appearanceMode === 'light' ? 'active' : ''} onClick={() => onAppearanceModeChange('light')}><Sun size={15} /> روشن</button>
+         <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={15} /> تاریک</button>
+         <button type="button" role="radio" aria-checked={appearanceMode === 'system'} className={appearanceMode === 'system' ? 'active' : ''} onClick={() => onAppearanceModeChange('system')}><Monitor size={15} /> سیستم</button>
+       </div>
+       <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
         {THEMES.map((meta) => (
           <button key={meta.id} role="radio" aria-checked={theme === meta.id} data-theme-preview={meta.id}
-            className={`theme-card ${theme === meta.id ? 'active' : ''}`}
-            onClick={() => pickTheme(meta.id)}>
+             className={`theme-card ${theme === meta.id ? 'active' : ''}`}
+             onClick={() => onThemeChange(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
             <span className="theme-preview-top">
               <span className="theme-preview-dot" style={{ background: meta.swatch.accent }} />

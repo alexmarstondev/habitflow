@@ -265,7 +265,7 @@ export function ProfileView() {
 
     <div className="pc-panel" role="tabpanel" key={tab}>
       {tab === 'account' && <AccountPanel profile={profile} analytics={analytics} />}
-      {tab === 'connections' && <ConnectionsPage />}
+      {tab === 'connections' && <ConnectionsPage embedded />}
       {tab === 'preferences' && <SettingsPage section="preferences" {...settingsProps} />}
       {tab === 'security' && <SettingsPage section="security" {...settingsProps} />}
     </div>

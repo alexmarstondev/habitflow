@@ -892,7 +892,7 @@ function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; o
       <h2>گزارش کامل روز</h2>
       <pre className="daily-report-preview">{report.text}</pre>
       <div className="report-actions">
-        <button className="btn3d" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
+        <button className="btn primary" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
         <button className="btn" onClick={download}>دانلود فایل txt</button>
       </div>
     </div>

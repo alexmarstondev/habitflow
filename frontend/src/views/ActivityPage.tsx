@@ -144,7 +144,7 @@ export default function ActivityPage() {
     {days && (days.length === 0 ? (errored ? <div className="error-state">
       <Illustration kind="growth" size={130} />
       <p>بارگذاری فعالیت با خطا مواجه شد. اتصال اینترنت رو بررسی کن.</p>
-      <button className="btn3d btn3d--ghost" onClick={retry}>تلاش دوباره</button>
+      <button className="btn ghost" onClick={retry}>تلاش دوباره</button>
     </div> : <div className="empty-illustrated">
       <Illustration kind="growth" size={150} />
       <p>هنوز فعالیتی ثبت نشده. اولین عادتت رو انجام بده تا نقشه اینجا زنده بشه.</p>

@@ -93,7 +93,7 @@ export function LeaderboardPage() {
         <div className="error-state">
           <Trophy size={34} />
           <p>{error}</p>
-          <button className="btn3d btn3d--ghost" onClick={() => { setLoading(true); setError(''); setNonce((n) => n + 1) }}>تلاش دوباره</button>
+          <button className="btn ghost" onClick={() => { setLoading(true); setError(''); setNonce((n) => n + 1) }}>تلاش دوباره</button>
         </div>
       )}
 

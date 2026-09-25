@@ -83,7 +83,7 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
                 گروه Zentra
               </button>
             </div>
-            <button type="submit" className="btn3d" disabled={busy || message.trim().length < 2}>
+            <button type="submit" className="btn primary" disabled={busy || message.trim().length < 2}>
               <Send size={15} /> {busy ? 'در حال ارسال…' : 'ارسال گزارش'}
             </button>
           </form>

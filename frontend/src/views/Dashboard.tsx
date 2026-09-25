@@ -3,8 +3,8 @@ import {
   Apple, Check, ClipboardCheck, Clock, Flame, Plus, Timer, ArrowUpLeft, CircleDot,
 } from 'lucide-react'
 import {
-  getDashboard, getGoals, getOverview, toggleHabit,
-  getActivity, getDailyReport, type ActivityRow, type ActivitySummary, type DashboardResponse, type Goal, type LevelInfo, type OverviewResponse, type DailyReportResponse,
+  getDashboard, getDailyReport, getGoals, getOverview, toggleHabit,
+  type ActivityRow, type DailyReportResponse, type DashboardResponse, type Goal, type LevelInfo, type OverviewResponse,
 } from '../api'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/Avatar'
@@ -39,7 +39,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const [error, setError] = useState('')
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
-  const [activity, setActivity] = useState<{ days: ActivityRow[]; summary: ActivitySummary } | null>(null)
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [goals, setGoals] = useState<Goal[]>([])
@@ -52,7 +51,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
 
   useEffect(() => {
     getOverview().then(setOverview).catch(() => setError('بارگذاری داشبورد ناموفق بود.'))
-    getActivity(30).then(({ days, summary }) => setActivity({ days, summary })).catch(() => undefined)
     getGoals().then(({ goals: nextGoals }) => setGoals(nextGoals.filter((goal) => !goal.done).slice(0, 3))).catch(() => undefined)
   }, [])
 
@@ -191,7 +189,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             <span className="section-label">TODAY&apos;S PROGRESS</span>
              <h2>{viewingToday ? 'پیشرفت امروز' : `پیشرفت ${selectedDateLabel}`}</h2>
              <p>{viewingToday ? (submitted ? 'امروز ثبت شد' : 'وضعیت امروزت را همین‌جا جلو ببر.') : 'این خلاصه از روز انتخاب‌شده است؛ اقدام بعدی فقط برای امروز فعال است.'}</p>
-            <div className="dt-stats">
+             <button className="dash-link dt-report-link" onClick={() => void openDailyReport()}>گزارش روز</button>
+             <div className="dt-stats">
               <button className="dt-stat" onClick={() => onNavigate('habits')}>
                 <small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b>
               </button>
@@ -238,31 +237,11 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
            <div className="dash-goals-list">{goals.map((goal) => <button key={goal.id} className="dash-goal" onClick={() => onNavigate('progress')}><span className="dg-ico"><CircleDot size={18} /></span><span className="dg-copy"><small>{goal.category}</small><b>{goal.title}</b></span><span className="dg-pct">{Math.round(goal.progress_pct)}٪</span></button>)}</div>
          </section>}
 
-         {activity && <section className="dash-activity card">
-          <div className="dw-head">
-            <div><span className="section-label">MY ACTIVITY · 30 DAYS</span><h2>فعالیت من</h2></div>
-            <div className="dash-head-actions">
-              <button className="dash-link" onClick={() => void openDailyReport()}>گزارش روز</button>
-              <button className="dash-link" onClick={() => onNavigate('activity')}>جزئیات ←</button>
-            </div>
-          </div>
-          <div className="dash-activity-grid">
-            {activity.days.slice(-30).map((row) => (
-              <span key={row.date} className={`activity-dot l${Math.min(4, Math.max(0, Math.ceil(row.score / 25)))}`}
-                title={`${row.date} · ${row.score}%`} aria-label={`${row.date} · ${row.score}%`} />
-            ))}
-          </div>
-          <div className="dash-activity-foot">
-            <span>{activity.summary.active_days} روز فعال</span>
-            <span>{activity.summary.total_xp.toLocaleString('fa-IR')} XP</span>
-            <span>{activity.summary.total_focus_minutes} دقیقه تمرکز</span>
-          </div>
-        </section>}
-      </div>
-      {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
-    </div>
-  )
-}
+       </div>
+       {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
+     </div>
+   )
+ }
 
 function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -287,8 +266,8 @@ function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; o
       <h2>گزارش روز</h2>
       <pre className="daily-report-preview">{report.text}</pre>
       <div className="report-actions">
-        <button className="btn3d" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
-        <button className="btn" onClick={download}>دانلود فایل txt</button>
+        <button className="btn primary" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
+        <button className="btn ghost" onClick={download}>دانلود فایل txt</button>
       </div>
     </div>
   </div>

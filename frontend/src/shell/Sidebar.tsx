@@ -74,7 +74,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
 
     {!collapsed && (
       <div className="sidebar-foot">
-        <span className="sf-text">ساخته‌شده برای استمرار</span>
+        <span className="sf-text">تقدیم به M 💜</span>
       </div>
     )}
   </aside>

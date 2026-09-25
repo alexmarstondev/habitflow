@@ -63,7 +63,9 @@ export function initializeTelegram(): TelegramWebApp | undefined {
       setBackgroundColor?: (color: string) => void
     }
     const surface =
-      getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0b0b0d'
+      getComputedStyle(document.documentElement).getPropertyValue('--background').trim()
+      || getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+      || '#0b0b0d'
     tg.setHeaderColor?.(surface)
     tg.setBackgroundColor?.(surface)
   } catch (error) {

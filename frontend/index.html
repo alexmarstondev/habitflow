@@ -9,6 +9,25 @@
     <meta name="theme-color" content="#0b0b0d" />
     <meta name="description" content="Zentra | رشد روزانه، عادت‌سازی و استریک" />
     <title>Zentra | کنترل روزانه</title>
+    <script>
+      (() => {
+        const validThemes = new Set(['midnight', 'spotify', 'duolingo', 'ocean', 'forest', 'tokyo-night', 'pixel', 'pastel', 'duolingo-dark', 'rose-quartz', 'nature', 'love', 'frost', 'cosmic', 'cyber-lab', 'academia', 'dark-rpg', 'cyberpunk-2077'])
+        const lightThemes = new Set(['duolingo', 'pastel', 'rose-quartz', 'nature', 'love', 'frost', 'academia'])
+        const aliases = { night: 'midnight', light: 'love', retro: 'academia', paper: 'academia' }
+        try {
+          const stored = localStorage.getItem('zentra_theme_v3')
+          let selected = stored && (aliases[stored] || stored)
+          if (!validThemes.has(selected)) selected = 'midnight'
+          let mode = localStorage.getItem('zentra_appearance_mode_v1')
+          if (!['light', 'dark', 'system'].includes(mode)) mode = lightThemes.has(selected) ? 'light' : 'dark'
+          if (mode === 'system') selected = matchMedia('(prefers-color-scheme: dark)').matches ? 'midnight' : 'duolingo'
+          else if (lightThemes.has(selected) !== (mode === 'light')) selected = mode === 'dark' ? 'midnight' : 'duolingo'
+          document.documentElement.dataset.theme = selected
+          document.documentElement.style.colorScheme = lightThemes.has(selected) ? 'light' : 'dark'
+          document.querySelector('meta[name="theme-color"]').content = lightThemes.has(selected) ? '#f7fbf4' : '#0b0b0d'
+        } catch {}
+      })()
+    </script>
     <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>

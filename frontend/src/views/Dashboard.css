@@ -225,3 +225,8 @@
 .dash-goals .dash-goal:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface-2))}
 .dash-goals .dg-copy{min-width:0}
 .dash-goals .dg-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-view .dash-overview-copy h2,
+.dash-view .dt-body h2,
+.dash-view .dash-momentum h2,
+.dash-view .dash-habits h2{font-size:20px}
+.dt-report-link{display:inline-flex;margin:-4px 0 8px;padding:4px 0}

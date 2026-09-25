@@ -6,7 +6,7 @@ import {
   type ApiError, type TelegramLinkStart,
 } from '../api'
 import { BrandMark } from '../components/Brand'
-import { applyTheme, getStoredTheme } from '../lib/theme'
+import { applyTheme, getStoredAppearanceMode, getSystemTheme } from '../lib/theme'
 
 type Mode = 'login' | 'register'
 type LinkState = 'idle' | 'waiting' | 'linked' | 'expired' | 'conflict' | 'error'
@@ -19,7 +19,11 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [slide, setSlide] = useState(0)
-  const [loginTheme, setLoginTheme] = useState(() => getStoredTheme() === 'duolingo' ? 'light' : 'dark')
+  const [loginTheme, setLoginTheme] = useState<'dark' | 'light'>(() => {
+    const mode = getStoredAppearanceMode()
+    if (mode === 'system') return getSystemTheme() === 'midnight' ? 'dark' : 'light'
+    return mode
+  })
 
   const slides = [
     { icon: Target, eyebrow: 'مسیر روشن', title: 'هر روز فقط یک قدم بهتر', text: 'عادت‌هایت را ساده و قابل‌دیدن کن؛ زنترا کمک می‌کند بدون فشار، پیشرفتت را ادامه بدهی.' },

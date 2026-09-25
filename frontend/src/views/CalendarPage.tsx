@@ -130,7 +130,7 @@ export default function CalendarPage() {
   return <div className="calendar-new page-view">
     <header className="calendar-hero">
       <div><span className="section-label">HABIT RHYTHM</span><h1>ریتم <em>عادت‌هایت</em></h1><p>تاریخچه واقعی تو؛ جایی برای دیدن استمرار، افت‌ها و روزهای کامل.</p></div>
-      <button className="calendar-today btn3d" onClick={jumpToday}><CalendarDays size={16} /> امروز</button>
+      <button className="calendar-today btn primary" onClick={jumpToday}><CalendarDays size={16} /> امروز</button>
     </header>
     {error && <div className="calendar-error" role="alert">{error}<button onClick={() => { setError(''); void loadHistory() }}><RefreshCw size={14} /> تلاش دوباره</button></div>}
     <div className="calendar-controls">

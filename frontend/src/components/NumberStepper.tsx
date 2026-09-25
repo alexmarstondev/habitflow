@@ -14,6 +14,10 @@ type NumberStepperProps = {
   className?: string
 }
 
+function normalizeDigits(value: string): string {
+  return value.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))).replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+}
+
 function clamp(value: number, min?: number, max?: number) {
   return Math.min(max ?? value, Math.max(min ?? value, value))
 }
@@ -40,11 +44,12 @@ export function NumberStepper({
     <input
       className="number-stepper-input"
       type="text"
-      inputMode="numeric"
-      pattern="[0-9]*"
+       inputMode="numeric"
+       dir="ltr"
+       pattern="[0-9۰-۹٠-٩]*"
       value={value}
       onChange={(event) => {
-        const raw = event.target.value.replace(/[^\d]/g, '')
+        const raw = normalizeDigits(event.target.value).replace(/[^\d]/g, '')
         update(raw === '' ? '' : Number(raw))
       }}
       aria-label={label}

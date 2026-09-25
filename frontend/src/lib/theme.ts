@@ -69,37 +69,87 @@ export const THEMES: ThemeMeta[] = [
   { id: 'dark-rpg', emoji: '⚔', label: 'Dark RPG', hint: 'تیره، حماسی و progression محور', kind: 'dark', category: 'premium', concept: 'ماجراجویی و ارتقا', swatch: { bg: '#100d1a', surface: '#1d1630', accent: '#c084fc', ink: '#f4edff' } },
 ]
 
+export type AppearanceMode = 'light' | 'dark' | 'system'
+
 const THEME_KEY = 'zentra_theme_v3'
+const APPEARANCE_MODE_KEY = 'zentra_appearance_mode_v1'
 const MOTION_KEY = 'hf_reduce_motion'
+export const THEME_CHANGE_EVENT = 'zentra:theme-change'
+
+function readStorage(key: string): string | null {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+function writeStorage(key: string, value: string): void {
+  try { localStorage.setItem(key, value) } catch { return }
+}
+
+function transitionToTheme(theme: ThemeId): void {
+  const root = document.documentElement
+  if (readStorage(MOTION_KEY) !== '1') {
+    root.classList.add('theme-switching')
+    window.setTimeout(() => root.classList.remove('theme-switching'), 720)
+  }
+  const meta = THEMES.find((item) => item.id === theme)
+  root.dataset.theme = theme
+  root.style.colorScheme = meta?.kind === 'light' ? 'light' : 'dark'
+  window.dispatchEvent(new Event(THEME_CHANGE_EVENT))
+}
 
 export function getStoredTheme(): ThemeId {
-  const stored = localStorage.getItem(THEME_KEY)
+  const stored = readStorage(THEME_KEY)
   const migrated: Record<string, ThemeId> = { night: 'midnight', light: 'love', retro: 'academia', paper: 'academia' }
   const normalized = stored ? (migrated[stored] ?? stored) : null
   return normalized && THEMES.some((t) => t.id === normalized) ? normalized : 'midnight'
 }
 
+export function getStoredAppearanceMode(): AppearanceMode {
+  const stored = readStorage(APPEARANCE_MODE_KEY)
+  if (stored === 'light' || stored === 'dark' || stored === 'system') return stored
+  return THEMES.find((theme) => theme.id === getStoredTheme())?.kind ?? 'dark'
+}
+
+export function getSystemTheme(): ThemeId {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'midnight' : 'duolingo'
+}
+
+export function resolveTheme(mode: AppearanceMode = getStoredAppearanceMode(), selected: ThemeId = getStoredTheme()): ThemeId {
+  if (mode === 'system') return getSystemTheme()
+  const selectedMeta = THEMES.find((theme) => theme.id === selected)
+  if (selectedMeta?.kind === mode) return selected
+  return mode === 'dark' ? 'midnight' : 'duolingo'
+}
+
 export function applyTheme(theme: ThemeId): void {
-  const root = document.documentElement
-  if (localStorage.getItem(MOTION_KEY) !== '1') {
-    root.classList.add('theme-switching')
-    window.setTimeout(() => root.classList.remove('theme-switching'), 720)
-  }
-  root.dataset.theme = theme
-  localStorage.setItem(THEME_KEY, theme)
+  const meta = THEMES.find((item) => item.id === theme)
+  if (!meta) return
+  transitionToTheme(theme)
+  writeStorage(THEME_KEY, theme)
+  writeStorage(APPEARANCE_MODE_KEY, meta.kind)
+}
+
+export function applyAppearanceMode(mode: AppearanceMode): void {
+  writeStorage(APPEARANCE_MODE_KEY, mode)
+  transitionToTheme(resolveTheme(mode))
 }
 
 export function applyReduceMotion(reduced: boolean): void {
   document.documentElement.dataset.motion = reduced ? 'reduced' : 'full'
-  localStorage.setItem(MOTION_KEY, reduced ? '1' : '0')
+  writeStorage(MOTION_KEY, reduced ? '1' : '0')
 }
 
 export function getReduceMotion(): boolean {
-  return localStorage.getItem(MOTION_KEY) === '1'
+  return readStorage(MOTION_KEY) === '1'
 }
 
-/** Restore persisted appearance before first paint of the app shell. */
 export function initAppearance(): void {
-  applyTheme(getStoredTheme())
+  applyAppearanceMode(getStoredAppearanceMode())
   applyReduceMotion(getReduceMotion())
+  if (typeof window === 'undefined' || !window.matchMedia) return
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const onSystemChange = () => {
+    if (getStoredAppearanceMode() === 'system') applyAppearanceMode('system')
+  }
+  if (media.addEventListener) media.addEventListener('change', onSystemChange)
+  else media.addListener(onSystemChange)
 }

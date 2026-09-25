@@ -14,7 +14,7 @@ import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
-import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
+import { THEMES, applyAppearanceMode, applyTheme, applyReduceMotion, getReduceMotion, getStoredAppearanceMode, getStoredTheme, THEME_CHANGE_EVENT, type AppearanceMode, type ThemeId } from './lib/theme'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -97,6 +97,7 @@ function App() {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
+  const [appearanceMode, setAppearanceMode] = useState<AppearanceMode>(() => getStoredAppearanceMode())
   const [unread, setUnread] = useState(0)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
@@ -108,6 +109,15 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem('hf_sidebar_collapsed') === '1',
   )
+
+  useEffect(() => {
+    const syncAppearance = () => {
+      setThemeState(getStoredTheme())
+      setAppearanceMode(getStoredAppearanceMode())
+    }
+    window.addEventListener(THEME_CHANGE_EVENT, syncAppearance)
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, syncAppearance)
+  }, [])
 
   // ---- Telegram WebApp detection (unchanged contract) ----
   useEffect(() => {
@@ -239,6 +249,13 @@ function App() {
   function pickTheme(id: ThemeId) {
     applyTheme(id)
     setThemeState(id)
+    const selected = THEMES.find((meta) => meta.id === id)
+    if (selected) setAppearanceMode(selected.kind)
+  }
+
+  function pickAppearanceMode(mode: AppearanceMode) {
+    applyAppearanceMode(mode)
+    setAppearanceMode(mode)
   }
 
   function requireAccount() {
@@ -346,7 +363,7 @@ function App() {
       case 'progress': return <ProgressView />
       case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView />
-      case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} />
+      case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} />
       case 'admin': return <AdminPage />
     }
 
@@ -390,17 +407,24 @@ function App() {
                   <div><b>ظاهر زنترا</b><small>رنگی که با حال امروزت هماهنگ است</small></div>
                   <span className="theme-current-dot" style={{ background: THEMES.find((item) => item.id === theme)?.swatch.accent }} />
                 </div>
-                <div className="quick-theme-grid">
-                  {THEMES.filter((meta) => meta.id === 'midnight' || meta.id === 'duolingo').map((meta) => (
-                    <button key={meta.id} role="menuitemradio" aria-checked={theme === meta.id}
-                      className={theme === meta.id ? 'active' : ''} title={meta.label}
-                      onClick={() => pickTheme(meta.id)}>
-                      <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${meta.swatch.accent} 0 42%, ${meta.swatch.surface} 43% 100%)` }} />
-                      <span className="theme-copy"><b>{meta.id === 'midnight' ? 'حالت تاریک' : 'حالت روشن'}</b><small>{meta.id === 'midnight' ? 'تم پیش‌فرض زنترا' : 'روشن و پرانرژی'}</small></span>
-                      {theme === meta.id && <Check size={14} />}
-                    </button>
-                  ))}
-                </div>
+                 <div className="quick-theme-grid">
+                   <button role="menuitemradio" aria-checked={appearanceMode === 'system'}
+                     className={appearanceMode === 'system' ? 'active' : ''} title="تم سیستم"
+                     onClick={() => pickAppearanceMode('system')}>
+                     <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #0b0b0d 0 42%, #f7fbf4 43% 100%)' }} />
+                     <span className="theme-copy"><b>سیستم</b><small>هماهنگ با دستگاه</small></span>
+                     {appearanceMode === 'system' && <Check size={14} />}
+                   </button>
+                   {THEMES.filter((meta) => meta.id === 'midnight' || meta.id === 'duolingo').map((meta) => (
+                     <button key={meta.id} role="menuitemradio" aria-checked={appearanceMode === meta.kind}
+                       className={appearanceMode === meta.kind ? 'active' : ''} title={meta.label}
+                       onClick={() => pickTheme(meta.id)}>
+                       <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${meta.swatch.accent} 0 42%, ${meta.swatch.surface} 43% 100%)` }} />
+                       <span className="theme-copy"><b>{meta.id === 'midnight' ? 'حالت تاریک' : 'حالت روشن'}</b><small>{meta.id === 'midnight' ? 'تم پیش‌فرض زنترا' : 'روشن و پرانرژی'}</small></span>
+                       {appearanceMode === meta.kind && <Check size={14} />}
+                     </button>
+                   ))}
+                 </div>
                 <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('settings') }}>
                   تم‌های بیشتر <span>←</span>
                 </button>

@@ -578,7 +578,7 @@
 .feature-toggle span em{color:var(--accent-bright);font-size:8.5px;font-style:normal;border:1px solid var(--accent-soft);border-radius:99px;padding:1px 6px}
 .feature-toggle input{position:absolute;opacity:0;pointer-events:none}
 .feature-toggle i{position:relative;flex-shrink:0;width:34px;height:19px;background:var(--line);border-radius:99px;transition:background .2s}
-.feature-toggle i::before{content:'';position:absolute;top:2px;inset-inline-start:2px;width:15px;height:15px;background:#fff;border-radius:50%;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.feature-toggle i::before{content:'';position:absolute;top:2px;inset-inline-start:2px;width:15px;height:15px;background:var(--control-knob);border-radius:50%;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
 .feature-toggle input:checked+i{background:var(--success)}
 .feature-toggle input:checked+i::before{transform:translateX(-15px)}
 .feature-toggle input:focus-visible+i{outline:2px solid var(--accent-bright);outline-offset:2px}

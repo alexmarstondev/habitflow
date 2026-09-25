@@ -15,7 +15,7 @@ function statusChip(info: ProviderInfo): { label: string; cls: string } {
   return { label: 'متصل ✓', cls: 'on' }
 }
 
-export default function ConnectionsPage() {
+export default function ConnectionsPage({ embedded = false }: { embedded?: boolean }) {
   const [providers, setProviders] = useState<ProviderInfo[] | null>(null)
   const [telegram, setTelegram] = useState<TelegramConnection | null>(null)
   const [usernameInput, setUsernameInput] = useState<Record<string, string>>({})
@@ -91,10 +91,10 @@ export default function ConnectionsPage() {
     } finally { setBusy(null) }
   }
 
-  return <div className="page-view">
-    <header className="page-header">
+  return <div className={`page-view ${embedded ? 'connections-embedded' : ''}`.trim()}>
+    {!embedded && <header className="page-header">
       <div><span className="section-label">INTEGRATIONS</span><h1>Connections</h1></div>
-    </header>
+    </header>}
     <p className="page-sub">وضعیت واقعی هر اتصال اینجا نمایش داده می‌شود؛ چیزی «متصل» نشان داده نمی‌شود مگر اینکه واقعاً وصل باشد.</p>
     <aside className="telegram-invite-card">
       <b>زنترا را داخل تلگرام هم داشته باش</b>
