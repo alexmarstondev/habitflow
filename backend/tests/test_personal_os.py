@@ -92,6 +92,36 @@ def test_summary_stats_from_real_rows():
     assert summary["perfect_days"] == 2
 
 
+def test_event_page_reads_sources_and_paginates():
+    data, user = make_user()
+    user["days"]["2026-03-10"] = day(done=[1])
+    user["days"]["2026-03-10"]["completed_at"] = {"h1": "2026-03-10T08:00:00"}
+    user["focus_sessions"].append({
+        "id": "focus-1", "session_name": "مطالعه", "date": "2026-03-10",
+        "at": "2026-03-10T09:00:00", "minutes": 25, "status": "completed",
+    })
+    user["nutrition"] = {"entries": [{
+        "id": "food-1", "food_name": "برنج", "meal": "lunch",
+        "date": "2026-03-10", "at": "2026-03-10T12:00:00",
+    }]}
+    data["groups"] = {"-1": {
+        "title": "Arena", "members": {"1": {"status": "active"}},
+        "days": {"2026-03-10": {"submissions": {"1": {"at": "2026-03-10T18:00:00"}}}},
+    }}
+    events, cursor = act.event_page(
+        user, data, today=date(2026, 3, 10), user_id="1",
+        from_date=date(2026, 3, 10), to_date=date(2026, 3, 10), limit=3,
+    )
+    assert cursor == "offset:3"
+    assert [event["type"] for event in events] == ["group", "calorie", "focus"]
+    next_events, next_cursor = act.event_page(
+        user, data, today=date(2026, 3, 10), user_id="1",
+        from_date=date(2026, 3, 10), to_date=date(2026, 3, 10), limit=3, offset=3,
+    )
+    assert next_cursor is None
+    assert [event["type"] for event in next_events] == ["habit"]
+
+
 # ---------------------------------------------------------------------------
 # focus sessions
 # ---------------------------------------------------------------------------

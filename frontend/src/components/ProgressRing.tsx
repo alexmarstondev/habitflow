@@ -1,7 +1,32 @@
-type ProgressRingProps = { value: number; size?: number }
+type ProgressRingProps = {
+  value: number
+  size?: number
+  label?: string
+  className?: string
+}
 
-export function ProgressRing({ value, size = 132 }: ProgressRingProps) {
+export function ProgressRing({ value, size = 132, label, className = '' }: ProgressRingProps) {
   const radius = 46
   const circumference = 2 * Math.PI * radius
-  return <div className="ring" style={{ width: size, height: size }} role="img" aria-label={`${value}% تکمیل`}><svg viewBox="0 0 110 110" aria-hidden="true"><circle className="ring-track" cx="55" cy="55" r={radius} /><circle className="ring-value" cx="55" cy="55" r={radius} style={{ strokeDasharray: circumference, strokeDashoffset: circumference - (value / 100) * circumference }} /></svg><strong>{value}%</strong></div>
+  const safeValue = Math.max(0, Math.min(100, value))
+
+  return <div
+    className={`ring ${className}`.trim()}
+    style={{ width: size, height: size }}
+    role="img"
+    aria-label={`${safeValue}٪ تکمیل${label ? ` · ${label}` : ''}`}
+  >
+    <svg viewBox="0 0 110 110" aria-hidden="true">
+      <circle className="ring-track" cx="55" cy="55" r={radius} />
+      <circle
+        className="ring-value"
+        cx="55"
+        cy="55"
+        r={radius}
+        style={{ strokeDasharray: circumference, strokeDashoffset: circumference - (safeValue / 100) * circumference }}
+      />
+    </svg>
+    <strong>{safeValue}٪</strong>
+    {label && <small>{label}</small>}
+  </div>
 }

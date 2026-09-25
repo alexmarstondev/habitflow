@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Crown, Flame, Swords, Users, Zap } from 'lucide-react'
+import { Clock, Crown, Flame, ListChecks, Swords, Users, Zap } from 'lucide-react'
 import {
-  getGroupLeaderboard, getMyGroups,
-  type GroupSummary, type LeaderboardRow,
+  getGroupDetail, getGroupLeaderboard, getMyGroups,
+  type GroupSummary, type LeaderboardRow, type UserGroupDetail,
 } from '../api'
+
+type GroupTab = 'overview' | 'members' | 'activity' | 'leaderboard' | 'challenges' | 'settings'
 
 const periods = [
   ['today', 'امروز'],
@@ -15,6 +17,8 @@ const periods = [
 export function GroupsView({ telegramName }: { telegramName?: string }) {
   const [groups, setGroups] = useState<GroupSummary[]>([])
   const [selected, setSelected] = useState<string | null>(null)
+  const [tab, setTab] = useState<GroupTab>('overview')
+  const [detail, setDetail] = useState<UserGroupDetail | null>(null)
   const [period, setPeriod] = useState<string>('today')
   const [rows, setRows] = useState<LeaderboardRow[]>([])
   const [title, setTitle] = useState('')
@@ -59,6 +63,15 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   useEffect(() => {
     if (!selected) return
     let active = true
+    getGroupDetail(selected)
+      .then((next) => { if (active) setDetail(next) })
+      .catch(() => { if (active) setError('جزئیات گروه در دسترس نیست.') })
+    return () => { active = false }
+  }, [selected])
+
+  useEffect(() => {
+    if (!selected) return
+    let active = true
     getGroupLeaderboard(selected, period)
       .then((data) => { if (active) { setRows(data.rows); setTitle(data.title) } })
       .catch(() => { if (active) setError('بارگذاری لیدربورد انجام نشد.') })
@@ -84,15 +97,18 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   return <div className="page-view groups-view">
      <div className="page-header"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div><button className="btn ghost" onClick={() => void refreshGroups()}>به‌روزرسانی</button></div>
 
-    <div className="group-tabs">
-      {groups.map((g) => (
-        <button key={g.id} className={'group-tab ' + (g.id === selected ? 'active' : '')} onClick={() => { setError(''); setSelected(g.id) }}>
-          <Users size={14} /> {g.title}
-        </button>
-      ))}
-    </div>
+     <div className="group-tabs">
+       {groups.map((g) => (
+         <button key={g.id} className={'group-tab ' + (g.id === selected ? 'active' : '')} onClick={() => { setError(''); setSelected(g.id); setTab('overview') }}>
+           <Users size={14} /> {g.title}
+         </button>
+       ))}
+     </div>
 
-    {group && <section className={'group-status ' + (submitted ? 'done' : '')}>
+    <nav className="group-section-tabs" aria-label="بخش‌های گروه">{([['overview', 'نمای کلی'], ['members', 'اعضا'], ['activity', 'فعالیت'], ['leaderboard', 'جدول'], ['challenges', 'چالش‌ها'], ['settings', 'تنظیمات']] as [GroupTab, string][]).map(([value, label]) => <button key={value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{label}</button>)}</nav>
+
+    {group && tab === 'overview' && <section className={'group-status ' + (submitted ? 'done' : '')}>
+
       <div className="gs-main">
         <span className="section-label">{submitted ? 'CHECKED IN ✓' : 'PENDING CHECK-IN'}</span>
         <b>{submitted ? 'امروز ثبت کردی' : 'امروز هنوز ثبت نکردی'}</b>
@@ -101,32 +117,20 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
       <span className="gs-count">{group.today.filter((m) => m.submitted).length}/{group.member_count}</span>
     </section>}
 
-    {group && <section className="participation-list">
-      <span className="section-label">TODAY'S SQUAD</span>
-      {group.today.map((m) => (
-        <div key={m.uid} className={'participation-row' + (m.is_me ? ' me' : '')}>
-          <b>{m.name || 'عضو گروه'}{m.is_me ? ' (شما)' : ''}</b>
-          <span>{m.submitted ? (m.early ? 'زودهنگام' : 'ثبت شد') : 'منتظر'}</span>
-        </div>
-      ))}
+    {tab === 'members' && group && <section className="participation-list">
+      <span className="section-label">MEMBERS</span>
+      {(detail?.members ?? group.today.map((member) => ({ user_id: member.uid, name: member.name, role: 'member', joined_at: null, is_current_user: member.is_me }))).map((member) => <div key={member.user_id} className={'participation-row' + (member.is_current_user ? ' me' : '')}><b>{member.name}{member.is_current_user ? ' (شما)' : ''}</b><span>{member.role}</span></div>)}
     </section>}
 
-    <div className="section-head"><div><span className="section-label">LEADERBOARD / {title}</span><h2>جدول قهرمانان</h2></div></div>
-    <div className="period-tabs">
-      {periods.map(([key, label]) => (
-        <button key={key} className={period === key ? 'active' : ''} onClick={() => { setError(''); setPeriod(key) }}>{label}</button>
-      ))}
-    </div>
-    <div className="leaderboard">
-      {rows.length === 0 && <div className="empty-state">هنوز امتیازی ثبت نشده.</div>}
-      {rows.map((row) => (
-        <div key={row.rank} className={'lb-row r' + row.rank}>
-          <span className="lb-rank">{row.rank <= 3 ? `#${row.rank}` : row.rank}</span>
-          <span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span>
-          <span className="lb-xp"><Zap size={12} /> {row.xp_gained.toLocaleString()}</span>
-          <span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {row.streak}</>}</span>
-        </div>
-      ))}
-    </div>
+    {tab === 'activity' && <section className="participation-list"><span className="section-label">RECENT ACTIVITY</span>{detail?.activity.length ? detail.activity.map((day) => <div key={day.date} className="participation-row"><b>{day.date}</b><span>{day.submitted}/{day.expected} ثبت</span></div>) : <div className="empty-state">هنوز فعالیتی ثبت نشده.</div>}</section>}
+
+    {tab === 'leaderboard' && <><div className="section-head"><div><span className="section-label">LEADERBOARD / {title}</span><h2>جدول قهرمانان</h2></div></div>
+      <div className="period-tabs">{periods.map(([key, label]) => <button key={key} className={period === key ? 'active' : ''} onClick={() => { setError(''); setPeriod(key) }}>{label}</button>)}</div>
+      <div className="leaderboard">{rows.length === 0 && <div className="empty-state">هنوز امتیازی ثبت نشده.</div>}{rows.map((row) => <div key={row.rank} className={'lb-row r' + row.rank}><span className="lb-rank">{row.rank <= 3 ? `#${row.rank}` : row.rank}</span><span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span><span className="lb-xp"><Zap size={12} /> {row.xp_gained.toLocaleString()}</span><span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {row.streak}</>}</span></div>)}</div>
+    </>}
+
+    {tab === 'challenges' && <section className="challenge-card"><div className="challenge-head"><span className="section-label">GROUP CHALLENGE</span><ListChecks size={14} /></div>{detail?.challenges.map((challenge) => <div key={challenge.id}><h3>{challenge.title}</h3><p>{challenge.description}</p><div className="goal-progress-line"><i style={{ width: `${Math.min(100, challenge.progress_value / Math.max(1, challenge.goal_value) * 100)}%` }} /></div><small>{challenge.progress_value}/{challenge.goal_value} · {challenge.participant_count} عضو</small></div>)}</section>}
+
+    {tab === 'settings' && <section className="settings-card"><b><Clock size={14} /> تنظیمات گروه</b><ul className="settings-list"><li><span>منطقه زمانی</span><b>{detail?.settings.timezone ?? group?.timezone ?? '—'}</b></li><li><span>ددلاین</span><b>{detail?.settings.deadline ?? group?.deadline ?? '—'}</b></li><li><span>نقش شما</span><b>{detail?.group.current_user_role ?? 'عضو'}</b></li></ul><small>تغییرات مدیریتی فقط از مسیرهای دارای بررسی نقش انجام می‌شود.</small></section>}
   </div>
 }

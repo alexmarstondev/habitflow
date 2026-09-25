@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { getActivity, getMonth, type ActivityRow, type ActivitySummary, type MonthResponse } from '../api'
+import { Apple, CheckCircle2, Focus, ListChecks, Target, Trophy, Users } from 'lucide-react'
+import { getActivity, getMonth, type ActivityEvent, type ActivityRow, type ActivitySummary, type MonthResponse } from '../api'
 import Illustration from '../components/Illustration'
 
 const RANGES = [
@@ -8,6 +9,13 @@ const RANGES = [
 const WEEKDAYS_FA = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه']
 const FA_MONTHS = ['ژانویه', 'فوریه', 'مارس', 'آپریل', 'می', 'ژوئن', 'جولای', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر']
 type Metric = 'total' | 'habits' | 'focus'
+type EventType = ActivityEvent['type']
+const EVENT_RANGES = [['today', 'امروز'], ['yesterday', 'دیروز'], ['week', 'هفته'], ['month', 'ماه'], ['all', 'همه']] as const
+const EVENT_TYPES: [EventType, string][] = [
+  ['focus', 'فوکوس'], ['habit', 'عادت'], ['checklist', 'چک‌لیست'], ['calorie', 'کالری'],
+  ['achievement', 'دستاورد'], ['group', 'گروه'],
+]
+const EVENT_ICONS = { focus: Focus, habit: Target, checklist: ListChecks, calorie: Apple, achievement: Trophy, challenge: Trophy, group: Users }
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
 const toFa = (value: number | string) => String(value).replace(/[0-9]/g, (digit) => FA_DIGITS[Number(digit)] ?? digit)
 const jalaliMonth = (date: Date) => {
@@ -17,8 +25,13 @@ const jalaliMonth = (date: Date) => {
 
 export default function ActivityPage() {
   const [rangeDays, setRangeDays] = useState<number>(365)
+  const [eventRange, setEventRange] = useState<string>('month')
+  const [eventTypes, setEventTypes] = useState<EventType[]>([])
+  const [eventCursor, setEventCursor] = useState('')
   const [metric, setMetric] = useState<Metric>('total')
   const [days, setDays] = useState<ActivityRow[] | null>(null)
+  const [events, setEvents] = useState<ActivityEvent[]>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [summary, setSummary] = useState<ActivitySummary | null>(null)
   const [errored, setErrored] = useState(false)
   const [nonce, setNonce] = useState(0)
@@ -31,17 +44,35 @@ export default function ActivityPage() {
     setErrored(false)
   }
 
+  function chooseEventRange(value: string) {
+    setEventRange(value)
+    setEventCursor('')
+  }
+
+  function toggleEventType(value: EventType) {
+    setEventCursor('')
+    setEventTypes((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value])
+  }
+
   function retry() {
     setDays(null)
+    setEvents([])
+    setEventCursor('')
     setErrored(false)
     setNonce((n) => n + 1)
   }
 
   useEffect(() => {
-    getActivity(rangeDays)
-      .then((data) => { setDays(data.days ?? []); setSelected(data.days?.at(-1) ?? null); setSummary(data.summary ?? null) })
+    getActivity(rangeDays, { range: eventRange, types: eventTypes, cursor: eventCursor || undefined })
+      .then((data) => {
+        setDays(data.days ?? [])
+        setEvents((current) => eventCursor ? [...current, ...(data.events ?? [])] : data.events ?? [])
+        setNextCursor(data.next_cursor ?? null)
+        setSelected((current) => current ?? data.days?.at(-1) ?? null)
+        setSummary(data.summary ?? null)
+      })
       .catch((err) => { console.error('Failed to load activity', err); setDays([]); setErrored(true) })
-  }, [rangeDays, nonce])
+  }, [rangeDays, eventRange, eventTypes, eventCursor, nonce])
 
   useEffect(() => {
     const now = new Date()
@@ -125,6 +156,11 @@ export default function ActivityPage() {
     }))
   }, [activityMonths])
 
+  function eventTime(value: string): string {
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
+  }
+
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">GROWTH ACTIVITY</span><h1>فعالیت <em>من</em></h1></div>
@@ -138,6 +174,26 @@ export default function ActivityPage() {
         ))}
       </div>
     </header>
+
+    {days && !errored && <section className="activity-timeline" aria-labelledby="activity-timeline-title">
+      <div className="activity-timeline-head">
+        <div><span className="section-label">ACTIVITY FEED</span><h2 id="activity-timeline-title">رویدادهای اخیر</h2></div>
+        <div className="activity-timeline-ranges" role="tablist" aria-label="بازه فعالیت">
+          {EVENT_RANGES.map(([value, label]) => <button key={value} role="tab" aria-selected={eventRange === value} className={eventRange === value ? 'active' : ''} onClick={() => chooseEventRange(value)}>{label}</button>)}
+        </div>
+      </div>
+      <div className="activity-event-filters" role="group" aria-label="فیلتر نوع فعالیت">
+        {EVENT_TYPES.map(([value, label]) => <button key={value} className={eventTypes.includes(value) ? 'active' : ''} aria-pressed={eventTypes.includes(value)} onClick={() => toggleEventType(value)}>{label}</button>)}
+      </div>
+      {events.length === 0 ? <div className="empty-state compact"><CheckCircle2 size={22} /><b>رویدادی در این بازه نیست</b><p>وقتی فعالیت واقعی ثبت شود، اینجا به ترتیب زمان نمایش داده می‌شود.</p></div> : <ol className="activity-event-list">
+        {events.map((event) => { const Icon = EVENT_ICONS[event.type]; return <li key={event.id} className={`activity-event activity-event-${event.type}`}>
+          <span className="activity-event-icon" aria-hidden="true"><Icon size={16} /></span>
+          <span className="activity-event-copy"><b>{event.title}</b>{event.subtitle && <small>{event.subtitle}</small>}</span>
+          <span className="activity-event-meta">{event.durationMinutes != null && <small>{toFa(Math.round(event.durationMinutes))} دقیقه</small>}<time>{eventTime(event.occurredAt)}</time></span>
+        </li> })}
+      </ol>}
+      {nextCursor && <button className="btn ghost activity-load-more" onClick={() => setEventCursor(nextCursor)}>نمایش رویدادهای بیشتر</button>}
+    </section>}
 
     {!days && <div className="skeleton-view"><div className="skel skel-card tall" /></div>}
 

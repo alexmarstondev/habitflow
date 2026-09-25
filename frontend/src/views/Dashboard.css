@@ -39,6 +39,7 @@
 .dl-xp-sub{display:block;margin-top:6px;font-size:10.5px;color:var(--muted)}
 
 .dash-unread{width:100%;text-align:right;padding:10px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--ink);border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer}
+.dash-inline-error{margin:-4px 0 0;padding:9px 12px;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--danger) 28%,var(--line));border-radius:var(--radius-sm);font-size:12px}
 
 /* today progress card */
 .dash-today{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;position:relative}
@@ -62,15 +63,6 @@
 .dt-next-copy b{font-size:14px;font-weight:700;color:var(--ink)}
 .dt-next.celebrate{animation:dt-pop 700ms var(--ease-out-quint)}
 @keyframes dt-pop{0%{transform:scale(1)}30%{transform:scale(1.02)}100%{transform:scale(1)}}
-
-/* progress ring */
-.dp-ring{position:relative;display:grid;place-items:center}
-.dp-ring svg{transform:rotate(-90deg);overflow:visible}
-.ring-bg{fill:none;stroke:var(--line);stroke-width:11}
-.ring-fg{fill:none;stroke:var(--accent-bright);stroke-width:11;stroke-linecap:round;filter:drop-shadow(0 0 8px var(--accent-glow));transition:stroke-dashoffset 1s var(--ease-out-quint)}
-.dp-ring-center{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.dp-ring-center b{font-family:var(--font-num);font-size:26px;font-weight:700;line-height:1}
-.dp-ring-center small{font-size:10px;color:var(--muted);margin-top:2px}
 
 /* quick actions */
 .dash-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -134,7 +126,6 @@
 .dt-next{background:var(--surface-2);border-color:var(--line)}
 .dt-next:hover{box-shadow:none;border-color:var(--accent)}
 .dt-next-check{background:var(--accent);box-shadow:none}
-.ring-fg{filter:none}
 .dash-quick{gap:10px}
 .dquick{padding:15px 14px;border-radius:var(--radius);background:var(--surface)}
 .dquick:hover{transform:translateY(-1px);background:var(--surface-2)}

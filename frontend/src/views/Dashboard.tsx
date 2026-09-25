@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Apple, Check, ClipboardCheck, Clock, Flame, Plus, Timer, ArrowUpLeft, CircleDot,
+  Apple, CalendarDays, Check, ClipboardCheck, Clock, Flame, Plus, Timer, ArrowUpLeft, CircleDot,
 } from 'lucide-react'
 import {
   getDashboard, getDailyReport, getGoals, getOverview, toggleHabit,
@@ -8,6 +8,7 @@ import {
 } from '../api'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/Avatar'
+import { ProgressRing } from '../components/ProgressRing'
 import './Dashboard.css'
 
 type Props = {
@@ -32,15 +33,18 @@ function timeGreeting(hour: number): string {
   return hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
 }
 const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
+const WEEK_DAY_BY_INDEX = [6, 0, 1, 2, 3, 4, 5]
 
 export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onAddHabit, onOpenNotifications, onDashboardChanged }: Props) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [completing, setCompleting] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
+  const [reportBusy, setReportBusy] = useState(false)
   const [goals, setGoals] = useState<Goal[]>([])
 
   const [lastSynced, setLastSynced] = useState(data)
@@ -58,6 +62,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
 
   async function completeNext() {
     if (!nextHabit || completing || !board) return
+    setActionError('')
     setCompleting(true)
     const prevBoard = board
     const prevOverview = overview
@@ -87,14 +92,22 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     } catch {
       setBoard(prevBoard)
       setOverview(prevOverview)
+      setActionError('ثبت عادت انجام نشد؛ وضعیت قبلی حفظ شد.')
     } finally { setCompleting(false) }
   }
 
   async function openDailyReport() {
+    if (reportBusy) return
+    setActionError('')
+    setReportBusy(true)
     try {
       setReport(await getDailyReport(board?.selected_date))
       setReportOpen(true)
-    } catch { setError('گزارش روز بارگذاری نشد.') }
+    } catch {
+      setActionError('گزارش روز بارگذاری نشد.')
+    } finally {
+      setReportBusy(false)
+    }
   }
 
   if (error) return <div className="empty-state">{error}</div>
@@ -131,8 +144,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             </div>
           </div>
           <div className="dash-date-nav" aria-label="انتخاب روز">
-            <button aria-label="روز بعد" onClick={() => onDateChange?.(shiftDate(board.selected_date, 1))}><ChevronRightIcon /></button>
-             <b>{selectedDateLabel}</b>
+            <button aria-label="روز بعد" disabled={board.selected_date >= board.today} onClick={() => onDateChange?.(shiftDate(board.selected_date, 1))}><ChevronRightIcon /></button>
+            <b>{selectedDateLabel}</b>
             <button aria-label="روز قبل" onClick={() => onDateChange?.(shiftDate(board.selected_date, -1))}><ChevronLeftIcon /></button>
           </div>
 
@@ -166,9 +179,15 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             <div className="dash-chart-head"><span>فعالیت ۷ روز اخیر</span><button onClick={() => onNavigate('activity')}>جزئیات <ArrowUpLeft size={14} /></button></div>
             <div className="week-bars">
               {week.map((row: ActivityRow) => (
-                <div key={row.date} className={`week-bar l${row.level}`} title={`${row.date} · ${row.score}%`}>
+                <div
+                  key={row.date}
+                  className={`week-bar l${row.level}`}
+                  role="img"
+                  aria-label={`${row.date}: ${row.score} درصد پیشرفت`}
+                  title={`${row.date} · ${row.score}%`}
+                >
                   <i style={{ height: `${Math.max(row.score, 4)}%` }} />
-                  <small>{WEEK_DAYS[new Date(row.date + 'T00:00:00').getDay()]}</small>
+                  <small>{WEEK_DAYS[WEEK_DAY_BY_INDEX[new Date(row.date + 'T00:00:00').getDay()]]}</small>
                 </div>
               ))}
             </div>
@@ -176,20 +195,28 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
         </section>
 
         {unread > 0 && (
-           <button className="dash-unread hover-lift" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
+          <button className="dash-unread hover-lift" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
             {unread} پیام جدید داری
           </button>
         )}
+        {actionError && <p className="dash-inline-error" role="alert">{actionError}</p>}
 
         <section className="dash-today card hover-lift">
           <div className="dt-ring">
-            <ProgressRing pct={pending} done={submitted} />
+            <ProgressRing
+              value={pending}
+              size={148}
+              label={submitted ? 'تحویل شد ✓' : 'در جریان'}
+              className="dt-progress-ring"
+            />
           </div>
           <div className="dt-body">
             <span className="section-label">TODAY&apos;S PROGRESS</span>
-             <h2>{viewingToday ? 'پیشرفت امروز' : `پیشرفت ${selectedDateLabel}`}</h2>
-             <p>{viewingToday ? (submitted ? 'امروز ثبت شد' : 'وضعیت امروزت را همین‌جا جلو ببر.') : 'این خلاصه از روز انتخاب‌شده است؛ اقدام بعدی فقط برای امروز فعال است.'}</p>
-             <button className="dash-link dt-report-link" onClick={() => void openDailyReport()}>گزارش روز</button>
+            <h2>{viewingToday ? 'پیشرفت امروز' : `پیشرفت ${selectedDateLabel}`}</h2>
+            <p>{viewingToday ? (submitted ? 'امروز ثبت شد' : 'وضعیت امروزت را همین‌جا جلو ببر.') : 'این خلاصه از روز انتخاب‌شده است؛ اقدام بعدی فقط برای امروز فعال است.'}</p>
+            <button className="dash-link dt-report-link" disabled={reportBusy} onClick={() => void openDailyReport()}>
+              {reportBusy ? 'در حال بارگذاری…' : 'گزارش روز'}
+            </button>
              <div className="dt-stats">
               <button className="dt-stat" onClick={() => onNavigate('habits')}>
                 <small>عادت‌ها</small><b className="font-num">{stats.completed_habits}/{stats.total_habits}</b>
@@ -203,10 +230,20 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
               <div className="dt-stat"><small>استریک</small><b className="font-num">{streak} روز</b></div>
             </div>
           </div>
-          {nextHabit && (
-            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing || !viewingToday}>
+          {!viewingToday ? (
+            <button className="dt-next" onClick={() => onDateChange?.(board.today)}>
+              <span className="dt-next-check"><CalendarDays size={15} /></span>
+              <span className="dt-next-copy"><small>بازگشت به</small><b>امروز</b></span>
+            </button>
+          ) : nextHabit ? (
+            <button className={`dt-next ${celebrate ? 'celebrate' : ''}`} onClick={() => void completeNext()} disabled={completing}>
               <span className="dt-next-check">{completing ? '…' : <Check size={15} strokeWidth={3} />}</span>
               <span className="dt-next-copy"><small>گام بعدی</small><b>{nextHabit.name}</b></span>
+            </button>
+          ) : (
+            <button className="dt-next" onClick={() => onNavigate('focus')}>
+              <span className="dt-next-check"><Timer size={15} /></span>
+              <span className="dt-next-copy"><small>قدم بعدی</small><b>شروع Focus</b></span>
             </button>
           )}
         </section>
@@ -288,24 +325,6 @@ function QuickCard({ icon: Icon, label, hint, onClick }: {
       <span className="dq-label">{label}</span>
       <span className="dq-hint">{hint}</span>
     </button>
-  )
-}
-
-function ProgressRing({ pct, done }: { pct: number; done: boolean }) {
-  const radius = 62
-  const circ = 2 * Math.PI * radius
-  const value = Math.max(0, Math.min(100, pct))
-  return (
-    <div className="dp-ring">
-      <svg viewBox="0 0 150 150" width={148} height={148} role="img" aria-label={`${value}%`}>
-        <circle cx={75} cy={75} r={radius} className="ring-bg" />
-        <circle cx={75} cy={75} r={radius} className="ring-fg" strokeDasharray={circ} strokeDashoffset={circ * (1 - value / 100)} />
-      </svg>
-      <div className="dp-ring-center">
-        <b className="font-num">{value}%</b>
-        <small>{done ? 'تحویل شد ✓' : 'در جریان'}</small>
-      </div>
-    </div>
   )
 }
 

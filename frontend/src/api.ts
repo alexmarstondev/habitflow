@@ -410,9 +410,15 @@ export type GlobalLeaderboardRow = {
   streak: number
   rank: number
 }
-export type LeaderboardResponse = { period: string; leaderboard: GlobalLeaderboardRow[] }
-export const getLeaderboard = (period = 'all', limit = 50) =>
-  request<LeaderboardResponse>(`/api/leaderboard?period=${period}&limit=${limit}`)
+export type LeaderboardResponse = {
+  period: string
+  leaderboard: GlobalLeaderboardRow[]
+  top3: GlobalLeaderboardRow[]
+  current: GlobalLeaderboardRow | null
+  window: GlobalLeaderboardRow[]
+}
+export const getLeaderboard = (period = 'all', limit = 50, window = 2) =>
+  request<LeaderboardResponse>(`/api/leaderboard?period=${period}&limit=${limit}&window=${window}`)
 
 export type AuthDiag = {
   telegram_webapp_detected: boolean
@@ -489,6 +495,15 @@ export type GroupSummary = {
   today: { name: string; uid: string; submitted: boolean; early: boolean; at?: string | null; is_me: boolean }[]
 }
 
+export type UserGroupDetail = {
+  group: { id: string; title: string; timezone?: string; deadline?: string; active: boolean; member_count: number; current_user_role: string }
+  members: { user_id: string; name: string; role: string; joined_at?: string | null; is_current_user: boolean }[]
+  activity: { date: string; submitted: number; expected: number; champion?: string | null }[]
+  leaderboard: LeaderboardRow[]
+  challenges: { id: string; title: string; description: string; goal_value: number; progress_value: number; status: string; participant_count: number }[]
+  settings: { timezone?: string; deadline?: string }
+}
+
 export const getMyGroups = () => request<{ groups: GroupSummary[] }>('/api/groups')
 
 export type LeaderboardRow = {
@@ -500,9 +515,23 @@ export const getGroupLeaderboard = (chatId: string, period: string) =>
     `/api/groups/${encodeURIComponent(chatId)}/leaderboard?period=${period}`,
   )
 
+export const getGroupDetail = (chatId: string) =>
+  request<UserGroupDetail>(`/api/groups/${encodeURIComponent(chatId)}`)
+
 // ============================================================
 // PERSONAL GROWTH OS API
 // ============================================================
+
+export type ActivityEvent = {
+  id: string
+  type: 'focus' | 'habit' | 'checklist' | 'calorie' | 'achievement' | 'challenge' | 'group'
+  refId: string
+  title: string
+  subtitle?: string
+  durationMinutes?: number
+  status?: string
+  occurredAt: string
+}
 
 export type ActivityRow = {
   date: string; completed: number; total_habits: number
@@ -520,15 +549,21 @@ export type ActivitySummary = {
   total_xp: number; total_focus_minutes: number; perfect_days: number
 }
 
-export const getActivity = (days = 365) =>
-  request<{ days: ActivityRow[]; summary: ActivitySummary; today: ActivityRow | null }>(
-    `/api/activity?days=${days}`,
+export const getActivity = (days = 365, options?: { range?: string; types?: string[]; cursor?: string }) => {
+  const query = new URLSearchParams({ days: String(days) })
+  if (options?.range) query.set('range', options.range)
+  if (options?.types?.length) query.set('types', options.types.join(','))
+  if (options?.cursor) query.set('cursor', options.cursor)
+  return request<{ days: ActivityRow[]; summary: ActivitySummary; today: ActivityRow | null; events: ActivityEvent[]; next_cursor: string | null }>(
+    `/api/activity?${query.toString()}`,
   )
+}
 
 export type FocusSession = {
-  id: string; minutes: number; target_minutes?: number; actual_seconds?: number; focus_seconds?: number; paused_seconds?: number
-  started_at?: string | null; ended_at?: string | null; label?: string; category?: string | null
-  session_name?: string; mode?: 'simple' | 'study'
+  id: string; minutes: number; target_minutes?: number; planned_duration?: number; actual_seconds?: number; focus_seconds?: number; paused_seconds?: number; paused_duration_seconds?: number
+  actual_duration?: number; focus_duration?: number; paused_duration?: number; remaining_seconds?: number; status?: 'active' | 'paused' | 'completed' | 'abandoned'
+  started_at?: string | null; ended_at?: string | null; paused_at?: string | null; label?: string; category?: string | null
+  session_name?: string; mode?: 'simple' | 'study'; topic?: string; goal?: string; has_tests?: boolean; planned_tests?: number | null
   goal_id?: string | null; date: string; at: string; xp: number
   subject?: string; objective?: string; difficulty?: 'easy' | 'medium' | 'hard'
   completed_work?: string; exercises?: number | null; pages?: number | null
@@ -562,6 +597,51 @@ export const getFocusDayHistory = (date: string, limit = 100) =>
   request<{ sessions: FocusSession[]; summary: FocusSummary }>(
     `/api/focus/history?limit=${limit}&date=${encodeURIComponent(date)}`,
   )
+
+export const createFocusSession = (payload: {
+  planned_duration: number
+  session_id?: string
+  label?: string
+  subject?: string
+  topic?: string
+  goal?: string
+  difficulty?: 'easy' | 'medium' | 'hard'
+  mode?: 'simple' | 'study'
+  has_tests?: boolean
+  planned_tests?: number
+}) => request<{ session: FocusSession; duplicate: boolean }>('/api/focus/sessions', {
+  method: 'POST', body: JSON.stringify(payload),
+})
+
+export const getActiveFocusSession = () =>
+  request<{ session: FocusSession | null }>('/api/focus/sessions/active')
+
+export const pauseFocusSession = (sessionId: string) =>
+  request<{ session: FocusSession }>(`/api/focus/sessions/${encodeURIComponent(sessionId)}/pause`, { method: 'PATCH' })
+
+export const resumeFocusSession = (sessionId: string) =>
+  request<{ session: FocusSession }>(`/api/focus/sessions/${encodeURIComponent(sessionId)}/resume`, { method: 'PATCH' })
+
+export const abandonFocusSession = (sessionId: string) =>
+  request<{ session: FocusSession }>(`/api/focus/sessions/${encodeURIComponent(sessionId)}/abandon`, { method: 'PATCH' })
+
+export const completeActiveFocusSession = (sessionId: string, payload?: {
+  tests_total?: number
+  tests_correct?: number
+  tests_wrong?: number
+  tests_unanswered?: number
+}) => request<{ session: FocusSession; summary: FocusSummary }>(`/api/focus/sessions/${encodeURIComponent(sessionId)}/complete`, {
+  method: 'PATCH', body: JSON.stringify(payload ?? {}),
+})
+
+export const setFocusTestResult = (sessionId: string, payload: {
+  total: number
+  correct: number
+  wrong: number
+  unanswered?: number
+}) => request<{ session: FocusSession }>(`/api/focus/sessions/${encodeURIComponent(sessionId)}/test-result`, {
+  method: 'POST', body: JSON.stringify(payload),
+})
 
 export type NutritionTargets = { calories: number; protein: number; carbs: number; fat: number }
 export type NutritionPortion = { unit: string; label: string; grams: number }

@@ -1098,6 +1098,60 @@ def get_my_groups(user_id: Optional[int] = Query(default=None), authorization: O
     return {"groups": result}
 
 
+@app.get("/api/groups/{chat_id}")
+def get_group_detail(chat_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    group = _user_group_or_403(chat_id, user_id)
+    from .services.groups import active_members, leaderboard
+
+    uid = str(user_id)
+    members = []
+    for member_id, member in active_members(group).items():
+        members.append({
+            "user_id": member_id,
+            "name": member.get("first_name") or (f"@{member['username']}" if member.get("username") else "عضو گروه"),
+            "role": member.get("role") or "member",
+            "joined_at": member.get("joined_at"),
+            "is_current_user": member_id == uid,
+        })
+    recent_days = []
+    for day_key, day in sorted((group.get("days", {}) or {}).items(), reverse=True)[:14]:
+        submissions = day.get("submissions", {}) or {}
+        recent_days.append({
+            "date": day_key,
+            "submitted": len(submissions),
+            "expected": len(active_members(group)),
+            "champion": day.get("champion_uid"),
+        })
+    today = date.fromisoformat(habitflow.today_key())
+    current_day = (group.get("days", {}) or {}).get(today.isoformat()) or {}
+    current_submissions = current_day.get("submissions", {}) or {}
+    return {
+        "group": {
+            "id": str(group.get("id", chat_id)),
+            "title": group.get("title", ""),
+            "timezone": group.get("timezone"),
+            "deadline": group.get("deadline"),
+            "active": bool(group.get("active", True)),
+            "member_count": len(members),
+            "current_user_role": (group.get("members", {}) or {}).get(uid, {}).get("role") or "member",
+        },
+        "members": members,
+        "activity": recent_days,
+        "leaderboard": leaderboard(habitflow.data, group, "all", today_key=habitflow.today_key()),
+        "challenges": [{
+            "id": str(group.get("id", chat_id)),
+            "title": group.get("title") or "چالش گروهی",
+            "description": "چک‌این روزانه گروه",
+            "goal_value": 1,
+            "progress_value": 1 if uid in current_submissions else 0,
+            "status": "active" if group.get("active", True) else "completed",
+            "participant_count": len(members),
+        }],
+        "settings": {"timezone": group.get("timezone"), "deadline": group.get("deadline")},
+    }
+
+
 @app.get("/api/groups/{chat_id}/leaderboard")
 def get_group_leaderboard(chat_id: str, period: str = Query(default="all"), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
@@ -1126,24 +1180,69 @@ def get_group_leaderboard(chat_id: str, period: str = Query(default="all"), user
 # ============================================================
 
 @app.get("/api/activity")
-def get_activity(days: int = Query(default=365, ge=30, le=365), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
-    """Contribution-graph payload: per-day activity score + headline stats."""
+def get_activity(
+    days: int = Query(default=365, ge=30, le=365),
+    range_name: str = Query(default="all", alias="range"),
+    from_date: Optional[str] = Query(default=None, alias="from", max_length=10),
+    to_date: Optional[str] = Query(default=None, alias="to", max_length=10),
+    types: str = Query(default="", max_length=120),
+    cursor: str = Query(default="", max_length=40),
+    event_limit: int = Query(default=50, ge=1, le=100),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Return the existing score rows plus a bounded, derived event feed."""
     user_id = require_authenticated_user(user_id, authorization, session_token)
-    from .services.activity import aggregate_days, activity_summary
+    from .services.activity import aggregate_days, activity_summary, event_page
 
     uid = str(user_id)
     user = habitflow.get_user(uid)  # type: ignore[arg-type]
     today = date.fromisoformat(habitflow.today_key())
     rows = aggregate_days(user, days, today)
+    start = parse_date(from_date) if from_date else None
+    end = parse_date(to_date) if to_date else None
+    if range_name == "today":
+        start = end = today
+    elif range_name == "yesterday":
+        start = end = today - timedelta(days=1)
+    elif range_name == "week":
+        start, end = today - timedelta(days=6), today
+    elif range_name == "month":
+        start, end = today - timedelta(days=29), today
+    elif range_name not in ("all", "custom"):
+        raise HTTPException(status_code=400, detail="Invalid activity range.")
+    if start and end and start > end:
+        raise HTTPException(status_code=400, detail="Invalid activity date range.")
+    allowed_types = {"focus", "habit", "checklist", "calorie", "achievement", "challenge", "group"}
+    requested_types = {item.strip() for item in types.split(",") if item.strip()}
+    if requested_types - allowed_types:
+        raise HTTPException(status_code=400, detail="Invalid activity type.")
+    offset = 0
+    if cursor:
+        try:
+            prefix, value = cursor.split(":", 1)
+            if prefix != "offset" or int(value) < 0:
+                raise ValueError
+            offset = int(value)
+        except (TypeError, ValueError) as error:
+            raise HTTPException(status_code=400, detail="Invalid activity cursor.") from error
+    events, next_cursor = event_page(
+        user, habitflow.data, today=today, user_id=uid,
+        from_date=start, to_date=end, types=requested_types or None,
+        limit=event_limit, offset=offset,
+    )
     return {
         "days": rows,
         "summary": activity_summary(rows, today),
         "today": rows[-1] if rows else None,
+        "events": events,
+        "next_cursor": next_cursor,
     }
 
 
 @app.get("/api/calendar/history")
-def get_calendar_history(days: int = Query(default=400, ge=30, le=730), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+def get_calendar_history(days: int = Query(default=400, ge=30, le=3650), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     """Return the real habit snapshot for each day used by Calendar heatmaps."""
     user_id = require_authenticated_user(user_id, authorization, session_token)
     user = habitflow.get_user(user_id)
@@ -1192,12 +1291,13 @@ def get_calendar_history(days: int = Query(default=400, ge=30, le=730), user_id:
 def get_leaderboard(
     period: str = Query(default="all"),
     limit: int = Query(default=50, ge=1, le=200),
+    window: int = Query(default=2, ge=0, le=10),
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
-    """Global XP leaderboard across all users (period-aware)."""
-    require_authenticated_user(user_id, authorization, session_token)
+    """Global XP leaderboard with a bounded current-user context window."""
+    current_uid = str(require_authenticated_user(user_id, authorization, session_token))
     from .domain import levels as _levels
 
     today = date.fromisoformat(habitflow.today_key())
@@ -1240,8 +1340,21 @@ def get_leaderboard(
         })
 
     rows.sort(key=lambda r: -r["xp"])
-    ranked = [{**r, "rank": i + 1} for i, r in enumerate(rows[:limit])]
-    return {"period": period, "leaderboard": ranked}
+    ranked = [{**row, "rank": index + 1} for index, row in enumerate(rows)]
+    top3 = ranked[:3]
+    current = next((row for row in ranked if row["user_id"] == current_uid), None)
+    current_index = next((index for index, row in enumerate(ranked) if row["user_id"] == current_uid), None)
+    context = ranked[:3]
+    if current_index is not None and current_index >= 3:
+        start = max(3, current_index - window)
+        context = [*top3, *ranked[start:current_index + window + 1]]
+    return {
+        "period": period,
+        "leaderboard": ranked[:limit],
+        "top3": top3,
+        "current": current,
+        "window": context,
+    }
 
 
 class FocusCompletePayload(BaseModel):
@@ -1274,6 +1387,33 @@ class FocusCompletePayload(BaseModel):
     tests_unanswered: int | None = Field(default=None, ge=0, le=10000)
 
 
+class FocusSessionCreatePayload(BaseModel):
+    planned_duration: int = Field(ge=1, le=480)
+    session_id: str | None = Field(default=None, min_length=1, max_length=64)
+    label: str = Field(default="", max_length=120)
+    subject: str = Field(default="", max_length=120)
+    topic: str = Field(default="", max_length=500)
+    goal: str = Field(default="", max_length=500)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    mode: Literal["simple", "study"] = "simple"
+    has_tests: bool = False
+    planned_tests: int | None = Field(default=None, ge=1, le=10000)
+
+
+class FocusSessionCompletePayload(BaseModel):
+    tests_total: int | None = Field(default=None, ge=0, le=10000)
+    tests_correct: int | None = Field(default=None, ge=0, le=10000)
+    tests_wrong: int | None = Field(default=None, ge=0, le=10000)
+    tests_unanswered: int | None = Field(default=None, ge=0, le=10000)
+
+
+class FocusTestResultPayload(BaseModel):
+    total: int = Field(ge=0, le=10000)
+    correct: int = Field(ge=0, le=10000)
+    wrong: int = Field(ge=0, le=10000)
+    unanswered: int | None = Field(default=None, ge=0, le=10000)
+
+
 @app.post("/api/focus/complete")
 def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
@@ -1287,6 +1427,9 @@ def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query
             raise HTTPException(status_code=422, detail="برای پارت تست، تعداد کل، درست و غلط الزامی است.")
         if correct + wrong > total:
             raise HTTPException(status_code=422, detail="مجموع درست و غلط نمی‌تواند از تعداد کل بیشتر باشد.")
+        expected_unanswered = total - correct - wrong
+        if payload.tests_unanswered is not None and payload.tests_unanswered != expected_unanswered:
+            raise HTTPException(status_code=422, detail="تعداد نزده با مجموع تست‌ها مطابقت ندارد.")
 
     result = complete_focus_session(
         habitflow.data, str(user_id),
@@ -1328,6 +1471,105 @@ def focus_complete(payload: FocusCompletePayload, user_id: Optional[int] = Query
             habitflow.get_user(user_id), date.fromisoformat(habitflow.today_key())
         ),
     }
+
+
+@app.post("/api/focus/sessions")
+def create_focus_session_endpoint(payload: FocusSessionCreatePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import active_focus_session, create_focus_session
+
+    user = habitflow.get_user(user_id)
+    current = active_focus_session(user)
+    if current and str(current.get("id")) != str(payload.session_id or ""):
+        raise HTTPException(status_code=409, detail="یک جلسه تمرکز فعال از قبل وجود دارد.")
+    try:
+        session = create_focus_session(
+            habitflow.data, str(user_id), planned_duration=payload.planned_duration,
+            session_id=payload.session_id, label=payload.label, subject=payload.subject,
+            topic=payload.topic, goal=payload.goal, difficulty=payload.difficulty,
+            mode=payload.mode, has_tests=payload.has_tests, planned_tests=payload.planned_tests,
+            save=lambda: habitflow.save_data(habitflow.data),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"session": session, "duplicate": bool(current and str(current.get("id")) == str(session.get("id")))}
+
+
+@app.get("/api/focus/sessions/active")
+def get_active_focus_session(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import active_focus_session
+
+    return {"session": active_focus_session(habitflow.get_user(user_id))}
+
+
+@app.patch("/api/focus/sessions/{session_id}/pause")
+def pause_focus_session_endpoint(session_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import pause_focus_session
+
+    session = pause_focus_session(habitflow.get_user(user_id), session_id, save=lambda: habitflow.save_data(habitflow.data))
+    if session is None:
+        raise HTTPException(status_code=409, detail="جلسه تمرکز قابل توقف نیست.")
+    return {"session": session}
+
+
+@app.patch("/api/focus/sessions/{session_id}/resume")
+def resume_focus_session_endpoint(session_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import resume_focus_session
+
+    session = resume_focus_session(habitflow.get_user(user_id), session_id, save=lambda: habitflow.save_data(habitflow.data))
+    if session is None:
+        raise HTTPException(status_code=409, detail="جلسه تمرکز قابل ادامه نیست.")
+    return {"session": session}
+
+
+@app.patch("/api/focus/sessions/{session_id}/abandon")
+def abandon_focus_session_endpoint(session_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import abandon_focus_session
+
+    session = abandon_focus_session(habitflow.get_user(user_id), session_id, save=lambda: habitflow.save_data(habitflow.data))
+    if session is None:
+        raise HTTPException(status_code=409, detail="جلسه تمرکز قابل لغو نیست.")
+    return {"session": session}
+
+
+@app.patch("/api/focus/sessions/{session_id}/complete")
+def complete_focus_session_endpoint(session_id: str, payload: FocusSessionCompletePayload | None = None, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    payload = payload or FocusSessionCompletePayload()
+    if payload.tests_total is not None:
+        if payload.tests_correct is None or payload.tests_wrong is None:
+            raise HTTPException(status_code=422, detail="تعداد درست و غلط الزامی است.")
+        expected_unanswered = payload.tests_total - payload.tests_correct - payload.tests_wrong
+        if min(payload.tests_total, payload.tests_correct, payload.tests_wrong) < 0 or expected_unanswered < 0 or (payload.tests_unanswered is not None and payload.tests_unanswered != expected_unanswered):
+            raise HTTPException(status_code=422, detail="مجموع تست‌ها معتبر نیست.")
+    from .services.personal_os import complete_active_focus_session, focus_summary, set_focus_test_result
+
+    user = habitflow.get_user(user_id)
+    session = complete_active_focus_session(habitflow.data, str(user_id), session_id, save=lambda: habitflow.save_data(habitflow.data))
+    if session is None:
+        raise HTTPException(status_code=409, detail="جلسه تمرکز فعال یا متوقف نیست.")
+    if payload.tests_total is not None:
+        set_focus_test_result(user, session_id, total=payload.tests_total, correct=payload.tests_correct or 0, wrong=payload.tests_wrong or 0, unanswered=payload.tests_unanswered, save=lambda: habitflow.save_data(habitflow.data))
+        session = next(item for item in user.get("focus_sessions", []) if item.get("id") == session_id)
+    return {"session": session, "summary": focus_summary(user, date.fromisoformat(habitflow.today_key()))}
+
+
+@app.post("/api/focus/sessions/{session_id}/test-result")
+def set_focus_test_result_endpoint(session_id: str, payload: FocusTestResultPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.personal_os import set_focus_test_result
+
+    try:
+        session = set_focus_test_result(habitflow.get_user(user_id), session_id, total=payload.total, correct=payload.correct, wrong=payload.wrong, unanswered=payload.unanswered, save=lambda: habitflow.save_data(habitflow.data))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if session is None:
+        raise HTTPException(status_code=404, detail="جلسه تمرکز پیدا نشد.")
+    return {"session": session}
 
 
 @app.get("/api/focus/history")
@@ -1400,7 +1642,8 @@ def get_daily_report(
     stats = daily_report_stats(day)
     sessions = [
         session for session in user.get("focus_sessions", [])
-        if isinstance(session, dict) and str(session.get("date", ""))[:10] == day_key
+        if isinstance(session, dict) and session.get("status") not in {"active", "paused"}
+        and str(session.get("date", ""))[:10] == day_key
     ]
     text = format_daily_report(
         day_key=day_key, day=day, stats=stats, full_name=name or None,

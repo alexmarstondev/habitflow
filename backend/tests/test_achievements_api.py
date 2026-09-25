@@ -131,6 +131,23 @@ def test_protected_endpoint_rejects_anonymous():
     assert response.status_code in (401, 403)
 
 
+def test_leaderboard_returns_top_three_and_bounded_current_window():
+    from fastapi.testclient import TestClient
+    from backend.api import SESSION_COOKIE, _create_browser_session, app
+    from backend import main as habitflow
+
+    users = habitflow.data.setdefault("users", {})
+    for index in range(6):
+        users[f"lb-{index}"] = {"display_name": f"User {index}", "xp_total": 100 - index * 10, "xp_events": [], "xp_by_date": {}}
+    client = TestClient(app)
+    client.cookies.set(SESSION_COOKIE, _create_browser_session("lb-5"))
+    body = client.get("/api/leaderboard?period=all&limit=3&window=1").json()
+    assert [row["rank"] for row in body["top3"]] == [1, 2, 3]
+    assert body["current"]["user_id"] == "lb-5"
+    assert "lb-5" in [row["user_id"] for row in body["window"]]
+    assert len(body["leaderboard"]) == 3
+
+
 def test_persistence_status_hides_secrets():
     """The diagnostics endpoint must never leak tokens or paths with secrets."""
     from fastapi.testclient import TestClient

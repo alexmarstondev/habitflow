@@ -50,7 +50,7 @@ export default function CalendarPage() {
 
   async function loadHistory() {
     try {
-      const next = await getCalendarHistory(730)
+      const next = await getCalendarHistory(3650)
       setHistory(next)
       setMonthIndex(Math.max(0, new Set(next.days.map((row) => monthKey(row.date))).size - 1))
       setSelectedDate((current) => current && next.days.some((row) => row.date === current) ? current : next.today)
@@ -60,7 +60,8 @@ export default function CalendarPage() {
     }
   }
   useEffect(() => {
-    getCalendarHistory(730)
+      getCalendarHistory(3650)
+
       .then((next) => {
         setHistory(next)
         setMonthIndex(Math.max(0, new Set(next.days.map((row) => monthKey(row.date))).size - 1))

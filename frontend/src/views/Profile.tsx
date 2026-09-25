@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { Camera, Flame, Link2, Medal, ShieldCheck, SlidersHorizontal, Snowflake, Star, Trash2, User } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Camera, Flame, Medal, Snowflake, Star, Trash2 } from 'lucide-react'
 import { getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type AnalyticsResponse, type LevelInfo } from '../api'
 import { Avatar } from '../components/Avatar'
 import { getTelegramWebApp } from '../lib/telegram'
-import SettingsPage from './SettingsPage'
-import ConnectionsPage from './ConnectionsPage'
 import './Profile.css'
 
 type ProfileData = Awaited<ReturnType<typeof getMe>>
 
-type TabKey = 'account' | 'connections' | 'security' | 'preferences'
 
 function ProgressLine({ value }: { value: number }) {
   return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
@@ -138,7 +135,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
       <span className="section-label">EDIT PROFILE</span>
       <label>نام نمایشی<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="نامی که دیگران می‌بینند" /></label>
       <label>آدرس تصویر پروفایل<input value={photoUrl} onChange={(event) => setPhotoUrl(event.target.value)} placeholder="https://..." dir="ltr" /></label>
-      <div className="profile-avatar-actions"><input ref={avatarInput} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void handleAvatarUpload(event)} /><button type="button" className="btn secondary" onClick={() => avatarInput.current?.click()} disabled={avatarBusy}><Camera size={14} /> انتخاب از دستگاه</button>{photoUrl && <button type="button" className="btn ghost" onClick={() => void handleAvatarRemove()} disabled={avatarBusy}><Trash2 size={14} /> حذف تصویر</button>}</div>
+      <div className="profile-avatar-actions"><input ref={avatarInput} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" onChange={(event) => void handleAvatarUpload(event)} /><button type="button" className="btn secondary" onClick={() => avatarInput.current?.click()} disabled={avatarBusy}><Camera size={14} /> انتخاب از دستگاه</button>{photoUrl && <button type="button" className="btn ghost" onClick={() => void handleAvatarRemove()} disabled={avatarBusy}><Trash2 size={14} /> حذف تصویر</button>}</div>
       <div className="avatar-picker" aria-label="انتخاب آیکون پروفایل">
         <span>یا یک آیکون انتخاب کن</span>
         <div className="avatar-picker-options">
@@ -227,16 +224,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   </div>
 }
 
-const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
-  { key: 'account', label: 'حساب', icon: <User size={15} /> },
-  { key: 'connections', label: 'اتصال‌ها', icon: <Link2 size={15} /> },
-  { key: 'preferences', label: 'ترجیحات', icon: <SlidersHorizontal size={15} /> },
-  { key: 'security', label: 'امنیت', icon: <ShieldCheck size={15} /> },
-]
-
 export function ProfileView() {
-  const [tab, setTab] = useState<TabKey>('account')
-  const [collapsed, setCollapsed] = useState(false)
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
   const [error, setError] = useState('')
@@ -249,27 +237,7 @@ export function ProfileView() {
   if (error) return <div className="empty-state">{error}</div>
   if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
 
-  const settingsProps = { collapsed, onCollapseChange: setCollapsed }
-
-  return <div className="profile-center">
-    <nav className="pc-tabs stagger" role="tablist" aria-label="بخش‌های پروفایل">
-      {TABS.map((t) => (
-        <button key={t.key} role="tab" aria-selected={tab === t.key}
-          className={'pc-tab' + (tab === t.key ? ' active' : '')}
-          onClick={() => setTab(t.key)}>
-          <span className="pc-tab-ico">{t.icon}</span>
-          {t.label}
-        </button>
-      ))}
-    </nav>
-
-    <div className="pc-panel" role="tabpanel" key={tab}>
-      {tab === 'account' && <AccountPanel profile={profile} analytics={analytics} />}
-      {tab === 'connections' && <ConnectionsPage embedded />}
-      {tab === 'preferences' && <SettingsPage section="preferences" {...settingsProps} />}
-      {tab === 'security' && <SettingsPage section="security" {...settingsProps} />}
-    </div>
-  </div>
+  return <div className="profile-center"><div className="pc-panel"><AccountPanel profile={profile} analytics={analytics} /></div></div>
 }
 
 export default ProfileView

@@ -56,12 +56,10 @@ export function LeaderboardPage() {
   }, [period, nonce])
 
   const rows = data?.leaderboard ?? []
-  const showPodium = rows.length >= 3
-  const top3 = showPodium ? rows.slice(0, 3) : []
-  const meIndex = rows.findIndex((row) => String(row.user_id) === meId)
-  const listRows = showPodium
-    ? (meIndex >= 3 ? rows.slice(Math.max(3, meIndex - 2), meIndex + 3) : rows.slice(3, 6))
-    : rows
+  const contextRows = data?.window?.length ? data.window : rows
+  const top3 = data?.top3?.length ? data.top3 : contextRows.slice(0, 3)
+  const showPodium = top3.length === 3
+  const listRows = showPodium ? contextRows.filter((row) => row.rank > 3) : contextRows
 
   function choosePeriod(next: typeof period) {
     setLoading(true)

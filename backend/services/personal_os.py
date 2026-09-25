@@ -15,6 +15,229 @@ MAX_FOCUS_SESSIONS_KEPT = 500
 MAX_NOTIFICATIONS_KEPT = 100
 
 
+def _focus_datetime(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return parsed.replace(tzinfo=parsed.tzinfo or datetime.now().astimezone().tzinfo)
+
+
+def _focus_elapsed(session: dict[str, Any], now: datetime | None = None) -> tuple[int, int]:
+    now = now or datetime.now().astimezone()
+    started = _focus_datetime(session.get("started_at"))
+    if started is None:
+        return 0, 0
+    status = str(session.get("status") or "active")
+    end = _focus_datetime(session.get("paused_at")) if status == "paused" else now
+    if end is None or end < started:
+        end = started
+    actual = max(0, int((end - started).total_seconds()))
+    paused = max(0, int(session.get("paused_seconds", 0) or 0))
+    return actual, max(0, actual - paused)
+
+
+def _decorate_focus_session(session: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    actual, focused = _focus_elapsed(session, now)
+    if session.get("status") in {"active", "paused"}:
+        session["actual_seconds"] = actual
+        session["focus_seconds"] = focused
+        session["paused_duration_seconds"] = max(0, int(session.get("paused_seconds", 0) or 0))
+        session["actual_duration"] = round(actual / 60, 2)
+        session["focus_duration"] = round(focused / 60, 2)
+        session["paused_duration"] = round(session["paused_duration_seconds"] / 60, 2)
+    session["remaining_seconds"] = max(0, int(session.get("target_minutes", 0) or 0) * 60 - focused)
+    return session
+
+
+def create_focus_session(data: dict[str, Any], uid: str, *, planned_duration: int,
+                        session_id: str | None = None, label: str = "", subject: str = "",
+                        topic: str = "", goal: str = "", difficulty: str = "medium",
+                        mode: str = "simple", has_tests: bool = False,
+                        planned_tests: int | None = None, now_iso: str | None = None,
+                        save: Any = None) -> dict[str, Any]:
+    planned_duration = int(planned_duration)
+    if planned_duration < 1 or planned_duration > 480:
+        raise ValueError("planned_duration must be between 1 and 480")
+    if has_tests and (planned_tests is None or int(planned_tests) < 1):
+        raise ValueError("planned_tests is required when has_tests is true")
+    user = data.setdefault("users", {}).setdefault(uid, {})
+    sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
+    sid = str(session_id or uuid.uuid4().hex[:16])
+    existing = next((item for item in sessions if isinstance(item, dict) and str(item.get("id")) == sid), None)
+    if existing is not None:
+        return existing
+    now = now_iso or datetime.now().astimezone().isoformat()
+    session = {
+        "id": sid,
+        "minutes": planned_duration,
+        "target_minutes": planned_duration,
+        "planned_duration": planned_duration,
+        "actual_seconds": 0,
+        "focus_seconds": 0,
+        "paused_seconds": 0,
+        "actual_duration": 0,
+        "focus_duration": 0,
+        "paused_duration": 0,
+        "started_at": now,
+        "ended_at": None,
+        "paused_at": None,
+        "status": "active",
+        "label": str(label)[:120],
+        "session_name": str(label)[:120],
+        "subject": str(subject)[:120],
+        "topic": str(topic)[:500],
+        "objective": str(topic or goal)[:500],
+        "goal": str(goal)[:500],
+        "difficulty": difficulty if difficulty in {"easy", "medium", "hard"} else "medium",
+        "mode": mode if mode in {"simple", "study"} else "simple",
+        "has_tests": bool(has_tests),
+        "planned_tests": int(planned_tests) if has_tests and planned_tests is not None else None,
+        "part_type": "study" if mode == "study" else "review",
+        "date": now[:10],
+        "at": now,
+        "xp": 0,
+    }
+    sessions.append(session)
+    if len(sessions) > MAX_FOCUS_SESSIONS_KEPT:
+        del sessions[: len(sessions) - MAX_FOCUS_SESSIONS_KEPT]
+    if save is not None:
+        save()
+    return session
+
+
+def active_focus_session(user: dict[str, Any]) -> dict[str, Any] | None:
+    sessions = [item for item in user.get("focus_sessions", []) if isinstance(item, dict) and item.get("status") in {"active", "paused"}]
+    if not sessions:
+        return None
+    return _decorate_focus_session(max(sessions, key=lambda item: str(item.get("started_at") or "")))
+
+
+def pause_focus_session(user: dict[str, Any], session_id: str, *, now_iso: str | None = None,
+                        save: Any = None) -> dict[str, Any] | None:
+    session = next((item for item in user.get("focus_sessions", []) if isinstance(item, dict) and str(item.get("id")) == str(session_id)), None)
+    if session is None or session.get("status") != "active":
+        return None
+    session["paused_at"] = now_iso or datetime.now().astimezone().isoformat()
+    session["status"] = "paused"
+    _decorate_focus_session(session)
+    if save is not None:
+        save()
+    return session
+
+
+def resume_focus_session(user: dict[str, Any], session_id: str, *, now_iso: str | None = None,
+                         save: Any = None) -> dict[str, Any] | None:
+    session = next((item for item in user.get("focus_sessions", []) if isinstance(item, dict) and str(item.get("id")) == str(session_id)), None)
+    if session is None or session.get("status") != "paused":
+        return None
+    now = _focus_datetime(now_iso) or datetime.now().astimezone()
+    paused_at = _focus_datetime(session.get("paused_at")) or now
+    session["paused_seconds"] = max(0, int(session.get("paused_seconds", 0) or 0) + int((now - paused_at).total_seconds()))
+    session["paused_at"] = None
+    session["status"] = "active"
+    _decorate_focus_session(session, now)
+    if save is not None:
+        save()
+    return session
+
+
+def complete_active_focus_session(data: dict[str, Any], uid: str, session_id: str, *,
+                                  now_iso: str | None = None, save: Any = None) -> dict[str, Any] | None:
+    user = data.setdefault("users", {}).get(uid)
+    if not isinstance(user, dict):
+        return None
+    session = next((item for item in user.get("focus_sessions", []) if isinstance(item, dict) and str(item.get("id")) == str(session_id)), None)
+    if session is None or session.get("status") not in {"active", "paused"}:
+        return None
+    now = _focus_datetime(now_iso) or datetime.now().astimezone()
+    if session.get("status") == "paused":
+        end = _focus_datetime(session.get("paused_at")) or now
+        paused = max(0, int(session.get("paused_seconds", 0) or 0))
+    else:
+        end = now
+        paused = max(0, int(session.get("paused_seconds", 0) or 0))
+    started = _focus_datetime(session.get("started_at")) or end
+    actual = max(0, int((end - started).total_seconds()))
+    focused = max(0, actual - paused)
+    session.update({
+        "status": "completed",
+        "ended_at": end.isoformat(),
+        "paused_at": None,
+        "actual_seconds": actual,
+        "focus_seconds": focused,
+        "paused_seconds": paused,
+        "actual_duration": round(actual / 60, 2),
+        "focus_duration": round(focused / 60, 2),
+        "paused_duration": round(paused / 60, 2),
+        "paused_duration_seconds": paused,
+        "at": end.isoformat(),
+    })
+    goal_id = session.get("goal_id")
+    if goal_id:
+        _bump_goal_progress(data, uid, str(goal_id), round(focused / 60, 2), save=save)
+    if save is not None and not goal_id:
+        save()
+    elif goal_id:
+        save()
+    return session
+
+
+def abandon_focus_session(user: dict[str, Any], session_id: str, *, now_iso: str | None = None,
+                          save: Any = None) -> dict[str, Any] | None:
+    session = next((item for item in user.get("focus_sessions", []) if isinstance(item, dict) and str(item.get("id")) == str(session_id)), None)
+    if session is None or session.get("status") not in {"active", "paused"}:
+        return None
+    now = _focus_datetime(now_iso) or datetime.now().astimezone()
+    end = _focus_datetime(session.get("paused_at")) or now if session.get("status") == "paused" else now
+    started = _focus_datetime(session.get("started_at")) or end
+    actual = max(0, int((end - started).total_seconds()))
+    paused = max(0, int(session.get("paused_seconds", 0) or 0))
+    session.update({
+        "status": "abandoned",
+        "ended_at": end.isoformat(),
+        "paused_at": None,
+        "actual_seconds": actual,
+        "focus_seconds": max(0, actual - paused),
+        "paused_seconds": paused,
+        "actual_duration": round(actual / 60, 2),
+        "focus_duration": round(max(0, actual - paused) / 60, 2),
+        "paused_duration": round(paused / 60, 2),
+        "at": end.isoformat(),
+    })
+    if save is not None:
+        save()
+    return session
+
+
+def set_focus_test_result(user: dict[str, Any], session_id: str, *, total: int,
+                          correct: int, wrong: int, unanswered: int | None = None,
+                          save: Any = None) -> dict[str, Any] | None:
+    session = next((item for item in user.get("focus_sessions", []) if isinstance(item, dict) and str(item.get("id")) == str(session_id)), None)
+    if session is None or session.get("status") not in {"active", "paused", "completed"}:
+        return None
+    total, correct, wrong = int(total), int(correct), int(wrong)
+    if min(total, correct, wrong) < 0 or correct + wrong > total:
+        raise ValueError("invalid test counts")
+    derived = total - correct - wrong
+    if unanswered is not None and int(unanswered) != derived:
+        raise ValueError("unanswered count does not match total")
+    session.update({
+        "has_tests": True,
+        "tests_total": total,
+        "tests_correct": correct,
+        "tests_wrong": wrong,
+        "tests_unanswered": derived,
+        "tests_attempted": correct + wrong,
+        "tests_accuracy": round(correct / (correct + wrong), 4) if correct + wrong else 0,
+    })
+    if save is not None:
+        save()
+    return session
+
+
 # ---------------------------------------------------------------------------
 # focus sessions
 # ---------------------------------------------------------------------------
@@ -60,9 +283,15 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     valid_part_types = {"study", "test", "review", "study_test"}
     part_type = part_type if part_type in valid_part_types else "study"
     if tests_total is not None:
-        tests_total = max(0, int(tests_total))
-        tests_correct = max(0, min(int(tests_correct or 0), tests_total))
-        tests_wrong = max(0, min(int(tests_wrong or 0), tests_total - tests_correct))
+        raw_total, raw_correct, raw_wrong = int(tests_total), int(tests_correct or 0), int(tests_wrong or 0)
+        raw_unanswered = tests_unanswered
+        if min(raw_total, raw_correct, raw_wrong, raw_unanswered or 0) < 0 or raw_correct + raw_wrong > raw_total:
+            raise ValueError("invalid test counts")
+        if raw_unanswered is not None and raw_unanswered != raw_total - raw_correct - raw_wrong:
+            raise ValueError("unanswered count does not match total")
+        tests_total = raw_total
+        tests_correct = raw_correct
+        tests_wrong = raw_wrong
         tests_unanswered = max(0, tests_total - tests_correct - tests_wrong)
         correct_percent = round(tests_correct * 100 / tests_total, 1) if tests_total else 0
     else:
@@ -88,9 +317,15 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
         "id": sid,
         "minutes": minutes,
         "target_minutes": target,
+        "planned_duration": target,
         "actual_seconds": actual,
         "focus_seconds": net_focus,
-        "paused_seconds": paused,
+        "actual_duration": round(actual / 60, 2),
+        "focus_duration": round(net_focus / 60, 2),
+        "paused_duration": round(paused / 60, 2),
+        "paused_duration_seconds": paused,
+        "status": "completed",
+        "paused_at": None,
         "started_at": started_at,
         "ended_at": ended_at or now_iso or datetime.now().isoformat(),
         "label": str(label)[:120],
@@ -131,7 +366,7 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
 
 
 def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
-    sessions = [s for s in user.get("focus_sessions", []) if isinstance(s, dict)]
+    sessions = [s for s in user.get("focus_sessions", []) if isinstance(s, dict) and s.get("status") not in {"active", "paused"}]
     today_iso = today.isoformat()
     week_start_d = week_start(today)
     today_min = sum(int(s.get("minutes", 0)) for s in sessions if str(s.get("date", ""))[:10] == today_iso)
@@ -155,7 +390,8 @@ def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
 def focus_history(user: dict[str, Any], limit: int = 30, day_key: str | None = None) -> list[dict[str, Any]]:
     rows = [
         s for s in reversed(user.get("focus_sessions", []))
-        if isinstance(s, dict) and (day_key is None or str(s.get("date", ""))[:10] == day_key)
+        if isinstance(s, dict) and s.get("status") not in {"active", "paused"}
+        and (day_key is None or str(s.get("date", ""))[:10] == day_key)
     ]
     return rows[:limit]
 

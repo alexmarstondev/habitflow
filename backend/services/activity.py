@@ -75,7 +75,7 @@ def aggregate_days(user: dict[str, Any], days_count: int,
 
     focus_minutes_by_date: dict[str, int] = {}
     for session in focus_sessions:
-        if not isinstance(session, dict):
+        if not isinstance(session, dict) or session.get("status") in {"active", "paused"}:
             continue
         d = str(session.get("date", ""))[:10]
         focus_minutes_by_date[d] = focus_minutes_by_date.get(d, 0) + int(session.get("minutes", 0))
@@ -159,3 +159,126 @@ def activity_summary(rows: list[dict[str, Any]], today: date_cls) -> dict[str, A
         "total_focus_minutes": sum(r["focus_minutes"] for r in rows),
         "perfect_days": sum(1 for r in rows if r["perfect"]),
     }
+
+
+def _event_time(value: Any, fallback_date: str | None = None) -> str:
+    if isinstance(value, str) and value.strip():
+        return value
+    return f"{fallback_date or date_cls.today().isoformat()}T12:00:00"
+
+
+def _event(
+    event_type: str,
+    ref_id: str,
+    title: str,
+    occurred_at: str,
+    *,
+    subtitle: str = "",
+    duration_minutes: int | None = None,
+    status: str = "",
+) -> dict[str, Any]:
+    event: dict[str, Any] = {
+        "id": f"{event_type}:{ref_id}",
+        "type": event_type,
+        "refId": ref_id,
+        "title": title[:160],
+        "occurredAt": occurred_at,
+    }
+    if subtitle:
+        event["subtitle"] = subtitle[:240]
+    if duration_minutes is not None:
+        event["durationMinutes"] = max(0, int(duration_minutes))
+    if status:
+        event["status"] = status[:40]
+    return event
+
+
+def build_events(user: dict[str, Any], data: dict[str, Any] | None = None, user_id: str | int | None = None) -> list[dict[str, Any]]:
+    """Build a timeline from authoritative records without copying them."""
+    events: list[dict[str, Any]] = []
+    for index, session in enumerate(user.get("focus_sessions", [])):
+        if not isinstance(session, dict):
+            continue
+        session_id = str(session.get("id") or f"{session.get('date', '')}:{index}")
+        occurred = _event_time(session.get("at") or session.get("ended_at"), str(session.get("date") or "")[:10])
+        minutes = session.get("focus_seconds")
+        minutes = round(float(minutes) / 60, 1) if minutes is not None else session.get("minutes", 0)
+        events.append(_event(
+            "focus", session_id, str(session.get("session_name") or session.get("label") or "جلسه تمرکز"),
+            occurred, subtitle=str(session.get("subject") or session.get("objective") or ""),
+            duration_minutes=minutes, status=str(session.get("status") or "completed"),
+        ))
+
+    for day_key, day in (user.get("days", {}) or {}).items():
+        if not isinstance(day, dict):
+            continue
+        completed_at = day.get("completed_at") or {}
+        snapshot = {str(item.get("id")): item for item in day.get("habit_snapshot", []) or [] if isinstance(item, dict)}
+        for habit_id in day.get("completed_habits", []) or []:
+            habit_id = str(habit_id)
+            habit = snapshot.get(habit_id, {})
+            events.append(_event(
+                "habit", f"{day_key}:{habit_id}", str(habit.get("name") or "عادت"),
+                _event_time(completed_at.get(habit_id), str(day_key)), status="completed",
+            ))
+        for item in day.get("checklist", []) or []:
+            if isinstance(item, dict) and item.get("done"):
+                item_id = str(item.get("id") or item.get("text") or "checklist")
+                events.append(_event(
+                    "checklist", f"{day_key}:{item_id}", str(item.get("text") or "چک‌لیست"),
+                    _event_time(None, str(day_key)), status="completed",
+                ))
+
+    for index, entry in enumerate((user.get("nutrition", {}) or {}).get("entries", []) or []):
+        if not isinstance(entry, dict):
+            continue
+        entry_id = str(entry.get("id") or f"{entry.get('date', '')}:{index}")
+        events.append(_event(
+            "calorie", entry_id, str(entry.get("food_name") or "ثبت غذا"),
+            _event_time(entry.get("at"), str(entry.get("date") or "")), subtitle=str(entry.get("meal") or ""),
+        ))
+
+    for key, unlocked in (user.get("achievements", {}) or {}).items():
+        if isinstance(unlocked, dict):
+            events.append(_event(
+                "achievement", str(key), "دستاورد باز شد",
+                _event_time(unlocked.get("unlocked_at")),
+            ))
+
+    for group_id, group in (data or {}).get("groups", {}).items():
+        if not isinstance(group, dict):
+            continue
+        member = (group.get("members") or {}).get(str(user_id or ""))
+        if not isinstance(member, dict) or member.get("status") != "active":
+            continue
+        for day_key, day in (group.get("days", {}) or {}).items():
+            submission = (day.get("submissions") or {}).get(str(user_id or ""))
+            if isinstance(submission, dict):
+                events.append(_event(
+                    "group", f"{group_id}:{day_key}", f"ثبت روزانه {group.get('title') or 'گروه'}",
+                    _event_time(submission.get("at"), str(day_key)), status="submitted",
+                ))
+
+    events.sort(key=lambda item: item["occurredAt"], reverse=True)
+    return events
+
+
+def event_page(
+    user: dict[str, Any], data: dict[str, Any], *, today: date_cls, user_id: str | int,
+    from_date: date_cls | None = None, to_date: date_cls | None = None,
+    types: set[str] | None = None, limit: int = 50, offset: int = 0,
+) -> tuple[list[dict[str, Any]], str | None]:
+    events = build_events(user, data, user_id)
+    if types:
+        events = [event for event in events if event["type"] in types]
+    if from_date or to_date:
+        events = [
+            event for event in events
+            if (not from_date or event["occurredAt"][:10] >= from_date.isoformat())
+            and (not to_date or event["occurredAt"][:10] <= to_date.isoformat())
+        ]
+    limit = max(1, min(int(limit), 100))
+    offset = max(0, int(offset))
+    page = events[offset:offset + limit]
+    next_cursor = f"offset:{offset + limit}" if offset + limit < len(events) else None
+    return page, next_cursor

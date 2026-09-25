@@ -6,6 +6,7 @@ export default function ChallengesPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getChallenges>> | null>(null)
   const [error, setError] = useState('')
   const [nonce, setNonce] = useState(0)
+  const [status, setStatus] = useState<'all' | 'upcoming' | 'active' | 'completed'>('all')
 
   useEffect(() => {
     getChallenges().then(setData).catch(() => setError('بارگذاری چالش‌ها انجام نشد.'))
@@ -15,8 +16,8 @@ export default function ChallengesPage() {
   if (error) return <div className="error-state"><Swords size={26} /><b>چالش‌ها در دسترس نیستند</b><p>{error}</p><button className="btn secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</button></div>
   if (!data) return null
 
-  const official = data.official
-  const groups = data.groups
+  const official = data.official.filter((item) => status === 'all' || (status === 'completed' ? item.status === 'completed' || item.status === 'ended' : item.status === status))
+  const groups = data.groups.filter((item) => status === 'all' || (status === 'completed' ? item.status === 'completed' || item.status === 'ended' : item.status === status))
 
   // featured = the first active official challenge (weekly), else season
   const featured = official.find((c) => c.status === 'active' && c.id.startsWith('weekly:'))
@@ -30,6 +31,7 @@ export default function ChallengesPage() {
       <div><span className="section-label">COMPETE & WIN</span><h1>چالش‌ها <em>و رقابت</em></h1></div>
     </header>
     <p className="page-sub">چالش‌های رسمی زنترا و رقابت گروه‌های واقعی خودت — همه از یک منبع مشخص.</p>
+    <nav className="range-tabs challenge-status-tabs" aria-label="وضعیت چالش‌ها">{([['all', 'همه'], ['upcoming', 'آینده'], ['active', 'فعال'], ['completed', 'تکمیل‌شده']] as const).map(([value, label]) => <button key={value} className={status === value ? 'active' : ''} onClick={() => setStatus(value)}>{label}</button>)}</nav>
 
     {/* ---- Featured challenge ---- */}
     {featured && <ChallengeCard challenge={featured} featured />}

@@ -250,7 +250,50 @@ input[type="checkbox"], input[type="radio"] {
 .switch:focus-visible { outline: none; box-shadow: var(--ring); }
 
 /* ----------------------------- Progress rings/bars ------------------------- */
-.xp-ring-fg, .progress-fill, .bar-fill {
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--ink);
+}
+.ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+.ring-track,
+.ring-value {
+  fill: none;
+  stroke-width: 8;
+}
+.ring-track { stroke: var(--line); }
+.ring-value {
+  stroke: var(--accent-bright);
+  stroke-linecap: round;
+}
+.ring strong,
+.ring small {
+  position: absolute;
+  z-index: 1;
+  text-align: center;
+}
+.ring strong {
+  transform: translateY(-8px);
+  font: 700 24px/1 var(--font-num);
+}
+.ring small {
+  top: calc(50% + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.ring-value, .xp-ring-fg, .progress-fill, .bar-fill {
   transition: stroke-dashoffset var(--motion-slow) var(--ease-standard),
     width var(--motion-slow) var(--ease-standard);
 }

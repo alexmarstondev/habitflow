@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Square, Trees, Volume2, VolumeX, Waves, Target, Check, X, type LucideIcon } from 'lucide-react'
-import { completeFocus, getDailyReport, getFocusDayHistory, getFocusHistory, updateFocusSession, type DailyReportResponse, type FocusSession } from '../api'
+import {
+  abandonFocusSession, completeActiveFocusSession, completeFocus, createFocusSession, getActiveFocusSession,
+  getDailyReport, getFocusDayHistory, getFocusHistory, pauseFocusSession, resumeFocusSession,
+  updateFocusSession, type DailyReportResponse, type FocusSession,
+} from '../api'
 
 const PENDING_FOCUS_REPORT_KEY = 'zentra-focus-pending-report-v1'
 import {
@@ -29,6 +33,7 @@ type PersistedFocusState = {
   startedAtMs?: number | null
   pausedSeconds?: number
   focusSeconds?: number
+  sessionId?: string | null
 }
 
 const SOUNDS: { key: SoundKey; label: string; icon: LucideIcon }[] = [
@@ -253,7 +258,7 @@ export default function FocusPage() {
   const [nextStep, setNextStep] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
   const [pendingStudy, setPendingStudy] = useState<{
-    minutes: number; label: string; sessionId: string; targetMinutes: number; actualSeconds: number
+    minutes: number; label: string; sessionId: string; serverSessionId?: string | null; targetMinutes: number; actualSeconds: number
     focusSeconds: number; pausedSeconds: number; startedAt: string | null; endedAt: string; partType: typeof partType
   } | null>(null)
   const [selectedSession, setSelectedSession] = useState<FocusSession | null>(null)
@@ -276,6 +281,7 @@ export default function FocusPage() {
   // change — yields the correct remaining time regardless of how long the
   // process was suspended.
   const deadlineRef = useRef<number>(0)
+  const activeSessionIdRef = useRef<string | null>(null)
   const pausedRemainingRef = useRef<number>(0)
   const activeMinutesRef = useRef<number>(0)
   const phaseRef = useRef<Phase>('idle')
@@ -299,6 +305,7 @@ export default function FocusPage() {
           activeMinutes: active,
           deadlineMs: deadlineRef.current || null,
           remainingSec: Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000)),
+          sessionId: activeSessionIdRef.current,
         }
       }
       if (phaseRef.current === 'paused') {
@@ -310,6 +317,7 @@ export default function FocusPage() {
           activeMinutes: activeMinutesRef.current || preset,
           deadlineMs: null,
           remainingSec: remainingAtPause,
+          sessionId: activeSessionIdRef.current,
         }
       }
       if (phaseRef.current === 'idle') {
@@ -339,6 +347,7 @@ export default function FocusPage() {
       setPreset(restoredPreset)
       setCustomMinutes(restoredPreset)
       setLabel(typeof state.label === 'string' ? state.label : '')
+      activeSessionIdRef.current = typeof state.sessionId === 'string' ? state.sessionId : null
       activeMinutesRef.current = restoredMinutes
       const safeRemaining = Math.max(0, Number(state.remainingSec) || 0)
 
@@ -366,6 +375,32 @@ export default function FocusPage() {
       window.clearTimeout(restore)
     }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    void getActiveFocusSession().then(({ session }) => {
+      if (!active || !session || activeSessionIdRef.current || shared.status !== 'idle') return
+      const minutes = session.target_minutes ?? session.planned_duration ?? session.minutes
+      const remaining = Math.max(0, session.remaining_seconds ?? minutes * 60)
+      activeSessionIdRef.current = session.id
+      activeMinutesRef.current = minutes
+      setPreset(minutes)
+      setCustomMinutes(minutes)
+      setLabel(session.label ?? '')
+      setRemaining(remaining)
+      if (session.status === 'paused') {
+        pausedRemainingRef.current = remaining
+        phaseRef.current = 'paused'
+        setPhase('paused')
+      } else {
+        deadlineRef.current = Date.now() + remaining * 1000
+        phaseRef.current = 'running'
+        setPhase('running')
+        intervalRef.current = window.setInterval(tickRef.current, 1000)
+      }
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [shared.status])
 
   useEffect(() => {
     if (phaseRef.current !== 'running' && phaseRef.current !== 'paused') {
@@ -536,7 +571,7 @@ export default function FocusPage() {
     }
   }
 
-  function start(minutes?: number) {
+  async function start(minutes?: number) {
     const mins = Math.min(480, Math.max(1, Math.round(minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset))))
     if (mins < 1) return
     if (advanced && !objective.trim()) {
@@ -544,12 +579,36 @@ export default function FocusPage() {
       window.setTimeout(() => setToast(''), 3500)
       return
     }
+    let serverSessionId: string | null = null
+    try {
+      const response = await createFocusSession({
+        planned_duration: mins,
+        label: label || (advanced ? sessionName : 'Focus session'),
+        subject: advanced ? subject : '',
+        topic: advanced ? objective : '',
+        goal: advanced ? nextStep : '',
+        difficulty,
+        mode: advanced ? 'study' : 'simple',
+      })
+      serverSessionId = response.session.id
+    } catch (error) {
+      const status = (error as { status?: number }).status
+      if (status !== 401 && status !== 403) {
+        setToast('شروع جلسه تمرکز ثبت نشد.')
+        window.setTimeout(() => setToast(''), 3500)
+        return
+      }
+    }
     setPreset(mins); setRemaining(mins * 60)
     if (advanced) {
       window.localStorage.setItem('zentra-focus-mode-v1', 'study')
       window.localStorage.setItem('zentra-study-draft-v1', JSON.stringify({ sessionName, subject, objective, difficulty }))
     }
     activeMinutesRef.current = mins
+    activeSessionIdRef.current = serverSessionId
+    deadlineRef.current = Date.now() + mins * 60 * 1000
+    phaseRef.current = 'running'
+    setPhase('running')
     startFocusTimer(mins, label)
   }
 
@@ -575,8 +634,12 @@ export default function FocusPage() {
 
   tickRef.current = tick
 
-  function pause() {
+  async function pause() {
     if (phase !== 'running') return
+    if (activeSessionIdRef.current) {
+      try { await pauseFocusSession(activeSessionIdRef.current) }
+      catch { setToast('توقف موقت روی سرور ثبت نشد.'); return }
+    }
     clearInterval(intervalRef.current!)
     pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
     phaseRef.current = 'paused'
@@ -584,14 +647,19 @@ export default function FocusPage() {
     pauseFocusTimer()
   }
 
-  function resume() {
+  async function resume() {
     if (phase !== 'paused') return
     const remainingSec = pausedRemainingRef.current
     if (remainingSec <= 0) { void finish(); return }
+    if (activeSessionIdRef.current) {
+      try { await resumeFocusSession(activeSessionIdRef.current) }
+      catch { setToast('ادامه جلسه روی سرور ثبت نشد.'); return }
+    }
     deadlineRef.current = Date.now() + remainingSec * 1000
     phaseRef.current = 'running'
     setPhase('running')
     clearInterval(intervalRef.current!)
+    if (shared.status === 'idle') intervalRef.current = window.setInterval(tickRef.current, 1000)
     resumeFocusTimer()
   }
 
@@ -612,8 +680,16 @@ export default function FocusPage() {
   }, [])
 
   async function finish() {
-    const session = stopFocusTimer()
-    if (!session) return
+    const session = stopFocusTimer() ?? {
+      minutes: Math.max(1, Math.ceil((preset * 60 - remaining) / 60)),
+      label,
+      targetMinutes: preset,
+      actualSeconds: Math.max(1, preset * 60 - remaining),
+      focusSeconds: Math.max(1, preset * 60 - remaining),
+      pausedSeconds: 0,
+      startedAt: null,
+      endedAt: new Date().toISOString(),
+    }
     clearInterval(intervalRef.current!)
     phaseRef.current = 'idle'
     setPhase('idle'); setRemaining(preset * 60)
@@ -625,46 +701,61 @@ export default function FocusPage() {
     phaseRef.current = 'idle'
     setPhase('idle')
     setRemaining(preset * 60)
-    const sessionId = `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+    const sessionId = activeSessionIdRef.current ?? `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
     if (advanced) {
       setAlarmAcknowledged(false)
-      const pending = { ...session, sessionId, partType }
+      const pending = { ...session, sessionId, serverSessionId: activeSessionIdRef.current, partType }
       setPendingStudy(pending)
       window.localStorage.setItem(PENDING_FOCUS_REPORT_KEY, JSON.stringify(pending))
       setReportOpen(true)
       return
     }
-    await saveSession({ ...session, sessionId, sessionLabel: session.label })
+    await saveSession({ ...session, sessionId, serverSessionId: activeSessionIdRef.current, sessionLabel: session.label })
   }
 
-  async function saveSession(input: FinishedFocusSession & { sessionId: string; sessionLabel: string }) {
+  async function saveSession(input: FinishedFocusSession & { sessionId: string; serverSessionId?: string | null; sessionLabel: string }) {
     if (advanced && !testReportValid) {
       setToast('برای ثبت تست، تعداد کل و درست/غلط را کامل و درست وارد کن.')
       return
     }
     try {
-      const result = await completeFocus({
-        minutes: input.minutes, session_id: input.sessionId,
-        label: input.sessionLabel || 'Focus session', category: 'focus', mode: advanced ? 'study' : 'simple',
-        session_name: advanced ? sessionName : input.sessionLabel,
-        subject: advanced ? subject : undefined, objective: advanced ? objective : undefined,
-        difficulty: advanced ? difficulty : undefined, completed_work: advanced ? completedWork : undefined,
-        exercises: advanced && exercises !== '' ? exercises : undefined, pages: advanced && pages !== '' ? pages : undefined,
-        progress: advanced && studyProgress !== '' ? studyProgress : undefined,
-        focus_score: advanced && focusScore !== '' ? focusScore : undefined,
-        next_step: advanced ? nextStep : undefined,
-         target_minutes: advanced ? pendingStudy?.targetMinutes ?? input.targetMinutes : input.targetMinutes,
-         actual_seconds: advanced ? pendingStudy?.actualSeconds ?? input.actualSeconds : input.actualSeconds,
-         focus_seconds: advanced ? pendingStudy?.focusSeconds ?? input.focusSeconds : input.focusSeconds,
-         paused_seconds: advanced ? pendingStudy?.pausedSeconds ?? input.pausedSeconds : input.pausedSeconds,
-         started_at: advanced ? pendingStudy?.startedAt ?? input.startedAt : input.startedAt,
-         ended_at: advanced ? pendingStudy?.endedAt ?? input.endedAt : input.endedAt,
-         part_type: advanced ? partType : undefined,
-        tests_total: advanced && testsTotal !== '' ? testsTotal : undefined,
-        tests_correct: advanced && testsCorrect !== '' ? testsCorrect : undefined,
-        tests_wrong: advanced && testsWrong !== '' ? testsWrong : undefined,
-      })
-      setToast(`جلسه ثبت شد · ${input.minutes} دقیقه${result.xp_awarded ? ` · +${result.session.xp} امتیاز رشد` : ''}`)
+      let session: FocusSession
+      let xpAwarded = false
+      if (input.serverSessionId) {
+        const result = await completeActiveFocusSession(input.serverSessionId, {
+          tests_total: advanced && testsTotal !== '' ? testsTotal : undefined,
+          tests_correct: advanced && testsCorrect !== '' ? testsCorrect : undefined,
+          tests_wrong: advanced && testsWrong !== '' ? testsWrong : undefined,
+          tests_unanswered: advanced && testsTotal !== '' ? Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0)) : undefined,
+        })
+        session = result.session
+      } else {
+        const result = await completeFocus({
+          minutes: input.minutes, session_id: input.sessionId,
+          label: input.sessionLabel || 'Focus session', category: 'focus', mode: advanced ? 'study' : 'simple',
+          session_name: advanced ? sessionName : input.sessionLabel,
+          subject: advanced ? subject : undefined, objective: advanced ? objective : undefined,
+          difficulty: advanced ? difficulty : undefined, completed_work: advanced ? completedWork : undefined,
+          exercises: advanced && exercises !== '' ? exercises : undefined, pages: advanced && pages !== '' ? pages : undefined,
+          progress: advanced && studyProgress !== '' ? studyProgress : undefined,
+          focus_score: advanced && focusScore !== '' ? focusScore : undefined,
+          next_step: advanced ? nextStep : undefined,
+          target_minutes: advanced ? pendingStudy?.targetMinutes ?? input.targetMinutes : input.targetMinutes,
+          actual_seconds: advanced ? pendingStudy?.actualSeconds ?? input.actualSeconds : input.actualSeconds,
+          focus_seconds: advanced ? pendingStudy?.focusSeconds ?? input.focusSeconds : input.focusSeconds,
+          paused_seconds: advanced ? pendingStudy?.pausedSeconds ?? input.pausedSeconds : input.pausedSeconds,
+          started_at: advanced ? pendingStudy?.startedAt ?? input.startedAt : input.startedAt,
+          ended_at: advanced ? pendingStudy?.endedAt ?? input.endedAt : input.endedAt,
+          part_type: advanced ? partType : undefined,
+          tests_total: advanced && testsTotal !== '' ? testsTotal : undefined,
+          tests_correct: advanced && testsCorrect !== '' ? testsCorrect : undefined,
+          tests_wrong: advanced && testsWrong !== '' ? testsWrong : undefined,
+        })
+        session = result.session
+        xpAwarded = result.xp_awarded
+      }
+      setToast(`جلسه ثبت شد · ${input.minutes} دقیقه${xpAwarded ? ` · +${session.xp} امتیاز رشد` : ''}`)
+      activeSessionIdRef.current = null
       window.setTimeout(() => setToast(''), 4000)
       setReportOpen(false); setPendingStudy(null)
       window.localStorage.removeItem(PENDING_FOCUS_REPORT_KEY)
@@ -673,6 +764,7 @@ export default function FocusPage() {
       setTestsTotal(''); setTestsCorrect(''); setTestsWrong('')
       void loadHistory()
     } catch { setToast('ثبت جلسه ناموفق بود.') }
+
   }
 
   async function saveEditedSession() {
@@ -701,10 +793,15 @@ export default function FocusPage() {
     setEditingSession(false)
   }
 
-  function abort() {
+  async function abort() {
+    if (activeSessionIdRef.current) {
+      try { await abandonFocusSession(activeSessionIdRef.current) }
+      catch { setToast('لغو جلسه روی سرور ثبت نشد.'); return }
+    }
     clearInterval(intervalRef.current!)
     phaseRef.current = 'idle'
     deadlineRef.current = 0
+    activeSessionIdRef.current = null
     setPhase('idle'); setRemaining(preset * 60)
     cancelFocusTimer()
   }

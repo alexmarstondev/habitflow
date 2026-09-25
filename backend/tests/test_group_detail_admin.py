@@ -73,6 +73,16 @@ def test_group_detail_returns_members_leaderboard_welcome(client, seeded_group):
     assert body["welcome"]["enabled"] is True
 
 
+def test_user_group_detail_returns_real_sections(client, seeded_group):
+    response = client.get("/api/groups/-100det", headers=_tg(501))
+    assert response.status_code == 200
+    body = response.json()
+    assert body["group"]["member_count"] == 1
+    assert body["members"][0]["user_id"] == "501"
+    assert body["activity"][0]["date"] == "2026-08-20"
+    assert body["challenges"][0]["status"] == "active"
+
+
 def test_group_detail_404_for_unknown_group(client, seeded_group):
     assert client.get("/api/admin/groups/-999/detail", headers=_tg()).status_code == 404
 

@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi.testclient import TestClient
 
 from backend.api import SESSION_COOKIE, _create_browser_session, app
@@ -31,6 +33,63 @@ def test_focus_complete_keeps_existing_keys_and_adds_summary():
     assert client.post("/api/focus/complete", json={"minutes": 25, "session_id": "session-1"}).json()["duplicate"] is True
 
 
+def test_focus_state_machine_persists_and_recovers_from_store():
+    client = _client("focus-state-user")
+    created = client.post("/api/focus/sessions", json={
+        "planned_duration": 25, "session_id": "state-1", "subject": "Math", "mode": "study",
+    })
+    assert created.status_code == 200, created.text
+    session = created.json()["session"]
+    assert session["status"] == "active"
+    assert session["planned_duration"] == 25
+    assert session["actual_seconds"] == 0
+
+    user = api.habitflow.data["users"]["focus-state-user"]
+    user_session = user["focus_sessions"][0]
+    user_session["started_at"] = (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat()
+    active = client.get("/api/focus/sessions/active")
+    assert active.status_code == 200
+    assert active.json()["session"]["status"] == "active"
+    assert active.json()["session"]["remaining_seconds"] < 25 * 60
+
+    paused = client.patch("/api/focus/sessions/state-1/pause")
+    assert paused.status_code == 200
+    assert paused.json()["session"]["status"] == "paused"
+    resumed = client.patch("/api/focus/sessions/state-1/resume")
+    assert resumed.status_code == 200
+    assert resumed.json()["session"]["status"] == "active"
+    completed = client.patch("/api/focus/sessions/state-1/complete")
+    assert completed.status_code == 200, completed.text
+    body = completed.json()["session"]
+    assert body["status"] == "completed"
+    assert body["planned_duration"] == 25
+    assert body["actual_seconds"] > 0
+    assert body["focus_seconds"] == body["actual_seconds"] - body["paused_seconds"]
+    reloaded = api.habitflow.load_data()["users"]["focus-state-user"]["focus_sessions"]
+    assert any(item["id"] == "state-1" and item["status"] == "completed" for item in reloaded)
+
+
+def test_focus_test_result_enforces_invariant_and_derives_accuracy():
+    client = _client("focus-test-state-user")
+    created = client.post("/api/focus/sessions", json={
+        "planned_duration": 25, "session_id": "test-state-1", "mode": "study", "has_tests": True, "planned_tests": 10,
+    })
+    assert created.status_code == 200, created.text
+    completed = client.patch("/api/focus/sessions/test-state-1/complete", json={
+        "tests_total": 10, "tests_correct": 8, "tests_wrong": 1, "tests_unanswered": 1,
+    })
+    assert completed.status_code == 200, completed.text
+    session = completed.json()["session"]
+    assert session["tests_unanswered"] == 1
+    assert session["tests_attempted"] == 9
+    assert session["tests_accuracy"] == 0.8889
+
+    invalid = client.post("/api/focus/sessions/test-state-1/test-result", json={
+        "total": 10, "correct": 8, "wrong": 1, "unanswered": 0,
+    })
+    assert invalid.status_code == 422
+
+
 def test_focus_complete_rejects_blank_session_id():
     response = _client("focus-validation").post(
         "/api/focus/complete", json={"minutes": 25, "session_id": ""}
@@ -48,6 +107,15 @@ def test_focus_test_part_requires_consistent_results():
         "tests_total": 10,
         "tests_correct": 8,
         "tests_wrong": 4,
+    })
+    assert response.status_code == 422
+
+
+def test_legacy_focus_completion_rejects_mismatched_unanswered():
+    client = _client("focus-test-unanswered")
+    response = client.post("/api/focus/complete", json={
+        "minutes": 25, "session_id": "test-unanswered-invalid", "mode": "study", "part_type": "test",
+        "tests_total": 10, "tests_correct": 8, "tests_wrong": 1, "tests_unanswered": 0,
     })
     assert response.status_code == 422
 
