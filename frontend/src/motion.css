@@ -349,10 +349,10 @@ input[type="checkbox"], input[type="radio"] {
 
 /* ----------------------------- Page/view transitions ---------------------- */
 .view-enter {
-  animation: view-in var(--motion-slow) var(--ease-out-quint) both;
+  animation: view-in var(--motion-page) var(--ease-standard) both;
 }
 @keyframes view-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.992); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 

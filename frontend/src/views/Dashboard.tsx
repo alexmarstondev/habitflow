@@ -417,17 +417,71 @@ function QuickCard({ icon: Icon, label, hint, onClick }: {
 
 function DashSkeleton() {
   return (
-    <div className="dash-view" aria-busy="true">
+    <div className="dash-view dash-skeleton-view" role="status" aria-busy="true" aria-label="در حال بارگذاری داشبورد">
       <div className="stagger">
-        <Skeleton height="86px" />
-        <Skeleton height="150px" />
-        <Skeleton height="190px" />
-        <Skeleton height="120px" />
+        <section className="dash-skeleton-hero card">
+          <Skeleton width="52px" height="52px" radius="50%" />
+          <div className="dash-skeleton-copy">
+            <Skeleton width="88px" height="10px" />
+            <Skeleton width="min(260px, 70%)" height="24px" />
+            <Skeleton width="min(360px, 92%)" height="12px" />
+          </div>
+        </section>
+        <section className="dash-skeleton-overview card">
+          <div className="dash-skeleton-copy">
+            <Skeleton width="92px" height="10px" />
+            <Skeleton width="118px" height="42px" />
+            <Skeleton width="80%" height="12px" />
+          </div>
+          <Skeleton className="dash-skeleton-chart" height="164px" />
+        </section>
+        <section className="dash-skeleton-priority card">
+          <div className="dash-skeleton-copy">
+            <Skeleton width="80px" height="10px" />
+            <Skeleton width="min(250px, 72%)" height="20px" />
+            <Skeleton width="min(340px, 90%)" height="12px" />
+          </div>
+          <Skeleton width="116px" height="40px" />
+        </section>
+        <section className="dash-skeleton-today card">
+          <Skeleton width="104px" height="104px" radius="50%" />
+          <div className="dash-skeleton-copy">
+            <Skeleton width="150px" height="19px" />
+            <Skeleton width="min(360px, 88%)" height="12px" />
+            <div className="dash-skeleton-stats">
+              <Skeleton height="42px" />
+              <Skeleton height="42px" />
+              <Skeleton height="42px" />
+              <Skeleton height="42px" />
+            </div>
+          </div>
+        </section>
+        <div className="dash-skeleton-quick">
+          <Skeleton height="78px" />
+          <Skeleton height="78px" />
+          <Skeleton height="78px" />
+          <Skeleton height="78px" />
+        </div>
       </div>
       <aside className="dash-rail">
-        <Skeleton height="120px" />
-        <Skeleton height="150px" />
-        <Skeleton height="180px" />
+        <section className="card dash-skeleton-panel">
+          <Skeleton width="126px" height="12px" />
+          <Skeleton width="180px" height="29px" />
+          <Skeleton height="32px" />
+        </section>
+        <section className="card dash-skeleton-panel">
+          <Skeleton width="120px" height="12px" />
+          <Skeleton width="190px" height="20px" />
+          <Skeleton height="6px" />
+          <Skeleton height="14px" />
+          <Skeleton height="42px" />
+        </section>
+        <section className="card dash-skeleton-panel">
+          <Skeleton width="132px" height="12px" />
+          <Skeleton width="176px" height="20px" />
+          <Skeleton height="46px" />
+          <Skeleton height="46px" />
+        </section>
       </aside>
     </div>
   )

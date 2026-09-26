@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -9,6 +9,8 @@ import { ProgressRing } from '../components/ProgressRing'
 import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
+import { TextArea } from '../components/ui/Input'
+import { updateWithViewTransition } from '../lib/viewTransition'
 
 describe('Button', () => {
   it('shows a loading state and blocks double submits', async () => {
@@ -36,6 +38,62 @@ describe('IconButton', () => {
   it('always exposes an accessible name', () => {
     render(<IconButton label="حذف"><span aria-hidden="true">×</span></IconButton>)
     expect(screen.getByRole('button', { name: 'حذف' })).toBeInTheDocument()
+  })
+})
+
+describe('TextArea', () => {
+  it('connects its hint and errors to the control without dropping external descriptions', () => {
+    const { rerender } = render(
+      <TextArea label="یادداشت" hint="اختیاری" aria-describedby="form-help" />,
+    )
+    const control = screen.getByLabelText('یادداشت')
+    const hintDescription = control.getAttribute('aria-describedby') ?? ''
+    expect(hintDescription).toContain('form-help')
+    expect(hintDescription).toContain('-hint')
+
+    rerender(<TextArea label="یادداشت" hint="اختیاری" error="این فیلد لازم است" />)
+    expect(control).toHaveAttribute('aria-invalid', 'true')
+    expect(control).toHaveAttribute('aria-describedby', expect.stringContaining('-error'))
+    expect(control).toHaveAccessibleDescription('این فیلد لازم است')
+  })
+})
+
+describe('View transitions', () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-motion')
+    Reflect.deleteProperty(document, 'startViewTransition')
+  })
+
+  it('updates synchronously inside the native transition', () => {
+    const startViewTransition = vi.fn((update: () => void) => {
+      update()
+      return { finished: Promise.resolve() }
+    })
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition,
+    })
+    const update = vi.fn()
+
+    updateWithViewTransition(update)
+
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+  })
+
+  it('skips the transition when reduced motion is requested', () => {
+    document.documentElement.dataset.motion = 'reduced'
+    const startViewTransition = vi.fn()
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition,
+    })
+    const update = vi.fn()
+
+    updateWithViewTransition(update)
+
+    expect(startViewTransition).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledOnce()
   })
 })
 

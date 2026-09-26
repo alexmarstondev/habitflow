@@ -21,10 +21,7 @@
 .report-result p{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:1.7}
 .report-result small{display:block;margin-top:4px;color:var(--muted);font-size:11px}
 /* ---------- refined view transition ---------- */
-.page-view{animation:viewIn var(--motion-slow) var(--ease-standard) both}
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.view-enter{animation:viewIn var(--motion-slow) var(--ease-standard) both}
-[data-motion="reduced"] .page-view,[data-motion="reduced"] .view-enter{animation:none}
 
 /* ============ GAMIFICATION / GROUPS / PROFILE VIEWS ============ */
 .loading-inline{padding:40px 0;color:var(--muted);font-size:13px;text-align:center}

@@ -1,3 +1,5 @@
+import { BrandMark } from './Brand'
+
 /**
  * Post-login loading bridge (Section 9.16).
  *
@@ -9,7 +11,7 @@ export function LoadingScreen({ label = 'در حال آماده‌سازی…' }
   return (
     <main className="loading-screen loading-screen--bridge" aria-busy="true" aria-live="polite">
       <div className="loading-stage">
-        <span className="brand-mark loading-mark" style={{ width: 56, height: 56, fontSize: 30 }} aria-hidden="true">Z</span>
+        <BrandMark size={56} className="loading-mark" />
       </div>
       <div className="loading-wordmark"><b>Zentra</b></div>
       <span className="loading-label">{label}</span>

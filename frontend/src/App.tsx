@@ -1,5 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { flushSync } from 'react-dom'
 import { Bell, Check, Command, Ellipsis, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
@@ -17,6 +16,8 @@ import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { THEMES, applyAppearanceMode, applyTheme, applyReduceMotion, getReduceMotion, getStoredAppearanceMode, getStoredTheme, THEME_CHANGE_EVENT, type AppearanceMode, type ThemeId } from './lib/theme'
 import { Switch } from './components/ui/Switch'
+import { Skeleton } from './components/ui/Skeleton'
+import { updateWithViewTransition } from './lib/viewTransition'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -72,10 +73,22 @@ function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
 }
 
 function ViewSkeleton() {
-  return <div className="skeleton-view" aria-busy="true">
-    <div className="skel skel-title" /><div className="skel skel-card" />
-    <div className="skel-row"><div className="skel skel-tile" /><div className="skel skel-tile" /><div className="skel skel-tile" /></div>
-    <div className="skel skel-card tall" />
+  return <div className="skeleton-view" role="status" aria-busy="true" aria-label="در حال بارگذاری بخش">
+    <div className="skeleton-heading">
+      <Skeleton width="108px" height="10px" />
+      <Skeleton width="min(280px, 70%)" height="30px" />
+    </div>
+    <div className="skeleton-stat-row">
+      <Skeleton className="skeleton-stat" height="76px" />
+      <Skeleton className="skeleton-stat" height="76px" />
+      <Skeleton className="skeleton-stat" height="76px" />
+    </div>
+    <Skeleton className="skeleton-feature" height="190px" />
+    <div className="skeleton-list">
+      <Skeleton height="56px" />
+      <Skeleton height="56px" />
+      <Skeleton height="56px" />
+    </div>
   </div>
 }
 
@@ -130,19 +143,24 @@ function App() {
       const webApp = getTelegramWebApp()
       if (!webApp) {
         attempts += 1
-        if (attempts >= 40) {
+        if (attempts >= 20) {
           resolved = true
+          window.clearInterval(timer)
           setTelegramStatus('outside')
         }
         return
       }
       try { webApp.ready?.(); webApp.expand?.() } catch { /* non-fatal */ }
       resolved = true
+      window.clearInterval(timer)
       setTelegramStatus(webApp.initData ? 'inside' : 'outside')
     }
-    checkTelegram()
     const timer = window.setInterval(checkTelegram, 120)
-    return () => { resolved = true; window.clearInterval(timer) }
+    checkTelegram()
+    return () => {
+      resolved = true
+      window.clearInterval(timer)
+    }
   }, [])
 
   const refreshUnread = useCallback(() => {
@@ -280,19 +298,7 @@ function App() {
   // early returns below) and the state update is flushed synchronously so the
   // browser snapshots the NEW view rather than the old one.
   const handleNavigateWithTransition = useCallback((nextView: View) => {
-    const prefersReduced = document.documentElement.dataset.motion === 'reduced'
-    if (prefersReduced || !('startViewTransition' in document)) {
-      navigate(nextView)
-      return
-    }
-    try {
-      const transition = (document as Document & {
-        startViewTransition: (callback: () => void) => { finished?: Promise<void> }
-      }).startViewTransition(() => { flushSync(() => navigate(nextView)) })
-      transition.finished?.catch(() => undefined)
-    } catch {
-      navigate(nextView)
-    }
+    updateWithViewTransition(() => navigate(nextView))
   }, [navigate])
 
   async function changeHabit(id: string) {
