@@ -86,14 +86,20 @@ function writeStorage(key: string, value: string): void {
 
 function transitionToTheme(theme: ThemeId): void {
   const root = document.documentElement
-  if (readStorage(MOTION_KEY) !== '1') {
-    root.classList.add('theme-switching')
-    window.setTimeout(() => root.classList.remove('theme-switching'), 720)
-  }
   const meta = THEMES.find((item) => item.id === theme)
-  root.dataset.theme = theme
-  root.style.colorScheme = meta?.kind === 'light' ? 'light' : 'dark'
-  window.dispatchEvent(new Event(THEME_CHANGE_EVENT))
+  
+  const updateTheme = () => {
+    root.dataset.theme = theme
+    root.style.colorScheme = meta?.kind === 'light' ? 'light' : 'dark'
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT))
+  }
+
+  if (readStorage(MOTION_KEY) === '1' || !('startViewTransition' in document)) {
+    updateTheme()
+    return
+  }
+
+  ;(document as any).startViewTransition(() => updateTheme())
 }
 
 export function getStoredTheme(): ThemeId {

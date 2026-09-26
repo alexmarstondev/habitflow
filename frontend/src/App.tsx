@@ -387,8 +387,18 @@ function App() {
     }
   }
 
+  const handleNavigateWithTransition = useCallback((nextView: View) => {
+    if ('startViewTransition' in document) {
+      (document as any).startViewTransition(() => {
+        navigate(nextView)
+      })
+    } else {
+      navigate(nextView)
+    }
+  }, [navigate])
+
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
-    <Sidebar view={view} onNavigate={navigate} collapsed={sidebarCollapsed}
+    <Sidebar view={view} onNavigate={handleNavigateWithTransition} collapsed={sidebarCollapsed}
       onToggleCollapse={toggleSidebar} isAdmin={isAdmin} />
 
     <div className="os-main">
@@ -427,7 +437,7 @@ function App() {
                      </button>
                    ))}
                  </div>
-                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('settings') }}>
+                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); handleNavigateWithTransition('settings') }}>
                   تم‌های بیشتر <span>←</span>
                 </button>
                 <div className="reduce-motion-row">
@@ -457,21 +467,21 @@ function App() {
           <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
         </div>
       </main>
-      <FocusWidget onNavigate={navigate} />
+      <FocusWidget onNavigate={handleNavigateWithTransition} />
     </div>
 
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
       {[...MOBILE_NAV.slice(0, 5), { view: '__more' as View, icon: Ellipsis, label: 'بیشتر' }].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => label === 'بیشتر' ? setMobileMoreOpen((open) => !open) : navigate(key)}>
+        <button key={key} className={view === key ? 'active' : ''} onClick={() => label === 'بیشتر' ? setMobileMoreOpen((open) => !open) : handleNavigateWithTransition(key)}>
           <Icon size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}
     </nav>
     {mobileMoreOpen && <div className="mobile-more-menu mobile-only">
       {[...MOBILE_NAV.slice(5), ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} onClick={() => { navigate(key); setMobileMoreOpen(false) }}><Icon size={17} />{label}</button>
+        <button key={key} onClick={() => { handleNavigateWithTransition(key); setMobileMoreOpen(false) }}><Icon size={17} />{label}</button>
       ))}
     </div>}
 

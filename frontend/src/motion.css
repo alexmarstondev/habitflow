@@ -458,3 +458,17 @@ input[type="checkbox"], input[type="radio"] {
     transition-duration: 0.001s !important;
   }
 }
+
+/* ----------------------------- View Transition API (navigation) ----------- */
+::view-transition-old(root) {
+  animation: view-transition-fade-out var(--motion-normal) var(--ease-in-out-soft);
+}
+::view-transition-new(root) {
+  animation: view-transition-fade-in var(--motion-normal) var(--ease-out-quint);
+}
+@keyframes view-transition-fade-out {
+  to { opacity: 0; }
+}
+@keyframes view-transition-fade-in {
+  from { opacity: 0; }
+}
