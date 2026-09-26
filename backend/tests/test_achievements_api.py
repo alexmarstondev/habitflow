@@ -141,11 +141,45 @@ def test_leaderboard_returns_top_three_and_bounded_current_window():
         users[f"lb-{index}"] = {"display_name": f"User {index}", "xp_total": 100 - index * 10, "xp_events": [], "xp_by_date": {}}
     client = TestClient(app)
     client.cookies.set(SESSION_COOKIE, _create_browser_session("lb-5"))
-    body = client.get("/api/leaderboard?period=all&limit=3&window=1").json()
+    body = client.get("/api/leaderboard?period=all&window=1").json()
     assert [row["rank"] for row in body["top3"]] == [1, 2, 3]
     assert body["current"]["user_id"] == "lb-5"
     assert "lb-5" in [row["user_id"] for row in body["window"]]
-    assert len(body["leaderboard"]) == 3
+    # The full table is never serialized (Section 9.9 / Section 20).
+    assert "leaderboard" not in body
+    # window=1 → top 3 pinned plus at most one row above and below the user.
+    current_rank = body["current"]["rank"]
+    for row in body["window"]:
+        assert row["rank"] <= 3 or abs(row["rank"] - current_rank) <= 1
+
+
+def test_leaderboard_scope_narrows_to_group_members():
+    from fastapi.testclient import TestClient
+    from backend.api import SESSION_COOKIE, _create_browser_session, app
+    from backend import main as habitflow
+
+    users = habitflow.data.setdefault("users", {})
+    created_users = ["scope-a", "scope-b", "scope-out"]
+    users["scope-a"] = {"display_name": "A", "xp_total": 50, "xp_events": [], "xp_by_date": {}}
+    users["scope-b"] = {"display_name": "B", "xp_total": 40, "xp_events": [], "xp_by_date": {}}
+    users["scope-out"] = {"display_name": "Out", "xp_total": 999, "xp_events": [], "xp_by_date": {}}
+    habitflow.data.setdefault("groups", {})["scope-group"] = {
+        "title": "گروه", "members": {
+            "scope-a": {"status": "active"}, "scope-b": {"status": "active"},
+        },
+    }
+    try:
+        client = TestClient(app)
+        client.cookies.set(SESSION_COOKIE, _create_browser_session("scope-a"))
+        scoped = client.get("/api/leaderboard?period=all&scope=friends").json()
+        ids = {row["user_id"] for row in scoped["window"]} | {row["user_id"] for row in scoped["top3"]}
+        assert "scope-out" not in ids
+        assert "scope-b" in ids
+        assert client.get("/api/leaderboard?scope=nope").status_code == 400
+    finally:
+        for uid in created_users:
+            users.pop(uid, None)
+        habitflow.data.get("groups", {}).pop("scope-group", None)
 
 
 def test_persistence_status_hides_secrets():

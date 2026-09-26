@@ -5,6 +5,9 @@ import Illustration from '../components/Illustration'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { NumberStepper } from '../components/NumberStepper'
 import { renderHabitIcon } from '../lib/habitIcon'
+import { Input } from '../components/ui/Input'
+import { Select } from '../components/ui/Select'
+import { DateField } from '../components/ui/DateField'
 
 const CATEGORIES: [string, string][] = [
   ['learning', 'یادگیری'], ['coding', 'کدنویسی'], ['health', 'سلامت'],
@@ -230,11 +233,10 @@ function CreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
 
       {!useChecklist && <div className="modal-grid">
         <label>مقدار هدف<NumberStepper value={target} min={1} label="مقدار هدف" onChange={setTarget} /></label>
-        <label>واحد<input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="ساعت / جلسه / …" maxLength={24} /></label>
-        <label>دسته<select value={category} onChange={(e) => setCategory(e.target.value)}>
-          {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select></label>
-        <label>تاریخ هدف<input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} /></label>
+        <Input label="واحد" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="ساعت / جلسه / …" maxLength={24} />
+        <Select label="دسته" value={category} onChange={setCategory}
+          options={CATEGORIES.map(([k, l]) => ({ value: k, label: l }))} />
+        <DateField label="تاریخ هدف" value={targetDate} onChange={setTargetDate} />
       </div>}
       <button type="submit" disabled={busy || !title.trim()}>{busy ? '…' : 'ایجاد هدف'} <Plus size={15} /></button>
     </form>

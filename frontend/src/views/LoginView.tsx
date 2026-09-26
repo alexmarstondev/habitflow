@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Moon, Sparkles, Sun, Target, Timer } from 'lucide-react'
+import { ArrowLeftRight, Check, ExternalLink, Lock, Mail, Moon, Sun } from 'lucide-react'
 import {
-  getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
+  getAuthModes, getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
   registerEmail, startTelegramLogin,
   type ApiError, type TelegramLinkStart,
 } from '../api'
@@ -18,20 +18,19 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [slide, setSlide] = useState(0)
   const [loginTheme, setLoginTheme] = useState<'dark' | 'light'>(() => {
     const mode = getStoredAppearanceMode()
     if (mode === 'system') return getSystemTheme() === 'midnight' ? 'dark' : 'light'
     return mode
   })
+  // Only the auth methods the backend reports as available are offered.
+  const [authModes, setAuthModes] = useState<{ telegram: boolean; google: boolean; email: boolean }>({ telegram: true, google: false, email: false })
 
-  const slides = [
-    { icon: Target, eyebrow: 'مسیر روشن', title: 'هر روز فقط یک قدم بهتر', text: 'عادت‌هایت را ساده و قابل‌دیدن کن؛ زنترا کمک می‌کند بدون فشار، پیشرفتت را ادامه بدهی.' },
-    { icon: Timer, eyebrow: 'تمرکز عمیق', title: 'برای چیزهای مهم وقت بساز', text: 'با فوکوس و چک‌لیست روزانه، کارهای مهم را از ذهن بیرون بکش و واقعاً انجامشان بده.' },
-    { icon: Sparkles, eyebrow: 'رشد واقعی', title: 'پیشرفتت را ببین و ادامه بده', text: 'استریک‌ها، نقشهٔ فعالیت و رنگ هر عادت، مسیر رشدت را واضح و انگیزه‌بخش نشان می‌دهند.' },
-  ]
-  const currentSlide = slides[slide]
-  const SlideIcon = currentSlide.icon
+  useEffect(() => {
+    getAuthModes()
+      .then((modes) => setAuthModes({ telegram: modes.telegram, google: modes.google, email: modes.email }))
+      .catch(() => undefined)
+  }, [])
 
   function toggleLoginTheme() {
     const next = loginTheme === 'dark' ? 'light' : 'dark'
@@ -142,32 +141,12 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       {loginTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
     </button>
     <div className="auth-visual">
-      <div className="auth-glow" />
       <div className="auth-brand">
         <BrandMark size={44} />
         <b>Zentra</b>
       </div>
-      <div className="auth-hero-copy">
-        <span className="auth-slide-eyebrow">{currentSlide.eyebrow}</span>
-        <div className="auth-slide-icon"><SlideIcon size={25} strokeWidth={2.4} /></div>
-        <h2>{currentSlide.title}</h2>
-        <p>{currentSlide.text}</p>
-      </div>
-      <div className="auth-slide-controls">
-        <button type="button" aria-label="اسلاید قبلی" onClick={() => setSlide((slide + slides.length - 1) % slides.length)}><ChevronRight size={17} /></button>
-        <div className="auth-dots" role="tablist" aria-label="معرفی زنترا">
-          {slides.map((item, index) => <button key={item.eyebrow} type="button" role="tab" aria-selected={slide === index}
-            aria-label={`اسلاید ${index + 1}`} className={slide === index ? 'active' : ''} onClick={() => setSlide(index)} />)}
-        </div>
-        <button type="button" aria-label="اسلاید بعدی" onClick={() => setSlide((slide + 1) % slides.length)}><ChevronLeft size={17} /></button>
-      </div>
-      <div className="auth-trust-note"><Check size={14} /> برنامه‌ریزی ساده، بدون شلوغی و بدون قضاوت</div>
-      <div className="auth-product-preview" aria-label="نمای کلی محصول زنترا">
-        <div className="preview-topline"><span>شروع امروز</span><b>برنامه‌ات را بساز</b></div>
-        <div className="preview-progress"><i /></div>
-        <div className="preview-habit-row"><span className="preview-check">✓</span><div><b>عادت‌ها</b><small>پیشرفت روزانه و پیوسته</small></div><strong>→</strong></div>
-        <div className="preview-habit-row"><span className="preview-check empty" /><div><b>تمرکز و بازخورد</b><small>جلسه‌ها و تحلیل واقعی</small></div><strong>→</strong></div>
-      </div>
+      {/* One short, human sentence — not a marketing paragraph (Section 9.15). */}
+      <p className="auth-tagline">تمرکز، عادت و پیشرفتت را در یک جا نگه دار.</p>
     </div>
 
     <div className="auth-panel">
@@ -181,9 +160,10 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
         ادامه با تلگرام <ExternalLink size={14} />
       </button>
 
-      <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
+      {/* Only auth methods the backend actually supports are listed (Section 9.15). */}
+      {authModes.google && <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
         <GoogleG /> ادامه با گوگل
-      </button>
+      </button>}
 
       {linkState === 'waiting' && link && (
         <div className="tg-link-panel" role="status">

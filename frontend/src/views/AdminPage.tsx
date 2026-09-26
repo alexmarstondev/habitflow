@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { MagneticButton } from '../components/MagneticButton'
 import { NumberStepper } from '../components/NumberStepper'
+import { Select } from '../components/ui/Select'
+import { Switch } from '../components/ui/Switch'
 import {
   Activity as ActivityIcon, BarChart3, Bot, FileText, Gauge, Globe,
   Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Terminal, Users,
@@ -256,17 +258,15 @@ function FeaturesPane({ group, busyGuard }: { group: AdminGroup; busyGuard: () =
   return <>
     <div className="admin-feature-grid">
       {Object.entries(group.features).map(([key, state]) => (
-        <label key={key} className={`feature-toggle ${state.inherited ? '' : 'overridden'}`}
+        <div key={key} className={`feature-toggle ${state.inherited ? '' : 'overridden'}`}
           title={state.inherited ? 'ارث‌بری از Global' : 'Override برای این گروه'}>
-          <span>
-            {FEATURE_LABELS[key] ?? key}
-            {!state.inherited && <em>override</em>}
-          </span>
-          <input type="checkbox" checked={state.enabled}
-            onChange={(e) => void patch({ features: { [key]: e.target.checked } })}
-            disabled={busy} />
-          <i aria-hidden="true" />
-        </label>
+          <Switch
+            label={<>{FEATURE_LABELS[key] ?? key}{!state.inherited && <em>override</em>}</>}
+            checked={state.enabled}
+            disabled={busy}
+            onChange={(enabled) => void patch({ features: { [key]: enabled } })}
+          />
+        </div>
       ))}
     </div>
     {toast && <p className="inline-toast ok">{toast}</p>}
@@ -306,12 +306,11 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
         <span>ساعت Deadline</span>
         <input type="time" value={deadline} onChange={(e) => setDeadline(e.target.value)} dir="ltr" />
       </label>
-      <label className="field">
+      <div className="field">
         <span>Timezone</span>
-        <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-          {['Asia/Tehran', 'UTC', 'Europe/Berlin', 'Asia/Dubai'].map((tz) => <option key={tz}>{tz}</option>)}
-        </select>
-      </label>
+        <Select value={timezone} onChange={setTimezone}
+          options={['Asia/Tehran', 'UTC', 'Europe/Berlin', 'Asia/Dubai'].map((tz) => ({ value: tz, label: tz }))} />
+      </div>
       <label className="field">
         <span>ساعت Daily Summary</span>
         <input type="time" value={summaryHour} onChange={(e) => setSummaryHour(e.target.value)} dir="ltr" />
@@ -520,12 +519,10 @@ function FeaturesTab({ role }: { role: AdminSession['role'] }) {
       <b>تنظیمات کلی ربات {readOnly && <small>(فقط Super Admin)</small>}</b>
       <div className="feature-toggle-list">
         {GLOBAL_FEATURE_KEYS.map((key) => (
-          <label key={key} className="feature-toggle global">
-            <span>{FEATURE_LABELS[key]}</span>
-            <input type="checkbox" checked={Boolean(settings.global_features[key])}
-              onChange={(e) => void toggle(key, e.target.checked)} disabled={readOnly} />
-            <i aria-hidden="true" />
-          </label>
+          <div key={key} className="feature-toggle global">
+            <Switch label={FEATURE_LABELS[key]} checked={Boolean(settings.global_features[key])} disabled={readOnly}
+              onChange={(checked) => void toggle(key, checked)} />
+          </div>
         ))}
       </div>
       <small className="settings-hint">این کلیدها روی همه گروه‌ها اعمال می‌شوند مگر گروه Override داشته باشد.</small>
@@ -741,14 +738,13 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
   return <>
     <section className="settings-card">
       <b>Moderation</b>
-      <label className="feature-toggle"><span>فعال‌سازی نظارت خودکار</span>
-        <input type="checkbox" checked={m.enabled} onChange={(e) => setM({ ...m, enabled: e.target.checked })} disabled={busy} /><i /></label>
+      <div className="feature-toggle"><Switch label="فعال‌سازی نظارت خودکار" checked={m.enabled} disabled={busy}
+        onChange={(enabled) => setM({ ...m, enabled })} /></div>
       {m.enabled && <>
         <div className="admin-schedule-row">
-          <label className="field"><span>عملکرد</span>
-            <select value={m.action} onChange={(e) => setM({ ...m, action: e.target.value })}>
-              <option value="warn">اخطار</option><option value="delete">حذف</option><option value="mute">ساکت کردن</option>
-            </select></label>
+          <div className="field"><span>عملکرد</span>
+            <Select value={m.action} onChange={(action) => setM({ ...m, action })}
+              options={[{ value: 'warn', label: 'اخطار' }, { value: 'delete', label: 'حذف' }, { value: 'mute', label: 'ساکت کردن' }]} /></div>
           <label className="field"><span>آستانه (پیام)</span>
             <NumberStepper value={m.threshold} min={1} label="آستانه پیام" onChange={(next) => setM({ ...m, threshold: typeof next === 'number' ? next : 1 })} /></label>
           <label className="field"><span>پنجره (ثانیه)</span>
@@ -756,8 +752,8 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
         </div>
         <div className="admin-feature-grid">
           {MOD_TOGGLES.map(([key, label]) => (
-            <label key={key} className="feature-toggle"><span>{label}</span>
-              <input type="checkbox" checked={m[key]} onChange={(e) => setM({ ...m, [key]: e.target.checked })} disabled={busy} /><i /></label>
+            <div key={key} className="feature-toggle"><Switch label={label} checked={m[key]} disabled={busy}
+              onChange={(checked) => setM({ ...m, [key]: checked })} /></div>
           ))}
         </div>
       </>}
@@ -765,13 +761,13 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
 
     <section className="settings-card">
       <b>Goodbye</b>
-      <label className="feature-toggle"><span>فعال‌سازی پیام خداحافظی</span>
-        <input type="checkbox" checked={g.enabled} onChange={(e) => setG({ ...g, enabled: e.target.checked })} disabled={busy} /><i /></label>
+      <div className="feature-toggle"><Switch label="فعال‌سازی پیام خداحافظی" checked={g.enabled} disabled={busy}
+        onChange={(enabled) => setG({ ...g, enabled })} /></div>
       {g.enabled && <>
         <textarea className="welcome-editor" rows={3} maxLength={3500} value={g.text ?? ''}
           onChange={(e) => setG({ ...g, text: e.target.value })} placeholder="متن خداحافظی — متغیرهای {name} و {first} پشتیبانی می‌شوند" />
-        <label className="feature-toggle"><span>حذف خودکار پیام</span>
-          <input type="checkbox" checked={g.auto_delete} onChange={(e) => setG({ ...g, auto_delete: e.target.checked })} disabled={busy} /><i /></label>
+        <div className="feature-toggle"><Switch label="حذف خودکار پیام" checked={g.auto_delete} disabled={busy}
+          onChange={(auto_delete) => setG({ ...g, auto_delete })} /></div>
         {g.auto_delete && <label className="field"><span>حذف بعد از (ثانیه)</span>
           <NumberStepper value={g.delete_after_seconds} min={10} label="زمان حذف پیام خداحافظی" onChange={(next) => setG({ ...g, delete_after_seconds: typeof next === 'number' ? next : 10 })} /></label>}
       </>}
@@ -779,8 +775,8 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
 
     <section className="settings-card">
       <b>Tag Everyone</b>
-      <label className="feature-toggle"><span>منشن خودکار عضو جدید در خوش‌آمدگویی</span>
-        <input type="checkbox" checked={tag.mention_new_member} onChange={(e) => setTag({ ...tag, mention_new_member: e.target.checked })} disabled={busy} /><i /></label>
+      <div className="feature-toggle"><Switch label="منشن خودکار عضو جدید در خوش‌آمدگویی" checked={tag.mention_new_member} disabled={busy}
+        onChange={(mention_new_member) => setTag({ ...tag, mention_new_member })} /></div>
       <label className="field"><span>حذف خودکار منشن‌ها (ثانیه)</span>
         <NumberStepper value={tag.delete_after_seconds} min={10} label="زمان حذف منشن" onChange={(next) => setTag({ ...tag, delete_after_seconds: typeof next === 'number' ? next : 10 })} /></label>
     </section>

@@ -267,7 +267,14 @@ def event_page(
     user: dict[str, Any], data: dict[str, Any], *, today: date_cls, user_id: str | int,
     from_date: date_cls | None = None, to_date: date_cls | None = None,
     types: set[str] | None = None, limit: int = 50, offset: int = 0,
+    cursor: str | None = None,
 ) -> tuple[list[dict[str, Any]], str | None]:
+    """Keyset-paginated event feed.
+
+    ``cursor`` is the ``(occurredAt, id)`` pair of the last returned event, so a
+    page that shifts because a new event arrived can neither skip nor duplicate
+    a row. The legacy ``offset:N`` form is still accepted.
+    """
     events = build_events(user, data, user_id)
     if types:
         events = [event for event in events if event["type"] in types]
@@ -278,7 +285,21 @@ def event_page(
             and (not to_date or event["occurredAt"][:10] <= to_date.isoformat())
         ]
     limit = max(1, min(int(limit), 100))
+    after: tuple[str, str] | None = None
+    if cursor:
+        if cursor.startswith("offset:"):
+            offset = max(0, int(cursor.split(":", 1)[1] or 0))
+        else:
+            occurred, _, event_id = cursor.partition("|")
+            after = (occurred, event_id)
+    if after is not None:
+        # events are sorted newest-first; keep only rows strictly older than the cursor
+        events = [
+            event for event in events
+            if (event["occurredAt"], str(event["id"])) < after
+        ]
     offset = max(0, int(offset))
     page = events[offset:offset + limit]
-    next_cursor = f"offset:{offset + limit}" if offset + limit < len(events) else None
+    consumed = offset + len(page)
+    next_cursor = f"{page[-1]['occurredAt']}|{page[-1]['id']}" if page and consumed < len(events) else None
     return page, next_cursor

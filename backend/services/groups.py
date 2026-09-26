@@ -114,14 +114,31 @@ def deactivate_group(group: dict[str, Any], now_iso: str | None = None) -> None:
     group["removed_at"] = now_iso
 
 
+ROLES = ("owner", "admin", "member")
+ROLE_RANK = {"member": 1, "admin": 2, "owner": 3}
+
+
+def member_role(member: dict[str, Any] | None) -> str:
+    """Role of a group member. Absent/invalid values fall back to "member"."""
+    role = str((member or {}).get("role") or "member")
+    return role if role in ROLES else "member"
+
+
+def has_role(member: dict[str, Any] | None, minimum: str) -> bool:
+    """Server-side authorization check. Never trust a client-supplied flag."""
+    return ROLE_RANK[member_role(member)] >= ROLE_RANK[minimum]
+
+
 def upsert_member(group: dict[str, Any], user_id: int | str, username: str = "",
                   first_name: str = "", now_iso: str | None = None,
-                  source: str = "join") -> dict[str, Any]:
+                  source: str = "join", role: str | None = None) -> dict[str, Any]:
     """Register/reconfirm a member.
 
     ``source`` records *why* this person participates:
       - "join"    explicit /join or check-in opt-in
       - "auto"    known HabitFlow user detected among group members
+    ``role`` is the authorization role (owner/admin/member); it is only ever set
+    from a server-side decision, never from a client request body.
     """
     members: dict[str, Any] = group.setdefault("members", {})
     key = str(user_id)
@@ -135,6 +152,7 @@ def upsert_member(group: dict[str, Any], user_id: int | str, username: str = "",
             "miss_streak": 0,
             "total_misses": 0,
             "source": source,
+            "role": "member",
         }
         members[key] = member
     else:
@@ -147,6 +165,9 @@ def upsert_member(group: dict[str, Any], user_id: int | str, username: str = "",
         if first_name:
             member["first_name"] = first_name
         member.setdefault("source", source)
+    member.setdefault("role", "member")
+    if role in ROLES:
+        member["role"] = role
     return member
 
 

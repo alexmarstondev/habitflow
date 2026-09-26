@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Check, Info, Link2, Mail, Monitor, Moon, Sun, User } from 'lucide-react'
+import { Check, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, User } from 'lucide-react'
 import {
   attachEmail, getLinkStatus,
   type LinkStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
+import { Switch } from '../components/ui/Switch'
+import { Button } from '../components/ui/Button'
 import './Profile.css'
+
+type SettingsSection = 'account' | 'security' | 'notifications' | 'privacy' | 'data' | 'appearance'
 
 type SettingsPageProps = {
   collapsed: boolean
   onCollapseChange: (value: boolean) => void
-  section?: 'appearance' | 'security' | 'preferences'
+  section?: SettingsSection
   theme?: ThemeId
   appearanceMode?: AppearanceMode
   onThemeChange?: (id: ThemeId) => void
@@ -62,7 +66,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     }
   }
 
-  const show = (s: 'appearance' | 'security' | 'preferences') => !section || section === s
+  const show = (s: 'account' | 'security' | 'notifications' | 'privacy' | 'data' | 'appearance') => !section || section === s
+
+  // Section 9.19: Appearance is its own top-level area. Theme/motion/sound/density
+  // live ONLY here; Account, Security, Notifications, Privacy and Data live in
+  // Settings. Nothing is rendered in both places.
+  const appearanceOnly = section === 'appearance'
+  const settingsOnly = section !== 'appearance'
 
   return <div className="page-view">
     {!section && <header className="page-header">
@@ -70,7 +80,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     </header>}
 
     {/* ---------- Appearance / Theme Gallery ---------- */}
-    {show('appearance') && <section className="settings-card wide">
+    {appearanceOnly && <section className="settings-card wide">
        <b>تم و ظاهر</b>
        <p className="settings-p">حالت روشن، تاریک یا هماهنگ با دستگاه را انتخاب کن؛ انتخاب تو ذخیره می‌شود.</p>
        <div className="appearance-mode" role="radiogroup" aria-label="حالت ظاهر">
@@ -122,24 +132,25 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
           </button>
         ))}
       </div>
-      <label className="toggle-row motion-row">
-        <span>کاهش انیمیشن‌ها (Reduce Motion)</span>
-        <input type="checkbox" checked={reducedMotion}
-          onChange={(e) => toggleMotion(e.target.checked)} />
-      </label>
-      <label className="toggle-row motion-row">
-        <span>صدای رابط کاربری</span>
-        <input type="checkbox" checked={uiSound}
-          onChange={(e) => toggleSound(e.target.checked)} />
-      </label>
+      <div className="toggle-row motion-row">
+        <Switch label="کاهش انیمیشن‌ها (Reduce Motion)" checked={reducedMotion}
+          onChange={toggleMotion} />
+      </div>
+      <div className="toggle-row motion-row">
+        <Switch label="صدای رابط کاربری" checked={uiSound}
+          onChange={toggleSound} />
+      </div>
       <div className="sound-control-row">
         <p className="settings-p">هر تم یک هویت صوتی کوتاه دارد؛ با تغییر تم، صدا هم عوض می‌شود.</p>
-        <button className="btn ghost" type="button" data-no-sound onClick={playUiSoundPreview}>تست صدا</button>
+        <Button variant="ghost" data-no-sound onClick={playUiSoundPreview}>تست صدا</Button>
+      </div>
+      <div className="toggle-row motion-row">
+        <Switch label="Sidebar جمع‌شده (دسکتاپ)" checked={collapsed} onChange={onCollapseChange} />
       </div>
     </section>}
 
     {/* ---------- Account ---------- */}
-    {!section && <section className="settings-card">
+    {settingsOnly && show('account') && <section className="settings-card">
       <b><User size={14} /> حساب</b>
       {me ? (
         <ul className="settings-list">
@@ -148,6 +159,36 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
           <li><span>شناسه داخلی</span><b dir="ltr">{me.user_id}</b></li>
         </ul>
       ) : <small>در حال بارگذاری…</small>}
+    </section>}
+
+    {/* ---------- Notifications ---------- */}
+    {settingsOnly && show('notifications') && <section className="settings-card">
+      <b><Info size={14} /> اعلان‌ها</b>
+      <ul className="settings-list">
+        <li><span>اعلان‌های داخل برنامه</span><b>فعال</b></li>
+        <li><span>گزارش روزانه</span><b>در گزارش روز</b></li>
+      </ul>
+      <small className="settings-hint">این نسخه اعلان‌های درون‌برنامه‌ای را نشان می‌دهد؛ ارسال پیام بیرونی تنظیم جداگانه‌ای ندارد.</small>
+    </section>}
+
+    {/* ---------- Privacy ---------- */}
+    {settingsOnly && show('privacy') && <section className="settings-card">
+      <b><ShieldCheck size={14} /> حریم خصوصی</b>
+      <ul className="settings-list">
+        <li><span>نمایش نام در جدول امتیازات</span><b>نام نمایشی</b></li>
+        <li><span>گزارش‌های عمومی گروه</span><b>فقط نام کاربری</b></li>
+      </ul>
+      <small className="settings-hint">این نسخه تنظیم جداگانه‌ای برای حریم خصوصی ندارد؛ داده‌ها فقط در حساب خودت ذخیره می‌شوند.</small>
+    </section>}
+
+    {/* ---------- Data ---------- */}
+    {settingsOnly && show('data') && <section className="settings-card">
+      <b><RefreshCw size={14} /> داده‌ها</b>
+      <ul className="settings-list">
+        <li><span>خروجی گرفتن از داده‌ها</span><b>گزارش روز (txt)</b></li>
+        <li><span>حذف حساب</span><b>پشتیبانی</b></li>
+      </ul>
+      <small className="settings-hint">درخواست حذف یا خروجی کامل در این نسخه فعال نیست؛ برای آن باید با پشتیبانی تماس بگیری.</small>
     </section>}
 
     {/* ---------- Connections: Telegram link / email ---------- */}
@@ -174,23 +215,14 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
             onChange={(e) => setEmailInput(e.target.value)} maxLength={254} />
           <input type="password" placeholder="رمز عبور (۸+)" value={passwordInput} dir="ltr"
             onChange={(e) => setPasswordInput(e.target.value)} maxLength={128} />
-          <button className="btn secondary" onClick={() => void addEmail()}>
-            <Link2 size={13} /> اتصال ایمیل
-          </button>
+          <Button variant="secondary" onClick={() => void addEmail()} icon={<Link2 size={13} />}>
+            اتصال ایمیل
+          </Button>
         </div>
         <small className="settings-hint">با این کار می‌توانی بدون تلگرام، با ایمیل وارد زنترا شوی؛ داده‌ها همان حساب می‌مانند.</small>
       </>}
 
       {linkToast && <div className={`inline-toast ${linkToast.kind}`}>{linkToast.text}</div>}
-    </section>}
-
-    {show('preferences') && <section className="settings-card">
-      <b><Monitor size={14} /> رابط کاربری</b>
-      <label className="toggle-row">
-        <span>Sidebar جمع‌شده (دسکتاپ)</span>
-        <input type="checkbox" checked={collapsed} onChange={(e) => onCollapseChange(e.target.checked)} />
-      </label>
-      <small className="settings-hint">Ctrl+K برای Command Center · Ctrl+B برای Sidebar</small>
     </section>}
 
     {show('security') && <section className="settings-card">

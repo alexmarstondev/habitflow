@@ -1,3 +1,5 @@
+import { toFaDigits } from './ui/format'
+
 type ProgressRingProps = {
   value: number
   size?: number
@@ -14,7 +16,7 @@ export function ProgressRing({ value, size = 132, label, className = '' }: Progr
     className={`ring ${className}`.trim()}
     style={{ width: size, height: size }}
     role="img"
-    aria-label={`${safeValue}٪ تکمیل${label ? ` · ${label}` : ''}`}
+    aria-label={`${toFaDigits(String(Math.round(safeValue)))}٪ تکمیل${label ? ` · ${label}` : ''}`}
   >
     <svg viewBox="0 0 110 110" aria-hidden="true">
       <circle className="ring-track" cx="55" cy="55" r={radius} />
@@ -26,7 +28,7 @@ export function ProgressRing({ value, size = 132, label, className = '' }: Progr
         style={{ strokeDasharray: circumference, strokeDashoffset: circumference - (safeValue / 100) * circumference }}
       />
     </svg>
-    <strong>{safeValue}٪</strong>
+    <strong>{toFaDigits(String(Math.round(safeValue)))}٪</strong>
     {label && <small>{label}</small>}
   </div>
 }

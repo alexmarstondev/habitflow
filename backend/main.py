@@ -811,6 +811,19 @@ def record_user_display_name(user_id: int, display_name: str) -> None:
         save_data(data)
 
 
+# Telegram reports a deleted account as this literal string. It is account state,
+# not a name, so it must never be concatenated into a greeting (Section 9.1).
+TOMBSTONE_DISPLAY_NAMES = {"deleted account", "account deleted", "deleted", "حساب حذف شده", "حساب حذف‌شده"}
+
+
+def public_display_name(user: dict) -> str:
+    """Display name that is safe to render in the UI."""
+    name = str(user.get("display_name") or "").strip()
+    if not name or name.lower() in TOMBSTONE_DISPLAY_NAMES:
+        return ""
+    return name
+
+
 @synchronized
 def resolve_canonical_uid(telegram_user_id) -> str:
     """Follow merged_into tombstone chains to find the live account key.
@@ -1063,6 +1076,25 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
     }
 
 
+def _profile_goals(user: dict[str, Any], uid: str) -> list[dict[str, Any]]:
+    """Active goals for the profile view (Section 9.14), from the same store."""
+    from .services.personal_os import list_goals
+
+    try:
+        return [dict(goal) for goal in list_goals(user) if not goal.get("done")][:3]
+    except Exception:  # a goal listing failure must not break the profile
+        return []
+
+
+def _profile_focus(user: dict[str, Any], today: date) -> dict[str, Any]:
+    from .services.personal_os import focus_summary
+
+    try:
+        return focus_summary(user, today)
+    except Exception:
+        return {"today_minutes": 0, "week_minutes": 0, "total_minutes": 0, "sessions_count": 0}
+
+
 def build_profile_view(user_id: int | str) -> dict[str, Any]:
     """Everything a profile card needs — shared by bot and website."""
     from .domain import achievements as ach
@@ -1133,7 +1165,7 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
 
     return {
         "user_id": uid,
-        "display_name": user.get("display_name", ""),
+        "display_name": public_display_name(user),
         "username": user.get("username") or None,
         "first_name": user.get("first_name", ""),
         "last_name": user.get("last_name", ""),
@@ -1148,6 +1180,8 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
         "badges": list(user.get("badges", []))[-12:],
         "season": season,
         "weekly_challenge": weekly,
+        "goals": _profile_goals(user, uid),
+        "focus": _profile_focus(user, today),
         "today": {
             "date": today.isoformat(),
             "submitted": bool(get_today(uid).get("submitted")),  # type: ignore[arg-type]

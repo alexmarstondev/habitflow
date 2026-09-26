@@ -145,12 +145,24 @@ def resume_focus_session(user: dict[str, Any], session_id: str, *, now_iso: str 
 
 
 def complete_active_focus_session(data: dict[str, Any], uid: str, session_id: str, *,
-                                  now_iso: str | None = None, save: Any = None) -> dict[str, Any] | None:
+                                  now_iso: str | None = None,
+                                  test_result: dict[str, Any] | None = None,
+                                  save: Any = None) -> dict[str, Any] | None:
     user = data.setdefault("users", {}).get(uid)
     if not isinstance(user, dict):
         return None
     session = next((item for item in user.get("focus_sessions", []) if isinstance(item, dict) and str(item.get("id")) == str(session_id)), None)
-    if session is None or session.get("status") not in {"active", "paused"}:
+    if session is None:
+        return None
+    if session.get("status") == "completed":
+        # Retry after a lost response must stay idempotent: no double XP, no
+        # second session row, and the same payload is returned to the client.
+        if test_result:
+            set_focus_test_result(user, session_id, save=save, **test_result)
+            if test_result.get("total") is not None:
+                award_focus_xp(user, session, uid, test_result=session, save=save)
+        return session
+    if session.get("status") not in {"active", "paused"}:
         return None
     now = _focus_datetime(now_iso) or datetime.now().astimezone()
     if session.get("status") == "paused":
@@ -176,11 +188,12 @@ def complete_active_focus_session(data: dict[str, Any], uid: str, session_id: st
         "at": end.isoformat(),
     })
     goal_id = session.get("goal_id")
+    if test_result:
+        set_focus_test_result(user, session_id, save=None, **test_result)
+    award_focus_xp(user, session, uid, test_result=session, save=None)
     if goal_id:
         _bump_goal_progress(data, uid, str(goal_id), round(focused / 60, 2), save=save)
-    if save is not None and not goal_id:
-        save()
-    elif goal_id:
+    if save is not None:
         save()
     return session
 
@@ -242,8 +255,33 @@ def set_focus_test_result(user: dict[str, Any], session_id: str, *, total: int,
 # focus sessions
 # ---------------------------------------------------------------------------
 
-def focus_xp_for_minutes(minutes: int) -> int:
-    return 0
+DIFFICULTY_MULTIPLIER = {"easy": 1.0, "medium": 1.25, "hard": 1.5}
+XP_PER_FOCUS_MINUTE = 2
+
+
+def focus_xp_for_minutes(minutes: float, difficulty: str = "medium", test_result: dict[str, Any] | None = None) -> int:
+    multiplier = DIFFICULTY_MULTIPLIER.get(str(difficulty or "medium"), DIFFICULTY_MULTIPLIER["medium"])
+    base = max(0, float(minutes or 0)) * XP_PER_FOCUS_MINUTE * multiplier
+    bonus = 0
+    if test_result:
+        attempted = int(test_result.get("tests_attempted") or 0)
+        accuracy = float(test_result.get("tests_accuracy") or 0)
+        if attempted > 0:
+            bonus = int(accuracy * 20 + 0.5)
+    return int(base + bonus + 0.5)
+
+
+def award_focus_xp(user: dict[str, Any], session: dict[str, Any], uid: str, *,
+                   test_result: dict[str, Any] | None = None,
+                   today_key: str | None = None, save: Any = None) -> bool:
+    minutes = session.get("focus_duration")
+    if minutes is None:
+        minutes = float(session.get("focus_seconds", 0) or 0) / 60
+    amount = focus_xp_for_minutes(float(minutes), str(session.get("difficulty") or "medium"), test_result)
+    accessor = UserXPAccessor(user, save=save, today=lambda: today_key or date_cls.today().isoformat())
+    applied, _ = accessor.award(amount, reason="focus session", context_key=f"focus:{uid}:{session.get('id')}")
+    session["xp"] = amount if applied else int(session.get("xp", 0) or 0)
+    return applied
 
 
 def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
@@ -307,11 +345,6 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                 "duplicate": True}
 
     day_key = today_key or date_cls.today().isoformat()
-    xp_amount = focus_xp_for_minutes(minutes)
-    accessor = UserXPAccessor(user, save=save, today=lambda: day_key)
-    applied, total_after = accessor.award(
-        xp_amount, reason="focus session", context_key=f"focus:{uid}:{sid}",
-    )
 
     session = {
         "id": sid,
@@ -347,14 +380,19 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
         "tests_correct": tests_correct,
         "tests_wrong": tests_wrong,
         "tests_unanswered": tests_unanswered,
+        "tests_attempted": (tests_correct + tests_wrong) if tests_total is not None else None,
+        "tests_accuracy": round(tests_correct / (tests_correct + tests_wrong), 4)
+        if tests_total and (tests_correct + tests_wrong) else 0,
         "tests_correct_percent": correct_percent,
         "date": day_key,
         "at": now_iso or datetime.now().isoformat(),
-        "xp": xp_amount if applied else 0,
+        "xp": 0,
     }
     sessions.append(session)
     if len(sessions) > MAX_FOCUS_SESSIONS_KEPT:
         del sessions[: len(sessions) - MAX_FOCUS_SESSIONS_KEPT]
+
+    applied = award_focus_xp(user, session, uid, test_result=session, today_key=day_key, save=None)
 
     if goal_id:
         _bump_goal_progress(data, uid, str(goal_id), minutes, save=save)
@@ -362,7 +400,7 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     if save is not None:
         save()
     return {"session": session, "xp_awarded": applied, "duplicate": False,
-            "total_after": total_after}
+            "total_after": int(user.get("xp_total", 0))}
 
 
 def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:

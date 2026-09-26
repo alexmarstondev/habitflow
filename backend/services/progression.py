@@ -12,6 +12,7 @@ from typing import Any
 MAX_FREEZES = 3
 FREEZE_EVERY_LEVEL = 10          # +1 freeze at level 10, 20, 30...
 SEASON_LENGTH_DAYS = 30
+FA_DIGITS = {1: "۱", 2: "۲", 3: "۳", 4: "۴", 5: "۵", 6: "۶", 7: "۷", 8: "۸", 9: "۹", 10: "۱۰"}
 
 WEEKLY_XP_REWARD = 100
 
@@ -73,7 +74,8 @@ def ensure_current_season(data: dict[str, Any], today: date_cls) -> dict[str, An
     nxt = {
         "id": f"s{number}",
         "number": number,
-        "title": "Rise of Discipline" if number == 1 else f"Season {number}",
+        # Short, human, Persian naming (Section 9.10 naming rule).
+        "title": f"فصل {FA_DIGITS.get(number, number)}",
         "start_date": today.isoformat(),
         "end_date": (today + timedelta(days=SEASON_LENGTH_DAYS - 1)).isoformat(),
         "finalized": False,

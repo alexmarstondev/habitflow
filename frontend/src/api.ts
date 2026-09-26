@@ -258,6 +258,9 @@ export function guestLogin(displayName = '') {
   )
 }
 
+export const getAuthModes = () =>
+  request<{ telegram: boolean; google: boolean; email: boolean; telegram_bot?: boolean }>('/api/auth/modes')
+
 export async function getGoogleAuthUrl(): Promise<string | null> {
   try {
     const res = await request<{ url: string }>('/api/auth/google')
@@ -397,7 +400,7 @@ export const updateMe = (payload: { display_name: string; photo_url?: string; av
     body: JSON.stringify(payload),
   })
 
-export type GlobalLeaderboardRow = {
+export type LeaderboardRow = {
   user_id: string
   name: string
   username?: string | null
@@ -410,15 +413,18 @@ export type GlobalLeaderboardRow = {
   streak: number
   rank: number
 }
+export type LeaderboardScope = 'global' | 'friends' | 'group'
+/** The API returns a bounded window plus the pinned top 3 — never the full table. */
 export type LeaderboardResponse = {
   period: string
-  leaderboard: GlobalLeaderboardRow[]
-  top3: GlobalLeaderboardRow[]
-  current: GlobalLeaderboardRow | null
-  window: GlobalLeaderboardRow[]
+  scope: LeaderboardScope
+  top3: LeaderboardRow[]
+  current: LeaderboardRow | null
+  window: LeaderboardRow[]
+  total_ranked: number
 }
-export const getLeaderboard = (period = 'all', limit = 50, window = 2) =>
-  request<LeaderboardResponse>(`/api/leaderboard?period=${period}&limit=${limit}&window=${window}`)
+export const getLeaderboard = (period = 'all', scope: LeaderboardScope = 'global', window = 2) =>
+  request<LeaderboardResponse>(`/api/leaderboard?period=${period}&scope=${scope}&window=${window}`)
 
 export type AuthDiag = {
   telegram_webapp_detected: boolean
@@ -445,25 +451,27 @@ export const getAchievements = () =>
 
 export type ChallengeItem = {
   id: string
-  source: 'official' | 'group'
+  source?: 'official' | 'group'
+  category?: string
   title: string
   description: string
-  duration_days?: number
+  duration_days?: number | null
   start_date?: string | null
   end_date?: string | null
-  goal?: string
-  progress?: number
+  goal?: string | null
+  progress?: number | null
   target?: number | null
-  xp_reward?: number
-  status: 'active' | 'completed' | 'ended'
-  claimed?: boolean
+  xp_reward?: number | null
+  status?: 'upcoming' | 'active' | 'completed' | 'ended'
   rank?: number | null
-  top?: { rank: number; name: string; xp: number }[]
+  member_count?: number | null
+  participant_count?: number | null
+  submitted_today?: number | null
+  my_submitted?: boolean | null
   deadline?: string | null
   timezone?: string | null
-  member_count?: number
-  submitted_today?: number
-  my_submitted?: boolean
+  claimed?: boolean
+  top?: { rank: number; name: string; xp: number }[]
 }
 
 export const getChallenges = () =>
@@ -496,7 +504,7 @@ export type GroupSummary = {
 }
 
 export type UserGroupDetail = {
-  group: { id: string; title: string; timezone?: string; deadline?: string; active: boolean; member_count: number; current_user_role: string }
+  group: { id: string; title: string; timezone?: string; deadline?: string; active: boolean; member_count: number; current_user_role: string; telegram_linked?: boolean }
   members: { user_id: string; name: string; role: string; joined_at?: string | null; is_current_user: boolean }[]
   activity: { date: string; submitted: number; expected: number; champion?: string | null }[]
   leaderboard: LeaderboardRow[]
@@ -506,17 +514,30 @@ export type UserGroupDetail = {
 
 export const getMyGroups = () => request<{ groups: GroupSummary[] }>('/api/groups')
 
-export type LeaderboardRow = {
+export type GroupLeaderboardRow = {
   rank: number; name: string; xp_gained: number; xp_total: number; streak: number
 }
 
 export const getGroupLeaderboard = (chatId: string, period: string) =>
-  request<{ period: string; title: string; rows: LeaderboardRow[]; text: string }>(
+  request<{ period: string; title: string; rows: GroupLeaderboardRow[]; text: string }>(
     `/api/groups/${encodeURIComponent(chatId)}/leaderboard?period=${period}`,
   )
 
 export const getGroupDetail = (chatId: string) =>
   request<UserGroupDetail>(`/api/groups/${encodeURIComponent(chatId)}`)
+
+/** Group mutations are authorized server-side by the stored role, not a client flag. */
+export const updateGroup = (chatId: string, payload: { title?: string; description?: string; timezone?: string; deadline?: string; active?: boolean }) =>
+  request<{ ok: boolean; group: { id: string; title: string; active: boolean } }>(
+    `/api/groups/${encodeURIComponent(chatId)}`, { method: 'PATCH', body: JSON.stringify(payload) })
+
+export const setGroupMemberRole = (chatId: string, userId: string, payload: { role: 'admin' | 'member' }) =>
+  request<{ ok: boolean; user_id: string; role: string }>(
+    `/api/groups/${encodeURIComponent(chatId)}/members/${encodeURIComponent(userId)}/role`,
+    { method: 'POST', body: JSON.stringify(payload) })
+
+export const removeGroupMember = (chatId: string, userId: string) =>
+  request<{ ok: boolean }>(`/api/groups/${encodeURIComponent(chatId)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 
 // ============================================================
 // PERSONAL GROWTH OS API
@@ -593,6 +614,13 @@ export const completeFocus = (payload: {
 export const getFocusHistory = (limit = 30) =>
   request<{ sessions: FocusSession[]; summary: FocusSummary }>(`/api/focus/history?limit=${limit}`)
 
+export const getFocusHistoryRange = (limit = 100, from?: string, to?: string) => {
+  const query = new URLSearchParams({ limit: String(limit) })
+  if (from) query.set('from', from)
+  if (to) query.set('to', to)
+  return request<{ sessions: FocusSession[]; summary: FocusSummary }>(`/api/focus/history?${query.toString()}`)
+}
+
 export const getFocusDayHistory = (date: string, limit = 100) =>
   request<{ sessions: FocusSession[]; summary: FocusSummary }>(
     `/api/focus/history?limit=${limit}&date=${encodeURIComponent(date)}`,
@@ -668,6 +696,65 @@ export const createNutritionCustomFood = (payload: { name: string; category: str
   request<{ ok: true; food: FoodResult }>('/api/nutrition/custom-foods', { method: 'POST', body: JSON.stringify(payload) })
 export const getNutritionDay = (date?: string) =>
   request<NutritionDay>(`/api/nutrition/day${date ? `?date=${encodeURIComponent(date)}` : ''}`)
+
+export type NutritionRangeSummary = {
+  from: string
+  to: string
+  targets: NutritionTargets
+  days: { date: string; totals: NutritionTargets; entries: number }[]
+  logged_days: number
+  within_target_days: number
+  adherence_pct: number
+  avg_calories: number
+  avg_protein: number
+}
+
+/** Wire shape returned by the API (snake_case), mapped to camelCase in views. */
+export type NutritionProfileRecord = {
+  weight_kg: number
+  height_cm: number
+  age: number
+  sex: 'male' | 'female'
+  activity_level: NutritionProfile['activityLevel']
+  goal: NutritionProfile['goal']
+  target_weight_kg: number
+  target_calories: number
+  updated_at: string
+}
+
+export const getNutritionProfile = () =>
+  request<{ profile: NutritionProfileRecord | null }>('/api/nutrition/profile')
+
+export type NutritionProfile = {
+  userId?: string
+  currentWeightKg: number
+  targetWeightKg: number
+  heightCm: number
+  age: number
+  sex: 'male' | 'female'
+  activityLevel: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active'
+  goal: 'lose' | 'maintain' | 'gain'
+  targetCalories?: number
+}
+
+export const saveNutritionProfile = (profile: Omit<NutritionProfile, 'userId' | 'targetCalories'>) =>
+  request<{ ok: boolean; profile: { target_calories: number } }>('/api/nutrition/profile', {
+    method: 'PUT', body: JSON.stringify({
+      weight_kg: profile.currentWeightKg,
+      target_weight_kg: profile.targetWeightKg,
+      height_cm: profile.heightCm,
+      age: profile.age,
+      sex: profile.sex,
+      activity_level: profile.activityLevel,
+      goal: profile.goal,
+    }),
+  })
+
+export const logNutritionWeight = (weightKg: number, date?: string) =>
+  request<{ ok: boolean }>('/api/nutrition/weight', { method: 'POST', body: JSON.stringify({ weight_kg: weightKg, date }) })
+
+export const getNutritionSummary = (days = 30) =>
+  request<NutritionRangeSummary>(`/api/nutrition/summary?days=${encodeURIComponent(String(days))}`)
 export const addNutritionEntry = (payload: { food_id: string; meal: NutritionEntry['meal']; quantity: number; unit: string; date?: string }) =>
   request<{ ok: true; entry: NutritionEntry }>('/api/nutrition/entries', { method: 'POST', body: JSON.stringify(payload) })
 export const updateNutritionEntry = (id: string, payload: { quantity: number; unit: string }) =>

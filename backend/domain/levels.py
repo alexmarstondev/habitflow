@@ -57,7 +57,8 @@ def level_progress(total_xp: int) -> dict[str, Any]:
         "xp_level_start": floor,
         "xp_next_level": ceiling,
         "xp_into_level": into,
-        "xp_for_next": max(ceiling - total_xp, 0),
+        # Never expose a zero denominator: the UI renders "into / for_next".
+        "xp_for_next": max(ceiling - total_xp, 1),
         "progress": round(into / span * 100),
         "next_title": next_title,
         "next_emoji": next_emoji,

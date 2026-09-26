@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Award, CalendarDays, Clock, Crown, Globe, Medal, Star, Swords, Trophy, Users } from 'lucide-react'
 import { getChallenges, type ChallengeItem } from '../api'
+import { SegmentedControl } from '../components/ui/SegmentedControl'
 
 export default function ChallengesPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getChallenges>> | null>(null)
@@ -31,7 +32,7 @@ export default function ChallengesPage() {
       <div><span className="section-label">COMPETE & WIN</span><h1>چالش‌ها <em>و رقابت</em></h1></div>
     </header>
     <p className="page-sub">چالش‌های رسمی زنترا و رقابت گروه‌های واقعی خودت — همه از یک منبع مشخص.</p>
-    <nav className="range-tabs challenge-status-tabs" aria-label="وضعیت چالش‌ها">{([['all', 'همه'], ['upcoming', 'آینده'], ['active', 'فعال'], ['completed', 'تکمیل‌شده']] as const).map(([value, label]) => <button key={value} className={status === value ? 'active' : ''} onClick={() => setStatus(value)}>{label}</button>)}</nav>
+    <div className="range-tabs challenge-status-tabs"><SegmentedControl label="وضعیت چالش‌ها" value={status} onChange={setStatus} options={([['all', 'همه'], ['upcoming', 'آینده'], ['active', 'فعال'], ['completed', 'تکمیل‌شده']] as const).map(([value, label]) => ({ value, label }))} /></div>
 
     {/* ---- Featured challenge ---- */}
     {featured && <ChallengeCard challenge={featured} featured />}
@@ -82,6 +83,8 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
     </div>
     <h3>{c.title}</h3>
     <p>{c.description}</p>
+    {/* The goal is part of the card, not hidden in a tooltip (Section 9.10). */}
+    {c.goal && <small className="challenge-goal">هدف: {c.goal}</small>}
 
     {pct != null && (
       <div className="goal-progress-line big" aria-label={`${pct}%`}>
@@ -99,6 +102,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
       )}
       {c.deadline && <span><Clock size={12} /> ددلاین {c.deadline}</span>}
       {c.member_count != null && <span><Users size={12} /> {c.member_count} عضو</span>}
+      {c.participant_count != null && c.member_count == null && <span><Users size={12} /> {c.participant_count} شرکت‌کننده</span>}
       {c.my_submitted != null && (c.my_submitted
         ? <span className="ok">✓ امروز تحویل دادی</span>
         : <span>امروز هنوز تحویل نشده است</span>)}

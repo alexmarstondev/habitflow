@@ -22,7 +22,6 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       {!collapsed && (
         <div className="brand-copy">
           <b>ZENTRA</b>
-          <small>PERSONAL GROWTH OS</small>
         </div>
       )}
       {!collapsed && <span className="theme-graffiti" aria-hidden="true" />}

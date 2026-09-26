@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Clock, Crown, Flame, ListChecks, Swords, Users, Zap } from 'lucide-react'
 import {
-  getGroupDetail, getGroupLeaderboard, getMyGroups,
-  type GroupSummary, type LeaderboardRow, type UserGroupDetail,
+  getGroupDetail, getGroupLeaderboard, getMyGroups, setGroupMemberRole, updateGroup,
+  type GroupSummary, type GroupLeaderboardRow, type UserGroupDetail,
 } from '../api'
+import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Input'
 
 type GroupTab = 'overview' | 'members' | 'activity' | 'leaderboard' | 'challenges' | 'settings'
+
+const ROLE_LABELS: Record<string, string> = { owner: 'مالک', admin: 'ادمین', member: 'عضو' }
 
 const periods = [
   ['today', 'امروز'],
@@ -20,7 +24,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   const [tab, setTab] = useState<GroupTab>('overview')
   const [detail, setDetail] = useState<UserGroupDetail | null>(null)
   const [period, setPeriod] = useState<string>('today')
-  const [rows, setRows] = useState<LeaderboardRow[]>([])
+  const [rows, setRows] = useState<GroupLeaderboardRow[]>([])
   const [title, setTitle] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -60,6 +64,14 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
     return () => { active = false }
   }, [])
 
+  async function loadDetail(chatId: string) {
+    try {
+      setDetail(await getGroupDetail(chatId))
+    } catch {
+      setError('جزئیات گروه در دسترس نیست.')
+    }
+  }
+
   useEffect(() => {
     if (!selected) return
     let active = true
@@ -93,6 +105,28 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   const group = groups.find((g) => g.id === selected)
   const hoursLeft = group ? Math.max(0, Math.round(group.minutes_left / 60)) : 0
   const submitted = group?.my_submitted
+  // The role always comes from the server payload — never from a client flag.
+  const currentRole = detail?.group.current_user_role ?? 'member'
+  const canManage = currentRole === 'owner' || currentRole === 'admin'
+
+  async function rename(title: string) {
+    if (!selected || !title.trim() || title === group?.title) return
+    setError('')
+    try {
+      await updateGroup(selected, { title: title.trim() })
+      await refreshGroups()
+      await loadDetail(selected)
+    } catch { setError('تغییر نام گروه انجام نشد.') }
+  }
+
+  async function toggleRole(userId: string, role: string) {
+    if (!selected) return
+    setError('')
+    try {
+      await setGroupMemberRole(selected, userId, { role: role === 'admin' ? 'member' : 'admin' })
+      await loadDetail(selected)
+    } catch { setError('تغییر نقش انجام نشد.') }
+  }
 
   return <div className="page-view groups-view">
      <div className="page-header"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div><button className="btn ghost" onClick={() => void refreshGroups()}>به‌روزرسانی</button></div>
@@ -119,7 +153,15 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
 
     {tab === 'members' && group && <section className="participation-list">
       <span className="section-label">MEMBERS</span>
-      {(detail?.members ?? group.today.map((member) => ({ user_id: member.uid, name: member.name, role: 'member', joined_at: null, is_current_user: member.is_me }))).map((member) => <div key={member.user_id} className={'participation-row' + (member.is_current_user ? ' me' : '')}><b>{member.name}{member.is_current_user ? ' (شما)' : ''}</b><span>{member.role}</span></div>)}
+      {(detail?.members ?? []).map((member) => <div key={member.user_id} className={'participation-row' + (member.is_current_user ? ' me' : '')}>
+        <b>{member.name}{member.is_current_user ? ' (شما)' : ''}</b>
+        <span>{ROLE_LABELS[member.role] ?? member.role}</span>
+        {canManage && !member.is_current_user && member.role !== 'owner' && <Button
+          variant="ghost"
+          onClick={() => void toggleRole(member.user_id, member.role)}
+        >{member.role === 'admin' ? 'حذف ادمین' : 'ارتقا به ادمین'}</Button>}
+      </div>)}
+      {!(detail?.members.length) && <div className="empty-state">فهرست اعضا در دسترس نیست.</div>}
     </section>}
 
     {tab === 'activity' && <section className="participation-list"><span className="section-label">RECENT ACTIVITY</span>{detail?.activity.length ? detail.activity.map((day) => <div key={day.date} className="participation-row"><b>{day.date}</b><span>{day.submitted}/{day.expected} ثبت</span></div>) : <div className="empty-state">هنوز فعالیتی ثبت نشده.</div>}</section>}
@@ -131,6 +173,18 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
 
     {tab === 'challenges' && <section className="challenge-card"><div className="challenge-head"><span className="section-label">GROUP CHALLENGE</span><ListChecks size={14} /></div>{detail?.challenges.map((challenge) => <div key={challenge.id}><h3>{challenge.title}</h3><p>{challenge.description}</p><div className="goal-progress-line"><i style={{ width: `${Math.min(100, challenge.progress_value / Math.max(1, challenge.goal_value) * 100)}%` }} /></div><small>{challenge.progress_value}/{challenge.goal_value} · {challenge.participant_count} عضو</small></div>)}</section>}
 
-    {tab === 'settings' && <section className="settings-card"><b><Clock size={14} /> تنظیمات گروه</b><ul className="settings-list"><li><span>منطقه زمانی</span><b>{detail?.settings.timezone ?? group?.timezone ?? '—'}</b></li><li><span>ددلاین</span><b>{detail?.settings.deadline ?? group?.deadline ?? '—'}</b></li><li><span>نقش شما</span><b>{detail?.group.current_user_role ?? 'عضو'}</b></li></ul><small>تغییرات مدیریتی فقط از مسیرهای دارای بررسی نقش انجام می‌شود.</small></section>}
+    {tab === 'settings' && <section className="settings-card">
+      <b><Clock size={14} /> تنظیمات گروه</b>
+      <ul className="settings-list">
+        <li><span>منطقه زمانی</span><b>{detail?.settings.timezone ?? group?.timezone ?? '—'}</b></li>
+        <li><span>ددلاین</span><b>{detail?.settings.deadline ?? group?.deadline ?? '—'}</b></li>
+        <li><span>نقش شما</span><b>{ROLE_LABELS[detail?.group.current_user_role ?? 'member']}</b></li>
+        <li><span>اتصال تلگرام</span><b>{detail?.group.telegram_linked ? 'متصل (تأییدشده)' : 'متصل نیست'}</b></li>
+      </ul>
+      {canManage ? <div className="group-admin-form">
+        <Input label="نام گروه" defaultValue={detail?.group.title ?? group?.title ?? ''} onBlur={(event) => void rename(event.target.value)} />
+        <small>تغییرات مدیریتی فقط از مسیرهای دارای بررسی نقش انجام می‌شود و دسترسی در سرور دوباره بررسی می‌شود.</small>
+      </div> : <small>برای تغییر تنظیمات گروه باید ادمین یا مالک آن باشی.</small>}
+    </section>}
   </div>
 }

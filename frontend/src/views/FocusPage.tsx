@@ -7,6 +7,7 @@ import {
 } from '../api'
 
 const PENDING_FOCUS_REPORT_KEY = 'zentra-focus-pending-report-v1'
+const PENDING_FOCUS_SAVE_KEY = 'zentra-focus-pending-save-v1'
 import {
   useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
   cancelFocusTimer, stopFocusTimer, getFocusAlarm, setFocusAlarm,
@@ -293,6 +294,7 @@ export default function FocusPage() {
   >(null)
   const audioGenerationRef = useRef(0)
   const finishedHandlerRef = useRef<(session: FinishedFocusSession) => void>(() => undefined)
+  const saveSessionRef = useRef<(input: FinishedFocusSession & { sessionId: string; serverSessionId?: string | null; sessionLabel: string }) => Promise<void>>(async () => undefined)
 
   const persistFocusState = useCallback(() => {
     const snapshot: PersistedFocusState | null = (() => {
@@ -428,6 +430,13 @@ export default function FocusPage() {
           window.localStorage.removeItem('zentra-focus-completed-v1')
           const session = JSON.parse(completed) as FinishedFocusSession
           window.setTimeout(() => void finishedHandlerRef.current(session), 0)
+        }
+        // A finished simple-mode session whose submit failed (offline, refresh,
+        // closed tab) is retried automatically instead of being lost.
+        const pendingSave = window.localStorage.getItem(PENDING_FOCUS_SAVE_KEY)
+        if (pendingSave) {
+          const input = JSON.parse(pendingSave) as FinishedFocusSession & { sessionId: string; serverSessionId?: string | null; sessionLabel: string }
+          if (input?.sessionId) window.setTimeout(() => void saveSessionRef.current(input), 0)
         }
       } catch { /* ignore malformed local state */ }
     }, 0)
@@ -702,15 +711,20 @@ export default function FocusPage() {
     setPhase('idle')
     setRemaining(preset * 60)
     const sessionId = activeSessionIdRef.current ?? `web-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+    const draft = { ...session, sessionId, serverSessionId: activeSessionIdRef.current }
     if (advanced) {
       setAlarmAcknowledged(false)
-      const pending = { ...session, sessionId, serverSessionId: activeSessionIdRef.current, partType }
+      const pending = { ...draft, partType }
       setPendingStudy(pending)
       window.localStorage.setItem(PENDING_FOCUS_REPORT_KEY, JSON.stringify(pending))
       setReportOpen(true)
       return
     }
-    await saveSession({ ...session, sessionId, serverSessionId: activeSessionIdRef.current, sessionLabel: session.label })
+    // Persist before the network call so a failed/offline submit survives a
+    // refresh; the draft is only dropped once the server has confirmed.
+    const input = { ...draft, sessionLabel: session.label }
+    window.localStorage.setItem(PENDING_FOCUS_SAVE_KEY, JSON.stringify(input))
+    await saveSession(input)
   }
 
   async function saveSession(input: FinishedFocusSession & { sessionId: string; serverSessionId?: string | null; sessionLabel: string }) {
@@ -729,6 +743,7 @@ export default function FocusPage() {
           tests_unanswered: advanced && testsTotal !== '' ? Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0)) : undefined,
         })
         session = result.session
+        xpAwarded = session.xp > 0
       } else {
         const result = await completeFocus({
           minutes: input.minutes, session_id: input.sessionId,
@@ -759,13 +774,19 @@ export default function FocusPage() {
       window.setTimeout(() => setToast(''), 4000)
       setReportOpen(false); setPendingStudy(null)
       window.localStorage.removeItem(PENDING_FOCUS_REPORT_KEY)
+      window.localStorage.removeItem(PENDING_FOCUS_SAVE_KEY)
       acknowledgeFocusAlarm()
       setCompletedWork(''); setExercises(''); setPages(''); setStudyProgress(''); setFocusScore(''); setNextStep('')
       setTestsTotal(''); setTestsCorrect(''); setTestsWrong('')
       void loadHistory()
-    } catch { setToast('ثبت جلسه ناموفق بود.') }
+    } catch {
+      // Keep the local draft so the session is retried on reload instead of lost.
+      setToast('ثبت جلسه ناموفق بود؛ نگه‌داشته شد تا با اتصال دوباره ثبت شود.')
+      window.setTimeout(() => setToast(''), 5000)
+    }
 
   }
+  saveSessionRef.current = saveSession
 
   async function saveEditedSession() {
     if (!selectedSession) return

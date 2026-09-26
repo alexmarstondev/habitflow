@@ -253,3 +253,9 @@
 .appearance-mode button{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:8px;font-size:11.5px;cursor:pointer}
 .appearance-mode button:hover{color:var(--ink);background:var(--surface)}
 .appearance-mode button.active{color:var(--ink);background:var(--surface);border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
+
+/* Avatar crop step (Section 9.14) */
+.avatar-crop{display:grid;gap:8px;margin-top:10px;padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.avatar-crop img{width:132px;height:132px;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--line);transform-origin:center;transition:transform var(--motion-fast) var(--ease-standard)}
+.avatar-crop label{display:grid;gap:4px;color:var(--muted);font-size:11px}
+.avatar-crop-actions{display:flex;gap:8px;justify-content:flex-end}

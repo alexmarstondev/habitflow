@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, Flame, Medal, Snowflake, Star, Trash2 } from 'lucide-react'
 import { getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type AnalyticsResponse, type LevelInfo } from '../api'
 import { Avatar } from '../components/Avatar'
+import { Button } from '../components/ui/Button'
 import { getTelegramWebApp } from '../lib/telegram'
 import './Profile.css'
 
@@ -62,8 +63,13 @@ export function Heatmap({ days }: { days: { date: string; completed: number; tot
 }
 
 /** Account / identity / hero content. */
-function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics: AnalyticsResponse | null }) {
+function AccountPanel({ profile, analytics, refresh }: { profile: ProfileData; analytics: AnalyticsResponse | null; refresh: () => void }) {
   const { level, checkin_streak, perfect_days, achievements } = profile
+  // Recent achievements only; the full list lives on the Achievements page.
+  const recentAchievements = achievements
+    .filter((a) => a.unlocked)
+    .sort((a, b) => String(b.unlocked_at ?? '').localeCompare(String(a.unlocked_at ?? '')))
+    .slice(0, 3)
   const weekly = profile.weekly_challenge
   const season = profile.season
   const tgUser = getTelegramWebApp()?.initDataUnsafe?.user
@@ -80,30 +86,70 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   const [saveError, setSaveError] = useState('')
   const [saved, setSaved] = useState(false)
   const [avatarBusy, setAvatarBusy] = useState(false)
+  // Preview + square crop step before the upload (Section 9.14).
+  const [cropSource, setCropSource] = useState<string | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
   const avatarInput = useRef<HTMLInputElement>(null)
+  // `capture` is only offered where a camera actually exists (mobile).
+  const [isTouch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
+
+  /** Draws a centred square crop to a 512×512 canvas and returns a data URL. */
+  function squareCrop(source: string, scale: number, shift: { x: number; y: number }): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const image = new Image()
+      image.onload = () => {
+        const size = 512
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const context = canvas.getContext('2d')
+        if (!context) { reject(new Error('مرورگر از برش تصویر پشتیبانی نمی‌کند.')); return }
+        const base = Math.min(image.width, image.height)
+        const draw = base / scale
+        const originX = (image.width - draw) / 2 + shift.x
+        const originY = (image.height - draw) / 2 + shift.y
+        context.drawImage(image, originX, originY, draw, draw, 0, 0, size, size)
+        resolve(canvas.toDataURL('image/png'))
+      }
+      image.onerror = () => reject(new Error('خواندن تصویر انجام نشد.'))
+      image.src = source
+    })
+  }
 
   async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || avatarBusy) return
     if (file.size > 2_000_000) { setSaveError('حجم تصویر باید کمتر از ۲ مگابایت باشد.'); return }
-    setAvatarBusy(true); setSaveError('')
+    setSaveError('')
     const reader = new FileReader()
-    reader.onload = async () => {
-      try {
-        await uploadAvatar(String(reader.result || ''))
-        window.location.reload()
-      } catch (error) {
-        setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره تصویر انجام نشد.')
-      } finally { setAvatarBusy(false) }
+    reader.onload = () => {
+      setCropSource(String(reader.result || ''))
+      setZoom(1)
+      setOffset({ x: 0, y: 0 })
     }
-    reader.onerror = () => { setAvatarBusy(false); setSaveError('خواندن تصویر انجام نشد.') }
+    reader.onerror = () => setSaveError('خواندن تصویر انجام نشد.')
     reader.readAsDataURL(file)
+  }
+
+  async function confirmCrop() {
+    if (!cropSource || avatarBusy) return
+    setAvatarBusy(true)
+    setSaveError('')
+    try {
+      const cropped = await squareCrop(cropSource, zoom, offset)
+      await uploadAvatar(cropped)
+      setCropSource(null)
+      void refresh()
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره تصویر انجام نشد.')
+    } finally { setAvatarBusy(false) }
   }
 
   async function handleAvatarRemove() {
     setAvatarBusy(true)
-    try { await removeAvatar(); window.location.reload() } catch (error) { setSaveError(error instanceof Error ? error.message : 'حذف تصویر انجام نشد.') } finally { setAvatarBusy(false) }
+    try { await removeAvatar(); setCropSource(null); void refresh() } catch (error) { setSaveError(error instanceof Error ? error.message : 'حذف تصویر انجام نشد.') } finally { setAvatarBusy(false) }
   }
 
   async function saveProfile() {
@@ -135,7 +181,18 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
       <span className="section-label">EDIT PROFILE</span>
       <label>نام نمایشی<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="نامی که دیگران می‌بینند" /></label>
       <label>آدرس تصویر پروفایل<input value={photoUrl} onChange={(event) => setPhotoUrl(event.target.value)} placeholder="https://..." dir="ltr" /></label>
-      <div className="profile-avatar-actions"><input ref={avatarInput} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" onChange={(event) => void handleAvatarUpload(event)} /><button type="button" className="btn secondary" onClick={() => avatarInput.current?.click()} disabled={avatarBusy}><Camera size={14} /> انتخاب از دستگاه</button>{photoUrl && <button type="button" className="btn ghost" onClick={() => void handleAvatarRemove()} disabled={avatarBusy}><Trash2 size={14} /> حذف تصویر</button>}</div>
+      <div className="profile-avatar-actions"><input ref={avatarInput} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" {...(isTouch ? { capture: 'environment' as const } : {})} onChange={(event) => void handleAvatarUpload(event)} /><Button variant="secondary" onClick={() => avatarInput.current?.click()} loading={avatarBusy} icon={<Camera size={14} />}>انتخاب از دستگاه</Button>{profile.photo_url && <Button variant="ghost" onClick={() => void handleAvatarRemove()} disabled={avatarBusy} icon={<Trash2 size={14} />}>حذف تصویر</Button>}</div>
+      {cropSource && <div className="avatar-crop">
+        <span className="section-label">CROP</span>
+        <img src={cropSource} alt="پیش‌نمایش برش تصویر" style={{ transform: `scale(${zoom}) translate(${offset.x}px, ${offset.y}px)` }} />
+        <label>بزرگ‌نمایی<input type="range" min={1} max={2.4} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
+        <label>جابه‌جایی افقی<input type="range" min={-160} max={160} step={4} value={offset.x} onChange={(event) => setOffset({ ...offset, x: Number(event.target.value) })} /></label>
+        <label>جابه‌جایی عمودی<input type="range" min={-160} max={160} step={4} value={offset.y} onChange={(event) => setOffset({ ...offset, y: Number(event.target.value) })} /></label>
+        <div className="avatar-crop-actions">
+          <Button variant="ghost" onClick={() => setCropSource(null)}>انصراف</Button>
+          <Button variant="primary" loading={avatarBusy} onClick={() => void confirmCrop()}>ثبت تصویر</Button>
+        </div>
+      </div>}
       <div className="avatar-picker" aria-label="انتخاب آیکون پروفایل">
         <span>یا یک آیکون انتخاب کن</span>
         <div className="avatar-picker-options">
@@ -210,9 +267,9 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
     <div className="section-head"><div><span className="section-label">ACTIVITY CALENDAR / 180 DAYS</span><h2>نقشه فعالیت</h2></div></div>
     <Heatmap days={analytics?.days ?? []} />
 
-    <div className="section-head"><div><span className="section-label">ACHIEVEMENT VAULT</span><h2>دستاوردها</h2></div></div>
+    <div className="section-head"><div><span className="section-label">ACHIEVEMENT VAULT</span><h2>دستاوردها</h2></div><a className="dash-link" href="#achievements">همهٔ دستاوردها ←</a></div>
     <div className="achievement-grid">
-      {achievements.map((a) => (
+      {recentAchievements.map((a) => (
         <div key={a.key} className={'achievement-card ' + (a.unlocked ? 'unlocked' : '')} title={a.description}>
           <span className="ach-emoji">{a.emoji}</span>
           <b>{a.title}</b>
@@ -221,6 +278,7 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
         </div>
       ))}
     </div>
+    <div className="section-head"><div><span className="section-label">RECENT ACTIVITY</span><h2>فعالیت اخیر</h2></div><a className="dash-link" href="#activity">فعالیت من ←</a></div>
   </div>
 }
 
@@ -229,15 +287,19 @@ export function ProfileView() {
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
+  const refresh = useCallback(() => {
     getMe().then(setProfile).catch(() => setError('بارگذاری پروفایل انجام نشد.'))
-    getAnalytics(180).then(setAnalytics).catch(() => setAnalytics(null))
   }, [])
+
+  useEffect(() => {
+    refresh()
+    getAnalytics(180).then(setAnalytics).catch(() => setAnalytics(null))
+  }, [refresh])
 
   if (error) return <div className="empty-state">{error}</div>
   if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
 
-  return <div className="profile-center"><div className="pc-panel"><AccountPanel profile={profile} analytics={analytics} /></div></div>
+  return <div className="profile-center"><div className="pc-panel"><AccountPanel profile={profile} analytics={analytics} refresh={refresh} /></div></div>
 }
 
 export default ProfileView

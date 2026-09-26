@@ -3,3 +3,13 @@
 .progress-analytics-panel{animation:analytics-in var(--motion-slow) var(--ease-out-quint) both}.analytics-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.analytics-metric{display:grid;gap:5px;padding:13px;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:10px}.analytics-metric span{color:var(--muted);font-size:10px}.analytics-metric b{font:600 17px var(--font-num)}@keyframes analytics-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}.ledger-total{color:var(--accent-bright);font:600 15px var(--font-num)}.xp-ledger ul{display:grid;gap:0;margin:0;padding:0;list-style:none}.xp-ledger li{display:grid;grid-template-columns:72px 1fr auto;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px}.xp-ledger li:last-child{border-bottom:0}.xp-ledger li>span{font:600 12px var(--font-num);direction:ltr}.xp-ledger li>span.positive{color:var(--success)}.xp-ledger li>span.negative{color:var(--danger)}.xp-ledger li b{font-weight:500;color:var(--ink)}.xp-ledger time{color:var(--muted);font-size:10px}
 @media (max-width:760px){.progress-overview{grid-template-columns:1fr}.progress-score{padding:18px}.progress-score h2{font-size:17px}.progress-score-ring{width:106px;height:106px}.analytics-grid{grid-template-columns:1fr 1fr}.progress-domain-panel,.progress-analytics-panel,.xp-ledger{padding:16px}.progress-chart svg{min-height:170px}.chart-focus-label{position:static;transform:none;display:inline-flex;width:max-content;margin:7px auto 0}}
 @media (max-width:460px){.progress-domains button{padding-inline:9px}.progress-score{gap:14px}.progress-score-ring{width:92px;height:92px}.progress-score-ring b{font-size:21px}.progress-score h2{font-size:15px}.analytics-grid{grid-template-columns:1fr}.xp-ledger li{grid-template-columns:62px 1fr}.xp-ledger time{display:none}}
+
+/* Section 9.3 layout: stat row, current->trend->change->history */
+.progress-stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.progress-metric-head{margin:12px 0}
+.progress-change-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
+.progress-change-row .progressbar{flex:1;min-width:200px}
+.progress-delta-note{color:var(--muted);font-size:11px}
+.progress-history{margin-top:14px}
+.progress-history-list{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+@media(max-width:560px){.progress-stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}}

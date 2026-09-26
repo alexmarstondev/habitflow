@@ -124,7 +124,8 @@ def test_leaderboard_serves_proxy_avatar_url_not_token(client):
 
     r = client.get("/api/leaderboard", headers=_tg(client, 123))
     assert r.status_code == 200
-    row = next(x for x in r.json()["leaderboard"] if x["user_id"] == "123")
+    body = r.json()
+    row = next(x for x in [*body["top3"], *body["window"]] if x["user_id"] == "123")
     assert row["photo_url"] == "/api/avatar/123"
 
 
@@ -135,7 +136,8 @@ def test_leaderboard_avatar_is_null_when_user_has_no_photo(client):
 
     r = client.get("/api/leaderboard", headers=_tg(client, 555))
     assert r.status_code == 200
-    row = next(x for x in r.json()["leaderboard"] if x["user_id"] == "555")
+    body = r.json()
+    row = next(x for x in [*body["top3"], *body["window"]] if x["user_id"] == "555")
     assert row["photo_url"] is None
 
 

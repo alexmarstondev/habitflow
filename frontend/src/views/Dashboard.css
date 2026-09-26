@@ -1,6 +1,14 @@
 /* ============================== DASHBOARD / HOME ============================== */
-.dash-view{display:block}
-.dash-view .stagger{display:grid;gap:16px}
+/* Desktop: two-column grid — main column (identity, trend, today, next action,
+   quick actions) at ~65% and a rail (momentum, habits, recent activity, goals)
+   at ~35%. Mobile: single column in the Section 9.1 order. */
+.dash-view{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(280px,1fr);gap:16px;align-items:start}
+.dash-view .stagger{display:grid;gap:16px;min-width:0}
+.dash-rail{display:grid;gap:16px;min-width:0}
+@media(max-width:1023px){.dash-view{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1024px){.dash-rail{position:sticky;top:16px}}
+.dash-recent{padding:16px 18px}
+.dash-recent-list{display:grid;gap:6px;margin:12px 0 0;padding:0;list-style:none}
 .dash-identity{display:flex;align-items:center;gap:14px}.dash-identity .avatar{box-shadow:0 0 0 3px var(--surface),0 0 0 5px color-mix(in srgb,var(--accent-bright) 55%,transparent)}
 .dash-overview{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.6fr);gap:16px;padding:22px 24px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--surface)),var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:var(--radius-lg);box-shadow:var(--shadow-card)}
 .dash-overview-copy{display:grid;align-content:center;gap:4px}.dash-overview-copy h2{margin:5px 0 0;font-size:22px}.dash-score{margin-top:8px;color:var(--accent-bright);font:700 48px/1 var(--font-num)}.dash-score small{font-size:22px}.dash-muted{color:var(--muted);font-size:11px}.dash-overview-meta{display:flex;flex-wrap:wrap;gap:12px;margin-top:15px;color:var(--muted);font-size:11px}.dash-overview-meta span{display:flex;align-items:center;gap:5px}.dash-overview-chart{padding:14px 16px;background:color-mix(in srgb,var(--surface-2) 76%,transparent);border:1px solid var(--line);border-radius:var(--radius)}.dash-chart-head{display:flex;justify-content:space-between;align-items:center;color:var(--ink);font-size:12px;font-weight:700}.dash-chart-head button{display:flex;align-items:center;gap:3px;color:var(--accent-bright);background:none;border:0;cursor:pointer;font:600 11px var(--font-sans)}
@@ -47,13 +55,12 @@
 .dt-body{min-width:0}
 .dt-body h2{margin:6px 0 2px;font-family:var(--font-display);font-size:20px;font-weight:700}
 .dt-body p{margin:0 0 12px;color:var(--muted);font-size:13px}
-.dt-stats{display:flex;flex-wrap:wrap;gap:18px}
-.dt-stats div,.dt-stats button.dt-stat{display:flex;flex-direction:column;gap:2px;text-align:start}
-.dt-stats button.dt-stat{padding:6px 10px;margin:-6px -10px;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);cursor:pointer;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),transform var(--motion-fast) var(--ease-standard)}
-.dt-stats button.dt-stat:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface-2));border-color:color-mix(in srgb,var(--accent) 25%,var(--line));transform:translateY(-1px)}
-.dt-stats button.dt-stat:active{transform:translateY(0)}
-.dt-stats small{font-size:10.5px;color:var(--muted);letter-spacing:.3px}
-.dt-stats b{font-size:18px;font-family:var(--font-num)}
+/* Unified "Today" stat row: one section with internal dividers, not four cards. */
+.dt-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:4px}
+.dt-stats .statblock{border:0;border-inline-start:1px solid var(--line-soft);border-radius:0;background:transparent;padding:2px 12px}
+.dt-stats .statblock:first-child{border-inline-start:0;padding-inline-start:0}
+.dt-stats .statblock-value{font-size:18px}
+@media(max-width:560px){.dt-stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}.dt-stats .statblock:nth-child(3){border-inline-start:0;padding-inline-start:0}}
 .dt-next{grid-column:1 / -1;display:flex;align-items:center;gap:12px;padding:12px 16px;margin-top:4px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 14%,var(--surface-2)),var(--surface-2));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:var(--radius-sm);cursor:pointer;transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard)}
 .dt-next:hover{transform:translateY(-1px);border-color:var(--accent-bright);box-shadow:0 10px 24px -16px var(--accent-glow)}
 .dt-next:active{transform:translateY(1px)}

@@ -1,13 +1,13 @@
 import {
   Activity, Apple, BarChart3, CalendarDays, ClipboardCheck, Flame, GitBranch,
-  LayoutDashboard, Medal, Palette, ShieldCheck, Target, Timer, Trophy, User,
+  LayoutDashboard, Medal, Palette, Settings, ShieldCheck, Target, Timer, Trophy, User,
   Users, type LucideIcon,
 } from 'lucide-react'
 
 export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'checklist'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
-  | 'groups' | 'calendar' | 'profile' | 'settings' | 'leaderboard' | 'admin'
+  | 'groups' | 'calendar' | 'profile' | 'settings' | 'appearance' | 'leaderboard' | 'admin'
   | 'progress' | 'calories'
 
 export type NavItem = { view: View; icon: LucideIcon; label: string; shortcut?: string }
@@ -42,7 +42,8 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'ACCOUNT',
     items: [
       { view: 'profile', icon: User, label: 'پروفایل', shortcut: 'G P' },
-      { view: 'settings', icon: Palette, label: 'ظاهر و تنظیمات', shortcut: 'G S' },
+      { view: 'settings', icon: Settings, label: 'تنظیمات', shortcut: 'G S' },
+      { view: 'appearance', icon: Palette, label: 'ظاهر', shortcut: 'G A' },
     ],
   },
 ]
@@ -66,5 +67,6 @@ export const MOBILE_NAV: NavItem[] = [
   { view: 'calories', icon: Apple, label: 'کالری‌شمار' },
   { view: 'connections', icon: GitBranch, label: 'اتصال‌ها' },
   { view: 'profile', icon: User, label: 'پروفایل' },
-  { view: 'settings', icon: Palette, label: 'ظاهر و تنظیمات' },
+  { view: 'settings', icon: Settings, label: 'تنظیمات' },
+  { view: 'appearance', icon: Palette, label: 'ظاهر' },
 ]

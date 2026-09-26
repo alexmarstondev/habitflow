@@ -26,11 +26,16 @@ def test_focus_complete_keeps_existing_keys_and_adds_summary():
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["session"]["minutes"] == 25
-    assert body["xp_awarded"] is False
-    assert body["session"]["xp"] == 0
+    assert body["xp_awarded"] is True
+    assert body["session"]["xp"] == 63           # 25 min * 2 * medium(1.25) = 62.5
     assert body["duplicate"] is False
     assert body["summary"]["today_minutes"] == 25
-    assert client.post("/api/focus/complete", json={"minutes": 25, "session_id": "session-1"}).json()["duplicate"] is True
+    retry = client.post("/api/focus/complete", json={"minutes": 25, "session_id": "session-1"}).json()
+    assert retry["duplicate"] is True
+    assert retry["xp_awarded"] is False
+    user = api.habitflow.data["users"]["focus-api-user"]
+    assert len(user["focus_sessions"]) == 1
+    assert sum(1 for e in user["xp_events"] if e.get("context_key") == "focus:focus-api-user:session-1") == 1
 
 
 def test_focus_state_machine_persists_and_recovers_from_store():
@@ -65,8 +70,60 @@ def test_focus_state_machine_persists_and_recovers_from_store():
     assert body["planned_duration"] == 25
     assert body["actual_seconds"] > 0
     assert body["focus_seconds"] == body["actual_seconds"] - body["paused_seconds"]
-    reloaded = api.habitflow.load_data()["users"]["focus-state-user"]["focus_sessions"]
+    assert body["xp"] > 0
+    reloaded_user = api.habitflow.load_data()["users"]["focus-state-user"]
+    reloaded = reloaded_user["focus_sessions"]
     assert any(item["id"] == "state-1" and item["status"] == "completed" for item in reloaded)
+    # Stage 0 invariant on disk: exactly one session row, exactly one XP event.
+    assert len(reloaded) == 1
+    focus_events = [e for e in reloaded_user.get("xp_events", [])
+                    if e.get("context_key") == "focus:focus-state-user:state-1"]
+    assert len(focus_events) == 1
+    assert int(focus_events[0]["amount"]) > 0
+
+
+def test_focus_complete_retry_after_lost_response_is_idempotent():
+    client = _client("focus-retry-user")
+    created = client.post("/api/focus/sessions", json={
+        "planned_duration": 30, "session_id": "retry-1", "mode": "simple",
+    })
+    assert created.status_code == 200, created.text
+    user_session = api.habitflow.data["users"]["focus-retry-user"]["focus_sessions"][0]
+    user_session["started_at"] = (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat()
+
+    first = client.patch("/api/focus/sessions/retry-1/complete")
+    assert first.status_code == 200, first.text
+    xp_after_first = int(api.habitflow.data["users"]["focus-retry-user"].get("xp_total", 0))
+
+    retry = client.patch("/api/focus/sessions/retry-1/complete")
+    assert retry.status_code == 200, retry.text
+    user = api.habitflow.data["users"]["focus-retry-user"]
+    assert retry.json()["session"]["id"] == "retry-1"
+    assert retry.json()["session"]["status"] == "completed"
+    assert len(user["focus_sessions"]) == 1
+    assert int(user.get("xp_total", 0)) == xp_after_first
+    assert sum(1 for e in user["xp_events"] if e.get("context_key") == "focus:focus-retry-user:retry-1") == 1
+
+
+def test_focus_active_session_survives_page_reload():
+    client = _client("focus-refresh-user")
+    created = client.post("/api/focus/sessions", json={
+        "planned_duration": 45, "session_id": "refresh-1", "mode": "simple",
+    })
+    assert created.status_code == 200, created.text
+    user_session = api.habitflow.data["users"]["focus-refresh-user"]["focus_sessions"][0]
+    user_session["started_at"] = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    api.habitflow.save_data(api.habitflow.data)
+
+    # "Reload": a brand-new browser session re-attaches to the running session.
+    reloaded_client = TestClient(app)
+    reloaded_client.cookies.set(SESSION_COOKIE, _create_browser_session("focus-refresh-user"))
+    active = reloaded_client.get("/api/focus/sessions/active")
+    assert active.status_code == 200, active.text
+    session = active.json()["session"]
+    assert session["id"] == "refresh-1"
+    assert session["status"] == "active"
+    assert session["remaining_seconds"] < 45 * 60
 
 
 def test_focus_test_result_enforces_invariant_and_derives_accuracy():
@@ -83,6 +140,9 @@ def test_focus_test_result_enforces_invariant_and_derives_accuracy():
     assert session["tests_unanswered"] == 1
     assert session["tests_attempted"] == 9
     assert session["tests_accuracy"] == 0.8889
+    assert session["xp"] > 0
+    user = api.habitflow.data["users"]["focus-test-state-user"]
+    assert sum(1 for e in user["xp_events"] if e.get("context_key") == "focus:focus-test-state-user:test-state-1") == 1
 
     invalid = client.post("/api/focus/sessions/test-state-1/test-result", json={
         "total": 10, "correct": 8, "wrong": 1, "unanswered": 0,

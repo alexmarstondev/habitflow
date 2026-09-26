@@ -154,6 +154,21 @@ class NutritionTargetsPayload(BaseModel):
     fat: float = Field(ge=0, le=300)
 
 
+class NutritionProfilePayload(BaseModel):
+    weight_kg: float = Field(gt=25, le=300)
+    height_cm: float = Field(gt=100, le=250)
+    age: int = Field(ge=10, le=100)
+    sex: Literal["male", "female"]
+    activity_level: Literal["sedentary", "light", "moderate", "active", "very_active"] = "moderate"
+    goal: Literal["lose", "maintain", "gain"] = "maintain"
+    target_weight_kg: float | None = Field(default=None, gt=25, le=300)
+
+
+class NutritionWeightPayload(BaseModel):
+    weight_kg: float = Field(gt=25, le=300)
+    date: str | None = Field(default=None, max_length=10)
+
+
 class NutritionCustomFoodPayload(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     category: str = Field(default="غذای سفارشی", max_length=40)
@@ -684,10 +699,27 @@ def update_me(
     habitflow.save_data(habitflow.data)
     return {
         "ok": True,
-        "display_name": user.get("display_name", ""),
+        "display_name": habitflow.public_display_name(user),
         "photo_url": _avatar_proxy_url(user, uid),
         "avatar_icon": user.get("avatar_icon", ""),
     }
+
+
+AVATAR_SIGNATURES = {
+    "image/png": b"\x89PNG\r\n\x1a\n",
+    "image/jpeg": b"\xff\xd8\xff",
+    "image/webp": b"RIFF",
+}
+MAX_AVATAR_BYTES = 2_000_000
+
+
+def _sniff_image_type(raw: bytes) -> str | None:
+    for mime, signature in AVATAR_SIGNATURES.items():
+        if raw.startswith(signature):
+            if mime == "image/webp" and raw[8:12] != b"WEBP":
+                continue
+            return mime
+    return None
 
 
 def _validate_avatar_data_url(data_url: str) -> str:
@@ -697,10 +729,14 @@ def _validate_avatar_data_url(data_url: str) -> str:
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (ValueError, binascii.Error) as error:
-        raise HTTPException(status_code=422, detail="تصویر قابل خواندن نیست.") from error
-    if not raw or len(raw) > 2_000_000:
+        raise HTTPException(status_code=422, detail="دادهٔ تصویر قابل خواندن نیست.") from error
+    if not raw or len(raw) > MAX_AVATAR_BYTES:
         raise HTTPException(status_code=413, detail="حجم تصویر باید کمتر از ۲ مگابایت باشد.")
-    return data_url
+    # The declared MIME type is not trusted: the actual bytes decide (Section 17).
+    sniffed = _sniff_image_type(raw)
+    if sniffed is None:
+        raise HTTPException(status_code=415, detail="فقط تصویر PNG، JPEG یا WebP پذیرفته می‌شود.")
+    return f"data:{sniffed};base64,{encoded}"
 
 
 @app.post("/api/profile/avatar")
@@ -730,9 +766,11 @@ def nutrition_foods(query: str = Query(default="", max_length=80), limit: int = 
     from .services.nutrition import FOODS, search_foods
 
     user = habitflow.get_user(user_id)
-    custom_foods = user.get("nutrition", {}).get("custom_foods", [])
-    favorites = set(user.get("nutrition", {}).get("favorites", []))
-    foods = search_foods(query, limit, custom_foods)
+    nutrition = user.get("nutrition", {})
+    custom_foods = nutrition.get("custom_foods", [])
+    favorites = set(nutrition.get("favorites", []))
+    # Ordering (favorites -> recent -> alphabetical) is applied server-side.
+    foods = search_foods(query, limit, custom_foods, favorites, nutrition.get("recent", []))
     for food in foods:
         food["favorite"] = food["id"] in favorites
     categories = {food["category"] for food in FOODS}
@@ -759,6 +797,62 @@ def nutrition_day(date_value: str | None = Query(default=None, alias="date", max
     if date_value:
         parse_date(date_value)
     return day_payload(habitflow.get_user(user_id), date_value or habitflow.today_key())
+
+
+@app.get("/api/nutrition/summary")
+def nutrition_summary(
+    from_date: str = Query(default="", alias="from", max_length=10),
+    to_date: str = Query(default="", alias="to", max_length=10),
+    days: int = Query(default=30, ge=1, le=365),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Real per-day nutrition totals over a range, for the Analytics tab."""
+    user_id = require_registered_user(user_id, authorization, session_token)
+    from .services.nutrition import range_summary
+
+    end = parse_date(to_date) if to_date else date.fromisoformat(habitflow.today_key())
+    start = parse_date(from_date) if from_date else end - timedelta(days=days - 1)
+    if start > end:
+        start, end = end, start
+    return range_summary(habitflow.get_user(user_id), start.isoformat(), end.isoformat())
+
+
+@app.get("/api/nutrition/profile")
+def nutrition_profile(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Nutrition profile, or null when onboarding has not been completed."""
+    user_id = require_registered_user(user_id, authorization, session_token)
+    from .services.nutrition import profile_payload
+
+    return {"profile": profile_payload(habitflow.get_user(user_id))}
+
+
+@app.put("/api/nutrition/profile")
+def save_nutrition_profile(payload: NutritionProfilePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Save the profile and derive the calorie target (Mifflin-St Jeor + TDEE)."""
+    user_id = require_registered_user(user_id, authorization, session_token)
+    from .services.nutrition import save_profile
+
+    try:
+        profile = save_profile(habitflow.get_user(user_id), payload.model_dump())
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "profile": profile}
+
+
+@app.post("/api/nutrition/weight")
+def log_nutrition_weight(payload: NutritionWeightPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_registered_user(user_id, authorization, session_token)
+    from .services.nutrition import log_weight
+
+    try:
+        entry = log_weight(habitflow.get_user(user_id), payload.weight_kg, day=payload.date)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "entry": entry}
 
 
 @app.post("/api/nutrition/entries")
@@ -863,6 +957,17 @@ def habitflow_streaks_perfect(user: dict[str, Any], today: date) -> dict[str, in
 # CHALLENGES (unified view of every real challenge source)
 # ============================================================
 
+def _season_status(season: dict[str, Any], today: date) -> str:
+    """Upcoming / active / completed derived from the stored season dates."""
+    start = season.get("start_date")
+    end = season.get("end_date")
+    if isinstance(start, str) and start and today < date.fromisoformat(start[:10]):
+        return "upcoming"
+    if isinstance(end, str) and end and today > date.fromisoformat(end[:10]):
+        return "completed"
+    return "active"
+
+
 @app.get("/api/challenges")
 def get_challenges(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     """Single source of truth for the Challenges page.
@@ -894,15 +999,17 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
     official.append({
         "id": f"weekly:{weekly['week']}",
         "source": "official",
+        "category": "consistency",
         "title": weekly["title"],
         "description": weekly["description"],
         "duration_days": 7,
-        "start_date": None,
+        "start_date": week_start,
         "end_date": None,
         "goal": weekly["description"],
         "progress": weekly["progress"],
         "target": weekly["target"],
         "xp_reward": WEEKLY_XP_REWARD,
+        "participant_count": int(weekly.get("participants", 0) or 0),
         "status": "completed" if weekly["done"] else "active",
         "claimed": weekly["claimed"],
     })
@@ -914,6 +1021,7 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
         official.append({
             "id": f"season:{season['id']}",
             "source": "official",
+            "category": "community",
             "title": season.get("title", ""),
             "description": "فصل رقابت سراسری — XP این فصل جدا از lifetime جمع می‌شود و در پایان نشان‌های ویژه می‌گیرد.",
             "duration_days": 30,
@@ -923,7 +1031,8 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
             "progress": season_xp_for(user, season["id"]),
             "target": None,
             "xp_reward": 0,
-            "status": "active",
+            "participant_count": len(rows_top),
+            "status": _season_status(season, today),
             "rank": my_row["rank"] if my_row else None,
             "top": [{"rank": r["rank"], "name": r["name"], "xp": r["xp"]} for r in rows_top[:5]],
         })
@@ -946,11 +1055,13 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
         groups_out.append({
             "id": str(gid),
             "source": "group",
-            "title": group.get("title", "") or "Accountability Group",
+            "category": "community",
+            "title": group.get("title", "") or "گروه بدون نام",
             "description": "چک‌این روزانه قبل از ددلاین گروه",
             "deadline": group.get("deadline"),
             "timezone": group.get("timezone"),
             "member_count": len(members),
+            "participant_count": len(members),
             "submitted_today": len(subs),
             "my_submitted": submitted_today,
             "status": "active" if group.get("active") else "ended",
@@ -1105,12 +1216,14 @@ def get_group_detail(chat_id: str, user_id: Optional[int] = Query(default=None),
     from .services.groups import active_members, leaderboard
 
     uid = str(user_id)
+    from .services.groups import member_role
+
     members = []
     for member_id, member in active_members(group).items():
         members.append({
             "user_id": member_id,
             "name": member.get("first_name") or (f"@{member['username']}" if member.get("username") else "عضو گروه"),
-            "role": member.get("role") or "member",
+            "role": member_role(member),
             "joined_at": member.get("joined_at"),
             "is_current_user": member_id == uid,
         })
@@ -1134,7 +1247,8 @@ def get_group_detail(chat_id: str, user_id: Optional[int] = Query(default=None),
             "deadline": group.get("deadline"),
             "active": bool(group.get("active", True)),
             "member_count": len(members),
-            "current_user_role": (group.get("members", {}) or {}).get(uid, {}).get("role") or "member",
+            "current_user_role": member_role((group.get("members", {}) or {}).get(uid)),
+            "telegram_linked": bool(group.get("telegram_chat_id")),
         },
         "members": members,
         "activity": recent_days,
@@ -1173,6 +1287,87 @@ def get_group_leaderboard(chat_id: str, period: str = Query(default="all"), user
         ],
         "text": format_leaderboard(habitflow.data, group, period, today_key=habitflow.today_key()),
     }
+
+
+class GroupUpdatePayload(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=400)
+    timezone: str | None = Field(default=None, max_length=40)
+    deadline: str | None = Field(default=None, max_length=5)
+    active: bool | None = None
+
+
+class GroupMemberRolePayload(BaseModel):
+    role: Literal["admin", "member"]
+
+
+def _group_role_or_403(chat_id: str, user_id: int | str, minimum: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Resolve the group and re-check the caller's role SERVER-SIDE."""
+    from .services.groups import get_group, has_role, member_role
+
+    group = get_group(habitflow.data, chat_id)
+    member = (group.get("members", {}) or {}).get(str(user_id)) if group else None
+    if group is None or not isinstance(member, dict) or member.get("status") != "active":
+        raise HTTPException(status_code=403, detail="عضو فعال این گروه نیستی.")
+    if not has_role(member, minimum):
+        raise HTTPException(status_code=403, detail="این عملیات نیاز به دسترسی بالاتری دارد.")
+    return group, member
+
+
+@app.patch("/api/groups/{chat_id}")
+def update_group(chat_id: str, payload: GroupUpdatePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Rename / edit a group. Requires the admin role, re-checked server-side."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.groups import parse_hhmm
+
+    group, _member = _group_role_or_403(chat_id, user_id, "admin")
+    if payload.title is not None:
+        group["title"] = payload.title.strip()[:80]
+    if payload.description is not None:
+        group["description"] = payload.description.strip()[:400]
+    if payload.timezone is not None:
+        group["timezone"] = payload.timezone.strip()[:40]
+    if payload.deadline is not None:
+        group["deadline"] = parse_hhmm(payload.deadline, str(group.get("deadline") or "23:00"))
+    if payload.active is not None:
+        group["active"] = bool(payload.active)
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "group": {"id": str(group.get("id", chat_id)), "title": group.get("title", ""), "active": bool(group.get("active", True))}}
+
+
+@app.post("/api/groups/{chat_id}/members/{target_uid}/role")
+def set_group_member_role(chat_id: str, target_uid: str, payload: GroupMemberRolePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Promote/demote. Only the owner may change admin roles; nobody self-promotes."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.groups import member_role
+
+    group, _caller = _group_role_or_403(chat_id, user_id, "owner")
+    if str(target_uid) == str(user_id):
+        raise HTTPException(status_code=403, detail="نمی‌توانی نقش خودت را تغییر بدهی.")
+    target = (group.get("members", {}) or {}).get(str(target_uid))
+    if not isinstance(target, dict) or target.get("status") != "active":
+        raise HTTPException(status_code=404, detail="عضو پیدا نشد.")
+    target["role"] = member_role({**target, "role": payload.role})
+    if member_role(target) != "admin":
+        target["role"] = "member"
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "user_id": str(target_uid), "role": target["role"]}
+
+
+@app.delete("/api/groups/{chat_id}/members/{target_uid}")
+def remove_group_member(chat_id: str, target_uid: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Remove a member. Owner or admin may do this; a member may remove nobody."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services.groups import member_role, remove_member
+
+    group, _caller = _group_role_or_403(chat_id, user_id, "admin")
+    if str(target_uid) == str(user_id):
+        raise HTTPException(status_code=403, detail="نمی‌توانی خودت را حذف کنی.")
+    if not remove_member(group, target_uid):
+        raise HTTPException(status_code=404, detail="عضو پیدا نشد.")
+    _ = member_role
+    habitflow.save_data(habitflow.data)
+    return {"ok": True}
 
 
 # ============================================================
@@ -1218,19 +1413,21 @@ def get_activity(
     requested_types = {item.strip() for item in types.split(",") if item.strip()}
     if requested_types - allowed_types:
         raise HTTPException(status_code=400, detail="Invalid activity type.")
-    offset = 0
-    if cursor:
+    # The cursor is either a keyset pair ("<occurredAt>|<id>") or the legacy
+    # "offset:N" form; validation of the keyset shape happens in event_page.
+    if cursor.startswith("offset:"):
         try:
-            prefix, value = cursor.split(":", 1)
-            if prefix != "offset" or int(value) < 0:
+            offset = int(cursor.split(":", 1)[1])
+            if offset < 0:
                 raise ValueError
-            offset = int(value)
         except (TypeError, ValueError) as error:
             raise HTTPException(status_code=400, detail="Invalid activity cursor.") from error
+    else:
+        offset = 0
     events, next_cursor = event_page(
         user, habitflow.data, today=today, user_id=uid,
         from_date=start, to_date=end, types=requested_types or None,
-        limit=event_limit, offset=offset,
+        limit=event_limit, offset=offset, cursor=cursor or None,
     )
     return {
         "days": rows,
@@ -1290,16 +1487,23 @@ def get_calendar_history(days: int = Query(default=400, ge=30, le=3650), user_id
 @app.get("/api/leaderboard")
 def get_leaderboard(
     period: str = Query(default="all"),
+    scope: str = Query(default="global"),
     limit: int = Query(default=50, ge=1, le=200),
     window: int = Query(default=2, ge=0, le=10),
     user_id: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, Any]:
-    """Global XP leaderboard with a bounded current-user context window."""
+    """Windowed XP leaderboard (global / friends / group).
+
+    Only the pinned top 3 plus a bounded window around the current user are
+    returned; the full table is never serialized (Section 9.9, Section 20).
+    """
     current_uid = str(require_authenticated_user(user_id, authorization, session_token))
     from .domain import levels as _levels
 
+    if scope not in {"global", "friends", "group"}:
+        raise HTTPException(status_code=400, detail="Invalid leaderboard scope.")
     today = date.fromisoformat(habitflow.today_key())
     if period == "today":
         start = today
@@ -1310,9 +1514,26 @@ def get_leaderboard(
     else:
         start = None
 
+    # Scope narrows the candidate set before scoring. "Friends" means users who
+    # share a real group with the requester — never a client-supplied id list.
+    allowed: set[str] | None = None
+    if scope in {"friends", "group"}:
+        allowed = {current_uid}
+        for group in habitflow.data.get("groups", {}).values():
+            if not isinstance(group, dict):
+                continue
+            members = group.get("members") or {}
+            member = members.get(current_uid)
+            if not isinstance(member, dict) or member.get("status") != "active":
+                continue
+            allowed.update(str(uid) for uid, row in members.items()
+                           if isinstance(row, dict) and row.get("status") == "active")
+
     rows: list[dict[str, Any]] = []
     for uid, user in habitflow.data.get("users", {}).items():
         if not isinstance(user, dict):
+            continue
+        if allowed is not None and str(uid) not in allowed:
             continue
         if start is not None:
             xp = sum(
@@ -1350,10 +1571,11 @@ def get_leaderboard(
         context = [*top3, *ranked[start:current_index + window + 1]]
     return {
         "period": period,
-        "leaderboard": ranked[:limit],
+        "scope": scope,
         "top3": top3,
         "current": current,
         "window": context,
+        "total_ranked": len(ranked),
     }
 
 
@@ -1546,15 +1768,20 @@ def complete_focus_session_endpoint(session_id: str, payload: FocusSessionComple
         expected_unanswered = payload.tests_total - payload.tests_correct - payload.tests_wrong
         if min(payload.tests_total, payload.tests_correct, payload.tests_wrong) < 0 or expected_unanswered < 0 or (payload.tests_unanswered is not None and payload.tests_unanswered != expected_unanswered):
             raise HTTPException(status_code=422, detail="مجموع تست‌ها معتبر نیست.")
-    from .services.personal_os import complete_active_focus_session, focus_summary, set_focus_test_result
+    from .services.personal_os import complete_active_focus_session, focus_summary
 
     user = habitflow.get_user(user_id)
-    session = complete_active_focus_session(habitflow.data, str(user_id), session_id, save=lambda: habitflow.save_data(habitflow.data))
+    test_result = None
+    if payload.tests_total is not None:
+        test_result = {
+            "total": payload.tests_total,
+            "correct": payload.tests_correct or 0,
+            "wrong": payload.tests_wrong or 0,
+            "unanswered": payload.tests_unanswered,
+        }
+    session = complete_active_focus_session(habitflow.data, str(user_id), session_id, test_result=test_result, save=lambda: habitflow.save_data(habitflow.data))
     if session is None:
         raise HTTPException(status_code=409, detail="جلسه تمرکز فعال یا متوقف نیست.")
-    if payload.tests_total is not None:
-        set_focus_test_result(user, session_id, total=payload.tests_total, correct=payload.tests_correct or 0, wrong=payload.tests_wrong or 0, unanswered=payload.tests_unanswered, save=lambda: habitflow.save_data(habitflow.data))
-        session = next(item for item in user.get("focus_sessions", []) if item.get("id") == session_id)
     return {"session": session, "summary": focus_summary(user, date.fromisoformat(habitflow.today_key()))}
 
 
@@ -1573,7 +1800,16 @@ def set_focus_test_result_endpoint(session_id: str, payload: FocusTestResultPayl
 
 
 @app.get("/api/focus/history")
-def focus_history(limit: int = Query(default=30, ge=1, le=100), target_date: Optional[str] = Query(default=None, alias="date"), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+def focus_history(
+    limit: int = Query(default=30, ge=1, le=100),
+    target_date: Optional[str] = Query(default=None, alias="date"),
+    from_date: Optional[str] = Query(default=None, alias="from"),
+    to_date: Optional[str] = Query(default=None, alias="to"),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Focus history, optionally scoped to a range (used by Analytics)."""
     user_id = require_authenticated_user(user_id, authorization, session_token)
     from .services.personal_os import focus_history as _history, focus_summary
 
@@ -1581,6 +1817,14 @@ def focus_history(limit: int = Query(default=30, ge=1, le=100), target_date: Opt
     today = date.fromisoformat(habitflow.today_key())
     day_key = parse_date(target_date).isoformat() if target_date else None
     sessions = _history(user, limit, day_key=day_key)
+    start = parse_date(from_date).isoformat() if from_date else None
+    end = parse_date(to_date).isoformat() if to_date else None
+    if start or end:
+        sessions = [
+            session for session in sessions
+            if (not start or str(session.get("date", ""))[:10] >= start)
+            and (not end or str(session.get("date", ""))[:10] <= end)
+        ]
     return {"sessions": sessions, "summary": focus_summary(user, today)}
 
 
@@ -2195,6 +2439,18 @@ def guest_login(payload: GuestLoginPayload, request: Request, response: Response
 # GOOGLE OAUTH (gated on GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
 # ============================================================
 
+@app.get("/api/auth/modes")
+def auth_modes() -> dict[str, Any]:
+    """Which sign-in methods are actually configured on this deployment.
+
+    The login screen renders only what this returns, so a button can never
+    promise a provider the backend cannot complete (Section 9.15).
+    """
+    google = bool(os.getenv("GOOGLE_CLIENT_ID", "").strip() and os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
+    telegram_bot = bool(os.getenv("BOT_TOKEN", "").strip())
+    return {"telegram": True, "google": google, "email": True, "telegram_bot": telegram_bot}
+
+
 def _google_redirect_base(request: Request) -> str:
     configured = (
         os.getenv("WEBAPP_URL", "").strip()
@@ -2488,7 +2744,9 @@ def telegram_connection_status(user_id: Optional[int] = Query(default=None), aut
     is_native_telegram = not uid_str.startswith(("email:", "test:"))
     creds = user.get("email_auth") or {}
     linked_id = creds.get("telegram_linked_id")
-    connected = is_native_telegram or bool(creds.get("telegram_linked"))
+    # A "connected" badge must reflect a real, verified link: either a native
+    # Telegram account key or an explicit link with a numeric Telegram id.
+    connected = is_native_telegram or (bool(creds.get("telegram_linked")) and str(linked_id or "").isdigit())
     return {
         "connected": connected,
         "mode": "native" if is_native_telegram else ("linked" if connected else "none"),

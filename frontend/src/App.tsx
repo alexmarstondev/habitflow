@@ -15,6 +15,7 @@ import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { THEMES, applyAppearanceMode, applyTheme, applyReduceMotion, getReduceMotion, getStoredAppearanceMode, getStoredTheme, THEME_CHANGE_EVENT, type AppearanceMode, type ThemeId } from './lib/theme'
+import { Switch } from './components/ui/Switch'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -363,7 +364,8 @@ function App() {
       case 'progress': return <ProgressView />
       case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView />
-      case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} />
+      case 'settings': return <SettingsPage section="account" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} />
+      case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} />
       case 'admin': return <AdminPage />
     }
 
@@ -428,11 +430,9 @@ function App() {
                 <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('settings') }}>
                   تم‌های بیشتر <span>←</span>
                 </button>
-                <label className="reduce-motion-row">
-                  کاهش انیمیشن‌ها
-                  <input type="checkbox" checked={getReduceMotion()}
-                    onChange={(e) => applyReduceMotion(e.target.checked)} />
-                </label>
+                <div className="reduce-motion-row">
+                  <Switch label="کاهش انیمیشن‌ها" checked={getReduceMotion()} onChange={applyReduceMotion} />
+                </div>
               </div>
             </>}
           </div>

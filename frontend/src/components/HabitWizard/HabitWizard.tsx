@@ -4,6 +4,7 @@ import type { HabitSchedule } from '../../api'
 import { ColorPicker, IconPicker } from '../IconColorPicker'
 import { NumberStepper } from '../NumberStepper'
 import { renderHabitIcon } from '../../lib/habitIcon'
+import { Switch } from '../ui/Switch'
 import './HabitWizard.css'
 
 export type HabitWizardCategory = {
@@ -167,7 +168,12 @@ export default function HabitWizard({ categories, initial, busy = false, error =
             {step === 4 && <section className="wizard-step">
               <div className="wizard-step-heading"><span>۴</span><div><h2>تنظیمات پیشرفته</h2><p>این بخش اختیاری است؛ برای شروع لازم نیست چیزی تغییر بدهی.</p></div></div>
               <button type="button" className="wizard-advanced-toggle" onClick={() => update({ advancedOpen: !value.advancedOpen })}><span><Palette size={15} /> تنظیمات بیشتر</span><ChevronDown className={value.advancedOpen ? 'rotated' : ''} size={16} /></button>
-              {value.advancedOpen && <div className="wizard-advanced-list"><label><span>محافظت از زنجیره</span><input type="checkbox" checked={value.streakProtection} onChange={(event) => update({ streakProtection: event.target.checked })} /></label><label><span>امتیاز رشد: {value.xpReward}</span><input type="range" min={0} max={50} value={value.xpReward} onChange={(event) => update({ xpReward: Number(event.target.value) })} /></label><label><span>گزارش خصوصی</span><input type="checkbox" checked={value.privateHabit} onChange={(event) => update({ privateHabit: event.target.checked })} /></label><label><span>همراه accountability</span><input type="checkbox" checked={value.accountability} onChange={(event) => update({ accountability: event.target.checked })} /></label></div>}
+              {value.advancedOpen && <div className="wizard-advanced-list">
+                <Switch label="محافظت از زنجیره" checked={value.streakProtection} onChange={(streakProtection) => update({ streakProtection })} />
+                <label><span>امتیاز رشد: {value.xpReward}</span><input type="range" min={0} max={50} value={value.xpReward} onChange={(event) => update({ xpReward: Number(event.target.value) })} /></label>
+                <Switch label="گزارش خصوصی" checked={value.privateHabit} onChange={(privateHabit) => update({ privateHabit })} />
+                <Switch label="همراه accountability" checked={value.accountability} onChange={(accountability) => update({ accountability })} />
+              </div>}
               <div className="wizard-final-note"><Check size={17} /><div><strong>همه‌چیز آماده است</strong><span>بعد از ساخت، این عادت در چک‌لیست امروز و تقویم تو دیده می‌شود.</span></div></div>
             </section>}
           </main>

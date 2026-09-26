@@ -1,7 +1,6 @@
 """Personal Growth OS: activity score, focus, goals, connections, notifications."""
 from __future__ import annotations
 
-from copy import deepcopy
 from datetime import date, datetime, timezone
 from unittest.mock import Mock
 
@@ -112,21 +111,47 @@ def test_event_page_reads_sources_and_paginates():
         user, data, today=date(2026, 3, 10), user_id="1",
         from_date=date(2026, 3, 10), to_date=date(2026, 3, 10), limit=3,
     )
-    assert cursor == "offset:3"
+    # Keyset cursor: "<occurredAt>|<id>" of the last returned row.
+    assert cursor == f"{events[-1]['occurredAt']}|{events[-1]['id']}"
     assert [event["type"] for event in events] == ["group", "calorie", "focus"]
     next_events, next_cursor = act.event_page(
         user, data, today=date(2026, 3, 10), user_id="1",
-        from_date=date(2026, 3, 10), to_date=date(2026, 3, 10), limit=3, offset=3,
+        from_date=date(2026, 3, 10), to_date=date(2026, 3, 10), limit=3, cursor=cursor,
     )
     assert next_cursor is None
     assert [event["type"] for event in next_events] == ["habit"]
+    # A newly inserted newer event must not shift or duplicate the next page.
+    user["focus_sessions"].append({
+        "id": "focus-2", "session_name": "جدید", "date": "2026-03-10",
+        "at": "2026-03-10T20:00:00", "minutes": 10, "status": "completed",
+    })
+    after_new, _ = act.event_page(
+        user, data, today=date(2026, 3, 10), user_id="1",
+        from_date=date(2026, 3, 10), to_date=date(2026, 3, 10), limit=3, cursor=cursor,
+    )
+    assert [event["type"] for event in after_new] == ["habit"]
+
+
+def test_event_page_accepts_legacy_offset_cursor():
+    data, user = make_user()
+    user["days"]["2026-03-10"] = day(done=[1])
+    user["days"]["2026-03-10"]["completed_at"] = {"h1": "2026-03-10T08:00:00"}
+    user["focus_sessions"].append({
+        "id": "focus-1", "date": "2026-03-10", "at": "2026-03-10T09:00:00",
+        "minutes": 25, "status": "completed",
+    })
+    events, _ = act.event_page(user, data, today=date(2026, 3, 10), user_id="1", limit=1)
+    assert len(events) == 1
+    rest, _ = act.event_page(user, data, today=date(2026, 3, 10), user_id="1", limit=5, cursor="offset:1")
+    assert len(rest) == 1
+    assert rest[0]["id"] != events[0]["id"]
 
 
 # ---------------------------------------------------------------------------
 # focus sessions
 # ---------------------------------------------------------------------------
 
-def test_focus_sessions_track_minutes_without_awarding_xp():
+def test_focus_sessions_track_minutes_and_award_xp_once():
     data, user = make_user()
     user["xp_total"] = 75
     user["xp_events"] = [{"amount": 75, "reason": "historical reward"}]
@@ -134,32 +159,46 @@ def test_focus_sessions_track_minutes_without_awarding_xp():
     user["xp_keys"] = ["historical-reward"]
     user["stats"] = {"xp_earned_total": 75}
     user["season_xp"] = 75
-    before = deepcopy(user)
     for sid in ("s1", "s2"):
         result = pos.complete_focus_session(data, "1", minutes=50,
                                            session_id=sid, today_key="2026-03-10")
-        assert result["xp_awarded"] is False
-        assert result["session"]["xp"] == 0
+        assert result["xp_awarded"] is True
+        assert result["session"]["xp"] == 125          # 50 min * 2 * medium(1.25)
         assert result["duplicate"] is False
     duplicate = pos.complete_focus_session(data, "1", minutes=50,
                                            session_id="s1", today_key="2026-03-10")
     assert duplicate["duplicate"] is True
     assert duplicate["xp_awarded"] is False
     assert len(user["focus_sessions"]) == 2
+    assert user["xp_total"] == 75 + 125 * 2
+    assert sum(1 for e in user["xp_events"] if e.get("context_key") == "focus:1:s1") == 1
     assert pos.focus_summary(user, date(2026, 3, 10))["today_minutes"] == 100
-    for key, value in before.items():
-        if key != "focus_sessions":
-            assert user[key] == value
 
 
 def test_focus_minimum_and_maximum_clamp():
     data, _user = make_user()
     low = pos.complete_focus_session(data, "1", minutes=2, session_id="a", today_key="d")
     high = pos.complete_focus_session(data, "1", minutes=500, session_id="b", today_key="d")
-    assert low["session"]["xp"] == 0
-    assert high["session"]["xp"] == 0
+    assert low["session"]["xp"] == 5               # 2 min * 2 * 1.25
+    assert high["session"]["xp"] == 1200          # 480 min * 2 * 1.25
     assert low["session"]["minutes"] == 2
     assert high["session"]["minutes"] == 480
+
+
+def test_focus_xp_scales_with_difficulty_and_test_accuracy():
+    data, user = make_user()
+    easy = pos.complete_focus_session(data, "1", minutes=30, session_id="easy", difficulty="easy",
+                                      today_key="2026-03-10")
+    hard = pos.complete_focus_session(data, "1", minutes=30, session_id="hard", difficulty="hard",
+                                      today_key="2026-03-10")
+    assert easy["session"]["xp"] == 60             # 30 * 2 * 1.0
+    assert hard["session"]["xp"] == 90             # 30 * 2 * 1.5
+    tested = pos.complete_focus_session(data, "1", minutes=30, session_id="tested", difficulty="hard",
+                                        part_type="test", tests_total=10, tests_correct=9,
+                                        tests_wrong=1, tests_unanswered=0, today_key="2026-03-10")
+    # 30 * 2 * 1.5 = 90 base, accuracy 0.9 * 20 = 18 bonus
+    assert tested["session"]["xp"] == 108
+    assert user["xp_total"] == 60 + 90 + 108
 
 
 def test_focus_summary_buckets():

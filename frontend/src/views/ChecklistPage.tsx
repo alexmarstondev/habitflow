@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Modal } from '../components/ui/Modal'
+import { Button } from '../components/ui/Button'
 import {
   Check, ChevronLeft, ChevronRight, ClipboardCheck, GripVertical, Pencil, Plus, Trash2, CalendarClock, Archive,
 } from 'lucide-react'
@@ -89,12 +91,22 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
     }
   }
 
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
+
   async function removeItem(id: string) {
+    // Section 10: destructive actions always confirm first.
+    setPendingDelete(id)
+  }
+
+  async function confirmRemove() {
+    if (!pendingDelete) return
+    const id = pendingDelete
+    setPendingDelete(null)
     setItems((prev) => prev.filter((i) => i.id !== id))
     try {
       await deleteChecklistItem(id, selectedDate)
     } catch {
-      setToast('حذف مورد انجام نشد')
+      setToast('حذف مورد انجام نشد؛ دوباره تلاش کن.')
       load()
     }
   }
@@ -298,9 +310,17 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
           onClick={() => addItem()}
           disabled={!newText.trim() || busy || submitted}
         >
-          <Plus size={15} /> افزودن
+          {busy ? '…' : <><Plus size={15} /> افزودن</>}
         </button>
       </div>
+
+      {pendingDelete && <Modal open onClose={() => setPendingDelete(null)} title="حذف مورد چک‌لیست">
+        <p>این مورد برای همیشه حذف می‌شود. مطمئنی؟</p>
+        <div className="modal-actions">
+          <Button variant="ghost" onClick={() => setPendingDelete(null)}>انصراف</Button>
+          <Button variant="danger" onClick={() => void confirmRemove()}>حذف کن</Button>
+        </div>
+      </Modal>}
 
       {/* Finalize Day button */}
       {showFinalization && !submitted && total > 0 && (

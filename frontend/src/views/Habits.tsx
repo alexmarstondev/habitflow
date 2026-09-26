@@ -5,6 +5,7 @@ import {
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
 import Illustration from '../components/Illustration'
+import { Button } from '../components/ui/Button'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
 import { HABIT_CATEGORIES } from '../lib/habitCategories'
@@ -295,6 +296,7 @@ export default function HabitsToday() {
       window.setTimeout(() => setToast(''), 3000)
       return
     }
+    setBusy('edit')
     try {
       await updateHabit(editingId, {
         name: trimmedName, schedule: editSchedule,
@@ -308,10 +310,12 @@ export default function HabitsToday() {
     } catch (error) {
       setToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ویرایش عادت ناموفق بود.')
       window.setTimeout(() => setToast(''), 3000)
-    }
+    } finally { setBusy(null) }
   }
 
   async function toggleArchive(habit: HabitWithSchedule) {
+    // Section 10: destructive/hidden-out actions always confirm first.
+    if (!window.confirm(`عادت «${habit.name}» بایگانی شود؟ از فهرست فعال حذف می‌شود ولی سابقه‌اش می‌ماند.`)) return
     setBusy(`arch:${habit.id}`)
     try {
       await archiveHabit(habit.id, true)
@@ -412,7 +416,7 @@ export default function HabitsToday() {
             </div>
             <CategoryPicker value={editCategory} onChange={setEditCategory} />
             <div className="habit-edit-actions">
-              <button className="btn primary small" onClick={() => void saveEdit()}><Check size={14} /> ذخیره</button>
+              <Button variant="primary" className="small" loading={busy === 'edit'} onClick={() => void saveEdit()} icon={<Check size={14} />}>ذخیره</Button>
               <button className="btn small" onClick={() => setEditingId(null)}><X size={14} /> انصراف</button>
             </div>
           </div>

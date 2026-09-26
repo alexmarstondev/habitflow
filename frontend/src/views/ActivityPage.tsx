@@ -2,6 +2,15 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Apple, CheckCircle2, Focus, ListChecks, Target, Trophy, Users } from 'lucide-react'
 import { getActivity, getMonth, type ActivityEvent, type ActivityRow, type ActivitySummary, type MonthResponse } from '../api'
 import Illustration from '../components/Illustration'
+import { SegmentedControl } from '../components/ui/SegmentedControl'
+import { ListRow } from '../components/ui/ListRow'
+import { Badge } from '../components/ui/Badge'
+import { Modal } from '../components/ui/Modal'
+import { Button } from '../components/ui/Button'
+import { StatBlock } from '../components/ui/StatBlock'
+import { Skeleton } from '../components/ui/Skeleton'
+import { SectionHeader } from '../components/ui/SectionHeader'
+import { toFaDigits } from '../components/ui/format'
 
 const RANGES = [
   [365, 'یک سال'], [180, '۶ ماه'], [90, '۳ ماه'], [30, '۳۰ روز'],
@@ -13,17 +22,28 @@ type EventType = ActivityEvent['type']
 const EVENT_RANGES = [['today', 'امروز'], ['yesterday', 'دیروز'], ['week', 'هفته'], ['month', 'ماه'], ['all', 'همه']] as const
 const EVENT_TYPES: [EventType, string][] = [
   ['focus', 'فوکوس'], ['habit', 'عادت'], ['checklist', 'چک‌لیست'], ['calorie', 'کالری'],
-  ['achievement', 'دستاورد'], ['group', 'گروه'],
+  ['achievement', 'دستاورد'], ['challenge', 'چالش'], ['group', 'گروه'],
 ]
-const EVENT_ICONS = { focus: Focus, habit: Target, checklist: ListChecks, calorie: Apple, achievement: Trophy, challenge: Trophy, group: Users }
-const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
-const toFa = (value: number | string) => String(value).replace(/[0-9]/g, (digit) => FA_DIGITS[Number(digit)] ?? digit)
+const EVENT_ICONS = { focus: Focus, habit: Target, checklist: ListChecks, calorie: Apple, achievement: Trophy, challenge: Target, group: Users }
+const EVENT_TONES: Record<string, 'neutral' | 'accent' | 'success' | 'warning' | 'danger'> = {
+  completed: 'success', done: 'success', active: 'accent', running: 'accent',
+  abandoned: 'warning', failed: 'danger', cancelled: 'danger', pending: 'warning',
+}
+const EVENT_STATUS_FA: Record<string, string> = {
+  completed: 'تکمیل‌شده', done: 'انجام شد', active: 'فعال', running: 'در جریان',
+  abandoned: 'رها شد', failed: 'ناموفق', cancelled: 'لغو شد', pending: 'در انتظار',
+}
+const EVENT_LABELS: Record<EventType, string> = {
+  focus: 'فوکوس', habit: 'عادت', checklist: 'چک‌لیست',
+  calorie: 'کالری', achievement: 'دستاورد', challenge: 'چالش', group: 'گروه',
+}
+const toFa = toFaDigits
 const jalaliMonth = (date: Date) => {
   const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric' }).formatToParts(date)
   return { year: Number(parts.find((part) => part.type === 'year')?.value), month: Number(parts.find((part) => part.type === 'month')?.value) }
 }
 
-export default function ActivityPage() {
+export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => void } = {}) {
   const [rangeDays, setRangeDays] = useState<number>(365)
   const [eventRange, setEventRange] = useState<string>('month')
   const [eventTypes, setEventTypes] = useState<EventType[]>([])
@@ -37,6 +57,15 @@ export default function ActivityPage() {
   const [nonce, setNonce] = useState(0)
   const [activityMonths, setActivityMonths] = useState<MonthResponse[]>([])
   const [selected, setSelected] = useState<ActivityRow | null>(null)
+  const [openEvent, setOpenEvent] = useState<ActivityEvent | null>(null)
+  // Refreshed on an interval so relative timestamps stay honest without
+  // calling an impure clock during render.
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   function chooseRange(value: number) {
     setRangeDays(value)
@@ -158,44 +187,104 @@ export default function ActivityPage() {
 
   function eventTime(value: string): string {
     const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
+    if (Number.isNaN(date.getTime())) return value
+    return date.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
   }
+
+  /** Relative timestamp with an absolute one available for screen readers. */
+  function relativeTime(value: string): string {
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return value
+    const diffMin = Math.round((nowMs - date.getTime()) / 60000)
+    if (diffMin < 1) return 'همین حالا'
+    if (diffMin < 60) return `${toFa(diffMin)} دقیقه پیش`
+    if (diffMin < 60 * 24) return `${toFa(Math.round(diffMin / 60))} ساعت پیش`
+    if (diffMin < 60 * 24 * 2) return 'دیروز'
+    if (diffMin < 60 * 24 * 30) return `${toFa(Math.round(diffMin / (60 * 24)))} روز پیش`
+    return eventTime(value)
+  }
+
+  function dayLabel(dateKey: string): string {
+    const today = new Date()
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+    if (dateKey === localKey(today)) return 'امروز'
+    if (dateKey === localKey(yesterday)) return 'دیروز'
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+      .format(new Date(`${dateKey}T12:00:00`))
+  }
+
+  function localKey(date: Date): string {
+    const pad = (value: number) => String(value).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  }
+
+  /** Feed grouped by day, newest first (Section 9.2). */
+  const groupedEvents = useMemo(() => {
+    const groups: { day: string; items: ActivityEvent[] }[] = []
+    for (const event of events) {
+      const day = (event.occurredAt || '').slice(0, 10)
+      const last = groups.at(-1)
+      if (last && last.day === day) last.items.push(event)
+      else groups.push({ day, items: [event] })
+    }
+    return groups
+  }, [events])
 
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">GROWTH ACTIVITY</span><h1>فعالیت <em>من</em></h1></div>
       <div className="range-tabs">
-        {RANGES.map(([value, label]) => (
-          <button key={value} className={rangeDays === value ? 'active' : ''} onClick={() => chooseRange(value)}>{label}</button>
-        ))}
+        <SegmentedControl label="بازه" value={rangeDays} onChange={chooseRange}
+          options={RANGES.map(([value, label]) => ({ value, label }))} />
         <span className="metric-sep" />
-        {[['total', 'کل'], ['habits', 'عادت'], ['focus', 'فوکوس']].map(([key, label]) => (
-          <button key={key} className={metric === key ? 'active' : ''} onClick={() => setMetric(key as Metric)}>{label}</button>
-        ))}
+        <SegmentedControl label="شاخص" value={metric} onChange={(key) => setMetric(key as Metric)}
+          options={[['total', 'کل'], ['habits', 'عادت'], ['focus', 'فوکوس']].map(([value, label]) => ({ value, label }))} />
       </div>
     </header>
 
     {days && !errored && <section className="activity-timeline" aria-labelledby="activity-timeline-title">
       <div className="activity-timeline-head">
         <div><span className="section-label">ACTIVITY FEED</span><h2 id="activity-timeline-title">رویدادهای اخیر</h2></div>
-        <div className="activity-timeline-ranges" role="tablist" aria-label="بازه فعالیت">
-          {EVENT_RANGES.map(([value, label]) => <button key={value} role="tab" aria-selected={eventRange === value} className={eventRange === value ? 'active' : ''} onClick={() => chooseEventRange(value)}>{label}</button>)}
-        </div>
+        <SegmentedControl label="بازه فعالیت" value={eventRange} onChange={chooseEventRange}
+          options={EVENT_RANGES.map(([value, label]) => ({ value, label }))} />
       </div>
       <div className="activity-event-filters" role="group" aria-label="فیلتر نوع فعالیت">
         {EVENT_TYPES.map(([value, label]) => <button key={value} className={eventTypes.includes(value) ? 'active' : ''} aria-pressed={eventTypes.includes(value)} onClick={() => toggleEventType(value)}>{label}</button>)}
       </div>
-      {events.length === 0 ? <div className="empty-state compact"><CheckCircle2 size={22} /><b>رویدادی در این بازه نیست</b><p>وقتی فعالیت واقعی ثبت شود، اینجا به ترتیب زمان نمایش داده می‌شود.</p></div> : <ol className="activity-event-list">
-        {events.map((event) => { const Icon = EVENT_ICONS[event.type]; return <li key={event.id} className={`activity-event activity-event-${event.type}`}>
-          <span className="activity-event-icon" aria-hidden="true"><Icon size={16} /></span>
-          <span className="activity-event-copy"><b>{event.title}</b>{event.subtitle && <small>{event.subtitle}</small>}</span>
-          <span className="activity-event-meta">{event.durationMinutes != null && <small>{toFa(Math.round(event.durationMinutes))} دقیقه</small>}<time>{eventTime(event.occurredAt)}</time></span>
-        </li> })}
-      </ol>}
-      {nextCursor && <button className="btn ghost activity-load-more" onClick={() => setEventCursor(nextCursor)}>نمایش رویدادهای بیشتر</button>}
+      {events.length === 0 ? <div className="empty-state compact"><CheckCircle2 size={22} /><b>رویدادی در این بازه نیست</b><p>وقتی فعالیت واقعی ثبت شود، اینجا به ترتیب زمان نمایش داده می‌شود.</p><Button variant="primary" onClick={() => onStartFocus?.()}>شروع یک جلسه Focus</Button></div> : <div className="activity-feed">
+        {groupedEvents.map((group) => <section key={group.day} className="activity-day">
+          <h3 className="activity-day-head">{dayLabel(group.day)}</h3>
+          <ul className="activity-event-list">
+            {group.items.map((event) => { const Icon = EVENT_ICONS[event.type] ?? Target; return <li key={event.id}>
+              <ListRow
+                icon={<Icon size={15} />}
+                title={event.title}
+                subtitle={event.subtitle}
+                meta={event.durationMinutes != null ? `${toFa(Math.round(event.durationMinutes))} دقیقه` : undefined}
+                trailing={<>
+                  {event.status && <Badge tone={EVENT_TONES[event.status] ?? 'neutral'}>{EVENT_STATUS_FA[event.status] ?? event.status}</Badge>}
+                  <time className="activity-event-time" dateTime={event.occurredAt} title={eventTime(event.occurredAt)}>{relativeTime(event.occurredAt)}</time>
+                </>}
+                onClick={() => setOpenEvent(event)}
+              />
+            </li> })}
+          </ul>
+        </section>)}
+      </div>}
+      {nextCursor && <Button variant="ghost" className="activity-load-more" onClick={() => setEventCursor(nextCursor)}>نمایش رویدادهای بیشتر</Button>}
     </section>}
 
-    {!days && <div className="skeleton-view"><div className="skel skel-card tall" /></div>}
+    {!days && <Skeleton height="220px" />}
+
+    {openEvent && <Modal open onClose={() => setOpenEvent(null)} title={openEvent.title}>
+      <dl className="event-detail">
+        <div><dt>نوع</dt><dd>{EVENT_LABELS[openEvent.type]}</dd></div>
+        {openEvent.subtitle && <div><dt>جزئیات</dt><dd>{openEvent.subtitle}</dd></div>}
+        {openEvent.durationMinutes != null && <div><dt>مدت</dt><dd>{toFa(Math.round(openEvent.durationMinutes))} دقیقه</dd></div>}
+        <div><dt>وضعیت</dt><dd>{openEvent.status ? (EVENT_STATUS_FA[openEvent.status] ?? openEvent.status) : 'ثبت‌شده'}</dd></div>
+        <div><dt>زمان</dt><dd>{eventTime(openEvent.occurredAt)}</dd></div>
+      </dl>
+    </Modal>}
 
     {days && (days.length === 0 ? (errored ? <div className="error-state">
       <Illustration kind="growth" size={130} />
@@ -261,10 +350,7 @@ export default function ActivityPage() {
       </section>}
 
       {habitActivity.length ? <section className="habit-activity-card">
-        <div className="section-head">
-          <div><span className="section-label">90 DAY HABIT MAP</span><h2>فعالیت هر عادت</h2></div>
-          <small>۹۰ روز اخیر</small>
-        </div>
+        <SectionHeader kicker="90 DAY HABIT MAP" title="فعالیت هر عادت" action={<small>۹۰ روز اخیر</small>} />
         <div className="habit-activity-list">
           {habitActivity.map((habit) => (
             <div className="habit-activity-row" key={habit.id} style={{ '--habit-color': habit.color } as CSSProperties}>
@@ -278,13 +364,13 @@ export default function ActivityPage() {
       </section> : null}
 
       {summary && <section className="stat-strip">
-        <div className="stat-chip"><b></b><div><small>استریک فعالیت</small><b>{summary.current_streak} روز</b></div></div>
-        <div className="stat-chip"><b></b><div><small>روزهای فعال</small><b>{summary.active_days}</b></div></div>
-        <div className="stat-chip"><b></b><div><small>مجموع امتیاز رشد</small><b>{summary.total_xp.toLocaleString()}</b></div></div>
-        <div className="stat-chip"><b></b><div><small>فوکوس کل</small><b>{Math.round(summary.total_focus_minutes / 60 * 10) / 10} ساعت</b></div></div>
-        <div className="stat-chip"><b></b><div><small>روزهای عالی</small><b>{summary.perfect_days}</b></div></div>
-        {summary.best_day && <div className="stat-chip"><b></b><div><small>بهترین روز</small><b>{summary.best_day.date}</b></div></div>}
-        {summary.best_weekday != null && <div className="stat-chip"><b></b><div><small>پرکاربردترین روز هفته</small><b>{WEEKDAYS_FA[summary.best_weekday]}</b></div></div>}
+        <StatBlock label="استریک فعالیت" value={<>{toFa(summary.current_streak)} روز</>} />
+        <StatBlock label="روزهای فعال" value={toFa(summary.active_days)} />
+        <StatBlock label="مجموع امتیاز رشد" value={toFa(summary.total_xp)} />
+        <StatBlock label="فوکوس کل" value={`${toFa(Math.round(summary.total_focus_minutes / 60 * 10) / 10)} ساعت`} />
+        <StatBlock label="روزهای عالی" value={toFa(summary.perfect_days)} />
+        {summary.best_day && <StatBlock label="بهترین روز" value={summary.best_day.date} />}
+        {summary.best_weekday != null && <StatBlock label="پرکاربردترین روز هفته" value={WEEKDAYS_FA[summary.best_weekday]} />}
       </section>}
     </>)}
   </div>
