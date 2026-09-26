@@ -1171,6 +1171,7 @@
 [data-theme='rose-quartz'] .theme-graffiti::before { content: '✿ BLOOM'; }
 [data-theme='midnight'] .theme-graffiti::before { content: '☾ Z'; }
 [data-theme='midnight'] .theme-graffiti { border-radius: 3px; }
+.theme-graffiti::before { content: none !important; }
 [data-theme] .card,
 [data-theme] .settings-card,
 [data-theme] .calendar-stage,
