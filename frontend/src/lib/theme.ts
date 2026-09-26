@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom'
+
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
@@ -87,19 +89,31 @@ function writeStorage(key: string, value: string): void {
 function transitionToTheme(theme: ThemeId): void {
   const root = document.documentElement
   const meta = THEMES.find((item) => item.id === theme)
-  
+
   const updateTheme = () => {
     root.dataset.theme = theme
     root.style.colorScheme = meta?.kind === 'light' ? 'light' : 'dark'
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT))
   }
 
-  if (readStorage(MOTION_KEY) === '1' || !('startViewTransition' in document)) {
+  const reduced = readStorage(MOTION_KEY) === '1'
+    || root.dataset.motion === 'reduced'
+    || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+  if (reduced || !('startViewTransition' in document)) {
     updateTheme()
     return
   }
 
-  ;(document as any).startViewTransition(() => updateTheme())
+  try {
+    const transition = (document as Document & {
+      startViewTransition: (callback: () => void) => { finished?: Promise<void> }
+    }).startViewTransition(() => { flushSync(updateTheme) })
+    transition.finished?.catch(() => undefined)
+  } catch {
+    // Never let an animation API failure block the actual theme change.
+    updateTheme()
+  }
 }
 
 export function getStoredTheme(): ThemeId {

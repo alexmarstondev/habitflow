@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { Bell, Check, Command, Ellipsis, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
   createHabit, getAdminSession, getDashboard, getSession, logout,
@@ -275,6 +276,25 @@ function App() {
     setView(nextView)
   }, [isAdmin])
 
+  // View-transition navigation. Declared with the other hooks (never after the
+  // early returns below) and the state update is flushed synchronously so the
+  // browser snapshots the NEW view rather than the old one.
+  const handleNavigateWithTransition = useCallback((nextView: View) => {
+    const prefersReduced = document.documentElement.dataset.motion === 'reduced'
+    if (prefersReduced || !('startViewTransition' in document)) {
+      navigate(nextView)
+      return
+    }
+    try {
+      const transition = (document as Document & {
+        startViewTransition: (callback: () => void) => { finished?: Promise<void> }
+      }).startViewTransition(() => { flushSync(() => navigate(nextView)) })
+      transition.finished?.catch(() => undefined)
+    } catch {
+      navigate(nextView)
+    }
+  }, [navigate])
+
   async function changeHabit(id: string) {
     if (!dashboard) return
     try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
@@ -386,16 +406,6 @@ function App() {
       </section>
     }
   }
-
-  const handleNavigateWithTransition = useCallback((nextView: View) => {
-    if ('startViewTransition' in document) {
-      (document as any).startViewTransition(() => {
-        navigate(nextView)
-      })
-    } else {
-      navigate(nextView)
-    }
-  }, [navigate])
 
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
     <Sidebar view={view} onNavigate={handleNavigateWithTransition} collapsed={sidebarCollapsed}
