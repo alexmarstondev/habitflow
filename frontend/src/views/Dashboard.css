@@ -149,21 +149,23 @@
    and restrained status color instead of decorative gradients. */
 .dash-view .stagger{gap:20px}
 .dash-hero{gap:28px}
-.dash-greet .eyebrow{color:var(--accent-bright);letter-spacing:1.6px}
-.dash-greet h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em}
+.dash-greet .eyebrow{display:flex;align-items:center;gap:8px;color:var(--accent-bright);letter-spacing:1.6px}
+.dash-greet .eyebrow::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:var(--accent-bright);box-shadow:0 0 12px var(--accent-glow)}
+.dash-greet h1{font-size:clamp(30px,4vw,42px);letter-spacing:-.04em}
 .dash-sub{font-size:13px}
-.dash-level{min-width:320px;padding:14px 18px}
+.dash-level{min-width:0;padding:14px 18px;background:color-mix(in srgb,var(--surface) 90%,var(--accent));border-color:color-mix(in srgb,var(--accent) 18%,var(--line));border-radius:var(--radius);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 5%,transparent)}
 .dl-emoji{filter:none}
 .dl-xp-bar{height:6px;border-radius:99px;box-shadow:none}
 .dl-xp-bar i{background:var(--accent-bright);box-shadow:none}
+.dash-overview{padding:20px 22px;border-color:color-mix(in srgb,var(--accent) 26%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 13%,var(--surface)),var(--surface) 76%);box-shadow:0 16px 40px -34px var(--accent-glow)}
 .dash-unread{border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-color:color-mix(in srgb,var(--accent) 28%,var(--line))}
-.dash-today{padding:24px}
-.dt-next{background:var(--surface-2);border-color:var(--line)}
+.dash-today{padding:24px;background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 5%,var(--surface)),var(--surface) 58%);border-color:color-mix(in srgb,var(--accent) 22%,var(--line));box-shadow:0 18px 44px -38px var(--accent-glow)}
+.dt-next{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));border-color:color-mix(in srgb,var(--accent) 28%,var(--line))}
 .dt-next:hover{box-shadow:none;border-color:var(--accent)}
 .dt-next-check{background:var(--accent);box-shadow:none}
 .dash-quick{gap:10px}
-.dquick{padding:15px 14px;border-radius:var(--radius);background:var(--surface)}
-.dquick:hover{transform:translateY(-1px);background:var(--surface-2)}
+.dquick{padding:16px 15px;border-radius:var(--radius);background:var(--surface);box-shadow:0 10px 30px -28px var(--ink)}
+.dquick:hover{transform:translateY(-2px);background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:0 14px 32px -26px var(--accent-glow)}
 .dq-ico{width:34px;height:34px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
 .dash-week{padding:20px}
 .week-bars{height:104px;gap:8px}
@@ -187,10 +189,10 @@
 .report-actions{display:flex;gap:10px;flex-wrap:wrap}
 @media (max-width:560px){.daily-report-preview{max-height:50vh;font-size:12px}.report-actions{display:grid;grid-template-columns:1fr}.report-actions button{width:100%}}
 
-/* Home command center: fewer surfaces, clearer scan path, no decorative overlap. */
-.dash-view{max-width:1120px;margin-inline:auto}
-.dash-view .stagger{gap:14px}
-.dash-hero{grid-template-columns:minmax(0,1fr) auto;gap:18px;padding:4px 2px 2px}
+/* Home command center: a clear identity panel, distinct progress, and scannable actions. */
+.dash-view{max-width:1200px;margin-inline:auto}
+.dash-view .stagger{gap:16px}
+.dash-hero{grid-template-columns:minmax(0,1fr) auto;gap:18px;padding:22px 24px 18px;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:var(--radius-card);background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 12%,var(--surface)),var(--surface) 68%);box-shadow:0 18px 48px -38px var(--accent-glow)}
 .dash-identity{min-width:0}
 .dash-avatar-action{position:relative;display:grid;place-items:center;flex:none;padding:0;background:none;border-radius:50%;touch-action:manipulation}
 .dash-avatar-action .avatar{transition:transform var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
@@ -228,7 +230,7 @@
   .dash-overview-chart{padding:12px}
 }
 @media (max-width:520px){
-  .dash-hero{grid-template-columns:1fr}
+  .dash-hero{grid-template-columns:1fr;padding:18px}
   .dash-date-nav{justify-self:start}
   .dash-identity .avatar{width:60px!important;height:60px!important}
   .dash-greet h1{font-size:25px}
