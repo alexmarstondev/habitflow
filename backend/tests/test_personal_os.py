@@ -147,6 +147,27 @@ def test_event_page_accepts_legacy_offset_cursor():
     assert rest[0]["id"] != events[0]["id"]
 
 
+def test_legacy_route_finalizes_an_open_session_instead_of_silently_dropping_it():
+    data, user = make_user()
+    user["focus_sessions"].append({
+        "id": "open-1", "status": "active", "date": "2026-03-10",
+        "started_at": "2026-03-10T09:00:00", "label": "", "session_name": "",
+        "mode": "simple", "difficulty": "medium", "planned_duration": 25,
+    })
+    result = pos.complete_focus_session(data, "1", minutes=25, session_id="open-1", today_key="2026-03-10")
+    assert result["duplicate"] is False          # NOT a silent no-op
+    assert result["xp_awarded"] is True
+    assert result["session"]["status"] == "completed"
+    assert result["session"]["xp"] > 0
+    assert int(user["xp_total"]) == result["session"]["xp"]
+    assert len(user["focus_sessions"]) == 1
+    # A second attempt is now a genuine duplicate and must not double-credit.
+    retry = pos.complete_focus_session(data, "1", minutes=25, session_id="open-1", today_key="2026-03-10")
+    assert retry["duplicate"] is True
+    assert retry["xp_awarded"] is False
+    assert int(user["xp_total"]) == result["session"]["xp"]
+
+
 # ---------------------------------------------------------------------------
 # focus sessions
 # ---------------------------------------------------------------------------

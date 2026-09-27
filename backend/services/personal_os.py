@@ -339,12 +339,53 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     user = data.setdefault("users", {}).setdefault(uid, {})
     sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
 
-    if any(s.get("id") == sid for s in sessions):
-        existing = next(s for s in sessions if s["id"] == sid)
+    day_key = today_key or date_cls.today().isoformat()
+    existing = next((s for s in sessions if s.get("id") == sid), None)
+    if existing is not None:
+        # An OPEN session with this id is not a duplicate submission — it is the
+        # same session being finished through the legacy route. Returning it as a
+        # duplicate would silently lose the session AND its XP, so finalize it.
+        if existing.get("status") in {"active", "paused"}:
+            existing.update({
+                "minutes": minutes,
+                "target_minutes": target,
+                "planned_duration": target,
+                "actual_seconds": actual,
+                "focus_seconds": net_focus,
+                "actual_duration": round(actual / 60, 2),
+                "focus_duration": round(net_focus / 60, 2),
+                "paused_duration": round(paused / 60, 2),
+                "paused_duration_seconds": paused,
+                "status": "completed",
+                "paused_at": None,
+                "ended_at": ended_at or now_iso or datetime.now().isoformat(),
+                "label": str(label)[:120] or existing.get("label", ""),
+                "session_name": str(session_name or label)[:120] or existing.get("session_name", ""),
+                "mode": mode if mode in {"simple", "study"} else existing.get("mode", "simple"),
+                "subject": str(subject)[:120] or existing.get("subject", ""),
+                "objective": str(objective)[:500] or existing.get("objective", ""),
+                "difficulty": difficulty if difficulty in {"easy", "medium", "hard"} else existing.get("difficulty", "medium"),
+                "tests_total": tests_total,
+                "tests_correct": tests_correct,
+                "tests_wrong": tests_wrong,
+                "tests_unanswered": tests_unanswered,
+                "tests_attempted": (tests_correct + tests_wrong) if tests_total is not None else None,
+                "tests_accuracy": round(tests_correct / (tests_correct + tests_wrong), 4) if tests_total and (tests_correct + tests_wrong) else 0,
+                "tests_correct_percent": correct_percent,
+                "date": existing.get("date") or day_key,
+                "at": now_iso or datetime.now().isoformat(),
+                "xp": 0,
+            })
+            applied = award_focus_xp(
+                user, existing, uid, test_result=existing,
+                today_key=str(existing.get("date") or day_key), save=None,
+            )
+            if save is not None:
+                save()
+            return {"session": existing, "xp_awarded": applied, "duplicate": False,
+                    "total_after": int(user.get("xp_total", 0))}
         return {"session": existing, "xp_awarded": False, "xp": int(existing.get("xp", 0)),
                 "duplicate": True}
-
-    day_key = today_key or date_cls.today().isoformat()
 
     session = {
         "id": sid,
