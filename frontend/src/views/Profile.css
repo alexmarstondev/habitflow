@@ -5,15 +5,15 @@
 /* ----------------------------- Profile Center hub -------------------------- */
 .profile-center {
   display: grid;
-  gap: 16px;
+  gap: var(--sp-16);
   animation: view-in var(--motion-slow) var(--ease-out-quint) both;
 }
 
 .pc-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  padding: 6px;
+  gap: var(--sp-8);
+  padding: var(--sp-6);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--surface) 78%, transparent);
   border: 1px solid var(--line);
@@ -29,8 +29,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 15px;
+  gap: var(--sp-8);
+  padding: var(--sp-10) var(--sp-16);
   font: 600 13px/1 var(--font-sans);
   letter-spacing: 0.1px;
   color: var(--muted);
@@ -71,20 +71,20 @@
 }
 
 .pc-panel {
-  margin-top: 2px;
+  margin-top: var(--sp-2);
   animation: view-in var(--motion-normal) var(--ease-out-quint) both;
 }
 .profile-hero { position: relative; }
-.progress-line{height:7px;margin:0;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.progress-line{height:7px;margin: 0;background:var(--surface-2);border-radius:99px;overflow:hidden}
 .progress-line i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width var(--motion-slow) var(--ease-out-quint)}
-@media (max-width:680px){.profile-edit-trigger{position:static;justify-self:start;margin-top:4px}}
-.profile-edit-trigger { position: absolute; inset-inline-end: 0; bottom: 8px; padding: 8px 12px; color: var(--accent-bright); background: var(--accent-soft); border: 1px solid var(--line); border-radius: var(--radius-pill); }
-.profile-edit-card { display: grid; gap: 12px; }
-.profile-edit-card label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
-.profile-edit-card input { width: 100%; padding: 11px 12px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.avatar-picker { display: grid; gap: 8px; color: var(--muted); font-size: 12px; }
-.avatar-picker-options { display: flex; flex-wrap: wrap; gap: 8px; }
-.avatar-picker-options button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); cursor: pointer; font-size: 20px; transition: transform var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+@media (max-width:680px){.profile-edit-trigger{position:static;justify-self:start;margin-top: var(--sp-4)}}
+.profile-edit-trigger { position: absolute; inset-inline-end: 0; bottom: 8px; padding: var(--sp-8) var(--sp-12); color: var(--accent-bright); background: var(--accent-soft); border: 1px solid var(--line); border-radius: var(--radius-pill); }
+.profile-edit-card { display: grid; gap: var(--sp-12); }
+.profile-edit-card label { display: grid; gap: var(--sp-6); color: var(--muted); font-size: var(--font-size-label); }
+.profile-edit-card input { width: 100%; padding: var(--sp-12) var(--sp-12); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.avatar-picker { display: grid; gap: var(--sp-8); color: var(--muted); font-size: var(--font-size-label); }
+.avatar-picker-options { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.avatar-picker-options button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); cursor: pointer; font-size: var(--font-size-h1); transition: transform var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
 .avatar-picker-options button:hover { transform: translateY(-2px); border-color: var(--accent); }
 .avatar-picker-options button.selected { border-color: var(--accent-bright); box-shadow: 0 0 0 2px var(--accent-soft); }
 .inline-error { color: var(--danger); }.inline-success { color: var(--success); }
@@ -116,7 +116,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1.5px;
+  padding: var(--sp-2);
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent-bright) 85%, transparent), transparent 55%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -169,7 +169,7 @@
 
 .theme-gallery .theme-card {
   min-height: 190px;
-  padding: 9px;
+  padding: var(--sp-8);
   text-align: right;
 }
 
@@ -186,7 +186,7 @@
   left: 9px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-6);
 }
 
 .theme-preview-dot {
@@ -199,7 +199,7 @@
 .theme-preview-lines {
   display: grid;
   flex: 1;
-  gap: 3px;
+  gap: var(--sp-4);
 }
 
 .theme-preview-lines i {
@@ -214,11 +214,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 
 .theme-card-title small {
-  padding: 3px 5px;
+  padding: var(--sp-4) var(--sp-4);
   color: var(--accent-bright);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: var(--radius-pill);
@@ -230,7 +230,7 @@
   display: block;
   min-height: 28px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--font-size-micro-10);
   line-height: 1.55;
 }
 
@@ -248,14 +248,14 @@
   }
 }
 
-.avatar-edit-button{position:relative;display:inline-flex;padding:0;background:transparent;border:0;border-radius:50%;cursor:pointer}.avatar-edit-button>span{position:absolute;inset-inline-end:-2px;bottom:0;display:grid;place-items:center;width:28px;height:28px;color:var(--ink);background:var(--accent);border:3px solid var(--surface);border-radius:50%;transition:transform var(--motion-fast),background var(--motion-fast)}.avatar-edit-button:hover>span{transform:scale(1.08);background:var(--accent-bright)}.profile-remove-avatar{justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:5px 8px;color:var(--muted);background:transparent;border:0;border-radius:7px;font-size:10px;cursor:pointer}.profile-remove-avatar:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,transparent)}.profile-avatar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.appearance-mode{display:flex;gap:7px;flex-wrap:wrap;padding:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius)}
-.appearance-mode button{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:8px;font-size:11.5px;cursor:pointer}
+.avatar-edit-button{position:relative;display:inline-flex;padding: 0;background:transparent;border:0;border-radius:50%;cursor:pointer}.avatar-edit-button>span{position:absolute;inset-inline-end:-2px;bottom:0;display:grid;place-items:center;width:28px;height:28px;color:var(--ink);background:var(--accent);border:3px solid var(--surface);border-radius:50%;transition:transform var(--motion-fast),background var(--motion-fast)}.avatar-edit-button:hover>span{transform:scale(1.08);background:var(--accent-bright)}.profile-remove-avatar{justify-self:start;display:inline-flex;align-items:center;gap: var(--sp-4);padding: var(--sp-4) var(--sp-8);color:var(--muted);background:transparent;border:0;border-radius:7px;font-size: var(--font-size-micro-10);cursor:pointer}.profile-remove-avatar:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,transparent)}.profile-avatar-actions{display:flex;align-items:center;gap: var(--sp-8);flex-wrap:wrap}.visually-hidden{position:absolute;width:1px;height:1px;padding: 0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.appearance-mode{display:flex;gap: var(--sp-8);flex-wrap:wrap;padding: var(--sp-4);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius)}
+.appearance-mode button{display:inline-flex;align-items:center;gap: var(--sp-6);padding: var(--sp-8) var(--sp-12);color:var(--muted);background:transparent;border:1px solid transparent;border-radius:8px;font-size: var(--font-size-caption);cursor:pointer}
 .appearance-mode button:hover{color:var(--ink);background:var(--surface)}
 .appearance-mode button.active{color:var(--ink);background:var(--surface);border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
 
 /* Avatar crop step (Section 9.14) */
-.avatar-crop{display:grid;gap:8px;margin-top:10px;padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.avatar-crop{display:grid;gap: var(--sp-8);margin-top: var(--sp-10);padding: var(--sp-12);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
 .avatar-crop img{width:132px;height:132px;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--line);transform-origin:center;transition:transform var(--motion-fast) var(--ease-standard)}
-.avatar-crop label{display:grid;gap:4px;color:var(--muted);font-size:11px}
-.avatar-crop-actions{display:flex;gap:8px;justify-content:flex-end}
+.avatar-crop label{display:grid;gap: var(--sp-4);color:var(--muted);font-size: var(--font-size-caption)}
+.avatar-crop-actions{display:flex;gap: var(--sp-8);justify-content:flex-end}

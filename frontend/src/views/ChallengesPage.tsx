@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Award, CalendarDays, Clock, Crown, Globe, Medal, Star, Swords, Trophy, Users } from 'lucide-react'
 import { getChallenges, type ChallengeItem } from '../api'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { formatNumber } from '../lib/format'
 
 export default function ChallengesPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getChallenges>> | null>(null)
@@ -13,7 +15,7 @@ export default function ChallengesPage() {
     getChallenges().then(setData).catch(() => setError('بارگذاری چالش‌ها انجام نشد.'))
   }, [nonce])
 
-  if (!data && !error) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+  if (!data && !error) return <PageSkeleton />
   if (error) return <div className="error-state"><Swords size={26} /><b>چالش‌ها در دسترس نیستند</b><p>{error}</p><button className="btn secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</button></div>
   if (!data) return null
 
@@ -116,7 +118,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
           <li key={row.rank}>
             <span>{[<Medal size={14} key="1" />, <Medal size={14} key="2" />, <Medal size={14} key="3" />][row.rank - 1] ?? `#${row.rank}`}</span>
             {row.name}
-            <i>{row.xp.toLocaleString('fa-IR')} امتیاز</i>
+            <i>{formatNumber(row.xp)} امتیاز</i>
           </li>
         ))}
       </ol>

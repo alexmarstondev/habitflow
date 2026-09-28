@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { LifeBuoy, Send, Check, X, AlertTriangle } from 'lucide-react'
+import { LifeBuoy, Send, Check, AlertTriangle } from 'lucide-react'
+import { Modal } from './ui/Modal'
 import { submitReport, type ReportKind } from '../api'
 
 const KINDS: { value: ReportKind; label: string }[] = [
@@ -38,11 +39,13 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal wide report-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="گزارش به مدیران">
-        <button className="modal-close" aria-label="بستن" onClick={onClose}><X size={16} /></button>
+    <Modal
+      open
+      onClose={onClose}
+      className="wide report-modal"
+      title="گزارش مشکل یا پیشنهاد"
+    >
         <span className="section-label">CONTACT ADMINS</span>
-        <h2>گزارش مشکل یا پیشنهاد</h2>
         <p>پیامت مستقیماً برای مدیران زنترا ارسال می‌شود.</p>
 
         {result ? (
@@ -88,8 +91,7 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
             </button>
           </form>
         )}
-      </div>
-    </div>
+    </Modal>
   )
 }
 

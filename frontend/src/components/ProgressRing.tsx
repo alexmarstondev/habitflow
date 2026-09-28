@@ -1,4 +1,4 @@
-import { toFaDigits } from './ui/format'
+import { toFaDigits } from '../lib/format'
 
 type ProgressRingProps = {
   value: number

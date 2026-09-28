@@ -6,6 +6,7 @@ import {
 } from '../api'
 import Illustration from '../components/Illustration'
 import { Button } from '../components/ui/Button'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
 import { HABIT_CATEGORIES } from '../lib/habitCategories'
@@ -381,7 +382,7 @@ export default function HabitsToday() {
       <span className="font-num">{toFa(stats.completed_habits)}/{toFa(stats.total_habits)}</span>
     </div>}
 
-    {!dashboard && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
+    {!dashboard && <PageSkeleton />}
     {dashboard && habits.length === 0 && <div className="empty-state illustrated">
       <Illustration kind="growth" />
       <b>هنوز عادتی نساخته‌ای</b>

@@ -10,7 +10,7 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/EmptyState'
-import { toFaDigits } from '../components/ui/format'
+import { toFaDigits } from '../lib/format'
 import './Progress.css'
 
 type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'nutrition' | 'consistency' | 'xp'

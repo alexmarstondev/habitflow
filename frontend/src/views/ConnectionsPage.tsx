@@ -5,6 +5,8 @@ import {
   startTelegramLink, syncProvider, unlinkTelegram,
   type ProviderInfo, type TelegramConnection,
 } from '../api'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { Toast } from '../components/ui/Toast'
 
 /** Human-readable status chip derived from REAL connection fields only. */
 function statusChip(info: ProviderInfo): { label: string; cls: string } {
@@ -108,9 +110,9 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
       </div>
     </aside>
 
-    {toast && <div className={`inline-toast ${toast.kind}`}>{toast.text}</div>}
+    {toast && <Toast tone={toast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={toast.text} />}
 
-    {!providers && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
+    {!providers && <PageSkeleton />}
     <div className="conn-list">
       {/* ---- Telegram (core identity integration) ---- */}
       <section className={`conn-card telegram-card ${telegram?.connected ? 'connected' : ''}`}>

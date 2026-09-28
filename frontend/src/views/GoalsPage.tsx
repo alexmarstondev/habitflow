@@ -8,6 +8,9 @@ import { renderHabitIcon } from '../lib/habitIcon'
 import { Input } from '../components/ui/Input'
 import { Select } from '../components/ui/Select'
 import { DateField } from '../components/ui/DateField'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { Modal } from '../components/ui/Modal'
+import { Slider } from '../components/ui/Slider'
 
 const CATEGORIES: [string, string][] = [
   ['learning', 'یادگیری'], ['coding', 'کدنویسی'], ['health', 'سلامت'],
@@ -89,7 +92,7 @@ export default function GoalsPage() {
       )
     })()}
 
-    {!goals && <div className="skeleton-view"><div className="skel skel-card" /><div className="skel skel-card" /></div>}
+    {!goals && <PageSkeleton />}
     {goals && goals.length === 0 && <div className="empty-state illustrated">
       <Illustration kind="goal" />
       <b>هنوز هدفی تعریف نکردی</b>
@@ -153,12 +156,16 @@ export default function GoalsPage() {
                   <button onClick={() => void changeValue(goal, 5)}>+5</button>
                   <button onClick={() => void changeValue(goal, -1)}>−1</button>
                 </div>
-                <input type="range" min={0} max={goal.target_value} step={goal.target_value <= 20 ? 1 : 5}
-                  value={goal.current_value} onChange={(e) => {
-                    const v = Number(e.target.value)
-                    setGoals((rows) => rows?.map((r) => r.id === goal.id ? { ...r, current_value: v } : r) ?? null)
-                  }} onMouseUp={(e) => void updateGoal(goal.id, Number((e.target as HTMLInputElement).value))}
-                  onTouchEnd={(e) => void updateGoal(goal.id, Number((e.target as HTMLInputElement).value))} aria-label="پیشرفت هدف" />
+                <Slider
+                  value={goal.current_value}
+                  min={0}
+                  max={goal.target_value}
+                  step={goal.target_value <= 20 ? 1 : 5}
+                  onChange={(v) => setGoals((rows) => rows?.map((r) => r.id === goal.id ? { ...r, current_value: v } : r) ?? null)}
+                  onCommit={(v) => void updateGoal(goal.id, v)}
+                  label="پیشرفت هدف"
+                  showValue
+                />
               </>}
             </>
           )}
@@ -204,10 +211,15 @@ function CreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
     } finally { setBusy(false) }
   }
 
-  return <div className="modal-backdrop" onClick={onClose}>
-    <form className="modal wide" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+  return <Modal
+    open
+    onClose={onClose}
+    className="wide"
+    title={<><Target size={16} /> هدف جدید</>}
+    footer={<button type="submit" form="goal-create-form" disabled={busy || !title.trim()}>{busy ? '…' : 'ایجاد هدف'} <Plus size={15} /></button>}
+  >
+      <form id="goal-create-form" onSubmit={submit}>
       <span className="section-label">NEW GOAL</span>
-      <h2><Target size={16} /> هدف جدید</h2>
       <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان هدف؛ مثلاً یادگیری پایتون" maxLength={140} required />
       <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="توضیح (اختیاری)" rows={2} maxLength={1000} />
       <div className="icon-color-row">
@@ -238,7 +250,6 @@ function CreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
           options={CATEGORIES.map(([k, l]) => ({ value: k, label: l }))} />
         <DateField label="تاریخ هدف" value={targetDate} onChange={setTargetDate} />
       </div>}
-      <button type="submit" disabled={busy || !title.trim()}>{busy ? '…' : 'ایجاد هدف'} <Plus size={15} /></button>
-    </form>
-  </div>
+      </form>
+  </Modal>
 }

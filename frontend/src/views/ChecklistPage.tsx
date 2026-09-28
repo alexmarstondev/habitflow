@@ -9,6 +9,7 @@ import {
   finalizeDay, reorderChecklist, type DailyChecklistItem,
 } from '../api'
 import './ChecklistPage.css'
+import { percentOf } from '../lib/format'
 
 function addDays(date: string | undefined, amount: number): string {
   const value = new Date(`${date ?? new Date().toISOString().slice(0, 10)}T12:00:00`)
@@ -65,7 +66,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
 
   const done = items.filter((i) => i.done).length
   const total = items.length
-  const progress = total > 0 ? Math.round((done / total) * 100) : 0
+  const progress = percentOf(done, total)
 
   async function addItem() {
     if (!newText.trim() || busy) return

@@ -9,9 +9,10 @@ import {
 import { Avatar } from '../components/Avatar'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Button } from '../components/ui/Button'
-import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/EmptyState'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Badge } from '../components/ui/Badge'
+import { formatNumber } from '../lib/format'
 
 const PERIODS: { key: 'today' | 'week' | 'month' | 'all'; label: string }[] = [
   { key: 'today', label: 'امروز' },
@@ -27,7 +28,7 @@ const SCOPES: { key: LeaderboardScope; label: string }[] = [
 ]
 
 function xp(n: number) {
-  return n.toLocaleString('fa-IR')
+  return formatNumber(n)
 }
 
 function Row({ row, me }: { row: LeaderboardRow; me: boolean }) {
@@ -99,11 +100,7 @@ export function LeaderboardPage() {
       )}
 
       {loading && (
-        <div className="skeleton-view">
-          <Skeleton height="64px" />
-          <Skeleton height="180px" />
-          <Skeleton height="120px" />
-        </div>
+        <PageSkeleton stats title />
       )}
 
       {!loading && !error && contextRows.length === 0 && (
@@ -137,7 +134,7 @@ export function LeaderboardPage() {
             ))}
           </div>
           {typeof data?.total_ranked === 'number' && data.total_ranked > listRows.length + top3.length && (
-            <p className="lb-window-note">نمایش {listRows.length + top3.length} ردیف از {data.total_ranked.toLocaleString('fa-IR')} نفر</p>
+            <p className="lb-window-note">نمایش {listRows.length + top3.length} ردیف از {formatNumber(data.total_ranked)} نفر</p>
           )}
         </>
       )}

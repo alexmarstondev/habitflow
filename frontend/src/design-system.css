@@ -1,4 +1,103 @@
+/* ===========================================================================
+   ZENTRA — DESIGN TOKENS
+   ---------------------------------------------------------------------------
+   The colour, radius, spacing, elevation and surface-hierarchy tokens already
+   live in themes.css under `[data-theme]`, and the motion durations/easings
+   live in motion.css. Both are consumed, not redefined, here.
+
+   This block only ADDS the scales that did not exist anywhere:
+     - the type scale (size / weight / line-height axes)
+     - the focus-ring token
+
+   Naming rules for this layer:
+     - never redefine a name a theme overrides (--radius, --radius-sm, ...);
+     - never reuse a name that already means something else
+       (--font-display / --font-body are FONT FAMILIES, not sizes).
+   =========================================================================== */
+
 :root {
+  /* --- type scale: size ---
+     Values match the sizes the UI already renders (11/12/13/14/16/18/20/22px)
+     so adopting these tokens in the typography phase is not a visual change.
+     Root font-size is the browser default (16px), so rem math is exact. */
+  --font-size-micro: 0.5rem;        /* 8px  — the absolute floor */
+  --font-size-micro-9: 0.5625rem;   /* 9px */
+  --font-size-micro-10: 0.625rem;   /* 10px — the most-used small size */
+  --font-size-caption: 0.6875rem;   /* 11px */
+  --font-size-label: 0.75rem;       /* 12px */
+  --font-size-secondary: 0.8125rem; /* 13px */
+  --font-size-body: 0.875rem;       /* 14px */
+  --font-size-body-plus: 0.9375rem; /* 15px */
+  --font-size-h3: 1rem;             /* 16px */
+  --font-size-h3-plus: 1.0625rem;   /* 17px */
+  --font-size-h2: 1.125rem;         /* 18px */
+  --font-size-h1-plus: 1.1875rem;   /* 19px */
+  --font-size-h1: 1.25rem;          /* 20px */
+  --font-size-metric-plus: 1.3125rem; /* 21px */
+  --font-size-metric: 1.375rem;     /* 22px — numeric readouts */
+  --font-size-display-minus: 1.4375rem; /* 23px */
+  --font-size-display: 1.5rem;      /* 24px — page heroes */
+  --font-size-display-plus: 1.625rem;  /* 26px and up — page heroes, stat figures */
+
+  /* --- type scale: weight --- */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* --- type scale: line height --- */
+  --line-height-tight: 1.25;
+  --line-height-snug: 1.35;
+  --line-height-base: 1.55;
+
+  /* --- spacing scale ---
+     A 2px grid. 1879 hardcoded spacing literals were replaced by this
+     migration. The suffix IS the pixel value (`--sp-8` is 8px), so for even
+     values the substitution was a pure rename; 426 odd legacy values snapped
+     to the grid by exactly 1px. 0px and 1px are deliberately NOT tokens:
+     --sp-0 is noise and rounding a 1px hairline to 0 would delete a visible
+     divider. Negative margins are left literal for the same reason.
+     Note themes.css owns a separate `--space-1..8` ramp (4px base) still used
+     by `.skeleton-view`; this scale is `--sp-*` so the two cannot shadow
+     each other. */
+  --sp-2: 2px;
+  --sp-4: 4px;
+  --sp-6: 6px;
+  --sp-8: 8px;
+  --sp-10: 10px;
+  --sp-12: 12px;
+  --sp-14: 14px;
+  --sp-16: 16px;
+  --sp-18: 18px;
+  --sp-20: 20px;
+  --sp-22: 22px;
+  --sp-24: 24px;
+  --sp-26: 26px;
+  --sp-28: 28px;
+  --sp-30: 30px;
+  --sp-32: 32px;
+  --sp-34: 34px;
+  --sp-36: 36px;
+  --sp-40: 40px;
+  --sp-42: 42px;
+  --sp-44: 44px;
+  --sp-48: 48px;
+  --sp-52: 52px;
+  --sp-54: 54px;
+  --sp-56: 56px;
+  --sp-58: 58px;
+  --sp-60: 60px;
+  --sp-72: 72px;
+  --sp-78: 78px;
+  --sp-88: 88px;
+  --sp-90: 90px;
+  --sp-102: 102px;
+
+  /* --- focus ---
+     The one focus indicator the whole app shares. --ring stays the source
+     value; this is the name focus states should reference. */
+  --focus-ring: var(--ring);
+
   color-scheme: var(--color-scheme, dark);
   scrollbar-color: var(--line) transparent;
   scrollbar-width: thin;
@@ -35,7 +134,7 @@ textarea {
 
 button {
   min-height: 40px;
-  padding: 9px 13px;
+  padding: var(--sp-8) var(--sp-12);
   background: var(--surface-raised);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
@@ -66,7 +165,7 @@ select,
 textarea {
   width: 100%;
   min-height: 42px;
-  padding: 9px 12px;
+  padding: var(--sp-8) var(--sp-12);
   color: var(--ink);
   background: var(--surface-raised);
   border: 1px solid var(--line);
@@ -128,7 +227,15 @@ input[type="range"] {
   cursor: pointer;
 }
 
+/* Phase 2/9 — the previous rule removed the focus ring entirely, leaving
+   keyboard users with no indicator at all. The border reset is kept (the
+   element has no border) but focus now shows the shared ring token. */
 input[type="range"]:focus { border: 0; box-shadow: none; }
+input[type="range"]:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-pill);
+}
 
 input[type="range"]::-webkit-slider-runnable-track {
   height: 5px;
@@ -195,7 +302,7 @@ input[type="number"]::-webkit-outer-spin-button {
 .page-sub {
   max-width: 640px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.8;
 }
 
@@ -208,15 +315,15 @@ input[type="number"]::-webkit-outer-spin-button {
 .icon-btn:hover { background: var(--surface-raised); border-color: var(--line); }
 .icon-btn.accent-btn { background: var(--accent); border-color: var(--accent); }
 
-.skeleton-view { display: grid; gap: var(--space-4); }
-.skeleton-heading { display: grid; gap: 10px; margin-block-end: 4px; }
-.skeleton-stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.skeleton-view { display: grid; gap: var(--space-4); }  /* themes.css ramp: 16px */
+.skeleton-heading { display: grid; gap: var(--sp-10); margin-block-end: 4px; }
+.skeleton-stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-12); }
 .skeleton-stat,
 .skeleton-feature,
 .skeleton-list > .skeleton { border: 1px solid var(--line-soft); }
 .skeleton-stat { border-radius: var(--radius-card) !important; }
 .skeleton-feature { border-radius: var(--radius-dialog) !important; }
-.skeleton-list { display: grid; gap: 9px; }
+.skeleton-list { display: grid; gap: var(--sp-8); }
 
 .modal { color: var(--ink); }
 
@@ -229,17 +336,10 @@ input[type="number"]::-webkit-outer-spin-button {
 
 .error-state__icon { color: var(--danger); }
 
-.inline-toast.err {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
-}
-
-.inline-toast.ok {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 12%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--success) 35%, var(--line));
-}
+/* Phase 16 — the inline-toast colour variants now come from the `Toast`
+   primitive (`.toast-ok` / `.toast-error` in components/ui/ui.css). These
+   rules were a second, competing definition of the same thing. Only the
+   layout hook survives here. */
 
 [data-theme="light"],
 [data-theme="solarized"],

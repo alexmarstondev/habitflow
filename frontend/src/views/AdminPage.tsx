@@ -3,6 +3,9 @@ import { MagneticButton } from '../components/MagneticButton'
 import { NumberStepper } from '../components/NumberStepper'
 import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { Toast } from '../components/ui/Toast'
+import { Modal } from '../components/ui/Modal'
 import {
   Activity as ActivityIcon, BarChart3, Bot, FileText, Gauge, Globe,
   Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Terminal, Users,
@@ -109,7 +112,7 @@ export default function AdminPage() {
 }
 
 function ViewSkeleton() {
-  return <div className="skeleton-view" aria-busy="true"><div className="skel skel-title" /><div className="skel skel-card tall" /></div>
+  return <PageSkeleton title cards={1} />
 }
 
 /* ---------------- Overview ---------------- */
@@ -269,7 +272,7 @@ function FeaturesPane({ group, busyGuard }: { group: AdminGroup; busyGuard: () =
         </div>
       ))}
     </div>
-    {toast && <p className="inline-toast ok">{toast}</p>}
+    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
   </>
 }
 
@@ -325,7 +328,7 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
       </label>
       <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره زمان‌بندی</button>
     </div>
-    {toast && <p className="inline-toast ok">{toast}</p>}
+    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
   </>
 }
 
@@ -398,7 +401,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
     <div className="onboard-row">
       <button className="btn primary" disabled={busy || !text.trim()} onClick={() => void saveWelcome()}>ذخیره متن</button>
     </div>
-    {toast && <div className={`inline-toast ${toast.kind}`}>{toast.text}</div>}
+    {toast && <Toast tone={toast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={toast.text} />}
   </>
 }
 
@@ -576,7 +579,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
         <button className="btn secondary" onClick={() => void sendTest()}><Send size={13} /> ارسال گزارش تست</button>
       )}
     </header>
-    {toast && <p className="inline-toast ok">{toast}</p>}
+    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
     {!reports ? <ViewSkeleton /> : !reports.length ? <div className="empty-state">هنوز گزارشی ساخته نشده.</div> :
       <table className="admin-table">
         <thead><tr><th>گزارش</th><th>زمان</th><th>ارسال</th><th>وضعیت مقصدها</th><th /></tr></thead>
@@ -784,7 +787,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
     <div className="onboard-row">
       <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره تنظیمات</button>
     </div>
-    {toast && <div className={`inline-toast ${toast.kind}`}>{toast.text}</div>}
+    {toast && <Toast tone={toast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={toast.text} />}
   </>
 }
 
@@ -806,20 +809,25 @@ function TagEveryoneModal({ chatId, estimated, cooldownSeconds, onClose, onDone 
     } finally { setBusy(false) }
   }
 
-  return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={(e) => e.stopPropagation()}>
+  return <Modal
+    open
+    onClose={onClose}
+    title="منشن همه اعضا"
+    footer={<>
+      <button className="btn ghost" onClick={onClose}>بستن</button>
+      <MagneticButton className="btn primary" disabled={busy || !!result} onClick={() => void send()}>ارسال منشن</MagneticButton>
+    </>}
+  >
     <div className="modal-mark"><Megaphone size={18} /></div>
     <span className="section-label">TAG EVERYONE</span>
-    <h2>منشن همه اعضا</h2>
     <p>پیام به <b dir="ltr">{estimated}</b> عضو شناخته‌شده ارسال می‌شود. فاصله مجاز بین ارسال‌ها: <b dir="ltr">{cooldownSeconds}s</b>.</p>
     <textarea rows={4} maxLength={3500} value={message} onChange={(e) => setMessage(e.target.value)}
       placeholder="پیام اختیاری برای گروه…" />
-    {result && <div className="inline-toast ok">در صف قرار گرفت · {result.estimated_members} عضو · {result.messages} پیام</div>}
-    {err && <div className="inline-toast err">{err}</div>}
-    <div className="modal-actions">
-      <button className="btn ghost" onClick={onClose}>بستن</button>
-      <MagneticButton className="btn primary" disabled={busy || !!result} onClick={() => void send()}>ارسال منشن</MagneticButton>
-    </div>
-  </div></div>
+    {result && <Toast tone="ok" className="inline-toast" message={<>
+              در صف قرار گرفت · {result.estimated_members} عضو · {result.messages} پیام
+            </>} />}
+    {err && <Toast tone="error" className="inline-toast" message={err} />}
+  </Modal>
 }
 
 /* ---------------- Bot Live ---------------- */

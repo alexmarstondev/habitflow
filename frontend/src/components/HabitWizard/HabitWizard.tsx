@@ -6,6 +6,7 @@ import { NumberStepper } from '../NumberStepper'
 import { renderHabitIcon } from '../../lib/habitIcon'
 import { Switch } from '../ui/Switch'
 import './HabitWizard.css'
+import { Slider } from '../ui/Slider'
 
 export type HabitWizardCategory = {
   value: string
@@ -170,7 +171,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
               <button type="button" className="wizard-advanced-toggle" onClick={() => update({ advancedOpen: !value.advancedOpen })}><span><Palette size={15} /> تنظیمات بیشتر</span><ChevronDown className={value.advancedOpen ? 'rotated' : ''} size={16} /></button>
               {value.advancedOpen && <div className="wizard-advanced-list">
                 <Switch label="محافظت از زنجیره" checked={value.streakProtection} onChange={(streakProtection) => update({ streakProtection })} />
-                <label><span>امتیاز رشد: {value.xpReward}</span><input type="range" min={0} max={50} value={value.xpReward} onChange={(event) => update({ xpReward: Number(event.target.value) })} /></label>
+                <Slider label="امتیاز رشد" value={value.xpReward} min={0} max={50} showValue onChange={(xpReward) => update({ xpReward })} />
                 <Switch label="گزارش خصوصی" checked={value.privateHabit} onChange={(privateHabit) => update({ privateHabit })} />
                 <Switch label="همراه accountability" checked={value.accountability} onChange={(accountability) => update({ accountability })} />
               </div>}

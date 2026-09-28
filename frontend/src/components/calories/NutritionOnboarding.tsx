@@ -4,6 +4,7 @@ import { Input } from '../ui/Input'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { ProgressBar } from '../ui/ProgressBar'
 import type { NutritionProfile } from '../../api'
+import { formatNumber } from '../../lib/format'
 
 const STEPS = ['وزن و هدف', 'جنسیت و قد', 'فعالیت و هدف', 'خلاصه'] as const
 
@@ -105,5 +106,5 @@ export function NutritionOnboarding({ onSave, busy = false }: Props) {
 }
 
 function toFa(value: number): string {
-  return value.toLocaleString('fa-IR')
+  return formatNumber(value)
 }

@@ -5,11 +5,14 @@ import { Avatar } from '../components/Avatar'
 import { Button } from '../components/ui/Button'
 import { getTelegramWebApp } from '../lib/telegram'
 import './Profile.css'
+import { Slider } from '../components/ui/Slider'
 
 type ProfileData = Awaited<ReturnType<typeof getMe>>
 
 
 function ProgressLine({ value }: { value: number }) {
+  // Left as local markup: `.progress-line i` carries its own themed fill in
+  // Profile.css, so it cannot adopt the ProgressBar primitive unchanged.
   return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
 }
 
@@ -185,9 +188,9 @@ function AccountPanel({ profile, analytics, refresh }: { profile: ProfileData; a
       {cropSource && <div className="avatar-crop">
         <span className="section-label">CROP</span>
         <img src={cropSource} alt="پیش‌نمایش برش تصویر" style={{ transform: `scale(${zoom}) translate(${offset.x}px, ${offset.y}px)` }} />
-        <label>بزرگ‌نمایی<input type="range" min={1} max={2.4} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
-        <label>جابه‌جایی افقی<input type="range" min={-160} max={160} step={4} value={offset.x} onChange={(event) => setOffset({ ...offset, x: Number(event.target.value) })} /></label>
-        <label>جابه‌جایی عمودی<input type="range" min={-160} max={160} step={4} value={offset.y} onChange={(event) => setOffset({ ...offset, y: Number(event.target.value) })} /></label>
+        <Slider label="بزرگ‌نمایی" value={zoom} min={1} max={2.4} step={0.05} onChange={setZoom} />
+        <Slider label="جابه‌جایی افقی" value={offset.x} min={-160} max={160} step={4} onChange={(x) => setOffset({ ...offset, x })} />
+        <Slider label="جابه‌جایی عمودی" value={offset.y} min={-160} max={160} step={4} onChange={(y) => setOffset({ ...offset, y })} />
         <div className="avatar-crop-actions">
           <Button variant="ghost" onClick={() => setCropSource(null)}>انصراف</Button>
           <Button variant="primary" loading={avatarBusy} onClick={() => void confirmCrop()}>ثبت تصویر</Button>

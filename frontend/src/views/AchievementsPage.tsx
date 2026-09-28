@@ -4,6 +4,9 @@ import { getAchievements, type AchievementView } from '../api'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { Badge } from '../components/ui/Badge'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { ProgressRing } from '../components/ProgressRing'
+import { formatNumber, percentOf } from '../lib/format'
 
 export default function AchievementsPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getAchievements>> | null>(null)
@@ -21,13 +24,13 @@ export default function AchievementsPage() {
       filter === 'all' || (a.category ?? 'consistency') === filter)
   }, [data, filter])
 
-  if (!data && !error) return <div className="skeleton-view"><div className="skel skel-card" /></div>
+  if (!data && !error) return <PageSkeleton stats />
   if (error) return <div className="error-state"><Trophy size={26} /><b>دستاوردها در دسترس نیستند</b><p>{error}</p><button className="btn secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</button></div>
   if (!data) return null
 
   const unlockedCount = data.unlocked_count
   const total = data.achievements.length
-  const pct = total ? Math.round(unlockedCount / total * 100) : 0
+  const pct = percentOf(unlockedCount, total)
 
   return <div className="page-view">
     <header className="page-header">
@@ -37,18 +40,10 @@ export default function AchievementsPage() {
 
     {/* summary first */}
     <section className="ach-summary glass">
-      <div className="ach-summary-ring" role="img" aria-label={`${pct}%`}>
-        <svg viewBox="0 0 84 84" width={84} height={84}>
-          <circle cx="42" cy="42" r="36" className="ring-bg" />
-          <circle cx="42" cy="42" r="36" className="ring-fg"
-            strokeDasharray={2 * Math.PI * 36}
-            strokeDashoffset={2 * Math.PI * 36 * (1 - pct / 100)} />
-        </svg>
-        <b>{pct}%</b>
-      </div>
+      <ProgressRing value={pct} size={84} className="ach-summary-ring" />
       <div>
         <b>{unlockedCount} از {total} دستاورد باز شده</b>
-        <p><Zap size={12} /> مجموع پاداش قابل کسب: {data.total_xp_available.toLocaleString('fa-IR')} امتیاز — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
+        <p><Zap size={12} /> مجموع پاداش قابل کسب: {formatNumber(data.total_xp_available)} امتیاز — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
       </div>
     </section>
 

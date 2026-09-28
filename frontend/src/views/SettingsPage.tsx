@@ -8,6 +8,7 @@ import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type T
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import { Switch } from '../components/ui/Switch'
 import { Button } from '../components/ui/Button'
+import { Toast } from '../components/ui/Toast'
 import './Profile.css'
 
 type SettingsSection = 'account' | 'security' | 'notifications' | 'privacy' | 'data' | 'appearance'
@@ -222,7 +223,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         <small className="settings-hint">با این کار می‌توانی بدون تلگرام، با ایمیل وارد زنترا شوی؛ داده‌ها همان حساب می‌مانند.</small>
       </>}
 
-      {linkToast && <div className={`inline-toast ${linkToast.kind}`}>{linkToast.text}</div>}
+      {linkToast && <Toast tone={linkToast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={linkToast.text} />}
     </section>}
 
     {show('security') && <section className="settings-card">

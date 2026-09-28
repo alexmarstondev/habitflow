@@ -1,4 +1,5 @@
 import './ui.css'
+import { formatNumber } from '../../lib/format'
 
 type Point = { label: string; value: number }
 
@@ -32,7 +33,7 @@ export function ChartLine({ data, height = 180, unit = '', variant = 'line', cla
   const y = (value: number) => VIEW_H - PAD - ((value - min) / span) * (VIEW_H - PAD * 2)
   const points = data.map((point, index) => ({ x: PAD + index * stepX, y: y(point.value) }))
   const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
-  const show = (value: number) => formatValue ? formatValue(value) : `${value.toLocaleString('fa-IR')}${unit}`
+  const show = (value: number) => formatValue ? formatValue(value) : `${formatNumber(value)}${unit}`
 
   return <figure className={`chart ${className}`.trim()}>
     {variant === 'line' ? <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} style={{ height }} role="img"

@@ -17,6 +17,7 @@ import {
 import Illustration from '../components/Illustration'
 import { NumberStepper } from '../components/NumberStepper'
 import './FocusPage.css'
+import { Slider } from '../components/ui/Slider'
 
 type Phase = 'idle' | 'running' | 'paused'
 type SoundKey = 'rain' | 'cafe' | 'forest' | 'ocean' | 'brown' | 'keyboard' | 'library' | 'fire'
@@ -927,8 +928,15 @@ export default function FocusPage() {
           <button className="fs-mute" onClick={() => applyMute(!muted)} aria-label="بی‌صدا">
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
-          <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume}
-            onChange={(e) => applyVolume(Number(e.target.value))} aria-label="میزان صدا" />
+          <Slider
+            className="focus-volume-slider"
+            value={muted ? 0 : volume}
+            min={0}
+            max={1}
+            step={0.01}
+            onChange={applyVolume}
+            label="میزان صدا"
+          />
         </div>
         <div className="alarm-picker">
           <b>صدای پایان تایمر</b>

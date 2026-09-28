@@ -10,7 +10,8 @@ import { Button } from '../components/ui/Button'
 import { StatBlock } from '../components/ui/StatBlock'
 import { Skeleton } from '../components/ui/Skeleton'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { toFaDigits } from '../components/ui/format'
+import { toFaDigits } from '../lib/format'
+import { formatNumber } from '../lib/format'
 
 const RANGES = [
   [365, 'یک سال'], [180, '۶ ماه'], [90, '۳ ماه'], [30, '۳۰ روز'],
@@ -344,7 +345,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
           <div><small>عادت‌ها</small><b>{selected.completed}/{selected.total_habits}</b></div>
           <div><small>چک‌لیست</small><b>{selected.checklist_done}/{selected.checklist_total}</b></div>
           <div><small>فوکوس</small><b>{selected.focus_minutes} دقیقه</b></div>
-          <div><small>XP رشد</small><b>{selected.xp.toLocaleString('fa-IR')}</b></div>
+          <div><small>XP رشد</small><b>{formatNumber(selected.xp)}</b></div>
           <div><small>رویداد خارجی</small><b>{selected.external_events}</b></div>
         </div>
       </section>}

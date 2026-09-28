@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { toFaDigits } from './format'
+import { toFaDigits } from '../../lib/format'
 import './ui.css'
 
 const persianParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric' })

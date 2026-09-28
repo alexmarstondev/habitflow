@@ -13,13 +13,13 @@
 }
 .icon-picker-header{
   display:flex;align-items:center;justify-content:space-between;
-  padding:12px 14px 8px;border-bottom:1px solid var(--line-soft);
+  padding: var(--sp-12) var(--sp-14) var(--sp-8);border-bottom:1px solid var(--line-soft);
 }
 .icon-picker-title{
-  font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;
+  font-size: var(--font-size-caption);font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;
 }
 .icon-picker-grid{
-  display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:10px;
+  display:grid;grid-template-columns:repeat(8,1fr);gap: var(--sp-4);padding: var(--sp-10);
   max-height:280px;overflow-y:auto;
 }
 .icon-opt{
@@ -33,7 +33,7 @@
   background:linear-gradient(135deg,var(--accent-bright),var(--accent));
   box-shadow:0 4px 12px -4px var(--accent-glow);
 }
-.color-picker{display:flex;flex-wrap:wrap;gap:8px}
+.color-picker{display:flex;flex-wrap:wrap;gap: var(--sp-8)}
 .color-opt{
   width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent;
   transition:transform var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard);

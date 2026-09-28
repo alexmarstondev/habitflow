@@ -9,11 +9,13 @@ import {
 import { Select } from '../components/ui/Select'
 import { DateField } from '../components/ui/DateField'
 import { Button } from '../components/ui/Button'
-import { Skeleton } from '../components/ui/Skeleton'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Modal } from '../components/ui/Modal'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
+import { Toast } from '../components/ui/Toast'
 import { NutritionOnboarding } from '../components/calories/NutritionOnboarding'
 import './CaloriesPage.css'
+import { percentOf } from '../lib/format'
 
 const meals: { key: NutritionEntry['meal']; label: string; icon: typeof Coffee }[] = [
   { key: 'breakfast', label: 'صبحانه', icon: Coffee },
@@ -113,7 +115,7 @@ export default function CaloriesPage() {
   const remaining = day?.remaining.calories ?? 0
   const consumed = day?.totals.calories ?? 0
   const target = day?.targets.calories ?? 0
-  const progress = target ? Math.min(100, Math.max(0, Math.round(consumed / target * 100))) : 0
+  const progress = target ? percentOf(consumed, target) : 0
 
   function chooseFood(food: FoodResult) {
     setSelected(food)
@@ -241,7 +243,7 @@ export default function CaloriesPage() {
     }
   }
 
-  if (loading) return <div className="skeleton-view nutrition-skeleton"><Skeleton height="42px" /><Skeleton height="220px" /><Skeleton height="160px" /></div>
+  if (loading) return <PageSkeleton title cards={3} className="nutrition-skeleton" />
   if (error && !day) return <div className="error-state"><Sparkles size={24} /><b>تغذیه در دسترس نیست</b><p>{error}</p><Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button></div>
   if (!day) return null
 
@@ -264,7 +266,7 @@ export default function CaloriesPage() {
         <div className="nutrition-header-actions"><div className="nutrition-date-nav"><button onClick={() => void navigateDay(-1)} aria-label="روز قبل"><ChevronRight size={15} /></button><DateField className="nutrition-date-field" value={day.date} max={localDateKey()} onChange={(value) => void chooseDate(value)} /><button onClick={() => void navigateDay(1)} disabled={day.date >= localDateKey()} aria-label="روز بعد"><ChevronRight size={15} /></button></div><button className="btn secondary" onClick={() => setTargetsOpen((open) => !open)}><Sparkles size={15} /> هدف‌های امروز</button></div>
      </header>
 
-    {error && <div className="inline-toast err" role="alert">{error}</div>}
+    {error && <Toast tone="error" className="inline-toast" message={error} />}
     {targetsOpen && targets && <section className="nutrition-targets">
       <div><span className="section-label">DAILY TARGETS</span><b>هدف‌های تغذیه</b></div>
       {(['calories', 'protein', 'carbs', 'fat'] as const).map((key) => <label key={key}><span>{key === 'calories' ? 'کالری' : key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><input inputMode="decimal" value={targets[key]} onChange={(event) => setTargets({ ...targets, [key]: Number(event.target.value.replace(',', '.')) || 0 })} /></label>)}

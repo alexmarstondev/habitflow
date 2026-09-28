@@ -16,7 +16,7 @@
   place-items:center;
   width:32px;
   height:38px;
-  padding:0;
+  padding: 0;
   color:var(--muted);
   background:transparent;
   border:0;
@@ -31,7 +31,7 @@
   width:100%;
   min-width:0;
   height:38px;
-  padding:0 4px;
+  padding: 0 var(--sp-4);
   color:var(--ink);
   background:transparent;
   border:0;
@@ -41,10 +41,10 @@
   -moz-appearance:textfield;
 }
 .number-stepper-input::-webkit-outer-spin-button,
-.number-stepper-input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none}
+.number-stepper-input::-webkit-inner-spin-button{margin: 0;-webkit-appearance:none}
 .number-stepper[data-disabled="true"]{opacity:.55}
 @media (max-width:560px){
   .number-stepper{grid-template-columns:38px minmax(48px,1fr) 38px;min-height:44px}
   .number-stepper-button{width:38px;height:42px}
-  .number-stepper-input{height:42px;font-size:15px}
+  .number-stepper-input{height:42px;font-size: var(--font-size-body-plus)}
 }

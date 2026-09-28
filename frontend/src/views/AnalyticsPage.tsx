@@ -15,7 +15,7 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { PageTransition } from '../components/ui/PageTransition'
 import { EmptyState } from '../components/EmptyState'
-import { toFaDigits } from '../components/ui/format'
+import { toFaDigits } from '../lib/format'
 
 const RANGES = [30, 90, 180, 365] as const
 const WEEKDAYS_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه']

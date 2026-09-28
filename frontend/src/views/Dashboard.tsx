@@ -19,7 +19,7 @@ import { StreakStrip } from '../components/ui/StreakStrip'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/EmptyState'
-import { toFaDigits } from '../components/ui/format'
+import { toFaDigits } from '../lib/format'
 import './Dashboard.css'
 
 type Props = {
@@ -232,6 +232,10 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
                 <span>{level.title}</span>
                 <span className="dl-xp-num font-num">{level.xp_into_level} / {level.xp_for_next}</span>
               </div>
+              {/* Left as local markup: `.dl-xp-bar i` is themed per-height in
+                  Dashboard.css (and cyberpunk-2077 in themes.css), so swapping
+                  in the ProgressBar primitive would need those rules rewritten
+                  and cannot be visually verified here. */}
               <div className="dl-xp-bar" role="progressbar" aria-valuenow={Math.round(level.progress)} aria-valuemin={0} aria-valuemax={100}>
                 <i style={{ width: `${Math.max(0, Math.min(100, level.progress))}%` }} />
               </div>

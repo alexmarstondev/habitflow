@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import './ui.css'
+import { formatNumber } from '../../lib/format'
 
 type StatBlockProps = {
   label: ReactNode
@@ -21,7 +22,7 @@ export function StatBlock({ label, value, delta, hint, icon, className = '' }: S
     <strong className="statblock-value">{value}</strong>
     {hasDelta && <span className={`statblock-delta ${up ? 'up' : 'down'}`}>
       {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-      {`${up ? '+' : '−'}${Math.abs(delta as number).toLocaleString('fa-IR')}`}
+      {`${up ? '+' : '−'}${formatNumber(Math.abs(delta as number))}`}
     </span>}
     {hint && <small className="statblock-hint">{hint}</small>}
   </div>
