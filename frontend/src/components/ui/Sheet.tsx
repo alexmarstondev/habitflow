@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { IconButton } from './IconButton'
 import { dragOffset, shouldDismiss } from '../../lib/sheetGesture'
 import './ui.css'
 
@@ -13,14 +15,18 @@ type SheetProps = {
 }
 
 /**
- * Mobile bottom sheet. On narrow viewports it slides up from the bottom edge
- * and can be dismissed by dragging it down; from `sheetBreakpoint` up it
- * behaves as a centred modal, where swipe-dismiss would be wrong.
+ * Mobile bottom sheet: slides up from the bottom edge and can be dismissed by
+ * dragging it down. From 720px up it renders as a centred floating surface,
+ * where dragging is disabled because swipe-dismiss is the wrong affordance for
+ * a centred dialog.
  *
- * The drag maths lives in lib/sheetGesture so it is unit-tested.
+ * Keyboard and focus behaviour matches `Modal` — Escape, backdrop click,
+ * scroll lock, initial focus and focus restore. The drag maths lives in
+ * lib/sheetGesture so it is unit-tested rather than guessed.
  */
 export function Sheet({ open, onClose, title, children, footer, className = '' }: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const restoreRef = useRef<HTMLElement | null>(null)
   const dragRef = useRef<{ id: number | null; startY: number; lastY: number; lastT: number; dy: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [offset, setOffset] = useState(0)
@@ -40,17 +46,42 @@ export function Sheet({ open, onClose, title, children, footer, className = '' }
     }
   }
 
+  useEffect(() => {
+    if (!open) return
+    restoreRef.current = document.activeElement as HTMLElement | null
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.requestAnimationFrame(() => panelRef.current?.focus())
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = overflow
+      restoreRef.current?.focus?.()
+    }
+  }, [open, onClose])
+
   if (!open) return null
 
   const finish = () => {
-    setClosing(true)
-    const done = () => onClose()
     const el = panelRef.current
+    setClosing(true)
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      onClose()
+    }
     if (el && !prefersReduced()) {
-      let settled = false
-      const once = () => { if (!settled) { settled = true; done() } }
-      el.addEventListener('zentra-sheet-dismissed', once, { once: true })
-      window.setTimeout(once, 320)
+      const onEnd = (event: AnimationEvent) => {
+        if (event.target !== el) return
+        el.removeEventListener('animationend', onEnd)
+        done()
+      }
+      el.addEventListener('animationend', onEnd)
+      window.setTimeout(done, 400)   // fallback when the animation never runs
     } else {
       done()
     }
@@ -82,17 +113,13 @@ export function Sheet({ open, onClose, title, children, footer, className = '' }
     else setOffset(0)
   }
 
-  return <div className="zentra-sheet-layer" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+  return <div className="zentra-sheet-layer" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <div
       ref={panelRef}
-      className={[
-        'zentra-sheet',
-        dragging ? 'is-dragging' : '',
-        closing ? 'is-closing' : '',
-        className,
-      ].filter(Boolean).join(' ')}
+      className={['zentra-sheet', dragging ? 'is-dragging' : '', closing ? 'is-closing' : '', className].filter(Boolean).join(' ')}
       role="dialog"
       aria-modal="true"
+      aria-label={typeof title === 'string' ? title : undefined}
       tabIndex={-1}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -103,11 +130,9 @@ export function Sheet({ open, onClose, title, children, footer, className = '' }
       <div className="zentra-sheet-grabber" aria-hidden="true" />
       <header className="zentra-sheet-head">
         <h2>{title}</h2>
-        <button type="button" className="zentra-sheet-close" aria-label="بستن" onClick={onClose}>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-        </button>
+        <IconButton label="بستن" className="zentra-sheet-close" onClick={onClose}>
+          <X size={16} />
+        </IconButton>
       </header>
       <div className="zentra-sheet-body">{children}</div>
       {footer && <footer className="zentra-sheet-foot">{footer}</footer>}

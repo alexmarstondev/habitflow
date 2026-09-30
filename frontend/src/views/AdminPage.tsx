@@ -6,6 +6,8 @@ import { Switch } from '../components/ui/Switch'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Toast } from '../components/ui/Toast'
 import { Modal } from '../components/ui/Modal'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import {
   Activity as ActivityIcon, BarChart3, Bot, FileText, Gauge, Globe,
   Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Terminal, Users,
@@ -77,7 +79,7 @@ export default function AdminPage() {
     getAdminSession().then(setSession).catch((e) => setError(e.message))
   }, [])
 
-  if (error) return <div className="empty-state">{error.replace(/^API error \d+:\s*/, '')}</div>
+  if (error) return <ErrorState message={error.replace(/^API error \d+:\s*/, '')} />
   if (!session) return <ViewSkeleton />
 
   return <div className="page-view">
@@ -169,7 +171,7 @@ function GroupsTab() {
   useEffect(load, [load])
 
   if (!groups) return <ViewSkeleton />
-  if (!groups.length) return <div className="empty-state">هنوز گروهی ثبت نشده. ربات را به یک گروه اضافه کن.</div>
+  if (!groups.length) return <EmptyState title="هنوز گروهی ثبت نشده. ربات را به یک گروه اضافه کن." />
 
   return <div className="admin-groups-layout">
     <aside className="admin-group-list">
@@ -407,7 +409,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
 
 function MembersPane({ detail }: { detail: GroupDetail | null }) {
   if (!detail) return <ViewSkeleton />
-  if (!detail.members.length) return <div className="empty-state">هنوز عضوی ثبت نشده.</div>
+  if (!detail.members.length) return <EmptyState title="هنوز عضوی ثبت نشده." />
   return <table className="admin-table">
     <thead><tr><th>عضو</th><th>وضعیت</th><th>منبع</th><th>miss</th><th>امتیاز</th><th>Streak</th></tr></thead>
     <tbody>
@@ -580,7 +582,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
       )}
     </header>
     {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
-    {!reports ? <ViewSkeleton /> : !reports.length ? <div className="empty-state">هنوز گزارشی ساخته نشده.</div> :
+    {!reports ? <ViewSkeleton /> : !reports.length ? <EmptyState title="هنوز گزارشی ساخته نشده." /> :
       <table className="admin-table">
         <thead><tr><th>گزارش</th><th>زمان</th><th>ارسال</th><th>وضعیت مقصدها</th><th /></tr></thead>
         <tbody>
@@ -644,7 +646,7 @@ function AuditTab() {
   if (!entries) return <ViewSkeleton />
   return <section className="settings-card wide">
     <b>Audit Log <small>(۱۰۰۰ رویداد اخیر نگه داشته می‌شود)</small></b>
-    {!entries.length ? <div className="empty-state">هنوز رویدادی ثبت نشده.</div> :
+    {!entries.length ? <EmptyState title="هنوز رویدادی ثبت نشده." /> :
       <ul className="audit-list">
         {entries.map((entry) => (
           <li key={entry.id}>
@@ -956,7 +958,7 @@ function AnalyticsTab() {
       {kpis.map((k) => <div key={k.label} className="stat-chip"><div><small>{k.label}</small><b dir="ltr">{k.value}</b></div></div>)}
     </section>
     <section className="settings-card"><b>پرتلاش‌ترین گروه‌ها</b>
-      {a.top_groups.length === 0 ? <div className="empty-state">داده‌ای نیست.</div> :
+      {a.top_groups.length === 0 ? <EmptyState title="داده‌ای نیست." /> :
         <div className="bar-list">
           {a.top_groups.map((g) => (
             <div key={g.id} className="bar-row">
@@ -968,7 +970,7 @@ function AnalyticsTab() {
         </div>}
     </section>
     <section className="settings-card"><b>برترین کاربران (امتیاز رشد)</b>
-      {a.top_users.length === 0 ? <div className="empty-state">داده‌ای نیست.</div> :
+      {a.top_users.length === 0 ? <EmptyState title="داده‌ای نیست." /> :
         <div className="bar-list">
           {a.top_users.map((u) => (
             <div key={u.uid} className="bar-row">

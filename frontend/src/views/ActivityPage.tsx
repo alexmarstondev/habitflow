@@ -7,6 +7,8 @@ import { ListRow } from '../components/ui/ListRow'
 import { Badge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
 import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { StatBlock } from '../components/ui/StatBlock'
 import { Skeleton } from '../components/ui/Skeleton'
 import { SectionHeader } from '../components/ui/SectionHeader'
@@ -252,7 +254,13 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
       <div className="activity-event-filters" role="group" aria-label="فیلتر نوع فعالیت">
         {EVENT_TYPES.map(([value, label]) => <button key={value} className={eventTypes.includes(value) ? 'active' : ''} aria-pressed={eventTypes.includes(value)} onClick={() => toggleEventType(value)}>{label}</button>)}
       </div>
-      {events.length === 0 ? <div className="empty-state compact"><CheckCircle2 size={22} /><b>رویدادی در این بازه نیست</b><p>وقتی فعالیت واقعی ثبت شود، اینجا به ترتیب زمان نمایش داده می‌شود.</p><Button variant="primary" onClick={() => onStartFocus?.()}>شروع یک جلسه Focus</Button></div> : <div className="activity-feed">
+      {events.length === 0 ? <EmptyState
+        variant="compact"
+        icon={<CheckCircle2 size={22} />}
+        title="رویدادی در این بازه نیست"
+        description="وقتی فعالیت واقعی ثبت شود، اینجا به ترتیب زمان نمایش داده می‌شود."
+        action={<Button variant="primary" onClick={() => onStartFocus?.()}>شروع یک جلسه Focus</Button>}
+      /> : <div className="activity-feed">
         {groupedEvents.map((group) => <section key={group.day} className="activity-day">
           <h3 className="activity-day-head">{dayLabel(group.day)}</h3>
           <ul className="activity-event-list">
@@ -287,14 +295,15 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
       </dl>
     </Modal>}
 
-    {days && (days.length === 0 ? (errored ? <div className="error-state">
-      <Illustration kind="growth" size={130} />
-      <p>بارگذاری فعالیت با خطا مواجه شد. اتصال اینترنت رو بررسی کن.</p>
-      <button className="btn ghost" onClick={retry}>تلاش دوباره</button>
-    </div> : <div className="empty-illustrated">
-      <Illustration kind="growth" size={150} />
-      <p>هنوز فعالیتی ثبت نشده. اولین عادتت رو انجام بده تا نقشه اینجا زنده بشه.</p>
-    </div>) : <>
+    {days && (days.length === 0 ? (errored ? <ErrorState
+      message="بارگذاری فعالیت با خطا مواجه شد. اتصال اینترنت رو بررسی کن."
+      icon={<Illustration kind="growth" size={130} />}
+      action={<Button variant="ghost" onClick={retry}>تلاش دوباره</Button>}
+    /> : <EmptyState
+      variant="hero"
+      icon={<Illustration kind="growth" size={150} />}
+      description="هنوز فعالیتی ثبت نشده. اولین عادتت رو انجام بده تا نقشه اینجا زنده بشه."
+    />) : <>
       <div className="heatmap-scroll">
         <div className="cg-months" dir="ltr" aria-hidden="true">
           {monthLabels.map((entry, index) => (

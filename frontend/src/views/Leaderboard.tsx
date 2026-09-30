@@ -10,6 +10,7 @@ import { Avatar } from '../components/Avatar'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Badge } from '../components/ui/Badge'
 import { formatNumber } from '../lib/format'
@@ -92,11 +93,8 @@ export function LeaderboardPage() {
       {scope !== 'global' && <p className="lb-scope-note"><Users size={13} /> این جدول فقط اعضای گروه‌هایی را نشان می‌دهد که در آن‌ها عضو فعال هستی.</p>}
 
       {error && (
-        <div className="error-state">
-          <Trophy size={34} />
-          <p>{error}</p>
-          <Button variant="ghost" onClick={() => { setLoading(true); setError(''); setNonce((n) => n + 1) }}>تلاش دوباره</Button>
-        </div>
+        <ErrorState message={error} icon={<Trophy size={34} />}
+          action={<Button variant="ghost" onClick={() => { setLoading(true); setError(''); setNonce((n) => n + 1) }}>تلاش دوباره</Button>} />
       )}
 
       {loading && (

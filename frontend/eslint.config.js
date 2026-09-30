@@ -6,7 +6,10 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // `dist` is build output. The Python caches are excluded because a stray
+  // `.pytest_cache` with a broken ACL under this folder makes ESLint's file
+  // walker fail with EPERM before it can lint anything.
+  globalIgnores(['dist', '**/node_modules/**', '**/.pytest_cache/**', '**/__pycache__/**', '**/*.pyc']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

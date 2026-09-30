@@ -15,6 +15,7 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { PageTransition } from '../components/ui/PageTransition'
 import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { toFaDigits } from '../lib/format'
 
 const RANGES = [30, 90, 180, 365] as const
@@ -196,7 +197,8 @@ export default function AnalyticsPage() {
       </section>}
 
       {!days && !error && <Skeleton height="220px" />}
-      {error && <div className="error-state"><CircleHelp size={25} /><b>تحلیل در دسترس نیست</b><p>{error}</p><Button variant="primary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</Button></div>}
+      {error && <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={25} />}
+        action={<Button variant="primary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</Button>} />}
       {days && !error && <section className="analytics-domain-panel">
         <SectionHeader kicker="DOMAIN DIAGNOSTICS" title={DOMAINS.find((item) => item.key === domain)?.label ?? ''}
           action={<span className="progress-trend"><TrendingUp size={14} /> داده‌های ثبت‌شده</span>} />

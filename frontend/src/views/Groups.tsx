@@ -5,6 +5,8 @@ import {
   type GroupSummary, type GroupLeaderboardRow, type UserGroupDetail,
 } from '../api'
 import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { Input } from '../components/ui/Input'
 
 type GroupTab = 'overview' | 'members' | 'activity' | 'leaderboard' | 'challenges' | 'settings'
@@ -91,15 +93,17 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   }, [selected, period])
 
   if (loading) return <div className="loading-inline">در حال بارگذاری…</div>
-  if (error && !rows.length) return <div className="empty-state">{error}</div>
+  if (error && !rows.length) return <ErrorState message={error} />
   if (!groups.length) return (
-    <div className="empty-state groups-empty">
-      <Swords size={26} />
-      <b>هنوز در هیچ چالش گروهی نیستی</b>
-      <p>ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده.</p>
-      <button className="btn secondary" onClick={() => void refreshGroups()}>تلاش دوباره</button>
+    <EmptyState
+      variant="groups"
+      icon={<Swords size={26} />}
+      title="هنوز در هیچ چالش گروهی نیستی"
+      description="ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده."
+      action={<Button variant="secondary" onClick={() => void refreshGroups()}>تلاش دوباره</Button>}
+    >
       {telegramName && <small>شناسه تلگرام: {telegramName}</small>}
-    </div>
+    </EmptyState>
   )
 
   const group = groups.find((g) => g.id === selected)
@@ -161,14 +165,14 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
           onClick={() => void toggleRole(member.user_id, member.role)}
         >{member.role === 'admin' ? 'حذف ادمین' : 'ارتقا به ادمین'}</Button>}
       </div>)}
-      {!(detail?.members.length) && <div className="empty-state">فهرست اعضا در دسترس نیست.</div>}
+      {!(detail?.members.length) && <EmptyState title="فهرست اعضا در دسترس نیست." />}
     </section>}
 
-    {tab === 'activity' && <section className="participation-list"><span className="section-label">RECENT ACTIVITY</span>{detail?.activity.length ? detail.activity.map((day) => <div key={day.date} className="participation-row"><b>{day.date}</b><span>{day.submitted}/{day.expected} ثبت</span></div>) : <div className="empty-state">هنوز فعالیتی ثبت نشده.</div>}</section>}
+    {tab === 'activity' && <section className="participation-list"><span className="section-label">RECENT ACTIVITY</span>{detail?.activity.length ? detail.activity.map((day) => <div key={day.date} className="participation-row"><b>{day.date}</b><span>{day.submitted}/{day.expected} ثبت</span></div>) : <EmptyState title="هنوز فعالیتی ثبت نشده." />}</section>}
 
     {tab === 'leaderboard' && <><div className="section-head"><div><span className="section-label">LEADERBOARD / {title}</span><h2>جدول قهرمانان</h2></div></div>
       <div className="period-tabs">{periods.map(([key, label]) => <button key={key} className={period === key ? 'active' : ''} onClick={() => { setError(''); setPeriod(key) }}>{label}</button>)}</div>
-      <div className="leaderboard">{rows.length === 0 && <div className="empty-state">هنوز امتیازی ثبت نشده.</div>}{rows.map((row) => <div key={row.rank} className={'lb-row r' + row.rank}><span className="lb-rank">{row.rank <= 3 ? `#${row.rank}` : row.rank}</span><span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span><span className="lb-xp"><Zap size={12} /> {row.xp_gained.toLocaleString()}</span><span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {row.streak}</>}</span></div>)}</div>
+      <div className="leaderboard">{rows.length === 0 && <EmptyState title="هنوز امتیازی ثبت نشده." />}{rows.map((row) => <div key={row.rank} className={'lb-row r' + row.rank}><span className="lb-rank">{row.rank <= 3 ? `#${row.rank}` : row.rank}</span><span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span><span className="lb-xp"><Zap size={12} /> {row.xp_gained.toLocaleString()}</span><span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {row.streak}</>}</span></div>)}</div>
     </>}
 
     {tab === 'challenges' && <section className="challenge-card"><div className="challenge-head"><span className="section-label">GROUP CHALLENGE</span><ListChecks size={14} /></div>{detail?.challenges.map((challenge) => <div key={challenge.id}><h3>{challenge.title}</h3><p>{challenge.description}</p><div className="goal-progress-line"><i style={{ width: `${Math.min(100, challenge.progress_value / Math.max(1, challenge.goal_value) * 100)}%` }} /></div><small>{challenge.progress_value}/{challenge.goal_value} · {challenge.participant_count} عضو</small></div>)}</section>}

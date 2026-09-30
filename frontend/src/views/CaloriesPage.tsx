@@ -9,6 +9,7 @@ import {
 import { Select } from '../components/ui/Select'
 import { DateField } from '../components/ui/DateField'
 import { Button } from '../components/ui/Button'
+import { ErrorState } from '../components/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Modal } from '../components/ui/Modal'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
@@ -244,7 +245,8 @@ export default function CaloriesPage() {
   }
 
   if (loading) return <PageSkeleton title cards={3} className="nutrition-skeleton" />
-  if (error && !day) return <div className="error-state"><Sparkles size={24} /><b>تغذیه در دسترس نیست</b><p>{error}</p><Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button></div>
+  if (error && !day) return <ErrorState title="تغذیه در دسترس نیست" message={error} icon={<Sparkles size={24} />}
+    action={<Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button>} />
   if (!day) return null
 
   // Empty-state gate: without a nutrition profile the onboarding wizard IS the

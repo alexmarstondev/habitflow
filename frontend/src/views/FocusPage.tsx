@@ -16,6 +16,7 @@ import {
 } from '../lib/focusTimer'
 import Illustration from '../components/Illustration'
 import { NumberStepper } from '../components/NumberStepper'
+import { EmptyState } from '../components/EmptyState'
 import './FocusPage.css'
 import { Slider } from '../components/ui/Slider'
 
@@ -961,10 +962,11 @@ export default function FocusPage() {
       </button>
     </div>
     <div className="focus-history">
-      {history.length === 0 && <div className="empty-state illustrated calm">
-        <Illustration kind="focus" />
-        <p>هنوز جلسه‌ای ثبت نشده. اولین جلسه تمرکز عمیق را شروع کن.</p>
-      </div>}
+      {history.length === 0 && <EmptyState
+        variant="illustrated"
+        icon={<Illustration kind="focus" />}
+        description="هنوز جلسه‌ای ثبت نشده. اولین جلسه تمرکز عمیق را شروع کن."
+      />}
       {history.map((s) => (
         <button key={s.id} className={`focus-row ${s.mode === 'study' ? 'study-session-row' : ''}`} onClick={() => openSession(s)}>
           <b>{s.minutes} دقیقه</b>

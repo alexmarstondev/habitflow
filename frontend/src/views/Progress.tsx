@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { toFaDigits } from '../lib/format'
 import './Progress.css'
 
@@ -182,7 +183,8 @@ export default function Progress() {
   }, [domain, focusSessions, xp, nutrition, days])
 
   if (loading) return <div className="progress-page"><Skeleton height="42px" /><Skeleton height="220px" /><Skeleton height="120px" /></div>
-  if (error) return <div className="error-state"><CircleHelp size={25} /><b>تحلیل در دسترس نیست</b><p>{error}</p><Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button></div>
+  if (error) return <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={25} />}
+    action={<Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button>} />
 
   const domainLabel = DOMAINS.find((item) => item.key === domain)?.label ?? ''
   const hasPoints = points.some((point) => point.value !== 0)

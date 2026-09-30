@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Target, Trash2, Check } from 'lucide-react'
 import { createGoal, deleteGoal, getGoals, toggleGoalChecklistItem, updateGoal, type Goal } from '../api'
 import Illustration from '../components/Illustration'
+import { EmptyState } from '../components/EmptyState'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { NumberStepper } from '../components/NumberStepper'
 import { renderHabitIcon } from '../lib/habitIcon'
@@ -93,11 +94,12 @@ export default function GoalsPage() {
     })()}
 
     {!goals && <PageSkeleton />}
-    {goals && goals.length === 0 && <div className="empty-state illustrated">
-      <Illustration kind="goal" />
-      <b>هنوز هدفی تعریف نکردی</b>
-      <p>یک هدف بلندمدت بساز — مثل «۱۰۰ ساعت کدنویسی» یا «۵۰ چالش امنیتی» — و پیشرفتش را اینجا ببین.</p>
-    </div>}
+    {goals && goals.length === 0 && <EmptyState
+      variant="illustrated"
+      icon={<Illustration kind="goal" />}
+      title="هنوز هدفی تعریف نکردی"
+      description="یک هدف بلندمدت بساز — مثل «۱۰۰ ساعت کدنویسی» یا «۵۰ چالش امنیتی» — و پیشرفتش را اینجا ببین."
+    />}
 
     <div className="goal-list stagger">
       {goals?.map((goal) => (

@@ -19,6 +19,7 @@ import { StreakStrip } from '../components/ui/StreakStrip'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { toFaDigits } from '../lib/format'
 import './Dashboard.css'
 
@@ -174,7 +175,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     }
   }
 
-  if (error) return <div className="empty-state">{error}</div>
+  if (error) return <ErrorState message={error} />
   if (loading || !overview || !board) return <DashSkeleton />
 
   const { profile, week_activity: week, focus } = overview

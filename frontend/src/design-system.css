@@ -290,7 +290,7 @@ input[type="number"]::-webkit-outer-spin-button {
   background: var(--surface-base);
   border-color: var(--line);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-1);
 }
 
 .section-label {

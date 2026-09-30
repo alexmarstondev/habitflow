@@ -3,6 +3,9 @@ import { Award, CalendarDays, Clock, Crown, Globe, Medal, Star, Swords, Trophy, 
 import { getChallenges, type ChallengeItem } from '../api'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { formatNumber } from '../lib/format'
 
 export default function ChallengesPage() {
@@ -16,7 +19,8 @@ export default function ChallengesPage() {
   }, [nonce])
 
   if (!data && !error) return <PageSkeleton />
-  if (error) return <div className="error-state"><Swords size={26} /><b>چالش‌ها در دسترس نیستند</b><p>{error}</p><button className="btn secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</button></div>
+  if (error) return <ErrorState title="چالش‌ها در دسترس نیستند" message={error} icon={<Swords size={26} />}
+    action={<Button variant="secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</Button>} />
   if (!data) return null
 
   const official = data.official.filter((item) => status === 'all' || (status === 'completed' ? item.status === 'completed' || item.status === 'ended' : item.status === status))
@@ -40,11 +44,11 @@ export default function ChallengesPage() {
     {featured && <ChallengeCard challenge={featured} featured />}
 
     {!featured && restOfficial.length === 0 && activeGroups.length === 0 && (
-      <div className="empty-state">
-        <Swords size={26} />
-        <b>چالش فعالی وجود ندارد</b>
-        <p>چالش هفته به‌صورت خودکار هر شنبه شروع می‌شود؛ یا ربات را به یک گروه اضافه کن تا چالش گروهی بسازی.</p>
-      </div>
+      <EmptyState
+        icon={<Swords size={26} />}
+        title="چالش فعالی وجود ندارد"
+        description="چالش هفته به‌صورت خودکار هر شنبه شروع می‌شود؛ یا ربات را به یک گروه اضافه کن تا چالش گروهی بسازی."
+      />
     )}
 
     {/* ---- Official challenges ---- */}

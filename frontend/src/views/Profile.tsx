@@ -3,6 +3,8 @@ import { Camera, Flame, Medal, Snowflake, Star, Trash2 } from 'lucide-react'
 import { getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type AnalyticsResponse, type LevelInfo } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { getTelegramWebApp } from '../lib/telegram'
 import './Profile.css'
 import { Slider } from '../components/ui/Slider'
@@ -36,7 +38,7 @@ function XPRing({ level }: { level: LevelInfo }) {
 }
 
 export function Heatmap({ days }: { days: { date: string; completed: number; total: number; perfect: boolean; submitted: boolean }[] }) {
-  if (!days.length) return <div className="empty-state">داده‌ای برای نمایش نیست.</div>
+  if (!days.length) return <EmptyState title="داده‌ای برای نمایش نیست." />
   const first = new Date(days[0].date + 'T00:00:00')
   const lead = (first.getDay() + 1) % 7 // Persian week starts Saturday
   type Cell = { date: string; completed: number; total: number; perfect: boolean; submitted: boolean }
@@ -299,7 +301,7 @@ export function ProfileView() {
     getAnalytics(180).then(setAnalytics).catch(() => setAnalytics(null))
   }, [refresh])
 
-  if (error) return <div className="empty-state">{error}</div>
+  if (error) return <ErrorState message={error} />
   if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
 
   return <div className="profile-center"><div className="pc-panel"><AccountPanel profile={profile} analytics={analytics} refresh={refresh} /></div></div>

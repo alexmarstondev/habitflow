@@ -6,6 +6,9 @@ import { ProgressBar } from '../components/ui/ProgressBar'
 import { Badge } from '../components/ui/Badge'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressRing } from '../components/ProgressRing'
+import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { formatNumber, percentOf } from '../lib/format'
 
 export default function AchievementsPage() {
@@ -25,7 +28,8 @@ export default function AchievementsPage() {
   }, [data, filter])
 
   if (!data && !error) return <PageSkeleton stats />
-  if (error) return <div className="error-state"><Trophy size={26} /><b>دستاوردها در دسترس نیستند</b><p>{error}</p><button className="btn secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</button></div>
+  if (error) return <ErrorState title="دستاوردها در دسترس نیستند" message={error} icon={<Trophy size={26} />}
+    action={<Button variant="secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</Button>} />
   if (!data) return null
 
   const unlockedCount = data.unlocked_count
@@ -59,7 +63,7 @@ export default function AchievementsPage() {
     </div>
 
     {items.length === 0 && (
-      <div className="empty-state"><Trophy size={26} /><b>در این دسته هنوز دستاوردی نیست</b></div>
+      <EmptyState icon={<Trophy size={26} />} title="در این دسته هنوز دستاوردی نیست" />
     )}
   </div>
 }

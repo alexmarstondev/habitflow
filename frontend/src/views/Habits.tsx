@@ -6,6 +6,7 @@ import {
 } from '../api'
 import Illustration from '../components/Illustration'
 import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/EmptyState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
@@ -383,16 +384,15 @@ export default function HabitsToday() {
     </div>}
 
     {!dashboard && <PageSkeleton />}
-    {dashboard && habits.length === 0 && <div className="empty-state illustrated">
-      <Illustration kind="growth" />
-      <b>هنوز عادتی نساخته‌ای</b>
-      <p>اولین عادتت را بساز و به آن دسته‌بندی بده؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی.</p>
-      <button className="btn primary" onClick={openAddModal}><Plus size={15} /> ساخت اولین عادت</button>
-    </div>}
+    {dashboard && habits.length === 0 && <EmptyState
+      variant="illustrated"
+      icon={<Illustration kind="growth" />}
+      title="هنوز عادتی نساخته‌ای"
+      description="اولین عادتت را بساز و به آن دسته‌بندی بده؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی."
+      action={<Button variant="primary" icon={<Plus size={15} />} onClick={openAddModal}>ساخت اولین عادت</Button>}
+    />}
     {dashboard && habits.length > 0 && visibleHabits.length === 0 && (
-      <div className="empty-state inline calm">
-        عادتی در این دسته نیست — با «عادت جدید» یکی بساز یا دسته را عوض کن.
-      </div>
+      <EmptyState variant="inline" title="عادتی در این دسته نیست — با «عادت جدید» یکی بساز یا دسته را عوض کن." />
     )}
 
     <div className="habit-cards stagger">
