@@ -1,0 +1,362 @@
+
+/* ===========================================================================
+   ZENTRA — INTERACTION & MOTION LAYER
+   ---------------------------------------------------------------------------
+   Interaction quality, not visual identity. Nothing here changes a colour, a
+   radius or a theme token; it adds the states and the motion that make a
+   control feel native:
+
+     idle -> hover -> pressed -> active -> disabled
+
+   Rules kept deliberately:
+     * transforms and opacity only for press feedback (compositor-friendly)
+     * no animation on a control the user is not interacting with
+     * a single press scale for the whole app, so nothing feels bespoke
+     * every rule here is reversible by prefers-reduced-motion
+
+   The primitive layer lives in this file; page-level CSS is untouched.
+   =========================================================================== */
+
+/* --- the one press behaviour, shared by every interactive primitive -------- */
+.zentra-interactive,
+.btn,
+.icon-btn,
+.switch,
+.segmented button,
+.number-stepper-button,
+.select-trigger,
+.select-option,
+.datefield-trigger,
+.datefield-grid button,
+.streakstrip-cell,
+.heat-cell,
+.zentra-sheet-close {
+  transition:
+    transform var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .zentra-interactive:hover:not(:disabled):not([aria-disabled="true"]),
+  .icon-btn:hover:not(:disabled),
+  .select-trigger:hover:not(:disabled),
+  .number-stepper-button:hover:not(:disabled),
+  .zentra-sheet-close:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+}
+
+/* pressed: one subtle scale for the entire app */
+.zentra-interactive:active:not(:disabled):not([aria-disabled="true"]),
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.switch:active:not([aria-disabled="true"]),
+.switch.on:active,
+.segmented button:active,
+.number-stepper-button:active:not(:disabled),
+.select-trigger:active:not(:disabled),
+.select-option:active,
+.datefield-trigger:active:not(:disabled),
+.datefield-grid button:active:not(:disabled),
+.zentra-sheet-close:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+/* keyboard focus is never removed, only restyled */
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.switch:focus-visible,
+.segmented button:focus-visible,
+.number-stepper-button:focus-visible,
+.select-trigger:focus-visible,
+.select-option:focus-visible,
+.zentra-sheet-close:focus-visible,
+.datefield-trigger:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+/* disabled: dimmed and inert, never just a colour change */
+.btn:disabled,
+.icon-btn:disabled,
+.number-stepper-button:disabled,
+.select-trigger:disabled,
+.datefield-trigger:disabled,
+[data-disabled] {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* --- touch targets -------------------------------------------------------
+   44px minimum hit area without changing the painted size, so nothing shifts
+   visually but thumbs get a real target. */
+@media (pointer: coarse) {
+  .icon-btn::after,
+  .number-stepper-button::after,
+  .zentra-sheet-close::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .icon-btn,
+  .number-stepper-button,
+  .zentra-sheet-close {
+    position: relative;
+  }
+}
+
+/* --- switch: spring knob, damped press ---------------------------------- */
+.switch {
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.switch i {
+  transition:
+    transform var(--motion-normal) var(--ease-spring),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+.switch:active:not([aria-disabled="true"]) i {
+  transform: scale(.9);
+}
+.switch.on:active:not([aria-disabled="true"]) i {
+  transform: translateX(-18px) scale(.9);
+}
+
+/* --- segmented control: the selected pill slides ------------------------- */
+.segmented button {
+  position: relative;
+  cursor: pointer;
+}
+.segmented button[aria-selected="true"] {
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+/* --- inputs: focus ring + press, no layout shift ------------------------- */
+.field-input,
+.number-stepper-input,
+.select-trigger,
+.datefield-trigger {
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+/* --- sheet ---------------------------------------------------------------
+   Mobile: bottom sheet with a grabber, swipe-to-dismiss.
+   Desktop: a centred floating surface, where dragging is disabled because
+   swipe-dismiss is the wrong affordance for a centred dialog. */
+.zentra-sheet-layer {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  backdrop-filter: blur(6px);
+  animation: zentra-scrim-in var(--motion-fast) var(--ease-standard) both;
+  touch-action: none;
+}
+
+.zentra-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 92vh;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-block-end: 0;
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  animation: zentra-sheet-in var(--motion-slow) var(--ease-emphasized) both;
+  touch-action: none;
+  will-change: transform;
+}
+
+.zentra-sheet.is-dragging {
+  animation: none;
+  transition: none;
+}
+.zentra-sheet.is-closing {
+  animation: zentra-sheet-out 200ms var(--ease-standard) both;
+}
+
+.zentra-sheet-grabber {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: var(--sp-8) auto 0;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+
+.zentra-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-10);
+  padding: var(--sp-12) var(--sp-16) var(--sp-8);
+}
+.zentra-sheet-head h2 {
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+.zentra-sheet-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.zentra-sheet-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 var(--sp-16) var(--sp-16);
+}
+.zentra-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-8);
+  padding: var(--sp-12) var(--sp-16);
+  padding-block-end: max(var(--sp-12), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line-soft);
+}
+
+@keyframes zentra-sheet-in {
+  from { opacity: 0; transform: translateY(18px) scale(.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes zentra-sheet-out {
+  to { opacity: 0; transform: translateY(14px); }
+}
+@keyframes zentra-scrim-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@media (min-width: 720px) {
+  .zentra-sheet-layer { align-items: center; padding: var(--sp-24); }
+  .zentra-sheet {
+    width: min(560px, 100%);
+    border-block-end: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+  }
+  .zentra-sheet.wide { width: min(880px, 100%); }
+  /* a centred dialog is dismissed with its button, not a drag */
+  .zentra-sheet-grabber { display: none; }
+}
+
+/* --- grouped inset sections (settings / configuration) -------------------
+   A row, not a card: consistent height, no extra borders, subtle press. */
+.zentra-section {
+  margin-block-end: var(--sp-20);
+}
+.zentra-section-title {
+  margin: 0 0 var(--sp-6);
+  padding-inline: var(--sp-4);
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.zentra-group {
+  overflow: hidden;
+  background: var(--surface-base);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+.zentra-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--sp-10) var(--sp-12);
+  color: var(--ink);
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--line-soft);
+  cursor: pointer;
+}
+.zentra-row:last-child { border-block-end: 0; }
+.zentra-row-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.zentra-row-label { font-size: var(--font-size-label); }
+.zentra-row-desc {
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+.zentra-row-trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-6);
+  color: var(--muted);
+}
+/* the chevron is a directional affordance: it must mirror in RTL, not rotate */
+.zentra-row-trailing svg { transform: scaleX(1); }
+[dir="rtl"] .zentra-row-trailing svg { transform: scaleX(-1); }
+
+/* --- structured loading --------------------------------------------------
+   A short branded enter, not a generic spinner. */
+@keyframes zentra-enter {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.zentra-enter {
+  animation: zentra-enter var(--motion-page) var(--ease-emphasized) both;
+}
+
+/* --- charts: a single controlled draw, never a repeated bounce ----------- */
+.chart-line {
+  stroke-dasharray: var(--line-length, 1200);
+  stroke-dashoffset: var(--line-length, 1200);
+  animation: chart-draw 700ms var(--ease-emphasized) forwards;
+}
+@keyframes chart-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* --- one authoritative reduced-motion block ------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* the sheet must still be dismissible, just without the travel */
+  .zentra-sheet { animation: none; }
+  .zentra-sheet-layer { animation: none; }
+}
+
+[data-motion="reduced"] .zentra-sheet,
+[data-motion="reduced"] .zentra-sheet-layer,
+[data-motion="reduced"] .zentra-enter,
+[data-motion="reduced"] .chart-line { animation: none; }

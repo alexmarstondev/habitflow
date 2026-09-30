@@ -6,6 +6,9 @@ import './os.css'
 import './motion.css'
 import './ui.css'
 import './design-system.css'
+// Interaction & motion layer: states, press feedback, sheets, grouped rows.
+// Loaded last so it composes with the primitives above rather than competing.
+import './components/ui/interaction.css'
 import App from './App.tsx'
 import { initializeTelegram } from './lib/telegram'
 import { initAppearance } from './lib/theme'
