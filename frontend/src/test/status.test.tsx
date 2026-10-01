@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
-import { Sheet } from '../components/ui/Sheet'
+import { Modal } from '../components/ui/Modal'
+import { dragOffset } from '../lib/sheetGesture'
 
 describe('EmptyState', () => {
   it('renders the copy as direct <b>/<p> children so the stylesheet applies', () => {
@@ -74,29 +75,73 @@ describe('ErrorState', () => {
   })
 })
 
-describe('Sheet', () => {
-  it('renders as a modal dialog with an accessible name', () => {
-    render(<Sheet open onClose={() => {}} title="برگه">محتوا</Sheet>)
-    expect(screen.getByRole('dialog', { name: 'برگه' })).toBeInTheDocument()
+const grip = (container: HTMLElement) => container.querySelector('.modal-grabber') as HTMLElement
+const panelOf = (container: HTMLElement) => container.querySelector('.modal-panel') as HTMLElement
+
+function drag(container: HTMLElement, from: number, to: number) {
+  // jsdom reports zero layout, so give the panel a real height for the
+  // distance threshold to be evaluated against.
+  Object.defineProperty(panelOf(container), 'offsetHeight', { configurable: true, value: 600 })
+  const g = grip(container)
+  fireEvent.pointerDown(g, { pointerId: 1, pointerType: 'touch', clientY: from })
+  fireEvent.pointerMove(g, { pointerId: 1, pointerType: 'touch', clientY: to })
+}
+
+describe('Modal', () => {
+  // This jsdom build has no matchMedia at all, so install one we control:
+  // the dialog is a swipe-dismissable bottom sheet only below 720px.
+  const originalMatchMedia = window.matchMedia
+  let phone = true
+
+  beforeEach(() => {
+    phone = true
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: (query: string) => ({
+        matches: query.includes('min-width') ? !phone : false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      } as unknown as MediaQueryList),
+    })
   })
 
-  it('closes on Escape and releases the scroll lock', async () => {
+  afterEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: originalMatchMedia,
+    })
+  })
+
+  it('is a dialog with an accessible name and announces modal', () => {
+    render(<Modal open onClose={() => {}} title="برگه">محتوا</Modal>)
+    const dialog = screen.getByRole('dialog', { name: 'برگه' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+  })
+
+  it('closes on Escape and releases the scroll lock', () => {
     const onClose = vi.fn()
-    const { rerender, unmount } = render(<Sheet open onClose={onClose} title="برگه">x</Sheet>)
+    const { rerender, unmount } = render(<Modal open onClose={onClose} title="برگه">x</Modal>)
     expect(document.body.style.overflow).toBe('hidden')
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(onClose).toHaveBeenCalledTimes(1)
 
-    rerender(<Sheet open={false} onClose={onClose} title="برگه">x</Sheet>)
+    rerender(<Modal open={false} onClose={onClose} title="برگه">x</Modal>)
     unmount()
     expect(document.body.style.overflow).not.toBe('hidden')
   })
 
-  it('closes from the close button and moves focus into the sheet on open', async () => {
+  it('moves focus into the dialog and closes from the close button', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
-    render(<Sheet open onClose={onClose} title="برگه">x</Sheet>)
+    render(<Modal open onClose={onClose} title="برگه">x</Modal>)
 
     await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'dialog'))
 
@@ -107,9 +152,55 @@ describe('Sheet', () => {
   it('closes when the backdrop itself is pressed', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
-    const { container } = render(<Sheet open onClose={onClose} title="برگه">x</Sheet>)
-    const layer = container.querySelector('.zentra-sheet-layer') as HTMLElement
-    await user.click(layer)
+    const { container } = render(<Modal open onClose={onClose} title="برگه">x</Modal>)
+    await user.click(container.querySelector('.modal-backdrop') as HTMLElement)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a short drag — that is a scroll, not a dismiss', () => {
+    const onClose = vi.fn()
+    const { container } = render(<Modal open onClose={onClose} title="برگه">x</Modal>)
+    drag(container, 0, 8)
+    fireEvent.pointerUp(grip(container), { pointerId: 1, pointerType: 'touch', clientY: 8 })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(panelOf(container)).not.toHaveClass('is-dismissing')
+    vi.restoreAllMocks()
+  })
+
+  it('follows the finger and dismisses when dragged far enough', async () => {
+    const onClose = vi.fn()
+    const { container } = render(<Modal open onClose={onClose} title="برگه">x</Modal>)
+
+    drag(container, 0, 400)
+    // damped, not 1:1 — dragOffset(400) === 352.2, so the sheet reads as
+    // "peel away" rather than "follow every pixel"
+    const applied = panelOf(container).style.transform.match(/translateY\(([\d.]+)px\)/)
+    expect(applied).not.toBeNull()
+    expect(Number(applied?.[1])).toBeCloseTo(dragOffset(400), 5)
+
+    fireEvent.pointerUp(grip(container), { pointerId: 1, pointerType: 'touch', clientY: 400 })
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 1500 })
+  })
+
+  it('ignores a mouse drag — those users get the close button', () => {
+    const onClose = vi.fn()
+    const { container } = render(<Modal open onClose={onClose} title="برگه">x</Modal>)
+    const g = grip(container)
+    fireEvent.pointerDown(g, { pointerId: 1, pointerType: 'mouse', clientY: 0 })
+    fireEvent.pointerMove(g, { pointerId: 1, pointerType: 'mouse', clientY: 500 })
+    fireEvent.pointerUp(g, { pointerId: 1, pointerType: 'mouse', clientY: 500 })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('ignores a touch drag once the dialog is centred (>=720px)', () => {
+    phone = false
+    const onClose = vi.fn()
+    const { container } = render(<Modal open onClose={onClose} title="برگه">x</Modal>)
+    const g = grip(container)
+    fireEvent.pointerDown(g, { pointerId: 1, pointerType: 'touch', clientY: 0 })
+    fireEvent.pointerMove(g, { pointerId: 1, pointerType: 'touch', clientY: 500 })
+    fireEvent.pointerUp(g, { pointerId: 1, pointerType: 'touch', clientY: 500 })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(panelOf(container).style.transform).toBe('')
   })
 })

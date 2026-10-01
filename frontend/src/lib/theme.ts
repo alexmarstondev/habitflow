@@ -1,5 +1,3 @@
-import { updateWithViewTransition } from './viewTransition'
-
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
@@ -86,15 +84,34 @@ function writeStorage(key: string, value: string): void {
   try { localStorage.setItem(key, value) } catch { return }
 }
 
+const THEME_TRANSITION_MS = 240
+/** The very first paint must not ease in from the stylesheet defaults. */
+let themeSeen = false
+
 function transitionToTheme(theme: ThemeId): void {
   const root = document.documentElement
   const meta = THEMES.find((item) => item.id === theme)
 
-  updateWithViewTransition(() => {
+  const apply = () => {
     root.dataset.theme = theme
     root.style.colorScheme = meta?.kind === 'light' ? 'light' : 'dark'
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT))
-  })
+  }
+
+  // Section 18: a theme change only recolours. No page cross-fade, no scale, no
+  // flash — background, text, border and shadow ease over while everything else
+  // holds still. The class is committed before the swap so the transition has a
+  // previous computed style to animate from.
+  if (!themeSeen || root.dataset.motion === 'reduced') {
+    themeSeen = true
+    apply()
+    return
+  }
+
+  root.classList.add('theme-transition')
+  void root.getBoundingClientRect()
+  apply()
+  window.setTimeout(() => root.classList.remove('theme-transition'), THEME_TRANSITION_MS)
 }
 
 export function getStoredTheme(): ThemeId {

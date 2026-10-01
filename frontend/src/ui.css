@@ -708,11 +708,13 @@ html.theme-switching .daily-progress-panel{
 .event-detail dd{margin: 0;font-size: var(--font-size-label);text-align:end}
 .empty-state .btn{margin-top: var(--sp-10)}
 
-/* Post-login bridge (Section 9.16): quick, calm, no looping spectacle */
-.loading-screen--bridge{animation:zentra-enter .18s var(--ease-out-quint) both}
-.loading-screen--bridge .loading-mark{animation:zentra-enter .35s var(--ease-out-quint) both}
-.loading-screen--bridge .loading-progress{animation-duration:1.1s}
+/* Post-login bridge (Section 9.16 / 17): one short branded settle, everything
+   under 300ms. The per-screen skeleton stands in for anything longer. */
+.loading-screen--bridge{animation:zentra-enter var(--motion-fast) var(--ease-standard) both}
+.loading-screen--bridge .loading-mark{animation:zentra-enter var(--motion-normal) var(--ease-emphasized) both}
 @media (prefers-reduced-motion:reduce){.loading-screen--bridge,.loading-screen--bridge .loading-mark{animation:none}}
+[data-motion="reduced"] .loading-screen--bridge,
+[data-motion="reduced"] .loading-screen--bridge .loading-mark{animation:none}
 /* Login: single tagline instead of a marketing hero panel */
 .auth-tagline{max-width:34ch;margin: var(--sp-18) 0 0;color:var(--muted);font-size: var(--font-size-secondary);line-height:1.9}
 @media (prefers-reduced-motion:reduce){.auth-slide-icon,.auth-glow{animation:none}}

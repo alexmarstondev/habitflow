@@ -1,21 +1,21 @@
 import { BrandMark } from './Brand'
 
 /**
- * Post-login loading bridge (Section 9.16).
+ * Post-login loading bridge (Section 9.16, Section 17).
  *
- * Deliberately minimal: a brand mark plus a short fade that resolves as soon as
- * the data is ready. It is a bridge, not a splash — no infinite aura, no
- * looping particles, and the whole thing is skipped when data loads fast.
+ * A short branded transition, not a splash: no shimmer track, no spinner, no
+ * pulsing logo. The mark and label settle in well under 300ms and the bridge is
+ * skipped entirely when the data arrives first — the real skeleton lives with
+ * the screen it stands in for.
  */
 export function LoadingScreen({ label = 'در حال آماده‌سازی…' }: { label?: string }) {
   return (
     <main className="loading-screen loading-screen--bridge" aria-busy="true" aria-live="polite">
       <div className="loading-stage">
-        <BrandMark size={56} className="loading-mark" />
+        <BrandMark size={48} className="loading-mark" />
       </div>
       <div className="loading-wordmark"><b>Zentra</b></div>
       <span className="loading-label">{label}</span>
-      <div className="loading-track" aria-hidden="true"><div className="loading-progress" /></div>
     </main>
   )
 }

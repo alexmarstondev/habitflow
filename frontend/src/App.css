@@ -229,11 +229,11 @@
 
 /* ---- premium aperture loader (current) ---- */
 .loading-screen{
-  position:fixed;inset:0;z-index:120;display:grid;place-items:center;justify-items:center;gap: var(--sp-18);
+  position:fixed;inset:0;z-index:120;display:grid;place-items:center;justify-items:center;gap: var(--sp-14);
   padding: var(--sp-32);text-align:center;color:var(--ink);
-  background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--accent) 14%,transparent) 0,transparent 46%),var(--bg);
+  background:var(--bg);
 }
-.loading-stage{position:relative;width:240px;height:240px;display:grid;place-items:center}
+.loading-stage{position:relative;display:grid;place-items:center}
 .loading-aura{
   position:absolute;width:240px;height:240px;border-radius:50%;
   background:radial-gradient(circle,var(--accent-glow) 0,transparent 62%);
@@ -251,19 +251,16 @@
 @keyframes goo-swing{from{transform:rotate(0deg)}to{transform:rotate(calc(var(--dir,1) * 360deg))}}
 @keyframes goo-breathe{0%,100%{transform:scale(.82)}50%{transform:scale(1.05)}}
 
-.loading-wordmark{display:flex;gap: var(--sp-2);font:700 22px/1 var(--font-display);letter-spacing:.3px;animation:fade-up 1s var(--ease-out-quint) .25s both}
+/* Section 17: the bridge settles in under 300ms — no shimmer track, no spinner. */
+.loading-wordmark{display:flex;gap: var(--sp-2);font:700 22px/1 var(--font-display);letter-spacing:.3px;animation:loading-settle var(--motion-fast) var(--ease-standard) 30ms both}
 .loading-wordmark .accent{color:var(--accent-bright);margin-inline-start:1px}
-.loading-label{color:var(--muted);font-size: var(--font-size-secondary);animation:fade-up 1s var(--ease-out-quint) .4s both}
-@keyframes fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.loading-track{width:min(240px,62vw);height:3px;border-radius:999px;background:var(--line-soft);overflow:hidden;animation:fade-up 1s var(--ease-out-quint) .55s both}
-.loading-progress{height:100%;width:40%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--accent-bright),transparent);animation:track-slide 1.5s var(--ease-in-out-soft) infinite}
-@keyframes track-slide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+.loading-label{color:var(--muted);font-size: var(--font-size-secondary);animation:loading-settle var(--motion-page) var(--ease-emphasized) 70ms both}
+@keyframes loading-settle{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (max-width:560px){
-  .loading-stage{width:190px;height:190px}
-  .loading-aura{width:200px;height:200px}
+  .loading-wordmark{font-size: var(--font-size-h3-plus)}
 }
 @media (prefers-reduced-motion: reduce){
-  .loading-aura,.goo-core,.goo-arm,.loading-wordmark,.loading-label,.loading-track,.loading-progress{animation:none!important;transform:none!important}
+  .loading-aura,.goo-core,.goo-arm,.loading-wordmark,.loading-label{animation:none!important;transform:none!important}
   .goo-core{transform:scale(1)}
   .goo-arm{transform:rotate(var(--rest,0deg))}
 }

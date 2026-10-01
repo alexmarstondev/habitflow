@@ -29,8 +29,7 @@
 .datefield-trigger,
 .datefield-grid button,
 .streakstrip-cell,
-.heat-cell,
-.zentra-sheet-close {
+.heat-cell {
   transition:
     transform var(--motion-fast) var(--ease-standard),
     opacity var(--motion-fast) var(--ease-standard),
@@ -44,8 +43,7 @@
   .zentra-interactive:hover:not(:disabled):not([aria-disabled="true"]),
   .icon-btn:hover:not(:disabled),
   .select-trigger:hover:not(:disabled),
-  .number-stepper-button:hover:not(:disabled),
-  .zentra-sheet-close:hover:not(:disabled) {
+  .number-stepper-button:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--ink) 7%, transparent);
   }
 }
@@ -61,8 +59,7 @@
 .select-trigger:active:not(:disabled),
 .select-option:active,
 .datefield-trigger:active:not(:disabled),
-.datefield-grid button:active:not(:disabled),
-.zentra-sheet-close:active:not(:disabled) {
+.datefield-grid button:active:not(:disabled) {
   transform: scale(.97);
 }
 
@@ -74,7 +71,6 @@
 .number-stepper-button:focus-visible,
 .select-trigger:focus-visible,
 .select-option:focus-visible,
-.zentra-sheet-close:focus-visible,
 .datefield-trigger:focus-visible {
   outline: 2px solid var(--accent-bright);
   outline-offset: 2px;
@@ -96,8 +92,7 @@
    visually but thumbs get a real target. */
 @media (pointer: coarse) {
   .icon-btn::after,
-  .number-stepper-button::after,
-  .zentra-sheet-close::after {
+  .number-stepper-button::after {
     content: "";
     position: absolute;
     inset: 50% auto auto 50%;
@@ -106,8 +101,7 @@
     transform: translate(-50%, -50%);
   }
   .icon-btn,
-  .number-stepper-button,
-  .zentra-sheet-close {
+  .number-stepper-button {
     position: relative;
   }
 }
@@ -151,119 +145,6 @@
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard);
-}
-
-/* --- sheet ---------------------------------------------------------------
-   Mobile: bottom sheet with a grabber, swipe-to-dismiss.
-   Desktop: a centred floating surface, where dragging is disabled because
-   swipe-dismiss is the wrong affordance for a centred dialog. */
-.zentra-sheet-layer {
-  position: fixed;
-  z-index: 90;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
-  backdrop-filter: blur(6px);
-  animation: zentra-scrim-in var(--motion-fast) var(--ease-standard) both;
-  touch-action: none;
-}
-
-.zentra-sheet {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-height: 92vh;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-block-end: 0;
-  border-start-start-radius: var(--radius-lg);
-  border-start-end-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3);
-  animation: zentra-sheet-in var(--motion-slow) var(--ease-emphasized) both;
-  touch-action: none;
-  will-change: transform;
-}
-
-.zentra-sheet.is-dragging {
-  animation: none;
-  transition: none;
-}
-.zentra-sheet.is-closing {
-  animation: zentra-sheet-out 200ms var(--ease-standard) both;
-}
-
-.zentra-sheet-grabber {
-  flex: none;
-  width: 36px;
-  height: 4px;
-  margin: var(--sp-8) auto 0;
-  border-radius: var(--radius-pill);
-  background: var(--line);
-}
-
-.zentra-sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-10);
-  padding: var(--sp-12) var(--sp-16) var(--sp-8);
-}
-.zentra-sheet-head h2 {
-  margin: 0;
-  font-size: var(--font-size-body);
-}
-.zentra-sheet-close {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-.zentra-sheet-body {
-  flex: 1;
-  overflow: auto;
-  padding: 0 var(--sp-16) var(--sp-16);
-}
-.zentra-sheet-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--sp-8);
-  padding: var(--sp-12) var(--sp-16);
-  padding-block-end: max(var(--sp-12), env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line-soft);
-}
-
-@keyframes zentra-sheet-in {
-  from { opacity: 0; transform: translateY(18px) scale(.985); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes zentra-sheet-out {
-  to { opacity: 0; transform: translateY(14px); }
-}
-@keyframes zentra-scrim-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@media (min-width: 720px) {
-  .zentra-sheet-layer { align-items: center; padding: var(--sp-24); }
-  .zentra-sheet {
-    width: min(560px, 100%);
-    border-block-end: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-  }
-  .zentra-sheet.wide { width: min(880px, 100%); }
-  /* a centred dialog is dismissed with its button, not a drag */
-  .zentra-sheet-grabber { display: none; }
 }
 
 /* --- grouped inset sections (settings / configuration) -------------------
@@ -333,14 +214,16 @@
   animation: zentra-enter var(--motion-page) var(--ease-emphasized) both;
 }
 
-/* --- charts: a single controlled draw, never a repeated bounce ----------- */
-.chart-line {
-  stroke-dasharray: var(--line-length, 1200);
-  stroke-dashoffset: var(--line-length, 1200);
-  animation: chart-draw 700ms var(--ease-emphasized) forwards;
-}
-@keyframes chart-draw {
-  to { stroke-dashoffset: 0; }
+/* --- theme change: recolour the surface, never animate the page -----------
+   Scoped to four paint properties for ~240ms. Transform, opacity and layout
+   stay out of the list on purpose — no scale, no fade, no flash. */
+.theme-transition,
+.theme-transition * {
+  transition:
+    background-color 220ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 220ms ease;
 }
 
 /* --- one authoritative reduced-motion block ------------------------------ */
@@ -351,12 +234,8 @@
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
-  /* the sheet must still be dismissible, just without the travel */
-  .zentra-sheet { animation: none; }
-  .zentra-sheet-layer { animation: none; }
 }
 
-[data-motion="reduced"] .zentra-sheet,
-[data-motion="reduced"] .zentra-sheet-layer,
-[data-motion="reduced"] .zentra-enter,
-[data-motion="reduced"] .chart-line { animation: none; }
+[data-motion="reduced"] .zentra-enter { animation: none; }
+[data-motion="reduced"] .chart-line { animation: none; stroke-dashoffset: 0; }
+[data-motion="reduced"] .chart-dot { animation: none; opacity: 1; }

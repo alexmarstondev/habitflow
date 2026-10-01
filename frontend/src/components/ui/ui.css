@@ -87,14 +87,19 @@
 /* Chart ------------------------------------------------------------------ */
 .chart{margin: 0;display:flex;flex-direction:column;gap: var(--sp-6)}
 .chart svg{width:100%;overflow:visible}
-.chart-line{stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1200;stroke-dashoffset:1200;animation:ui-draw .8s var(--ease-out-quint) forwards}
-.chart-dot{fill:var(--surface);stroke:var(--accent);stroke-width:2}
+/* `--line-length` is measured from the real path at runtime (getTotalLength),
+   so the sweep covers exactly one pass of the geometry. The draw only arms once
+   the figure has been seen on screen — never on every render. */
+.chart-line{stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--line-length,1200);stroke-dashoffset:var(--line-length,1200)}
+.chart.is-drawn .chart-line{animation:chart-draw 700ms var(--ease-emphasized) forwards}
+.chart-dot{fill:var(--surface);stroke:var(--accent);stroke-width:2;opacity:0}
+.chart.is-drawn .chart-dot{animation:ui-pop .3s var(--ease-emphasized) both}
 .chart-bars{display:flex;align-items:flex-end;gap: var(--sp-6)}
 .chart-bar-cell{flex:1;display:flex;flex-direction:column;align-items:center;gap: var(--sp-4);height:100%;justify-content:flex-end}
 .chart-bar{width:100%;min-height:2px;background:color-mix(in srgb,var(--accent) 78%,transparent);border-radius:var(--radius-sm) var(--radius-sm) 0 0;transform-origin:bottom;animation:ui-grow .7s var(--ease-out-quint) both}
 .chart-bar-cell small{color:var(--muted);font-size: var(--font-size-micro-9)}
 .chart-caption{color:var(--muted);font-size: var(--font-size-micro-10)}
-@keyframes ui-draw{to{stroke-dashoffset:0}}
+@keyframes chart-draw{to{stroke-dashoffset:0}}
 
 /* Completion check ------------------------------------------------------- */
 .completion-check{display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:var(--radius-pill);background:transparent;transition:border-color .15s var(--ease-standard),background-color .15s var(--ease-standard)}
@@ -116,8 +121,9 @@
 
 @media (prefers-reduced-motion:reduce){
   .btn-spinner,.skeleton{animation:none}
-  .modal-backdrop,.modal-panel,.toast,.progressbar-fill,.chart-line,.chart-bar,.completion-check.is-checked svg,.streakstrip-cell,.pagetransition{animation:none}
-  .chart-line{stroke-dashoffset:0}
+  .modal-backdrop,.modal-panel,.toast,.progressbar-fill,.chart-bar,.completion-check.is-checked svg,.streakstrip-cell,.pagetransition{animation:none}
+  .chart-line{animation:none;stroke-dashoffset:0}
+  .chart-dot{animation:none;opacity:1}
   .completion-check.is-checked svg{stroke-dashoffset:0}
   .chart-bar{transform:none}
 }
@@ -186,6 +192,16 @@
 .modal-foot{display:flex;align-items:center;justify-content:flex-end;gap: var(--sp-8);padding: var(--sp-12) var(--sp-16);border-top:1px solid var(--line)}
 @keyframes ui-fade{from{opacity:0}to{opacity:1}}
 @keyframes ui-sheet{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* swipe-to-dismiss: the grip is the drag handle, and only on phone-width
+   bottom sheets. The body is never a drag target so content keeps scrolling. */
+.modal-grabber{display:none}
+.modal-panel.is-dragging{animation:none;transition:none}
+.modal-panel.is-dismissing{animation:ui-sheet-out var(--motion-fast) var(--ease-standard) both}
+@keyframes ui-sheet-out{to{opacity:0;transform:translateY(24px)}}
+@media (max-width:719px){
+  .modal-grabber{display:block;width:36px;height:4px;margin:var(--sp-8) auto 0;border-radius:var(--radius-pill);background:var(--line);touch-action:none}
+  .modal-head{touch-action:none}
+}
 @media (min-width:720px){
   .modal-backdrop{align-items:center;padding: var(--sp-24)}
   .modal-panel{width:min(560px,100%);border-radius:var(--radius-lg)}
