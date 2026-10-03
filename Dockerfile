@@ -17,7 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./backend/
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
-COPY data/habitflow_data.json ./seed/habitflow_data.json
+COPY seed/habitflow_data.json ./seed/habitflow_data.json
 
 RUN mkdir -p /data
 
