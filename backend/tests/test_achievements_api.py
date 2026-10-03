@@ -38,7 +38,7 @@ def test_secret_achievements_hidden_until_unlocked():
     user["achievements"]["night_owl"] = {"unlocked_at": "now"}
     view = ach.public_view(user)
     night_owl = next(a for a in view if a["key"] == "night_owl")
-    assert night_owl["title"] == "Night Owl"
+    assert night_owl["title"] == "جغد شب"
 
 
 def test_level_achievement_requires_real_level():
@@ -153,6 +153,38 @@ def test_leaderboard_returns_top_three_and_bounded_current_window():
         assert row["rank"] <= 3 or abs(row["rank"] - current_rank) <= 1
 
 
+def test_leaderboard_windows_around_a_mid_table_viewer_rank_15_of_26():
+    """Section 0.8: a viewer at #15 of 26 must see their own neighbourhood.
+
+    The earlier test only exercised a rank-6 viewer of 6, which cannot
+    distinguish "window centred on me" from "just show the top 3".
+    """
+    from fastapi.testclient import TestClient
+    from backend.api import SESSION_COOKIE, _create_browser_session, app
+    from backend import main as habitflow
+
+    users = habitflow.data.setdefault("users", {})
+    created = [f"w26-{index}" for index in range(26)]
+    # 1e6 scale keeps this seed clear of xp totals other tests leave behind.
+    for index, uid in enumerate(created):
+        users[uid] = {"display_name": f"W{index}", "xp_total": 1_000_000 - index * 1_000,
+                      "xp_events": [], "xp_by_date": {}}
+    try:
+        client = TestClient(app)
+        client.cookies.set(SESSION_COOKIE, _create_browser_session("w26-14"))
+        body = client.get("/api/leaderboard?period=all&window=2").json()
+        assert body["current"]["user_id"] == "w26-14"
+        assert body["current"]["rank"] == 15
+        ranks = {row["rank"] for row in body["window"]}
+        assert {1, 2, 3} <= ranks          # podium stays pinned
+        assert {13, 14, 15, 16, 17} <= ranks  # window centred on #15
+        assert len(ranks) > 3              # more than the top 3 came back
+        assert body["total_ranked"] >= 26
+    finally:
+        for uid in created:
+            users.pop(uid, None)
+
+
 def test_leaderboard_scope_narrows_to_group_members():
     from fastapi.testclient import TestClient
     from backend.api import SESSION_COOKIE, _create_browser_session, app
@@ -180,6 +212,51 @@ def test_leaderboard_scope_narrows_to_group_members():
         for uid in created_users:
             users.pop(uid, None)
         habitflow.data.get("groups", {}).pop("scope-group", None)
+
+
+def test_leaderboard_never_pods_zero_score_rows():
+    """Section 9.9 / "podium with no ranked rows".
+
+    Zero-XP members stay ranked (the viewer can find themselves) but never
+    occupy podium seats, an all-zero board returns no rows at all so the
+    frontend renders its empty state, and a lone scorer yields a top3 shorter
+    than three (which the frontend correctly shows as a plain list).
+    """
+    from fastapi.testclient import TestClient
+    from backend.api import SESSION_COOKIE, _create_browser_session, app
+    from backend import main as habitflow
+
+    users = habitflow.data.setdefault("users", {})
+    created = ["pod-a", "pod-b", "pod-c"]
+    for uid in created:
+        users[uid] = {"display_name": uid, "xp_total": 0, "xp_events": [], "xp_by_date": {}}
+    habitflow.data.setdefault("groups", {})["pod-group"] = {
+        "title": "گروه", "members": {uid: {"status": "active"} for uid in created},
+    }
+    try:
+        client = TestClient(app)
+        client.cookies.set(SESSION_COOKIE, _create_browser_session("pod-a"))
+        # Scoped to the group so other tests' leftover users can't pollute it.
+        empty = client.get("/api/leaderboard?period=all&scope=friends").json()
+        assert empty["top3"] == []
+        assert empty["window"] == []
+        assert empty["total_ranked"] == 3
+
+        users["pod-b"]["xp_total"] = 70
+        users["pod-b"]["xp_events"] = [{"id": "e1", "amount": 70, "reason": "focus session", "at": "2026-10-02T12:00:00"}]
+        users["pod-b"]["xp_by_date"] = {"2026-10-02": 70}
+        lone = client.get("/api/leaderboard?period=all&scope=friends").json()
+        assert [row["user_id"] for row in lone["top3"]] == ["pod-b"]
+        ids = [row["user_id"] for row in lone["window"]]
+        assert ids[0] == "pod-b", "the scorer keeps the pinned seat"
+        # The zero-XP viewer keeps their own seat in the window, just unpinned.
+        viewer_row = next(row for row in lone["window"] if row["user_id"] == "pod-a")
+        assert viewer_row["rank"] == 2
+        assert lone["total_ranked"] == 3
+    finally:
+        for uid in created:
+            users.pop(uid, None)
+        habitflow.data.get("groups", {}).pop("pod-group", None)
 
 
 def test_persistence_status_hides_secrets():

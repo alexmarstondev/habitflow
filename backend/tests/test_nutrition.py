@@ -31,3 +31,16 @@ def test_invalid_test_totals_are_not_created_in_nutrition():
     user = {"nutrition": {"version": 1, "targets": {"calories": 2000, "protein": 120, "carbs": 250, "fat": 65}, "entries": [], "favorites": [], "recent": []}}
     entry = nutrition.add_entry(user, food_id="tea", meal="snack", quantity=1, unit="cup", day="2026-03-02")
     assert entry["calories"] >= 0
+
+
+def test_seed_catalog_ships_100_plus_foods_covering_every_category():
+    """Section 9.7.4: extend the seed to 100+ items covering every FoodCategory."""
+    required_categories = {
+        "خورشت‌ها", "پلوها", "برنج", "کباب", "صبحانه", "نان", "لبنیات",
+        "میوه", "سبزیجات", "نوشیدنی", "شیرینی", "دسر", "فست‌فود",
+        "غذاهای خانگی", "تنقلات",
+    }
+    categories = {food["category"] for food in nutrition.FOODS}
+    assert len(nutrition.FOODS) >= 100, f"expected 100+ seeded foods, found {len(nutrition.FOODS)}"
+    missing = required_categories - categories
+    assert not missing, f"missing seed categories: {sorted(missing)}"

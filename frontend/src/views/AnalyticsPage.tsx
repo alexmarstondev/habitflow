@@ -14,11 +14,11 @@ import { SectionHeader } from '../components/ui/SectionHeader'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { PageTransition } from '../components/ui/PageTransition'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
 import { toFaDigits } from '../lib/format'
 
-const RANGES = [30, 90, 180, 365] as const
+const RANGES = [7, 30, 90, 365] as const
 const WEEKDAYS_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه']
 type Domain = 'focus' | 'study' | 'habits' | 'nutrition' | 'consistency'
 const DOMAINS: { key: Domain; label: string; icon: typeof Timer }[] = [
@@ -30,6 +30,16 @@ const DOMAINS: { key: Domain; label: string; icon: typeof Timer }[] = [
 ]
 
 function fa(value: number): string { return toFaDigits(Number(value.toFixed(1))) }
+
+/** Local YYYY-MM-DD key (offset by whole days) for range-scoped fetches. */
+function dayKey(offsetDays = 0): string {
+  const day = new Date()
+  day.setDate(day.getDate() + offsetDays)
+  const month = String(day.getMonth() + 1).padStart(2, '0')
+  const date = String(day.getDate()).padStart(2, '0')
+  return `${day.getFullYear()}-${month}-${date}`
+}
+
 function shortDate(value: string): string {
   return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(`${value}T00:00:00`))
 }
@@ -72,7 +82,7 @@ export default function AnalyticsPage() {
   useEffect(() => {
     let active = true
     Promise.allSettled([
-      getActivity(range), getAnalytics(range), getFocusHistoryRange(100), getNutritionSummary(range), getWeeklyReview(),
+      getActivity(range), getAnalytics(range), getFocusHistoryRange(100, dayKey(-(range - 1))), getNutritionSummary(range), getWeeklyReview(),
     ]).then(([activityResult, analyticsResult, focusResult, nutritionResult, weeklyResult]) => {
       if (!active) return
       if (activityResult.status === 'fulfilled') setDays(activityResult.value.days ?? [])
@@ -153,6 +163,8 @@ export default function AnalyticsPage() {
   }, [studySessions])
 
   const habitRates = analytics?.habits ?? []
+  const currentStreak = habitRates.reduce((max, habit) => Math.max(max, habit.streak_current ?? 0), 0)
+  const bestStreak = habitRates.reduce((max, habit) => Math.max(max, habit.streak_best ?? 0), 0)
   const submittedDays = days?.filter((row) => row.submitted).length ?? 0
   const activeDays = days?.filter((row) => row.score > 0).length ?? 0
   const perfectDays = days?.filter((row) => row.perfect).length ?? 0
@@ -215,6 +227,10 @@ export default function AnalyticsPage() {
               </div>
               <ChartLine variant="bar" data={(days ?? []).slice(-Math.min(range, 60)).map((row) => ({ label: shortDate(row.date), value: row.focus_minutes }))} unit=" دقیقه" height={180} />
               <h3 className="analytics-subhead">برنامه‌ریزی‌شده در برابر واقعی</h3>
+              <div className="analytics-metrics analytics-metrics--pair">
+                <StatBlock label="برنامه‌ریزی‌شده" value={`${fa(Math.round(focusStats.planned))} دقیقه`} />
+                <StatBlock label="واقعی" value={`${fa(Math.round(focusStats.actual))} دقیقه`} />
+              </div>
               <ChartLine variant="bar" data={[
                 { label: 'برنامه', value: Math.round(focusStats.planned) },
                 { label: 'واقعی', value: Math.round(focusStats.actual) },
@@ -238,7 +254,8 @@ export default function AnalyticsPage() {
             {domain === 'habits' && <>
               <div className="analytics-metrics">
                 <StatBlock label="میانگین نرخ تکمیل" value={`${fa(habitRates.length ? habitRates.reduce((sum, habit) => sum + habit.rate, 0) / habitRates.length : 0)}٪`} />
-                <StatBlock label="استریک فعلی" value={`${fa(analytics?.summary?.active_streak ?? 0)} روز`} />
+                <StatBlock label="استریک فعلی" value={`${fa(currentStreak)} روز`} hint="در میان همه عادت‌ها" />
+                <StatBlock label="بهترین استریک" value={`${fa(bestStreak)} روز`} hint="در میان همه عادت‌ها" />
                 <StatBlock label="بهترین عادت" value={analytics?.summary.best_habit ?? '—'} />
                 <StatBlock label="نیازمند توجه" value={analytics?.summary.worst_habit ?? '—'} />
                 <StatBlock label="عادت‌های دارای سابقه" value={fa(habitRates.length)} />

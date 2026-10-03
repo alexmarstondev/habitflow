@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-LATEST_VERSION = 8
+LATEST_VERSION = 9
 
 
 def _ensure_user_economy(user: dict[str, Any]) -> None:
@@ -184,7 +184,38 @@ def migrate_v6_to_v7(payload: dict[str, Any]) -> None:
 
 
 def ensure_latest_user_shape(user: dict[str, Any]) -> None:
-    """Backfill every additive per-user container introduced up to v7."""
+    """Backfill every additive per-user container introduced up to v8.
+
+    Called from *every* user-creation path (``get_user``,
+    ``create_email_account``, nutrition onboarding) as well as from the
+    migration chain, so a brand-new account must end up with exactly the
+    same key set as an account that was migrated from v2. Before this the
+    function only backfilled the v6/v7 keys, leaving new users 19 keys
+    short (``xp_total``, ``stats``, ``focus_sessions``, ``daily_reports``,
+    ...); nothing crashed because readers default defensively, but the two
+    paths silently diverged and would keep doing so on every future
+    container.
+    """
+    # v3 economy + streak counters
+    _ensure_user_economy(user)
+    # v4 progression containers
+    user.setdefault("streak_freezes", 0)
+    user.setdefault("freeze_history", [])
+    user.setdefault("badges", [])
+    user.setdefault("season_xp", {})
+    stats = user.setdefault("stats", {})
+    stats.setdefault("last_freeze_level", 0)
+    # v5: False keeps the tutorial visible for genuinely new accounts
+    # (v4->v5 runs earlier in the chain, so existing users already hold True).
+    user.setdefault("tutorial_completed", False)
+    # v6 personal-OS containers
+    user.setdefault("focus_sessions", [])
+    user.setdefault("goals", {})
+    user.setdefault("connections", {})
+    user.setdefault("notifications", [])
+    user.setdefault("external_activity", {})
+    # v7/v8 containers
+    user.setdefault("daily_reports", {})
     user.setdefault("email_auth", {})
     user.setdefault("onboarding", {"done": False})
     user.setdefault("preferences", {"theme": "midnight", "reduce_motion": False})
@@ -200,6 +231,50 @@ def ensure_latest_user_shape(user: dict[str, Any]) -> None:
     nutrition.setdefault("custom_foods", [])
 
 
+def migrate_v8_to_v9(payload: dict[str, Any]) -> None:
+    """Group owner assignment + verified Telegram chat link (Section 9.12).
+
+    Additive only:
+    - every group gains an active ``owner`` (creator first, else the member
+      who has been around the longest) so role guards are actually reachable;
+    - numeric ids (real Telegram chat ids) get ``telegram_chat_id`` backfilled
+      — non-numeric hand-seeded ids stay unlinked so the UI never claims a
+      connection that does not exist.
+    """
+    groups = payload.get("groups")
+    if isinstance(groups, dict):
+        for key, group in groups.items():
+            if not isinstance(group, dict):
+                continue
+            members = group.get("members")
+            if not isinstance(members, dict):
+                members = {}
+                group["members"] = members
+            group_id = str(group.get("id") or key)
+            numeric_id = group_id.lstrip("-").isdigit()
+            if numeric_id:
+                group.setdefault("telegram_chat_id", group_id)
+            active = {
+                member_key: member
+                for member_key, member in members.items()
+                if isinstance(member, dict) and member.get("status") == "active"
+            }
+            if any(member.get("role") == "owner" for member in active.values()):
+                continue
+            if not active:
+                continue
+            created_by = str(group.get("created_by") or "")
+            if created_by in active:
+                active[created_by]["role"] = "owner"
+            else:
+                first = min(
+                    active.items(),
+                    key=lambda item: str((item[1] or {}).get("joined_at") or ""),
+                )
+                first[1]["role"] = "owner"
+    payload["version"] = 9
+
+
 MIGRATIONS: dict[int, Any] = {
     2: migrate_v2_to_v3,
     3: migrate_v3_to_v4,
@@ -207,6 +282,7 @@ MIGRATIONS: dict[int, Any] = {
     5: migrate_v5_to_v6,
     6: migrate_v6_to_v7,
     7: migrate_v7_to_v8,
+    8: migrate_v8_to_v9,
 }
 
 

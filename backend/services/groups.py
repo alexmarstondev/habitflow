@@ -72,7 +72,7 @@ def minutes_until_deadline(group: dict[str, Any], now_local: datetime) -> float:
 # ---------------------------------------------------------------------------
 
 def ensure_group(data: dict[str, Any], chat_id: int | str, title: str, chat_type: str,
-                 created_by: int | None = None, now_iso: str | None = None) -> dict[str, Any]:
+                 created_by: int | str | None = None, now_iso: str | None = None) -> dict[str, Any]:
     groups: dict[str, Any] = data.setdefault("groups", {})
     key = str(chat_id)
     group = groups.get(key)
@@ -90,13 +90,20 @@ def ensure_group(data: dict[str, Any], chat_id: int | str, title: str, chat_type
             "members": {},
             "days": {},
             "settings": {},
+            # The group record exists because the bot observed this chat —
+            # that server-side event is the verified link (Section 9.12).
+            "telegram_chat_id": key,
         }
         groups[key] = group
+        if created_by is not None:
+            # The creator becomes the owner; without this every role guard
+            # would 403 forever (Section 9.12 owner assignment).
+            upsert_member(group, created_by, now_iso=now_iso, source="join", role="owner")
     else:
         group["active"] = True
         if title:
             group["title"] = title
-
+        
     # welcome / rules / spam defaults (idempotent, additive)
     from .group_extras import ensure_group_extras
 
@@ -127,6 +134,31 @@ def member_role(member: dict[str, Any] | None) -> str:
 def has_role(member: dict[str, Any] | None, minimum: str) -> bool:
     """Server-side authorization check. Never trust a client-supplied flag."""
     return ROLE_RANK[member_role(member)] >= ROLE_RANK[minimum]
+
+
+def member_lookup_keys(user_id: int | str, user: dict[str, Any] | None = None) -> list[str]:
+    """All member-table keys this account may act as (Section 9.12 linking).
+
+    A web account linked through the explicit Telegram linking flow shares the
+    group membership stored under its Telegram id — the mapping goes through
+    ``email_auth.telegram_linked_id``, never through a client-supplied id.
+    """
+    keys = [str(user_id)]
+    linked = str(((user or {}).get("email_auth") or {}).get("telegram_linked_id") or "")
+    if linked.isdigit() and linked not in keys:
+        keys.append(linked)
+    return keys
+
+
+def resolve_member(group: dict[str, Any], user_id: int | str,
+                   user: dict[str, Any] | None = None) -> tuple[str | None, dict[str, Any] | None]:
+    """Active member record for this account (direct or linked), else (None, None)."""
+    members = group.get("members") or {}
+    for key in member_lookup_keys(user_id, user):
+        member = members.get(key)
+        if isinstance(member, dict) and member.get("status") == "active":
+            return key, member
+    return None, None
 
 
 def upsert_member(group: dict[str, Any], user_id: int | str, username: str = "",

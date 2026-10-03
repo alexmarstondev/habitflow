@@ -5,6 +5,7 @@ import {
   registerEmail, startTelegramLogin,
   type ApiError, type TelegramLinkStart,
 } from '../api'
+import { qk, useApiQuery } from '../queries'
 import { BrandMark } from '../components/Brand'
 import { applyTheme, getStoredAppearanceMode, getSystemTheme } from '../lib/theme'
 
@@ -24,13 +25,9 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
     return mode
   })
   // Only the auth methods the backend reports as available are offered.
-  const [authModes, setAuthModes] = useState<{ telegram: boolean; google: boolean; email: boolean }>({ telegram: true, google: false, email: false })
-
-  useEffect(() => {
-    getAuthModes()
-      .then((modes) => setAuthModes({ telegram: modes.telegram, google: modes.google, email: modes.email }))
-      .catch(() => undefined)
-  }, [])
+  // Unloaded resolves to `undefined`, which keeps google hidden exactly as the
+  // old `{ google: false }` default did.
+  const { data: authModes } = useApiQuery(qk.authModes, getAuthModes)
 
   function toggleLoginTheme() {
     const next = loginTheme === 'dark' ? 'light' : 'dark'
@@ -147,6 +144,26 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       </div>
       {/* One short, human sentence — not a marketing paragraph (Section 9.15). */}
       <p className="auth-tagline">تمرکز، عادت و پیشرفتت را در یک جا نگه دار.</p>
+      {/* Static product preview — the real UI, not a hero gradient (Section 9.15). */}
+      <div className="auth-product-preview" aria-hidden="true">
+        <div className="preview-topline"><span>امروز، شنبه</span><b>۷۲٪ روز</b></div>
+        <div className="preview-progress"><i /></div>
+        <div className="preview-habit-row">
+          <span className="preview-check">✓</span>
+          <div><b>مرور درس</b><small>۲۵ دقیقه تمرکز</small></div>
+          <strong>۱۲ روز</strong>
+        </div>
+        <div className="preview-habit-row">
+          <span className="preview-check">✓</span>
+          <div><b>ورزش صبحگاهی</b><small>۳۰ دقیقه دویدن</small></div>
+          <strong>۸ روز</strong>
+        </div>
+        <div className="preview-habit-row">
+          <span className="preview-check empty" />
+          <div><b>مطالعهٔ شب</b><small>۱۵ صفحه</small></div>
+          <strong>۴ روز</strong>
+        </div>
+      </div>
     </div>
 
     <div className="auth-panel">
@@ -161,7 +178,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       </button>
 
       {/* Only auth methods the backend actually supports are listed (Section 9.15). */}
-      {authModes.google && <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
+      {authModes?.google && <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
         <GoogleG /> ادامه با گوگل
       </button>}
 

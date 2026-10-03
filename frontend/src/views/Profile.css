@@ -5,6 +5,7 @@
 /* ----------------------------- Profile Center hub -------------------------- */
 .profile-center {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-16);
   animation: view-in var(--motion-slow) var(--ease-out-quint) both;
 }
@@ -259,3 +260,26 @@
 .avatar-crop img{width:132px;height:132px;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--line);transform-origin:center;transition:transform var(--motion-fast) var(--ease-standard)}
 .avatar-crop label{display:grid;gap: var(--sp-4);color:var(--muted);font-size: var(--font-size-caption)}
 .avatar-crop-actions{display:flex;gap: var(--sp-8);justify-content:flex-end}
+
+/* Section 9.14 — theme-driven cover band behind the identity hero (no user upload). */
+.profile-hero { overflow: hidden; }
+.profile-hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 96px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-bright) 26%, transparent), color-mix(in srgb, var(--accent) 8%, transparent) 55%, transparent); pointer-events: none; }
+.profile-hero > * { position: relative; }
+/* Section 9.14 — small weekly focus chart. */
+.profile-focus-week .section-head { align-items: center; }
+.pfw-total { color: var(--muted); font-size: var(--font-size-caption); }
+.pfw-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-8); align-items: end; min-height: 120px; margin-top: var(--sp-6); }
+.pfw-day { display: grid; grid-template-rows: 1fr auto auto; justify-items: center; gap: var(--sp-4); align-items: end; min-height: 110px; }
+.pfw-day i { width: 60%; min-height: 6px; border-radius: var(--radius-pill); background: var(--line); }
+.pfw-day i.on { background: linear-gradient(180deg, var(--accent-bright), var(--accent)); }
+.pfw-day b { color: var(--muted); font-size: var(--font-size-micro-10); font-weight: 600; }
+.pfw-day small { color: var(--muted); font-size: var(--font-size-caption); }
+/* Section 9.14 — active goals summary. */
+.profile-goals .section-head { margin-bottom: var(--sp-4); }
+.profile-goal { display: grid; gap: var(--sp-6); padding: var(--sp-10) 0; border-bottom: 1px solid var(--line-soft); }
+.profile-goal:last-child { border-bottom: 0; }
+.profile-goal-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-8); }
+.profile-goal-head b { font-size: var(--font-size-secondary); }
+.profile-goal-head small { color: var(--accent-bright); font-size: var(--font-size-label); }
+.profile-goal-num { color: var(--muted); font-size: var(--font-size-caption); }
+.profile-empty-note { color: var(--muted); font-size: var(--font-size-caption); }

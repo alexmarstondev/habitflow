@@ -32,9 +32,9 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
   if (!open) return null
 
   const commands: Command[] = [
-    { id: 'add-habit', label: 'افزودن عادت جدید', hint: 'Action', icon: 'action', run: () => { onAddHabit(); onClose() } },
-    { id: 'start-focus', label: 'شروع جلسه فوکوس', hint: 'Focus', icon: 'action', run: () => { onNavigate('focus'); onStartFocus(); onClose() } },
-    { id: 'complete-habit', label: 'تکمیل اولین عادت باقی‌مانده امروز', hint: 'Action', icon: 'action', run: () => { onNavigate('dashboard'); onToggleFirstPendingHabit(); onClose() } },
+    { id: 'add-habit', label: 'افزودن عادت جدید', hint: 'عملیات', icon: 'action', run: () => { onAddHabit(); onClose() } },
+    { id: 'start-focus', label: 'شروع جلسه فوکوس', hint: 'تمرکز', icon: 'action', run: () => { onNavigate('focus'); onStartFocus(); onClose() } },
+    { id: 'complete-habit', label: 'تکمیل اولین عادت باقی‌مانده امروز', hint: 'عملیات', icon: 'action', run: () => { onNavigate('dashboard'); onToggleFirstPendingHabit(); onClose() } },
     ...NAV_ITEMS.map((item): Command => ({
       id: `nav-${item.view}`,
       label: `رفتن به ${item.label}`,
@@ -45,14 +45,14 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
     {
       id: 'sync-github',
       label: 'همگام‌سازی GitHub',
-      hint: 'Connections',
+      hint: 'اتصال‌ها',
       icon: 'action',
       run: () => { onNavigate('connections'); void syncProvider('github').catch(() => undefined); onClose() },
     },
     {
       id: 'open-activity',
       label: 'باز کردن نمودار فعالیت',
-      hint: 'Activity',
+      hint: 'فعالیت',
       icon: 'action',
       run: () => { onNavigate('activity'); onClose() },
     },

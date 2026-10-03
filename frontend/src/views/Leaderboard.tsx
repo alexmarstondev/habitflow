@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Crown, Flame, Medal, Sparkles, Trophy, Users } from 'lucide-react'
 import {
   getLeaderboard, getMe,
-  type LeaderboardResponse,
   type LeaderboardScope,
   type LeaderboardRow,
 } from '../api'
-import { Avatar } from '../components/Avatar'
+import { qk, useApiQuery } from '../queries'
+import { Avatar } from '../components/ui/Avatar'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Badge } from '../components/ui/Badge'
-import { formatNumber } from '../lib/format'
+import { formatNumber, toFaDigits } from '../lib/format'
 
 const PERIODS: { key: 'today' | 'week' | 'month' | 'all'; label: string }[] = [
   { key: 'today', label: 'امروز' },
@@ -35,14 +35,14 @@ function xp(n: number) {
 function Row({ row, me }: { row: LeaderboardRow; me: boolean }) {
   return (
     <div className={`lb-row ${me ? 'lb-row--me' : ''}`} aria-current={me ? 'true' : undefined}>
-      <span className={`lb-rank lb-rank--${row.rank <= 3 ? row.rank : 'n'}`}>{row.rank}</span>
+      <span className={`lb-rank lb-rank--${row.rank <= 3 ? row.rank : 'n'}`}>{toFaDigits(String(row.rank))}</span>
       <Avatar photoUrl={row.photo_url} name={row.name} size={42} />
       <div className="lb-id">
         <b>{row.name} {me && <Badge tone="accent">شما</Badge>}</b>
         {row.username && <small>@{row.username}</small>}
       </div>
-      <span className="lb-badge" title={`سطح ${row.level}`}><Sparkles size={12} /> {row.level}</span>
-      <span className="lb-streak" title="استریک"><Flame size={13} /> {row.streak}</span>
+      <span className="lb-badge" title={`سطح ${toFaDigits(String(row.level))}`}><Sparkles size={12} /> {toFaDigits(String(row.level))}</span>
+      <span className="lb-streak" title="استریک"><Flame size={13} /> {toFaDigits(String(row.streak))}</span>
       <b className="lb-xp">{xp(row.xp)} امتیاز</b>
     </div>
   )
@@ -51,24 +51,18 @@ function Row({ row, me }: { row: LeaderboardRow; me: boolean }) {
 export function LeaderboardPage() {
   const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all')
   const [scope, setScope] = useState<LeaderboardScope>('global')
-  const [data, setData] = useState<LeaderboardResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [nonce, setNonce] = useState(0)
-  const [meId, setMeId] = useState('')
 
-  useEffect(() => {
-    getMe().then((profile) => setMeId(String(profile.user_id))).catch(() => undefined)
-  }, [])
+  const { data: me } = useApiQuery(qk.me, getMe)
+  const meId = me ? String(me.user_id) : ''
 
-  useEffect(() => {
-    let active = true
-    getLeaderboard(period, scope)
-      .then((d) => { if (active) setData(d) })
-      .catch(() => { if (active) setError('بارگذاری جدول امتیازات ناموفق بود.') })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [period, scope, nonce])
+  const { data, isError, isFetching, refetch } = useApiQuery(
+    qk.leaderboard(period, scope), () => getLeaderboard(period, scope))
+
+  // The query owns loading/error now: a new period or scope is a new key, so it
+  // starts blank and error-free without the manual setLoading/setError resets.
+  const failed = isError && !isFetching
+  const loading = isFetching || (!data && !failed)
+  const error = failed ? 'بارگذاری جدول امتیازات ناموفق بود.' : ''
 
   const contextRows = data?.window ?? []
   const top3 = data?.top3 ?? []
@@ -83,9 +77,9 @@ export function LeaderboardPage() {
           <h1>جدول <em>امتیازات</em></h1>
         </div>
         <div className="lb-controls">
-          <SegmentedControl label="دامنه" value={scope} onChange={(next) => { setLoading(true); setError(''); setScope(next) }}
+          <SegmentedControl label="دامنه" value={scope} onChange={setScope}
             options={SCOPES.map((item) => ({ value: item.key, label: item.label }))} />
-          <SegmentedControl label="بازه" value={period} onChange={(next) => { setLoading(true); setError(''); setPeriod(next) }}
+          <SegmentedControl label="بازه" value={period} onChange={setPeriod}
             options={PERIODS.map((item) => ({ value: item.key, label: item.label }))} />
         </div>
       </header>
@@ -94,7 +88,7 @@ export function LeaderboardPage() {
 
       {error && (
         <ErrorState message={error} icon={<Trophy size={34} />}
-          action={<Button variant="ghost" onClick={() => { setLoading(true); setError(''); setNonce((n) => n + 1) }}>تلاش دوباره</Button>} />
+          action={<Button variant="ghost" onClick={() => void refetch()}>تلاش دوباره</Button>} />
       )}
 
       {loading && (
@@ -132,7 +126,7 @@ export function LeaderboardPage() {
             ))}
           </div>
           {typeof data?.total_ranked === 'number' && data.total_ranked > listRows.length + top3.length && (
-            <p className="lb-window-note">نمایش {listRows.length + top3.length} ردیف از {formatNumber(data.total_ranked)} نفر</p>
+            <p className="lb-window-note">نمایش {formatNumber(listRows.length + top3.length)} ردیف از {formatNumber(data.total_ranked)} نفر</p>
           )}
         </>
       )}

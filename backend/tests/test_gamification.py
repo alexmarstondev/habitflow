@@ -101,8 +101,25 @@ def test_level_progress_snapshot():
     assert snap["next_title"] == levels.level_title(4)[0]
 
 
+def test_level_progress_never_exposes_a_zero_denominator():
+    """Section 0.9: the Home badge rendered "50 / 0".
+
+    Every surface that shows "into / for_next" reads this snapshot, so the
+    denominator has to be a live integer for every XP amount a user can hold —
+    including 0 and an exact threshold, where the next level's ceiling sits
+    exactly on the current total.
+    """
+    samples = [0, 1, 49, 50, 149, 150, 299, 300, 500, 1000, 10**6, levels.xp_for_level(levels.MAX_LEVEL)]
+    for total in samples:
+        snap = levels.level_progress(total)
+        assert snap["xp_for_next"] >= 1, f"zero denominator at {total} XP"
+        assert snap["xp_into_level"] >= 0
+        assert isinstance(snap["progress"], int)
+        assert 0 <= snap["progress"] <= 100, snap["progress"]
+
+
 def test_titles_exist_for_milestones():
-    expected = {1: "Rookie", 5: "Builder", 10: "Warrior", 20: "Machine",
-                30: "Beast", 50: "Legend"}
+    expected = {1: "تازه‌کار", 5: "سازنده", 10: "جنگجو", 20: "ماشین",
+                30: "هیولا", 50: "افسانه"}
     for level, title in expected.items():
         assert levels.level_title(level)[0] == title

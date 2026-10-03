@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { DEFAULT_ALARM_SETTINGS, type AlarmSettings } from './soundscape'
 
 export type FocusPhase = 'idle' | 'running' | 'paused'
 
@@ -57,19 +58,42 @@ function readPersisted(): FocusTimerState | null {
 
 export type FocusAlarmKey = 'chime' | 'bell' | 'digital' | 'soft'
 
-const FOCUS_ALARM_KEY = 'zentra-focus-alarm-v1'
+const FOCUS_ALARM_KEY = 'zentra-focus-alarm-v1' // legacy: soundId only
+const FOCUS_ALARM_SETTINGS_KEY = 'zentra-alarm-settings-v1'
 let alarmContext: AudioContext | null = null
 let alarmInterval: number | null = null
 
-export function getFocusAlarm(): FocusAlarmKey {
+function sanitizeAlarmId(value: unknown): FocusAlarmKey {
+  return value === 'bell' || value === 'digital' || value === 'soft' ? value : 'chime'
+}
+
+/** Spec 9.6 AlarmSettings: sound choice, volume, repeat count, mute — all persisted. */
+export function getFocusAlarmSettings(): AlarmSettings {
   try {
-    const value = localStorage.getItem(FOCUS_ALARM_KEY)
-    return value === 'bell' || value === 'digital' || value === 'soft' ? value : 'chime'
-  } catch { return 'chime' }
+    const raw = localStorage.getItem(FOCUS_ALARM_SETTINGS_KEY)
+    const legacy = localStorage.getItem(FOCUS_ALARM_KEY)
+    const parsed = raw ? (JSON.parse(raw) as Partial<AlarmSettings>) : null
+    const repeat = Number(parsed?.repeatCount)
+    const volume = Number(parsed?.volume)
+    return {
+      soundId: sanitizeAlarmId(parsed?.soundId ?? legacy),
+      volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : DEFAULT_ALARM_SETTINGS.volume,
+      repeatCount: Number.isFinite(repeat) ? Math.min(10, Math.max(1, Math.round(repeat))) : DEFAULT_ALARM_SETTINGS.repeatCount,
+      muted: parsed?.muted === true,
+    }
+  } catch { return { ...DEFAULT_ALARM_SETTINGS } }
+}
+
+export function setFocusAlarmSettings(settings: AlarmSettings): void {
+  try { localStorage.setItem(FOCUS_ALARM_SETTINGS_KEY, JSON.stringify(settings)) } catch { /* storage unavailable */ }
+}
+
+export function getFocusAlarm(): FocusAlarmKey {
+  return getFocusAlarmSettings().soundId as FocusAlarmKey
 }
 
 export function setFocusAlarm(alarm: FocusAlarmKey): void {
-  try { localStorage.setItem(FOCUS_ALARM_KEY, alarm) } catch { /* storage unavailable */ }
+  setFocusAlarmSettings({ ...getFocusAlarmSettings(), soundId: alarm })
 }
 
 function alarmContextOrNull(): AudioContext | null {
@@ -84,6 +108,7 @@ function alarmContextOrNull(): AudioContext | null {
 
 function playAlarmBurst(alarm: FocusAlarmKey, ctx: AudioContext): void {
   const now = ctx.currentTime + 0.03
+  const peak = Math.max(0.0001, 0.22 * getFocusAlarmSettings().volume)
   const pairs: Array<[number, number]> =
     alarm === 'bell' ? [[523, 784], [659, 988], [784, 1175]]
       : alarm === 'digital' ? [[1046, 1046], [1318, 1318], [1568, 1568]]
@@ -97,7 +122,7 @@ function playAlarmBurst(alarm: FocusAlarmKey, ctx: AudioContext): void {
       osc.type = alarm === 'digital' ? 'square' : alarm === 'bell' ? 'triangle' : 'sine'
       osc.frequency.value = freq
       gain.gain.setValueAtTime(0.0001, start + i * 0.12)
-      gain.gain.exponentialRampToValueAtTime(0.22, start + i * 0.12 + 0.02)
+      gain.gain.exponentialRampToValueAtTime(peak, start + i * 0.12 + 0.02)
       gain.gain.exponentialRampToValueAtTime(0.0001, start + i * 0.12 + 0.4)
       osc.connect(gain)
       gain.connect(ctx.destination)
@@ -124,14 +149,28 @@ export function acknowledgeFocusAlarm(): void {
   stopFocusAlarm()
 }
 
-function startFocusAlarm(alarm: FocusAlarmKey = getFocusAlarm()): void {
+/**
+ * Ring the selected alarm until acknowledged. Exported for the Focus page's
+ * own expiry tick: the engine starts the alarm from its expiry handler, but
+ * the page's local interval can win the race to notice zero — without this,
+ * that path transitioned to Review silently with no alarm at all.
+ */
+export function startFocusAlarm(alarm: FocusAlarmKey = getFocusAlarm()): void {
   stopFocusAlarm()
+  const settings = getFocusAlarmSettings()
+  if (settings.muted) return
   const ctx = alarmContextOrNull()
   if (!ctx) return
-  playAlarmBurst(alarm, ctx)
-  alarmInterval = window.setInterval(() => {
-    if (alarmContext) playAlarmBurst(alarm, alarmContext)
-  }, 2400)
+  const limit = Math.max(1, Math.min(10, Math.round(settings.repeatCount)))
+  let played = 0
+  const ring = () => {
+    if (alarmContext !== ctx) return
+    playAlarmBurst(alarm, ctx)
+    played += 1
+    if (played >= limit) stopFocusAlarm()
+  }
+  ring()
+  if (played < limit) alarmInterval = window.setInterval(ring, 2400)
 }
 
 function stopFocusAlarm(): void {
@@ -220,34 +259,67 @@ export function subscribeFocusCompletion(listener: (session: FinishedFocusSessio
 
 export function stopFocusTimer(): FinishedFocusSession | null {
   if (state.status === 'idle') return null
-  const wasRunning = state.status === 'running'
-  const remaining = wasRunning
+  const remaining = state.status === 'running'
     ? Math.max(0, Math.round(((state.deadlineMs ?? Date.now()) - Date.now()) / 1000))
     : state.remainingSec
   const targetMinutes = state.activeMinutes || state.preset
+  const pausedSeconds = Math.min(MAX_WALL_SECONDS, Math.max(0, state.pausedSeconds))
   const elapsedSeconds = state.startedAtMs ? Math.round((Date.now() - state.startedAtMs) / 1000) : targetMinutes * 60 - remaining
-  const actualSeconds = Math.max(1, elapsedSeconds)
-  const focusSeconds = state.startedAtMs ? Math.max(1, elapsedSeconds - state.pausedSeconds) : actualSeconds
+  const focusSeconds = Math.max(1, Math.min(MAX_FOCUS_SECONDS, elapsedSeconds - pausedSeconds))
   const minutes = Math.max(1, Math.ceil(focusSeconds / 60))
   const label = state.label
-  const session = { minutes, label, targetMinutes, actualSeconds, focusSeconds, pausedSeconds: state.pausedSeconds, startedAt: state.startedAtMs ? new Date(state.startedAtMs).toISOString() : null, endedAt: new Date().toISOString() }
+  const session = { minutes, label, targetMinutes, actualSeconds: Math.min(MAX_WALL_SECONDS, focusSeconds + pausedSeconds), focusSeconds, pausedSeconds, startedAt: state.startedAtMs ? new Date(state.startedAtMs).toISOString() : null, endedAt: new Date().toISOString() }
   state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: null }
   publish()
   updateTitle()
   return session
 }
 
-function handleExpiry(): void {
-  startFocusAlarm()
+/** The only durable copy of a session that finished while nobody was listening. */
+export const COMPLETED_SESSION_KEY = 'zentra-focus-completed-v1'
+
+/** Hard ceilings mirroring FocusCompletePayload on the server. */
+const MAX_FOCUS_SECONDS = 480 * 60
+const MAX_WALL_SECONDS = 57600
+
+function buildFinishedSession(): FinishedFocusSession {
   const targetMinutes = Math.max(1, state.activeMinutes || state.preset)
-  const pausedSeconds = state.startedAtMs ? Math.max(0, Math.round((Date.now() - state.startedAtMs) / 1000) - targetMinutes * 60) : state.pausedSeconds
-  const session = { minutes: targetMinutes, label: state.label, targetMinutes, actualSeconds: targetMinutes * 60 + pausedSeconds, focusSeconds: targetMinutes * 60, pausedSeconds, startedAt: state.startedAtMs ? new Date(state.startedAtMs).toISOString() : null, endedAt: new Date().toISOString() }
-  try { localStorage.setItem('zentra-focus-completed-v1', JSON.stringify(session)) } catch { /* storage unavailable */ }
+  const planned = targetMinutes * 60
+  // Real accumulated pauses only. Deriving this from "seconds past the deadline"
+  // reported a sleeping tab as hours of pause, which pushed actual_seconds over
+  // the server cap and made the completion call 422.
+  const pausedSeconds = Math.min(MAX_WALL_SECONDS, Math.max(0, state.pausedSeconds))
+  const elapsed = state.startedAtMs ? Math.max(0, Math.round((Date.now() - state.startedAtMs) / 1000)) : planned
+  const focusSeconds = Math.max(1, Math.min(planned, elapsed - pausedSeconds))
+  return {
+    minutes: Math.max(1, Math.ceil(focusSeconds / 60)),
+    label: state.label,
+    targetMinutes,
+    actualSeconds: Math.min(MAX_WALL_SECONDS, focusSeconds + pausedSeconds),
+    focusSeconds,
+    pausedSeconds,
+    startedAt: state.startedAtMs ? new Date(state.startedAtMs).toISOString() : null,
+    endedAt: new Date().toISOString(),
+  }
+}
+
+/**
+ * Record a finished session durably, then hand it to whoever is listening.
+ * The draft is written before anything else because it is the only copy that
+ * survives a reload; the consumer clears it once the server has confirmed.
+ */
+function commitFinishedSession(session: FinishedFocusSession): void {
+  try { localStorage.setItem(COMPLETED_SESSION_KEY, JSON.stringify(session)) } catch { /* storage unavailable */ }
   state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: session }
   publish()
   updateTitle()
   completionListeners.forEach((listener) => listener(session))
   state = { ...state, finished: null }
+}
+
+function handleExpiry(): void {
+  startFocusAlarm()
+  commitFinishedSession(buildFinishedSession())
 }
 
 function engineTick(): void {
@@ -273,7 +345,10 @@ export function initFocusTimerEngine(): void {
   if (persisted) {
     state = persisted
     if (state.status === 'running' && state.deadlineMs && state.deadlineMs <= Date.now()) {
-      state = { status: 'idle', preset: state.preset, label: '', activeMinutes: state.preset, deadlineMs: null, remainingSec: 0, startedAtMs: null, pausedSeconds: 0, focusSeconds: 0, finished: null }
+      // The tab slept past the deadline while we were away. Resetting to idle
+      // here threw the session away with no completion event and no draft, so a
+      // reload was unconditional data loss. Commit it instead.
+      commitFinishedSession(buildFinishedSession())
     }
   }
   engineTimer = window.setInterval(engineTick, 1000)

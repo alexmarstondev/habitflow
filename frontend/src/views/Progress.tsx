@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Activity, BarChart3, BookOpen, CircleHelp, Focus, Leaf, Target, TrendingUp, Trophy } from 'lucide-react'
 import { getActivity, getAnalytics, getAchievements, getFocusHistory, getNutritionDay, getXPHistory, type ActivityRow, type AnalyticsResponse, type FocusSession, type NutritionDay, type XPEvent } from '../api'
 import { Tabs } from '../components/ui/Tabs'
+import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { StatBlock } from '../components/ui/StatBlock'
 import { ChartLine } from '../components/ui/ChartLine'
 import { ListRow } from '../components/ui/ListRow'
@@ -9,12 +10,15 @@ import { SectionHeader } from '../components/ui/SectionHeader'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
-import { toFaDigits } from '../lib/format'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
+import { formatNumber, percentOf, toFaDigits } from '../lib/format'
+import type { View } from '../lib/nav'
 import './Progress.css'
 
 type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'nutrition' | 'consistency' | 'xp'
+/** The four series the Overview trend switcher offers (Section 9.3). */
+type OverviewMetric = 'consistency' | 'focus' | 'habits' | 'study'
 type Point = { label: string; value: number }
 
 const DOMAINS: { key: Domain; label: string; icon: typeof Activity }[] = [
@@ -34,7 +38,7 @@ function dateLabel(value: string): string {
 
 function metricValue(domain: Domain, row: ActivityRow): number {
   if (domain === 'focus') return row.focus_minutes
-  if (domain === 'habits') return row.total_habits ? Math.round(row.completed / row.total_habits * 100) : 0
+  if (domain === 'habits') return percentOf(row.completed, row.total_habits)
   return row.score
 }
 
@@ -42,6 +46,7 @@ function metricUnit(domain: Domain): string {
   if (domain === 'focus' || domain === 'study') return ' دقیقه'
   if (domain === 'nutrition') return ' کالری'
   if (domain === 'xp') return ' XP'
+  if (domain === 'habits' || domain === 'consistency') return '٪'
   return ''
 }
 
@@ -80,8 +85,56 @@ function periodDelta(days: ActivityRow[] | undefined, pick: (row: ActivityRow) =
   return Math.round(total(recent) - total(previous))
 }
 
-export default function Progress() {
+/** Same comparison for ratio metrics, where summing percentages is meaningless. */
+function periodAvgDelta(days: ActivityRow[] | undefined, pick: (row: ActivityRow) => number,
+                        keep?: (row: ActivityRow) => boolean): number {
+  if (!days || days.length < 2) return 0
+  const recent = days.slice(-7).filter((row) => !keep || keep(row))
+  const previous = days.slice(-14, -7).filter((row) => !keep || keep(row))
+  if (!recent.length || !previous.length) return 0
+  const avg = (rows: ActivityRow[]) => rows.reduce((sum, row) => sum + pick(row), 0) / rows.length
+  return Math.round((avg(recent) - avg(previous)) * 10) / 10
+}
+
+/** Sum over items whose timestamp falls in [from, to) — ISO strings compare lexicographically. */
+function windowSum<T extends { at?: string; date?: string }>(items: T[], from: string, to: string | undefined,
+                                                              pick: (item: T) => number): number {
+  const stamp = (item: T) => String(item.at ?? item.date ?? '')
+  return items.filter((item) => stamp(item) >= from && (to === undefined || stamp(item) < to))
+    .reduce((total, item) => total + pick(item), 0)
+}
+
+/** Empty-state shortcut has to leave the page — a CTA that only re-sets state is a dead button. */
+const DOMAIN_CTA: Record<Domain, { view: View; label: string }> = {
+  overview: { view: 'checklist', label: 'ثبت فعالیت امروز' },
+  focus: { view: 'focus', label: 'شروع یک جلسه Focus' },
+  habits: { view: 'habits', label: 'ثبت عادت امروز' },
+  study: { view: 'focus', label: 'شروع یک جلسه Focus' },
+  nutrition: { view: 'calories', label: 'ثبت وعده غذایی' },
+  consistency: { view: 'checklist', label: 'ثبت فعالیت امروز' },
+  xp: { view: 'focus', label: 'شروع یک جلسه Focus' },
+}
+
+/** Window the "current value" number describes, so Change and Current never read as the same period. */
+const DOMAIN_WINDOW: Record<Domain, string> = {
+  overview: 'امروز',
+  focus: '۷ روز اخیر',
+  habits: 'امروز',
+  study: '۷ روز اخیر',
+  nutrition: 'امروز',
+  consistency: 'امروز',
+  xp: '۷ روز اخیر',
+}
+
+/** Nutrition has no server-side yesterday to compare against — don't claim a weekly change. */
+const HAS_WEEK_COMPARISON: Record<Domain, boolean> = {
+  overview: true, focus: true, habits: true, study: true,
+  nutrition: false, consistency: true, xp: true,
+}
+
+export default function Progress({ onNavigate }: { onNavigate?: (view: View) => void } = {}) {
   const [domain, setDomain] = useState<Domain>('overview')
+  const [overviewMetric, setOverviewMetric] = useState<OverviewMetric>('consistency')
   const [activity, setActivity] = useState<{ days: ActivityRow[] } | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([])
@@ -91,8 +144,13 @@ export default function Progress() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
-  // Stable "one week ago" reference so period deltas stay pure during render.
-  const [weekAgo] = useState(() => new Date(Date.now() - 7 * 86400000).toISOString())
+  // Stable day keys so period deltas stay pure during render.
+  const [weekAgoKey] = useState(() => new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10))
+  const [twoWeeksAgoKey] = useState(() => new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10))
+  // Current → Trend → Change → History must all describe ONE metric (Section
+  // 9.3). On Overview that metric is whatever the switcher picks, so the panel
+  // never shows a "current value" from a different series than its chart.
+  const active: Domain = domain === 'overview' ? overviewMetric : domain
 
   useEffect(() => {
     Promise.allSettled([getActivity(30), getAnalytics(30), getFocusHistory(100), getNutritionDay(), getXPHistory(100), getAchievements()]).then(([activityResult, analyticsResult, focusResult, nutritionResult, xpResult, achievementResult]) => {
@@ -107,47 +165,57 @@ export default function Progress() {
   }, [])
 
   const days = activity?.days
-  const points = useMemo< Point[]>(() => {
-    if (domain === 'xp') return xp ? buildXpPoints(xp.events) : []
-    if (domain === 'nutrition') {
+  const points = useMemo<Point[]>(() => {
+    if (active === 'xp') return xp ? buildXpPoints(xp.events) : []
+    if (active === 'nutrition') {
       if (!nutrition) return []
       return nutrition.totals.calories > 0 ? [{ label: dateLabel(nutrition.date), value: nutrition.totals.calories }] : []
     }
-    if (domain === 'study') return buildFocusPoints(focusSessions)
-    if (domain === 'overview') return days ? buildActivityPoints('consistency', days) : []
-    return days ? buildActivityPoints(domain, days) : []
-  }, [days, domain, focusSessions, nutrition, xp])
+    if (active === 'study') return buildFocusPoints(focusSessions)
+    return days ? buildActivityPoints(active, days) : []
+  }, [days, active, focusSessions, nutrition, xp])
 
   const latest = days?.at(-1)
   const totalFocus = days?.reduce((sum, row) => sum + row.focus_minutes, 0) ?? 0
-  const habitRate = latest && latest.total_habits ? Math.round(latest.completed / latest.total_habits * 100) : 0
+  const habitRate = latest ? percentOf(latest.completed, latest.total_habits) : 0
+  const studySessions = useMemo(() => focusSessions.filter((session) => session.mode === 'study'
+    && session.status !== 'active' && session.status !== 'paused'), [focusSessions])
 
+  // Derived-per-render values (habitRate) stay out of the dependency list: the
+  // React Compiler refuses to memoize when a dep is recomputed each render.
   const currentValue = useMemo(() => {
-    switch (domain) {
-      case 'focus': return totalFocus
-      case 'habits': return habitRate
-      case 'study': return focusSessions.filter((session) => session.mode === 'study').reduce((sum, session) => sum + focusMinutes(session), 0)
+    const today = days?.at(-1)
+    switch (active) {
+      case 'focus': return (days ?? []).slice(-7).reduce((sum, row) => sum + row.focus_minutes, 0)
+      case 'habits': return today ? percentOf(today.completed, today.total_habits) : 0
+      case 'study': return windowSum(studySessions, weekAgoKey, undefined, focusMinutes)
       case 'nutrition': return nutrition?.totals.calories ?? 0
-      case 'xp': return xp?.total ?? 0
-      case 'consistency': return days?.filter((row) => row.submitted).length ?? 0
-      default: return latest?.score ?? 0
+      case 'xp': return xp ? windowSum(xp.events, weekAgoKey, undefined, (event) => event.amount) : 0
+      default: return today?.score ?? 0
     }
-  }, [domain, totalFocus, habitRate, focusSessions, nutrition, xp, days, latest])
+  }, [active, days, studySessions, weekAgoKey, nutrition, xp])
 
   const delta = useMemo(() => {
-    switch (domain) {
+    switch (active) {
       case 'focus': return periodDelta(days, (row) => row.focus_minutes)
-      case 'habits': return periodDelta(days, (row) => row.total_habits ? Math.round(row.completed / row.total_habits * 100) : 0)
-      case 'consistency': return periodDelta(days, (row) => row.submitted ? 1 : 0)
-      default: return domain === 'xp' ? (xp?.events.filter((event) => event.at >= weekAgo).reduce((sum, event) => sum + event.amount, 0) ?? 0) : 0
+      case 'habits': return periodAvgDelta(days, (row) => percentOf(row.completed, row.total_habits),
+        (row) => row.total_habits > 0)
+      case 'consistency': return periodAvgDelta(days, (row) => row.score)
+      case 'study': return windowSum(studySessions, weekAgoKey, undefined, focusMinutes)
+        - windowSum(studySessions, twoWeeksAgoKey, weekAgoKey, focusMinutes)
+      case 'xp': return xp
+        ? windowSum(xp.events, weekAgoKey, undefined, (event) => event.amount)
+          - windowSum(xp.events, twoWeeksAgoKey, weekAgoKey, (event) => event.amount)
+        : 0
+      default: return 0
     }
-  }, [domain, days, xp, weekAgo])
+  }, [active, days, studySessions, weekAgoKey, twoWeeksAgoKey, xp])
 
   const history = useMemo(() => {
-    switch (domain) {
+    switch (active) {
       case 'focus':
       case 'study': {
-        const studyOnly = domain === 'study'
+        const studyOnly = active === 'study'
         return focusSessions
           .filter((session) => !studyOnly || session.mode === 'study')
           .filter((session) => session.status !== 'active' && session.status !== 'paused')
@@ -176,11 +244,11 @@ export default function Progress() {
         return (days ?? []).filter((row) => row.score > 0).slice(-20).reverse().map((row) => ({
           id: row.date,
           title: dateLabel(row.date),
-          subtitle: `${row.completed}/${row.total_habits} عادت · ${row.focus_minutes} دقیقه فوکوس`,
+          subtitle: `${fa(row.completed)} / ${fa(row.total_habits)} عادت · ${fa(row.focus_minutes)} دقیقه فوکوس`,
           meta: `${fa(row.score)}٪`,
         }))
     }
-  }, [domain, focusSessions, xp, nutrition, days])
+  }, [active, focusSessions, xp, nutrition, days])
 
   if (loading) return <div className="progress-page"><Skeleton height="42px" /><Skeleton height="220px" /><Skeleton height="120px" /></div>
   if (error) return <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={25} />}
@@ -207,36 +275,52 @@ export default function Progress() {
         <StatBlock label="سطح" value={latest ? fa(latest.level) : '—'} hint={latest ? `امتیاز امروز ${fa(latest.score)}٪` : undefined} />
         <StatBlock label="استریک" value={`${fa(analytics?.summary?.active_streak ?? 0)} روز`} hint={achievementCount ? `${fa(achievementCount)} دستاورد باز شده` : undefined} />
         <StatBlock label="فوکوس ۳۰ روز" value={`${fa(totalFocus)} دقیقه`} delta={periodDelta(days, (row) => row.focus_minutes)} />
-        <StatBlock label="تکمیل عادت‌ها" value={`${fa(habitRate)}٪`} delta={periodDelta(days, (row) => row.total_habits ? Math.round(row.completed / row.total_habits * 100) : 0)} />
+        <StatBlock label="تکمیل عادت‌ها" value={`${fa(habitRate)}٪`} delta={periodAvgDelta(days, (row) => percentOf(row.completed, row.total_habits), (row) => row.total_habits > 0)} />
       </div>
     </section>}
 
     <section className="progress-domain-panel">
-      <SectionHeader kicker="DOMAIN TREND" title={domainLabel} action={<span className="progress-trend"><TrendingUp size={14} /> داده‌های ثبت‌شده</span>} />
+      <SectionHeader kicker="DOMAIN TREND" title={domainLabel} action={
+        domain === 'overview'
+          ? <SegmentedControl<OverviewMetric>
+              label="معیار نمودار"
+              value={overviewMetric}
+              onChange={setOverviewMetric}
+              options={[
+                { value: 'consistency', label: 'استمرار' },
+                { value: 'focus', label: 'فوکوس' },
+                { value: 'habits', label: 'عادت‌ها' },
+                { value: 'study', label: 'مطالعه' },
+              ]}
+              className="progress-metric-switch"
+            />
+          : <span className="progress-trend"><TrendingUp size={14} /> داده‌های ثبت‌شده</span>
+      } />
 
       {/* Current → Trend → Change → History (Section 9.3 template) */}
       <div className="progress-metric-head">
-        <StatBlock label="مقدار فعلی" value={`${fa(currentValue)}${metricUnit(domain)}`} delta={delta} />
+        <StatBlock label="مقدار فعلی" value={`${fa(currentValue)}${metricUnit(active)}`} delta={delta}
+          hint={DOMAIN_WINDOW[active]} />
       </div>
 
       {hasPoints
-        ? <ChartLine data={points} unit={metricUnit(domain)} height={200} />
+        ? <ChartLine data={points} unit={metricUnit(active)} height={200} />
         : <EmptyState
           title={`${domainLabel} هنوز شروع نشده`}
           description="وقتی اولین داده‌ی واقعی این حوزه ثبت شود، روند و تاریخچه‌اش اینجا ساخته می‌شود."
-          action={<Button variant="primary" onClick={() => setDomain(domain === 'nutrition' ? 'nutrition' : 'focus')}>
-            {domain === 'nutrition' ? 'ثبت وعده غذایی' : 'شروع یک جلسه Focus'}
+          action={<Button variant="primary" onClick={() => onNavigate?.(DOMAIN_CTA[active].view)}>
+            {DOMAIN_CTA[active].label}
           </Button>}
         />}
 
       {hasPoints && <div className="progress-change-row">
         <ProgressBar label="پیشرفت همین حوزه نسبت به بیشترین مقدار بازه" value={(() => {
           const max = Math.max(...points.map((point) => point.value), 1)
-          return (currentValue / max) * 100
+          return percentOf(currentValue, max)
         })()} showValue />
-        <span className="progress-delta-note">
-          {delta === 0 ? 'تغییری نسبت به هفته قبل ثبت نشده' : `${delta > 0 ? 'رشد' : 'کاهش'} ${fa(Math.abs(delta))} ${metricUnit(domain).trim()} نسبت به هفته قبل`}
-        </span>
+        {HAS_WEEK_COMPARISON[active] && <span className="progress-delta-note">
+          {delta === 0 ? 'تغییری نسبت به هفته قبل ثبت نشده' : `${delta > 0 ? 'رشد' : 'کاهش'} ${formatNumber(Math.abs(delta))} ${metricUnit(active).trim()} نسبت به هفته قبل`}
+        </span>}
       </div>}
 
       {history.length > 0 && <div className="progress-history">

@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Apple, CheckCircle2, Focus, ListChecks, Target, Trophy, Users } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import { getActivity, getMonth, type ActivityEvent, type ActivityRow, type ActivitySummary, type MonthResponse } from '../api'
 import Illustration from '../components/Illustration'
+import { ActivityEventRow } from '../components/activity/ActivityEventRow'
+import { EVENT_LABELS, EVENT_STATUS_FA, eventTime } from '../lib/activityEvents'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
-import { ListRow } from '../components/ui/ListRow'
-import { Badge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
 import { StatBlock } from '../components/ui/StatBlock'
 import { Skeleton } from '../components/ui/Skeleton'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { toFaDigits } from '../lib/format'
+import { percentOf, toFaDigits } from '../lib/format'
 import { formatNumber } from '../lib/format'
 
 const RANGES = [
@@ -27,19 +27,6 @@ const EVENT_TYPES: [EventType, string][] = [
   ['focus', 'فوکوس'], ['habit', 'عادت'], ['checklist', 'چک‌لیست'], ['calorie', 'کالری'],
   ['achievement', 'دستاورد'], ['challenge', 'چالش'], ['group', 'گروه'],
 ]
-const EVENT_ICONS = { focus: Focus, habit: Target, checklist: ListChecks, calorie: Apple, achievement: Trophy, challenge: Target, group: Users }
-const EVENT_TONES: Record<string, 'neutral' | 'accent' | 'success' | 'warning' | 'danger'> = {
-  completed: 'success', done: 'success', active: 'accent', running: 'accent',
-  abandoned: 'warning', failed: 'danger', cancelled: 'danger', pending: 'warning',
-}
-const EVENT_STATUS_FA: Record<string, string> = {
-  completed: 'تکمیل‌شده', done: 'انجام شد', active: 'فعال', running: 'در جریان',
-  abandoned: 'رها شد', failed: 'ناموفق', cancelled: 'لغو شد', pending: 'در انتظار',
-}
-const EVENT_LABELS: Record<EventType, string> = {
-  focus: 'فوکوس', habit: 'عادت', checklist: 'چک‌لیست',
-  calorie: 'کالری', achievement: 'دستاورد', challenge: 'چالش', group: 'گروه',
-}
 const toFa = toFaDigits
 const jalaliMonth = (date: Date) => {
   const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric' }).formatToParts(date)
@@ -118,8 +105,8 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
   }, [nonce])
 
   function rowMetric(row: ActivityRow): number {
-    if (metric === 'habits') return row.total_habits ? Math.round(row.completed / row.total_habits * 100) : 0
-    if (metric === 'focus') return Math.min(100, Math.round(row.focus_minutes / 60 * 100))
+    if (metric === 'habits') return percentOf(row.completed, row.total_habits)
+    if (metric === 'focus') return percentOf(row.focus_minutes, 60)
     return row.score
   }
 
@@ -188,25 +175,6 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
     }))
   }, [activityMonths])
 
-  function eventTime(value: string): string {
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return value
-    return date.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
-  }
-
-  /** Relative timestamp with an absolute one available for screen readers. */
-  function relativeTime(value: string): string {
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return value
-    const diffMin = Math.round((nowMs - date.getTime()) / 60000)
-    if (diffMin < 1) return 'همین حالا'
-    if (diffMin < 60) return `${toFa(diffMin)} دقیقه پیش`
-    if (diffMin < 60 * 24) return `${toFa(Math.round(diffMin / 60))} ساعت پیش`
-    if (diffMin < 60 * 24 * 2) return 'دیروز'
-    if (diffMin < 60 * 24 * 30) return `${toFa(Math.round(diffMin / (60 * 24)))} روز پیش`
-    return eventTime(value)
-  }
-
   function dayLabel(dateKey: string): string {
     const today = new Date()
     const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
@@ -219,6 +187,13 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
   function localKey(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, '0')
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  }
+
+  /** Jalali short date — keeps every visible date in one calendar (Section 18). */
+  function faShortDate(value: string): string {
+    const date = new Date(`${value.slice(0, 10)}T12:00:00`)
+    if (Number.isNaN(date.getTime())) return value
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'long', day: 'numeric' }).format(date)
   }
 
   /** Feed grouped by day, newest first (Section 9.2). */
@@ -264,19 +239,9 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         {groupedEvents.map((group) => <section key={group.day} className="activity-day">
           <h3 className="activity-day-head">{dayLabel(group.day)}</h3>
           <ul className="activity-event-list">
-            {group.items.map((event) => { const Icon = EVENT_ICONS[event.type] ?? Target; return <li key={event.id}>
-              <ListRow
-                icon={<Icon size={15} />}
-                title={event.title}
-                subtitle={event.subtitle}
-                meta={event.durationMinutes != null ? `${toFa(Math.round(event.durationMinutes))} دقیقه` : undefined}
-                trailing={<>
-                  {event.status && <Badge tone={EVENT_TONES[event.status] ?? 'neutral'}>{EVENT_STATUS_FA[event.status] ?? event.status}</Badge>}
-                  <time className="activity-event-time" dateTime={event.occurredAt} title={eventTime(event.occurredAt)}>{relativeTime(event.occurredAt)}</time>
-                </>}
-                onClick={() => setOpenEvent(event)}
-              />
-            </li> })}
+            {group.items.map((event) => <li key={event.id}>
+              <ActivityEventRow event={event} nowMs={nowMs} onClick={() => setOpenEvent(event)} />
+            </li> )}
           </ul>
         </section>)}
       </div>}
@@ -293,6 +258,11 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         <div><dt>وضعیت</dt><dd>{openEvent.status ? (EVENT_STATUS_FA[openEvent.status] ?? openEvent.status) : 'ثبت‌شده'}</dd></div>
         <div><dt>زمان</dt><dd>{eventTime(openEvent.occurredAt)}</dd></div>
       </dl>
+      {openEvent.type === 'focus' && onStartFocus && <Button variant="primary" onClick={() => {
+        window.history.replaceState(null, '', `${window.location.pathname}?session=${encodeURIComponent(openEvent.refId)}`)
+        setOpenEvent(null)
+        onStartFocus()
+      }}>نمایش گزارش تمرکز</Button>}
     </Modal>}
 
     {days && (days.length === 0 ? (errored ? <ErrorState
@@ -316,10 +286,10 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
               const lvl = levelOf(row)
               const tip = row
                 ? metric === 'focus'
-                  ? `${row.date} · فوکوس: ${row.focus_minutes} دقیقه · +${row.xp} امتیاز رشد`
+                  ? `${faShortDate(row.date)} · فوکوس: ${toFa(String(row.focus_minutes))} دقیقه · +${toFa(String(row.xp))} امتیاز رشد`
                   : metric === 'habits'
-                    ? `${row.date} · ${row.completed}/${row.total_habits} عادت انجام‌شده · +${row.xp} امتیاز رشد`
-                    : `${row.date} · امتیاز ${row.score} · ${row.completed} عادت · +${row.xp} امتیاز رشد${row.perfect ? ' · عالی' : ''}`
+                    ? `${faShortDate(row.date)} · ${toFa(String(row.completed))} / ${toFa(String(row.total_habits))} عادت انجام‌شده · +${toFa(String(row.xp))} امتیاز رشد`
+                    : `${faShortDate(row.date)} · امتیاز ${toFa(String(row.score))} · ${toFa(String(row.completed))} عادت · +${toFa(String(row.xp))} امتیاز رشد${row.perfect ? ' · عالی' : ''}`
                 : ''
               return <span key={di}
                 tabIndex={0}
@@ -348,14 +318,14 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
       </div>
 
       {selected && <section className="activity-detail-card" aria-live="polite">
-        <div className="activity-detail-head"><div><span className="section-label">DAY DETAIL</span><h2>{selected.date}</h2></div><span className={`activity-status ${selected.perfect ? 'perfect' : selected.submitted ? 'submitted' : ''}`}>{selected.perfect ? 'روز کامل' : selected.submitted ? 'تحویل‌شده' : 'در جریان'}</span></div>
+        <div className="activity-detail-head"><div><span className="section-label">DAY DETAIL</span><h2>{dayLabel(selected.date)}</h2></div><span className={`activity-status ${selected.perfect ? 'perfect' : selected.submitted ? 'submitted' : ''}`}>{selected.perfect ? 'روز کامل' : selected.submitted ? 'تحویل‌شده' : 'در جریان'}</span></div>
         <div className="activity-detail-grid">
-          <div><small>امتیاز فعالیت</small><b>{rowMetric(selected)}</b></div>
-          <div><small>عادت‌ها</small><b>{selected.completed}/{selected.total_habits}</b></div>
-          <div><small>چک‌لیست</small><b>{selected.checklist_done}/{selected.checklist_total}</b></div>
-          <div><small>فوکوس</small><b>{selected.focus_minutes} دقیقه</b></div>
+          <div><small>امتیاز فعالیت</small><b>{formatNumber(rowMetric(selected))}</b></div>
+          <div><small>عادت‌ها</small><b>{toFa(String(selected.completed))} / {toFa(String(selected.total_habits))}</b></div>
+          <div><small>چک‌لیست</small><b>{toFa(String(selected.checklist_done))} / {toFa(String(selected.checklist_total))}</b></div>
+          <div><small>فوکوس</small><b>{toFa(String(selected.focus_minutes))} دقیقه</b></div>
           <div><small>XP رشد</small><b>{formatNumber(selected.xp)}</b></div>
-          <div><small>رویداد خارجی</small><b>{selected.external_events}</b></div>
+          <div><small>رویداد خارجی</small><b>{toFa(String(selected.external_events))}</b></div>
         </div>
       </section>}
 
@@ -379,7 +349,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         <StatBlock label="مجموع امتیاز رشد" value={toFa(summary.total_xp)} />
         <StatBlock label="فوکوس کل" value={`${toFa(Math.round(summary.total_focus_minutes / 60 * 10) / 10)} ساعت`} />
         <StatBlock label="روزهای عالی" value={toFa(summary.perfect_days)} />
-        {summary.best_day && <StatBlock label="بهترین روز" value={summary.best_day.date} />}
+        {summary.best_day && <StatBlock label="بهترین روز" value={faShortDate(summary.best_day.date)} />}
         {summary.best_weekday != null && <StatBlock label="پرکاربردترین روز هفته" value={WEEKDAYS_FA[summary.best_weekday]} />}
       </section>}
     </>)}

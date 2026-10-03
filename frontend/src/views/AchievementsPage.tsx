@@ -1,25 +1,46 @@
-import { useEffect, useMemo, useState } from 'react'
-import { LockKeyhole, Trophy, Zap } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Trophy, Zap } from 'lucide-react'
 import { getAchievements, type AchievementView } from '../api'
+import { qk, useApiQuery } from '../queries'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { Badge } from '../components/ui/Badge'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
-import { ProgressRing } from '../components/ProgressRing'
+import { ProgressRing } from '../components/ui/ProgressRing'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
-import { formatNumber, percentOf } from '../lib/format'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
+import { Toast } from '../components/ui/Toast'
+import { formatNumber, percentOf, toFaDigits } from '../lib/format'
 
 export default function AchievementsPage() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof getAchievements>> | null>(null)
   const [filter, setFilter] = useState('all')
-  const [error, setError] = useState('')
-  const [nonce, setNonce] = useState(0)
+  const [justUnlocked, setJustUnlocked] = useState<Set<string>>(new Set())
+  const [toast, setToast] = useState('')
+  const prevUnlocked = useRef<Set<string> | null>(null)
+  const { data, isError, isFetching, refetch } = useApiQuery(qk.achievements, getAchievements)
+  const failed = isError && !isFetching
 
+  // A live unlock is a state change between refetches: reveal the card for
+  // <=1.5s (stylesheet honours prefers-reduced-motion) and always toast.
   useEffect(() => {
-    getAchievements().then(setData).catch(() => setError('بارگذاری دستاوردها انجام نشد.'))
-  }, [nonce])
+    if (!data) return
+    const now = new Set(data.achievements.filter((a) => a.unlocked).map((a) => a.key))
+    const prev = prevUnlocked.current
+    prevUnlocked.current = now
+    if (!prev) return
+    const fresh = [...now].filter((key) => !prev.has(key))
+    if (fresh.length === 0) return
+    const first = data.achievements.find((a) => a.key === fresh[0])
+    setJustUnlocked(new Set(fresh))
+    setToast(`دستاورد باز شد: ${first?.emoji ?? ''} ${first?.title ?? ''}`.trim())
+    const clearAnim = window.setTimeout(() => setJustUnlocked(new Set()), 1600)
+    const clearToast = window.setTimeout(() => setToast(''), 4000)
+    return () => {
+      window.clearTimeout(clearAnim)
+      window.clearTimeout(clearToast)
+    }
+  }, [data])
 
   const items = useMemo(() => {
     if (!data) return []
@@ -27,9 +48,9 @@ export default function AchievementsPage() {
       filter === 'all' || (a.category ?? 'consistency') === filter)
   }, [data, filter])
 
-  if (!data && !error) return <PageSkeleton stats />
-  if (error) return <ErrorState title="دستاوردها در دسترس نیستند" message={error} icon={<Trophy size={26} />}
-    action={<Button variant="secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</Button>} />
+  if (!data && !failed) return <PageSkeleton stats />
+  if (failed) return <ErrorState title="دستاوردها در دسترس نیستند" message="بارگذاری دستاوردها انجام نشد." icon={<Trophy size={26} />}
+    action={<Button variant="secondary" onClick={() => void refetch()}>تلاش دوباره</Button>} />
   if (!data) return null
 
   const unlockedCount = data.unlocked_count
@@ -46,7 +67,7 @@ export default function AchievementsPage() {
     <section className="ach-summary glass">
       <ProgressRing value={pct} size={84} className="ach-summary-ring" />
       <div>
-        <b>{unlockedCount} از {total} دستاورد باز شده</b>
+        <b>{toFaDigits(unlockedCount)} از {toFaDigits(total)} دستاورد باز شده</b>
         <p><Zap size={12} /> مجموع پاداش قابل کسب: {formatNumber(data.total_xp_available)} امتیاز — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
       </div>
     </section>
@@ -59,19 +80,22 @@ export default function AchievementsPage() {
     </div>
 
     <div className="ach-grid">
-      {items.map((a, index) => <AchievementCard key={a.key} a={a} index={index} />)}
+      {items.map((a, index) => <AchievementCard key={a.key} a={a} index={index} revealing={justUnlocked.has(a.key)} />)}
     </div>
 
     {items.length === 0 && (
       <EmptyState icon={<Trophy size={26} />} title="در این دسته هنوز دستاوردی نیست" />
     )}
+
+    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
   </div>
 }
 
 type AchievementState = 'locked' | 'in-progress' | 'unlocked'
 
 function stateOf(a: AchievementView): AchievementState {
-  if (a.unlocked) return 'unlocked'
+  if (a.state === 'unlocked' || a.unlocked) return 'unlocked'
+  if (a.state === 'in_progress') return 'in-progress'
   const percent = a.progress?.percent ?? 0
   return percent > 0 ? 'in-progress' : 'locked'
 }
@@ -82,25 +106,29 @@ const STATE_LABELS: Record<AchievementState, string> = {
   locked: 'قفل',
 }
 
-function AchievementCard({ a, index }: { a: AchievementView; index: number }) {
+function AchievementCard({ a, index, revealing = false }: { a: AchievementView; index: number; revealing?: boolean }) {
   const state = stateOf(a)
   const progress = a.progress
   return <div
-    className={`achievement-card premium ${state}`}
-    // A brief settle-and-reveal on mount, staggered and <=1.2s (Appendix A.3).
-    // The stylesheet disables it entirely under prefers-reduced-motion.
-    style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
+    className={`achievement-card premium ${state}${revealing ? ' just-unlocked' : ''}`}
+    data-index={index}
   >
-    <span className="ach-emoji" aria-hidden="true">{state === 'unlocked' ? <Trophy size={20} /> : state === 'in-progress' ? <Zap size={18} /> : <LockKeyhole size={18} />}</span>
+    {/* The achievement's own glyph is its identity (Section 9.11 iconId):
+        grey while locked, full colour once unlocked. */}
+    <span className={`ach-emoji ${state}`} aria-hidden="true">{a.emoji}</span>
     <b>{a.title}</b>
-    <small>{a.description}</small>
+    <small>{a.unlock_condition ?? a.description}</small>
 
     {state !== 'unlocked' && progress && progress.target > 1 && (
-      <ProgressBar label={`پیشرفت`} value={progress.percent} showValue />
+      <ProgressBar
+        label={`${toFaDigits(progress.current)} / ${toFaDigits(progress.target)}`}
+        value={progress.percent}
+        showValue
+      />
     )}
 
     <div className="ach-foot">
-      <span className="ach-xp-chip"><Zap size={12} /> +{a.xp ?? 25} امتیاز</span>
+      <span className="ach-xp-chip"><Zap size={12} /> +{toFaDigits(a.xp ?? 25)} امتیاز</span>
       {state === 'unlocked'
         ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString('fa-IR') : ''}</time>
         : <Badge tone={state === 'in-progress' ? 'accent' : 'neutral'}>{STATE_LABELS[state]}</Badge>}

@@ -15,6 +15,14 @@ export function toFaDigits(value: string | number): string {
   return String(value).replace(/\d/g, (digit) => FA_DIGITS[Number(digit)])
 }
 
+/** Persian/Arabic-Indic digits (and `٫`) back to ASCII, for parsing typed input. */
+export function parseFaDigits(value: string): string {
+  return String(value)
+    .replace(/[۰-۹]/g, (digit) => String(FA_DIGITS.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/٫/g, '.')
+}
+
 /** Thousands-separated number in Persian digits. */
 export function formatNumber(value: number, locale = FA): string {
   if (!Number.isFinite(value)) return '—'
@@ -24,10 +32,16 @@ export function formatNumber(value: number, locale = FA): string {
 /**
  * Percentage from a ratio, clamped to 0–100.
  * Use this for every "x of y done" figure so no screen can exceed 100%.
+ *
+ * A zero or non-numeric denominator must never turn recorded work into 0%:
+ * if the numerator already shows progress, the denominator is stale or has not
+ * loaded yet, and the figure renders as complete rather than empty.
  */
 export function percentOf(part: number, total: number): number {
-  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0) return 0
-  return clampPercent((part / total) * 100)
+  const value = Number.isFinite(part) && part > 0 ? part : 0
+  const limit = Number.isFinite(total) ? total : 0
+  if (limit <= 0) return value > 0 ? 100 : 0
+  return clampPercent((value / limit) * 100)
 }
 
 /** Percentage already expressed 0–100, clamped for rendering. */
@@ -38,7 +52,7 @@ export function clampPercent(value: number): number {
 
 /** Percent sign in Persian style, matching the existing `٪` usage. */
 export function formatPercent(value: number): string {
-  return `${clampPercent(value)}٪`
+  return `${toFaDigits(clampPercent(value))}٪`
 }
 
 /** Compact metric for large counts: 1200 -> ۱٫۲ هزار */

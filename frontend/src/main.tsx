@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
 import './themes.css'
 import './os.css'
@@ -10,6 +11,7 @@ import './design-system.css'
 // Loaded last so it composes with the primitives above rather than competing.
 import './components/ui/interaction.css'
 import App from './App.tsx'
+import { queryClient } from './queryClient'
 import { initializeTelegram } from './lib/telegram'
 import { initAppearance } from './lib/theme'
 import { initUiSound } from './lib/uiSound'
@@ -18,8 +20,18 @@ initAppearance()
 initUiSound()
 initializeTelegram()
 
+// Offline shell. Production only, so `npm run dev` is never intercepted, and
+// failures are swallowed — a missing service worker must never block startup.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>
   </StrictMode>,
 )

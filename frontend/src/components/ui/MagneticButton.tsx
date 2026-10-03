@@ -1,5 +1,5 @@
 import { useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { useMediaQuery } from '../lib/useMediaQuery'
+import { useMediaQuery } from '../../lib/useMediaQuery'
 
 type MagneticButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children: ReactNode

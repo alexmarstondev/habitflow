@@ -6,6 +6,7 @@ import {
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
+import type { View } from '../lib/nav'
 import { Switch } from '../components/ui/Switch'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
@@ -21,9 +22,10 @@ type SettingsPageProps = {
   appearanceMode?: AppearanceMode
   onThemeChange?: (id: ThemeId) => void
   onAppearanceModeChange?: (mode: AppearanceMode) => void
+  onNavigate?: (view: View) => void
 }
 
-export default function SettingsPage({ collapsed, onCollapseChange, section, theme = 'midnight', appearanceMode = 'dark', onThemeChange = () => undefined, onAppearanceModeChange = () => undefined }: SettingsPageProps) {
+export default function SettingsPage({ collapsed, onCollapseChange, section, theme = 'midnight', appearanceMode = 'dark', onThemeChange = () => undefined, onAppearanceModeChange = () => undefined, onNavigate }: SettingsPageProps) {
   const [me, setMe] = useState<{ display_name: string; username?: string; user_id: string } | null>(null)
   const [reducedMotion, setReducedMotion] = useState(() => getReduceMotion())
   const [uiSound, setUiSound] = useState(() => isUiSoundEnabled())
@@ -118,10 +120,10 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
             <div className="theme-card-info">
               <div className="theme-card-title">
                 <b>{meta.label}</b>
-                <small>{meta.kind === 'dark' ? 'DARK' : 'LIGHT'}</small>
+                <small>{meta.kind === 'dark' ? 'تاریک' : 'روشن'}</small>
               </div>
               <span className="theme-card-hint">{meta.hint}</span>
-              <small className="theme-card-concept">{meta.category === 'premium' ? `PREMIUM · ${meta.concept}` : meta.concept}</small>
+              <small className="theme-card-concept">{meta.category === 'premium' ? `ویژه · ${meta.concept}` : meta.concept}</small>
               <div className="theme-swatches">
                 <span style={{ background: meta.swatch.bg }} title="Background" />
                 <span style={{ background: meta.swatch.surface }} title="Surface" />
@@ -134,7 +136,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         ))}
       </div>
       <div className="toggle-row motion-row">
-        <Switch label="کاهش انیمیشن‌ها (Reduce Motion)" checked={reducedMotion}
+        <Switch label="کاهش حرکت و انیمیشن" checked={reducedMotion}
           onChange={toggleMotion} />
       </div>
       <div className="toggle-row motion-row">
@@ -142,11 +144,12 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
           onChange={toggleSound} />
       </div>
       <div className="sound-control-row">
-        <p className="settings-p">هر تم یک هویت صوتی کوتاه دارد؛ با تغییر تم، صدا هم عوض می‌شود.</p>
+        <p className="settings-p">هر تم یک هویت صوتی کوتاه دارد؛ با تغییر تم، صدا هم عوض می‌شود. کتابخانهٔ صداها داخل صفحهٔ تمرکز تنظیم می‌شود.</p>
         <Button variant="ghost" data-no-sound onClick={playUiSoundPreview}>تست صدا</Button>
+        <Button variant="secondary" onClick={() => onNavigate?.('focus')}>کتابخانهٔ صداها</Button>
       </div>
       <div className="toggle-row motion-row">
-        <Switch label="Sidebar جمع‌شده (دسکتاپ)" checked={collapsed} onChange={onCollapseChange} />
+        <Switch label="نوار کناری جمع‌شده (دسکتاپ)" checked={collapsed} onChange={onCollapseChange} />
       </div>
     </section>}
 
@@ -186,7 +189,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     {settingsOnly && show('data') && <section className="settings-card">
       <b><RefreshCw size={14} /> داده‌ها</b>
       <ul className="settings-list">
-        <li><span>خروجی گرفتن از داده‌ها</span><b>گزارش روز (txt)</b></li>
+        <li><span>خروجی گرفتن از داده‌ها</span><b>گزارش روزانه</b></li>
         <li><span>حذف حساب</span><b>پشتیبانی</b></li>
       </ul>
       <small className="settings-hint">درخواست حذف یا خروجی کامل در این نسخه فعال نیست؛ برای آن باید با پشتیبانی تماس بگیری.</small>
@@ -197,13 +200,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <b><Link2 size={14} /> اتصال حساب‌ها</b>
       {linkStatus && <>
         <div className={`link-account-row ${linkStatus.telegram.connected ? 'connected' : ''}`}>
-          <span>Telegram</span>
+          <span>تلگرام</span>
           {linkStatus.telegram.connected
             ? <b>{linkStatus.telegram.username ? `@${linkStatus.telegram.username}` : 'متصل'}</b>
-            : <small>از داخل Mini App تلگرام وارد شو تا متصل شود</small>}
+            : <small>از داخل ربات تلگرام وارد شو تا متصل شود</small>}
         </div>
         <div className={`link-account-row ${linkStatus.email.connected ? 'connected' : ''}`}>
-          <span><Mail size={14} /> Email</span>
+          <span><Mail size={14} /> ایمیل</span>
           {linkStatus.email.connected
             ? <b dir="ltr">{linkStatus.email.email}</b>
             : <small>وصل نیست — با فرم زیر اضافه کن</small>}
@@ -229,14 +232,14 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     {show('security') && <section className="settings-card">
       <b>امنیت و اتصال‌ها</b>
       <p className="settings-p">
-        احراز هویت تلگرام با امضای HMAC انجام می‌شود؛ رمزها با PBKDF2-SHA256 هش می‌شوند.
-        سرویس‌های خارجی (GitHub و…) از صفحه Connections با API رسمی متصل می‌شوند.
+        احراز هویت تلگرام با امضای امنیتی انجام می‌شود و رمزها با هش قوی ذخیره می‌شوند.
+        سرویس‌های خارجی (مثل گیت‌هاب و…) از صفحهٔ اتصال‌ها با رابط رسمی متصل می‌شوند.
       </p>
     </section>}
 
     {!section && <section className="settings-card">
       <b><Info size={14} /> درباره</b>
-      <p className="settings-p">Zentra — Personal Growth OS<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
+      <p className="settings-p">زنترا — سیستم رشد شخصی<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
     </section>}
   </div>
 }

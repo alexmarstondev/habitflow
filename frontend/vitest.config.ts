@@ -9,6 +9,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
-    css: false,
+    // CSS must be processed so Section 7's colour budgets in
+    // designSystem.test.ts can read real stylesheet text.
+    css: true,
   },
 })

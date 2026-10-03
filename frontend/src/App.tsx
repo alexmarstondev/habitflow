@@ -1,19 +1,21 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Bell, Check, Command, Ellipsis, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
-  createHabit, getAdminSession, getDashboard, getSession, logout,
+  createHabit, getAdminSession, getDashboard, getMe, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar } from './shell/Sidebar'
-import { MOBILE_NAV, ADMIN_NAV_ITEM, type View } from './lib/nav'
+import { MOBILE_NAV, NAV_ITEMS, ADMIN_NAV_ITEM, type View } from './lib/nav'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
 import { HABIT_CATEGORIES } from './lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
+import { BrandMark } from './components/Brand'
 import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
+import { retryPendingFocusSaves } from './lib/focusRecovery'
 import { THEMES, applyAppearanceMode, applyTheme, applyReduceMotion, getReduceMotion, getStoredAppearanceMode, getStoredTheme, THEME_CHANGE_EVENT, type AppearanceMode, type ThemeId } from './lib/theme'
 import { Switch } from './components/ui/Switch'
 import { Skeleton } from './components/ui/Skeleton'
@@ -30,6 +32,7 @@ const VIEW_BY_PATH: Record<string, View> = {
   leaderboard: 'leaderboard', analytics: 'analytics', checklist: 'checklist', focus: 'focus',
   challenges: 'challenges', achievements: 'achievements', connections: 'connections',
   groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
+  appearance: 'appearance',
   progress: 'progress',
   calories: 'calories',
 }
@@ -38,6 +41,14 @@ function viewFromPath(): View {
   return VIEW_BY_PATH[p] ?? 'dashboard'
 }
 function pathForView(view: View): string { return view === 'dashboard' ? '/' : '/' + view }
+
+// Sidebar kbd hints ("G D", "G S", …) map through this for the g-chord handler.
+const SHORTCUT_VIEWS: Record<string, View> = Object.fromEntries(
+  [...NAV_ITEMS, ADMIN_NAV_ITEM].flatMap((item) => {
+    const key = item.shortcut?.split(' ')[1]?.toLowerCase()
+    return key ? [[key, item.view] as const] : []
+  })
+)
 
 const Dashboard = lazy(() => import('./views/Dashboard'))
 const HabitsToday = lazy(() => import('./views/Habits'))
@@ -177,6 +188,18 @@ function App() {
     }
   }, [telegramStatus])
 
+  // ---- sidebar level badge: one best-effort fetch per session ----
+  const [userLevel, setUserLevel] = useState<{ level: number; emoji: string } | null>(null)
+  useEffect(() => {
+    if (userLevel) return
+    if (browserAuth !== 'authenticated' && telegramStatus !== 'inside') return
+    let cancelled = false
+    getMe()
+      .then((me) => { if (!cancelled && me.level) setUserLevel({ level: me.level.level, emoji: me.level.emoji }) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [browserAuth, telegramStatus, userLevel])
+
   // ---- onboarding gate: trust the server when reachable, else local flag ----
   useEffect(() => {
     if (telegramStatus === 'connecting') return
@@ -233,19 +256,20 @@ function App() {
     if (selectedDate && dashboard && dashboard.selected_date !== selectedDate) void load()
   }, [selectedDate, dashboard, load])
 
-  // ---- global shortcuts ----
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(true) }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
   // ---- shared focus timer engine (tab title + widget + ringer) ----
   useEffect(() => {
     initFocusTimerEngine()
+    // A session that expired while the tab was closed is committed here as a
+    // draft. FocusPage only flushes drafts when /focus is visited, so without
+    // this a user who never went back there would never get it saved.
+    const flush = () => void retryPendingFocusSaves()
+    flush()
+    window.addEventListener('online', flush)
+    window.addEventListener('focus', flush)
+    return () => {
+      window.removeEventListener('online', flush)
+      window.removeEventListener('focus', flush)
+    }
   }, [])
 
   useEffect(() => {
@@ -299,6 +323,36 @@ function App() {
   // browser snapshots the NEW view rather than the old one.
   const handleNavigateWithTransition = useCallback((nextView: View) => {
     updateWithViewTransition(() => navigate(nextView))
+  }, [navigate])
+
+  // ---- global shortcuts ----
+  // The sidebar advertises "G D"-style chords; make every hint real.
+  useEffect(() => {
+    let chord = false
+    let chordTimer = 0
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(true); return }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); return }
+      const target = e.target instanceof HTMLElement ? e.target : null
+      const typing = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      if (e.ctrlKey || e.metaKey || e.altKey || typing) return
+      if (chord) {
+        chord = false
+        window.clearTimeout(chordTimer)
+        const next = SHORTCUT_VIEWS[e.key.toLowerCase()]
+        if (next) { e.preventDefault(); navigate(next) }
+        return
+      }
+      if (e.key.toLowerCase() === 'g') {
+        chord = true
+        chordTimer = window.setTimeout(() => { chord = false }, 1600)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.clearTimeout(chordTimer)
+    }
   }, [navigate])
 
   async function changeHabit(id: string) {
@@ -377,7 +431,7 @@ function App() {
         selectedDate={selectedDate} onDateChange={setSelectedDate} onAddHabit={() => setAddOpen(true)}
         onOpenNotifications={() => setNotifOpen(true)} onDashboardChanged={setDashboard} />
       case 'habits': return <HabitsToday />
-      case 'activity': return <ActivityPage />
+      case 'activity': return <ActivityPage onStartFocus={() => navigate('focus')} />
       case 'leaderboard': return <LeaderboardPage />
       case 'analytics': return <AnalyticsPage />
       case 'checklist': return <ChecklistPage selectedDate={selectedDate} onDateChange={setSelectedDate} />
@@ -387,11 +441,11 @@ function App() {
       case 'connections': return <ConnectionsPage />
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
-      case 'progress': return <ProgressView />
+      case 'progress': return <ProgressView onNavigate={navigate} />
       case 'calories': return <CaloriesPage />
-      case 'profile': return <ProfileView />
-      case 'settings': return <SettingsPage section="account" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} />
-      case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} />
+      case 'profile': return <ProfileView onNavigate={handleNavigateWithTransition} />
+      case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={handleNavigateWithTransition} />
+      case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={handleNavigateWithTransition} />
       case 'admin': return <AdminPage />
     }
 
@@ -415,10 +469,14 @@ function App() {
 
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
     <Sidebar view={view} onNavigate={handleNavigateWithTransition} collapsed={sidebarCollapsed}
-      onToggleCollapse={toggleSidebar} isAdmin={isAdmin} />
+      onToggleCollapse={toggleSidebar} isAdmin={isAdmin}
+      levelEmoji={userLevel?.emoji} levelNumber={userLevel?.level} />
 
     <div className="os-main">
       <header className="topbar os-topbar">
+        {/* Section 9.1 correction — the wolf mark is the brand identity and
+            belongs in the top bar as well as the sidebar header. */}
+        <BrandMark size={26} />
         <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
           <Search size={15} /> <span>جستجوی سریع…</span> <kbd>Ctrl K</kbd>
         </button>

@@ -159,8 +159,8 @@
 
 /* ---------- contribution graph ---------- */
 .contribution-grid{display:flex;gap: var(--sp-4);width:max-content;padding: var(--sp-10)}
-.cg-col{display:grid;grid-template-rows:repeat(7,13px);gap: var(--sp-4)}
-.heat-cell{display:grid;place-items:center;width:13px;height:13px;color:transparent;background:var(--heat-0);border-radius:3px;font-size: var(--font-size-micro);transition:transform .12s,box-shadow .12s}
+.cg-col{display:grid;grid-template-rows:repeat(7,var(--heat-cell-size));gap: var(--sp-4)}
+.heat-cell{display:grid;place-items:center;width:var(--heat-cell-size);height:var(--heat-cell-size);color:transparent;background:var(--heat-0);border-radius:3px;font-size: var(--font-size-micro);transition:transform .12s,box-shadow .12s}
 .contribution-grid .heat-cell:hover{transform:scale(1.28);box-shadow:0 3px 10px rgba(0,0,0,.45);z-index:2;position:relative}
 /* Activity graph uses a FIXED GitHub-style green scale — independent of the
    selected site theme (switching to Duolingo/light must not recolor it). */
@@ -675,3 +675,15 @@
 .ach-summary>div:last-child{display:grid;gap: var(--sp-6)}.ach-summary>div:last-child p{margin: 0;color:var(--muted);font-size: var(--font-size-caption);line-height:1.8}
 .ach-progress-track{position:relative;display:flex;align-items:center;height:8px;margin-top: var(--sp-12);background:var(--surface-2);border-radius:99px;overflow:visible}.ach-progress-track i{display:block;height:100%;background:var(--accent);border-radius:inherit}.ach-progress-track small{position:absolute;inset-inline-end:0;bottom:10px;color:var(--muted);font-size: var(--font-size-micro-9)}
 @media (max-width:520px){.ach-summary{padding: var(--sp-14)}.ach-summary-ring svg{width:68px;height:68px}.ach-summary>div:last-child p{font-size: var(--font-size-micro-10)}}
+
+.challenge-cat{display:inline-flex;align-items:center;padding:2px var(--sp-8);border-radius:999px;background:var(--bg);color:var(--muted);font-size:var(--font-size-caption);font-style:normal}
+.challenge-avatars{display:flex;gap:var(--sp-4);margin-top:var(--sp-8)}
+.challenge-avatars .avatar{border:2px solid var(--surface)}
+
+.ach-emoji.in-progress{filter:grayscale(.35);transition:filter .4s}
+.ach-emoji.locked{filter:grayscale(1);opacity:.65}
+.ach-emoji.unlocked{filter:none;transition:filter .4s}
+@keyframes ach-unlock{0%{transform:scale(1)}30%{transform:scale(1.05)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+.achievement-card.just-unlocked{animation:ach-unlock 1.5s ease-out;opacity:1;border-style:solid}
+.achievement-card.just-unlocked .ach-emoji{filter:none}
+@media (prefers-reduced-motion:reduce){.achievement-card.just-unlocked{animation:none}.ach-emoji{transition:none}}

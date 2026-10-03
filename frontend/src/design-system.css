@@ -93,6 +93,13 @@
   --sp-90: 90px;
   --sp-102: 102px;
 
+  /* --- contribution graph ---
+     One size for the heat cells, the row tracks they sit in, and the month
+     label columns above them. Three sheets used to write 12px/13px literals
+     independently and drifted: the label row ended up 1px narrower per column,
+     i.e. 53px of misalignment by the end of the year. */
+  --heat-cell-size: 13px;
+
   /* --- focus ---
      The one focus indicator the whole app shares. --ring stays the source
      value; this is the name focus states should reference. */

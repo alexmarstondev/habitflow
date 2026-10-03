@@ -103,12 +103,12 @@ export default function Onboarding({ onDone }: {
         <span className="section-label">STEP 3</span>
         <h2><Link size={20} className="inline-icon" /> حسابت رو وصل کن</h2>
         <p className="onboard-p">
-          می‌تونی تلگرام رو از داخل Settings → Connections به همین حساب وصل کنی تا امتیاز رشد، استریک و داده ربات
+          می‌تونی تلگرام رو از داخل تنظیمات ← اتصال‌ها به همین حساب وصل کنی تا امتیاز رشد، استریک و داده ربات
           همه یکجا بشن.
         </p>
         <div className="onboard-links">
-          <div className="onboard-link-row"><span><ExternalLink size={14} className="inline-icon" /> Telegram</span><small>از داخل Mini App یا صفحه Connections</small></div>
-          <div className="onboard-link-row soon"><span><Github size={14} className="inline-icon" /> GitHub</span><small>همین حالا در Connections</small></div>
+          <div className="onboard-link-row"><span><ExternalLink size={14} className="inline-icon" /> تلگرام</span><small>از داخل ربات یا صفحهٔ اتصال‌ها</small></div>
+          <div className="onboard-link-row soon"><span><Github size={14} className="inline-icon" /> GitHub</span><small>همین حالا در اتصال‌ها</small></div>
         </div>
         <button className="btn primary onboard-next" onClick={() => void finish()}>
           <Sparkles size={15} /> تمام

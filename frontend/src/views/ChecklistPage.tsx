@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Modal } from '../components/ui/Modal'
 import { Button } from '../components/ui/Button'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
 import {
   Check, ChevronLeft, ChevronRight, ClipboardCheck, GripVertical, Pencil, Plus, Trash2, CalendarClock, Archive,
 } from 'lucide-react'
@@ -9,7 +10,7 @@ import {
   finalizeDay, reorderChecklist, type DailyChecklistItem,
 } from '../api'
 import './ChecklistPage.css'
-import { percentOf } from '../lib/format'
+import { percentOf, toFaDigits } from '../lib/format'
 
 function addDays(date: string | undefined, amount: number): string {
   const value = new Date(`${date ?? new Date().toISOString().slice(0, 10)}T12:00:00`)
@@ -43,6 +44,10 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
   const [showFinalization, setShowFinalization] = useState(false)
   const [newText, setNewText] = useState('')
   const [busy, setBusy] = useState(false)
+  // First load must show a placeholder, not the "no tasks yet" empty state:
+  // items === [] is indistinguishable from "nothing added yet" until the
+  // fetch lands, so without this guard the page flashes an empty state.
+  const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
   const [toast, setToast] = useState('')
@@ -60,6 +65,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
       setSubmitted(r.submitted)
       setShowFinalization(r.show_finalization)
     }).catch(() => setToast('بارگذاری چک‌لیست انجام نشد'))
+      .finally(() => setLoading(false))
   }, [selectedDate])
 
   useEffect(() => { load() }, [load])
@@ -179,6 +185,8 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
   const isAfter7PM = hours >= 19
   const friendlyDate = displayDate(selectedDate)
 
+  if (loading) return <PageSkeleton className="checklist-view" title cards={4} />
+
   return (
     <div className="page-view checklist-view">
       <header className="page-header">
@@ -208,7 +216,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
             />
           </div>
           <span className="checklist-progress-text font-num">
-            {done}/{total} ({progress}%)
+            {toFaDigits(done)}/{toFaDigits(total)} ({toFaDigits(progress)}٪)
           </span>
         </div>
       )}

@@ -10,13 +10,13 @@ from typing import Any
 
 LEVEL_TITLES: list[tuple[int, str, str]] = [
     # (min_level, title, emoji)
-    (1, "Rookie", "🌱"),
-    (5, "Builder", "🛠️"),
-    (10, "Warrior", "⚔️"),
-    (20, "Machine", "🤖"),
-    (30, "Beast", "🐺"),
-    (40, "Titan", "🗿"),
-    (50, "Legend", "👑"),
+    (1, "تازه‌کار", "🌱"),
+    (5, "سازنده", "🛠️"),
+    (10, "جنگجو", "⚔️"),
+    (20, "ماشین", "🤖"),
+    (30, "هیولا", "🐺"),
+    (40, "تایتان", "🗿"),
+    (50, "افسانه", "👑"),
 ]
 
 MAX_LEVEL = 999

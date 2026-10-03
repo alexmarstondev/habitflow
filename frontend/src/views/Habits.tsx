@@ -6,13 +6,14 @@ import {
 } from '../api'
 import Illustration from '../components/Illustration'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/EmptyState'
+import { EmptyState } from '../components/ui/EmptyState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
+import { percentOf } from '../lib/format'
 import { HABIT_CATEGORIES } from '../lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/HabitWizard'
-import { NumberStepper } from '../components/NumberStepper'
+import { NumberStepper } from '../components/ui/NumberStepper'
 import './Habits.css'
 
 // The API uses Python's weekday numbering: Monday=0 ... Sunday=6.
@@ -379,7 +380,10 @@ export default function HabitsToday() {
     )}
 
     {stats && <div className="today-progress-line">
-      <i style={{ width: `${stats.progress}%` }} />
+      {/* Same numerator/denominator as the label beside it: `stats.progress`
+          was the items-based figure while the text counts habits, so the bar
+          and the "3 / 5" label disagreed. */}
+      <i style={{ width: `${percentOf(stats.completed_habits, stats.total_habits)}%` }} />
       <span className="font-num">{toFa(stats.completed_habits)}/{toFa(stats.total_habits)}</span>
     </div>}
 

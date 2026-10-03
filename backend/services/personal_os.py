@@ -157,10 +157,16 @@ def complete_active_focus_session(data: dict[str, Any], uid: str, session_id: st
     if session.get("status") == "completed":
         # Retry after a lost response must stay idempotent: no double XP, no
         # second session row, and the same payload is returned to the client.
+        # The first attempt may have mutated memory and then failed on save(), so
+        # this path must still flush - otherwise it answers 200, the client drops
+        # its draft, and the session never reaches disk. Inner writers take
+        # save=None so exactly one full-file write happens per request.
         if test_result:
-            set_focus_test_result(user, session_id, save=save, **test_result)
+            set_focus_test_result(user, session_id, save=None, **test_result)
             if test_result.get("total") is not None:
-                award_focus_xp(user, session, uid, test_result=session, save=save)
+                award_focus_xp(user, session, uid, test_result=session, save=None)
+        if save is not None:
+            save()
         return session
     if session.get("status") not in {"active", "paused"}:
         return None
@@ -384,6 +390,12 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                 save()
             return {"session": existing, "xp_awarded": applied, "duplicate": False,
                     "total_after": int(user.get("xp_total", 0))}
+        # Reached on retry after a lost response. Nothing new was computed here,
+        # but the attempt that created `existing` may have died inside save(), so
+        # flush before claiming success - a 200 here makes the client discard the
+        # only surviving copy of the session.
+        if save is not None:
+            save()
         return {"session": existing, "xp_awarded": False, "xp": int(existing.get("xp", 0)),
                 "duplicate": True}
 

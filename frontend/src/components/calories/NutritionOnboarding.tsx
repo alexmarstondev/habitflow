@@ -4,7 +4,7 @@ import { Input } from '../ui/Input'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { ProgressBar } from '../ui/ProgressBar'
 import type { NutritionProfile } from '../../api'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, parseFaDigits, toFaDigits } from '../../lib/format'
 
 const STEPS = ['وزن و هدف', 'جنسیت و قد', 'فعالیت و هدف', 'خلاصه'] as const
 
@@ -65,19 +65,19 @@ export function NutritionOnboarding({ onSave, busy = false }: Props) {
     <h1>{STEPS[step]}</h1>
 
     {step === 0 && <div className="nutrition-onboarding-fields">
-      <Input label="وزن فعلی (کیلوگرم)" type="number" inputMode="decimal" value={form.currentWeightKg}
-        onChange={(event) => set('currentWeightKg', Number(event.target.value))} />
-      <Input label="وزن هدف (کیلوگرم)" type="number" inputMode="decimal" value={form.targetWeightKg}
-        onChange={(event) => set('targetWeightKg', Number(event.target.value))} />
+      <Input label="وزن فعلی (کیلوگرم)" inputMode="decimal" value={toFaDigits(form.currentWeightKg)}
+        onChange={(event) => set('currentWeightKg', Number(parseFaDigits(event.target.value)) || 0)} />
+      <Input label="وزن هدف (کیلوگرم)" inputMode="decimal" value={toFaDigits(form.targetWeightKg)}
+        onChange={(event) => set('targetWeightKg', Number(parseFaDigits(event.target.value)) || 0)} />
     </div>}
 
     {step === 1 && <div className="nutrition-onboarding-fields">
       <SegmentedControl<'male' | 'female'> label="جنسیت" value={form.sex} onChange={(sex) => set('sex', sex)}
         options={[{ value: 'male', label: 'مرد' }, { value: 'female', label: 'زن' }]} />
-      <Input label="قد (سانتی‌متر)" type="number" inputMode="numeric" value={form.heightCm}
-        onChange={(event) => set('heightCm', Number(event.target.value))} />
-      <Input label="سن" type="number" inputMode="numeric" value={form.age}
-        onChange={(event) => set('age', Number(event.target.value))} />
+      <Input label="قد (سانتی‌متر)" inputMode="numeric" value={toFaDigits(form.heightCm)}
+        onChange={(event) => set('heightCm', Number(parseFaDigits(event.target.value)) || 0)} />
+      <Input label="سن" inputMode="numeric" value={toFaDigits(form.age)}
+        onChange={(event) => set('age', Number(parseFaDigits(event.target.value)) || 0)} />
     </div>}
 
     {step === 2 && <div className="nutrition-onboarding-fields">

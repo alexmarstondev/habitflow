@@ -44,3 +44,20 @@
 .calendar-dots{display:flex;gap: var(--sp-2);justify-content:center;margin-top: var(--sp-2)}
 .calendar-dots em{width:4px;height:4px;border-radius:99px;background:color-mix(in srgb,var(--muted) 55%,transparent)}
 .calendar-dots em.on{background:var(--accent)}
+
+/* Section 9.13 — compact day-cell indicators (focus tick, checklist %, calorie status) */
+.calendar-day i.calendar-day-meta{position:absolute;left:0;right:0;top:auto;bottom:2px;display:flex;align-items:center;justify-content:center;gap:2px;background:transparent;opacity:1;border-radius:inherit;pointer-events:none;z-index:1}
+.calendar-day i.calendar-day-meta em{font-style:normal;font-size:7px;line-height:1;color:var(--muted);display:inline-flex;align-items:center}
+.calendar-day i.calendar-day-meta .meta-focus{color:var(--red-bright);display:inline-flex}
+.calendar-day i.calendar-day-meta .meta-cal{width:5px;height:5px;border-radius:50%}
+.calendar-day i.calendar-day-meta .meta-cal.ok{background:var(--success)}
+.calendar-day i.calendar-day-meta .meta-cal.over{background:var(--red-bright)}
+/* Section 9.13 — day detail stats row (focus / checklist / calories) */
+.detail-stats{display:grid;grid-template-columns:repeat(3,1fr);gap: var(--sp-8);margin-top: var(--sp-12)}
+.detail-stats div{padding: var(--sp-8);border:1px solid var(--line);border-radius: var(--radius-sm);background:var(--surface-2);text-align:center}
+.detail-stats span{display:block;color:var(--muted);font-size: var(--font-size-caption)}
+.detail-stats b{font-size: var(--font-size-label)}
+.calendar-detail .activity-event-list{margin-top: var(--sp-10);border:1px solid var(--line);border-radius: var(--radius);overflow:hidden;background:var(--surface-2)}
+.calendar-detail .activity-event-list li{border-bottom:1px solid var(--line-soft)}
+.calendar-detail .activity-event-list li:last-child{border-bottom:0}
+.calendar-detail .detail-empty{color:var(--muted);font-size: var(--font-size-caption)}

@@ -9,6 +9,14 @@ v2 additions:
   perfect / xp / challenges)
 - ``progress(context)`` helper so the UI can show "how far along am I?"
 - per-achievement XP rewards (``xp`` field) instead of one flat value
+
+v3 (Section 9.11):
+- taxonomy is the six spec categories: focus / habits / study / consistency /
+  challenges / milestones; titles are Persian-first
+- ``activity_totals(user)`` feeds focus/study achievements through
+  ``build_context(**...)`` so unlock + progress share one context
+- views ship ``state`` (locked / in_progress / unlocked) and
+  ``unlock_condition`` (human-readable, server-derived)
 """
 from __future__ import annotations
 
@@ -31,10 +39,10 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     # ---------------- completion ----------------
     {
         "key": "first_step",
-        "title": "First Step",
+        "title": "قدم اول",
         "emoji": "🌱",
         "description": "اولین عادتت را کامل کن",
-        "category": "completion",
+        "category": "habits",
         "secret": False,
         "xp": 25,
         "predicate": lambda c: _ctx_get(c, "habits_completed_total") >= 1,
@@ -43,10 +51,10 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "century_club",
-        "title": "Century Club",
+        "title": "صد تکمیل",
         "emoji": "💯",
         "description": "۱۰۰ تکمیل عادت ثبت کن",
-        "category": "completion",
+        "category": "habits",
         "secret": False,
         "xp": 75,
         "predicate": lambda c: _ctx_get(c, "habits_completed_total") >= 100,
@@ -56,10 +64,10 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     # ---------------- streaks ----------------
     {
         "key": "on_fire",
-        "title": "On Fire",
+        "title": "شعله‌ور",
         "emoji": "🔥",
         "description": "به استریک ۷ روزهٔ یک عادت برس",
-        "category": "streaks",
+        "category": "consistency",
         "secret": False,
         "xp": 50,
         "predicate": lambda c: _ctx_get(c, "best_habit_streak") >= 7,
@@ -68,10 +76,10 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "unstoppable",
-        "title": "Unstoppable",
+        "title": "متوقف‌ناشدنی",
         "emoji": "🚀",
         "description": "به استریک ۳۰ روزهٔ یک عادت برس",
-        "category": "streaks",
+        "category": "consistency",
         "secret": False,
         "xp": 150,
         "predicate": lambda c: _ctx_get(c, "best_habit_streak") >= 30,
@@ -80,10 +88,10 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "checkin_7",
-        "title": "Week Warrior",
+        "title": "جنگجوی هفته",
         "emoji": "🗓️",
         "description": "۷ روز پشت‌سرهم چک‌این کن",
-        "category": "streaks",
+        "category": "consistency",
         "secret": False,
         "xp": 40,
         "predicate": lambda c: _ctx_get(c, "checkin_streak_best") >= 7,
@@ -93,7 +101,7 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     # ---------------- consistency ----------------
     {
         "key": "consistent",
-        "title": "Consistent",
+        "title": "همیشه‌حاضر",
         "emoji": "⚡",
         "description": "۳۰ چک‌این موفق ثبت کن",
         "category": "consistency",
@@ -105,7 +113,7 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "early_bird",
-        "title": "Early Bird",
+        "title": "سحرخیز",
         "emoji": "🐦",
         "description": "۱۰ بار زودتر از موعد چک‌این کن",
         "category": "consistency",
@@ -117,7 +125,7 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "comeback",
-        "title": "Comeback Kid",
+        "title": "خوش‌بازگشت",
         "emoji": "🪃",
         "description": "بعد از یک هفته غیبت برگرد و چک‌این کن",
         "category": "consistency",
@@ -128,10 +136,10 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     # ---------------- perfect days ----------------
     {
         "key": "perfectionist",
-        "title": "Perfectionist",
+        "title": "کمال‌گرا",
         "emoji": "🌟",
         "description": "۱۰ روز کامل داشته باش",
-        "category": "perfect",
+        "category": "consistency",
         "secret": False,
         "xp": 80,
         "predicate": lambda c: _ctx_get(c, "perfect_total") >= 10,
@@ -141,7 +149,7 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     # ---------------- challenges / social ----------------
     {
         "key": "night_owl",
-        "title": "Night Owl",
+        "title": "جغد شب",
         "emoji": "🌙",
         "description": "در ساعت آخر قبل از ددلاین چک‌این کن",
         "category": "challenges",
@@ -151,7 +159,7 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "champion",
-        "title": "Champion",
+        "title": "قهرمان روز",
         "emoji": "👑",
         "description": "قهرمان روزانهٔ یک گروه شو",
         "category": "challenges",
@@ -163,7 +171,7 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "champion_5",
-        "title": "Dynasty",
+        "title": "سلسله",
         "emoji": "🏆",
         "description": "۵ بار قهرمان روزانه شو",
         "category": "challenges",
@@ -176,10 +184,10 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     # ---------------- xp / level ----------------
     {
         "key": "level_5",
-        "title": "Builder",
+        "title": "سازنده",
         "emoji": "🛠️",
         "description": "به سطح ۵ برس",
-        "category": "xp",
+        "category": "milestones",
         "secret": False,
         "xp": 50,
         "predicate": lambda c: _ctx_get(c, "level") >= 5,
@@ -188,15 +196,40 @@ ACHIEVEMENTS: list[dict[str, Any]] = [
     },
     {
         "key": "level_10",
-        "title": "Warrior",
+        "title": "جنگجو",
         "emoji": "⚔️",
         "description": "به سطح ۱۰ برس",
-        "category": "xp",
+        "category": "milestones",
         "secret": False,
         "xp": 100,
         "predicate": lambda c: _ctx_get(c, "level") >= 10,
         "progress": lambda c: (_progress_ratio(_ctx_get(c, "level"), 10),
                                min(int(_ctx_get(c, "level")), 10), 10),
+    },
+    # ---------------- focus / study ----------------
+    {
+        "key": "deep_focus",
+        "title": "تمرکز عمیق",
+        "emoji": "\U0001f9e0",
+        "description": "۶۰۰ دقیقه تمرکز ثبت کن",
+        "category": "focus",
+        "secret": False,
+        "xp": 75,
+        "predicate": lambda c: _ctx_get(c, "focus_minutes") >= 600,
+        "progress": lambda c: (_progress_ratio(_ctx_get(c, "focus_minutes"), 600),
+                               min(int(_ctx_get(c, "focus_minutes")), 600), 600),
+    },
+    {
+        "key": "test_master",
+        "title": "استاد تست",
+        "emoji": "\U0001f4dd",
+        "description": "۱۰۰ تست پاسخ‌داده‌شده جمع کن",
+        "category": "study",
+        "secret": False,
+        "xp": 75,
+        "predicate": lambda c: _ctx_get(c, "tests_total") >= 100,
+        "progress": lambda c: (_progress_ratio(_ctx_get(c, "tests_total"), 100),
+                               min(int(_ctx_get(c, "tests_total")), 100), 100),
     },
 ]
 
@@ -204,13 +237,39 @@ BY_KEY = {a["key"]: a for a in ACHIEVEMENTS}
 
 CATEGORY_LABELS = {
     "all": "همه",
+    "focus": "🧠 تمرکز",
+    "habits": "🌱 عادت‌ها",
+    "study": "📝 مطالعه",
     "consistency": "📅 استمرار",
-    "streaks": "🔥 استریک",
-    "completion": "✅ تکمیل عادت",
-    "perfect": "🌟 روز کامل",
-    "xp": "⭐ XP و سطح",
     "challenges": "⚔️ چالش و گروه",
+    "milestones": "🏆 دستاورد بزرگ",
 }
+
+SPEC_CATEGORIES = ("focus", "habits", "study", "consistency", "challenges", "milestones")
+
+
+def state_of(unlocked: bool, percent: float | None) -> str:
+    if unlocked:
+        return "unlocked"
+    return "in_progress" if (percent or 0) > 0 else "locked"
+
+
+def activity_totals(user: dict[str, Any]) -> dict[str, int]:
+    """Focus minutes + answered tests from completed sessions (any date).
+
+    Fed into :func:`build_context` via ``**`` unpacking so the focus/study
+    achievements unlock with the same numbers the UI shows.
+    """
+    minutes = 0
+    tests = 0
+    for session in user.get("focus_sessions") or []:
+        if not isinstance(session, dict):
+            continue
+        if session.get("status") in ("active", "paused"):
+            continue
+        minutes += int(session.get("minutes") or 0)
+        tests += int(session.get("tests_correct") or 0) + int(session.get("tests_wrong") or 0)
+    return {"focus_minutes": minutes, "tests_total": tests}
 
 
 def evaluate(user: dict[str, Any], context: dict[str, Any]) -> list[str]:
@@ -248,6 +307,8 @@ def build_context(
     habits_completed_total: int,
     comeback: bool = False,
     night_owl_hit: bool = False,
+    focus_minutes: int = 0,
+    tests_total: int = 0,
 ) -> dict[str, Any]:
     lvl = levels.level_from_xp(total_xp)
     return {
@@ -261,6 +322,8 @@ def build_context(
         "habits_completed_total": habits_completed_total,
         "comeback": comeback,
         "night_owl_hit": night_owl_hit,
+        "focus_minutes": int(focus_minutes),
+        "tests_total": int(tests_total),
     }
 
 
@@ -275,6 +338,7 @@ def public_view(user: dict[str, Any]) -> list[dict[str, Any]]:
             "title": a["title"],
             "emoji": a["emoji"],
             "description": a["description"],
+            "unlock_condition": a["description"],
             "category": a.get("category", "consistency"),
             "xp": int(a.get("xp", 25)),
             "unlocked": unlocked,
@@ -283,6 +347,8 @@ def public_view(user: dict[str, Any]) -> list[dict[str, Any]]:
         if a.get("secret") and not unlocked:
             entry.update({"title": "???", "emoji": "❔",
                         "description": "دستاورد مخفی — کشفش کن!",
+                        "unlock_condition": "دستاورد مخفی — کشفش کن!",
+                        "state": "locked",
                         "progress": None})
             view.append(entry)
             continue
@@ -295,6 +361,7 @@ def public_view(user: dict[str, Any]) -> list[dict[str, Any]]:
                 pass
         elif unlocked:
             entry["progress"] = {"current": 1, "target": 1, "percent": 100}
+        entry["state"] = state_of(unlocked, (entry.get("progress") or {}).get("percent"))
         view.append(entry)
     return view
 
@@ -311,6 +378,7 @@ def public_view_with_context(user: dict[str, Any], context: dict[str, Any]) -> l
             "title": a["title"],
             "emoji": a["emoji"],
             "description": a["description"],
+            "unlock_condition": a["description"],
             "category": a.get("category", "consistency"),
             "xp": int(a.get("xp", 25)),
             "unlocked": unlocked,
@@ -319,6 +387,8 @@ def public_view_with_context(user: dict[str, Any], context: dict[str, Any]) -> l
         if a.get("secret") and not unlocked:
             entry.update({"title": "???", "emoji": "❔",
                           "description": "دستاورد مخفی — کشفش کن!",
+                          "unlock_condition": "دستاورد مخفی — کشفش کن!",
+                          "state": "locked",
                           "progress": None})
             view.append(entry)
             continue
@@ -331,5 +401,6 @@ def public_view_with_context(user: dict[str, Any], context: dict[str, Any]) -> l
                 entry["progress"] = None
         else:
             entry["progress"] = None
+        entry["state"] = state_of(unlocked, (entry.get("progress") or {}).get("percent"))
         view.append(entry)
     return view

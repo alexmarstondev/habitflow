@@ -15,6 +15,8 @@ from __future__ import annotations
 from datetime import date as date_cls, timedelta
 from typing import Any
 
+from .nutrition import MEAL_NAMES
+
 SCORE_WEIGHTS = {
     "habit": 50,
     "xp": 30,
@@ -233,9 +235,11 @@ def build_events(user: dict[str, Any], data: dict[str, Any] | None = None, user_
         if not isinstance(entry, dict):
             continue
         entry_id = str(entry.get("id") or f"{entry.get('date', '')}:{index}")
+        meal = str(entry.get("meal") or "")
         events.append(_event(
             "calorie", entry_id, str(entry.get("food_name") or "ثبت غذا"),
-            _event_time(entry.get("at"), str(entry.get("date") or "")), subtitle=str(entry.get("meal") or ""),
+            _event_time(entry.get("at"), str(entry.get("date") or "")),
+            subtitle=MEAL_NAMES.get(meal, meal),
         ))
 
     for key, unlocked in (user.get("achievements", {}) or {}).items():
@@ -245,14 +249,26 @@ def build_events(user: dict[str, Any], data: dict[str, Any] | None = None, user_
                 _event_time(unlocked.get("unlocked_at")),
             ))
 
+    from .groups import member_lookup_keys
+
+    group_keys = member_lookup_keys(user_id, user)
     for group_id, group in (data or {}).get("groups", {}).items():
         if not isinstance(group, dict):
             continue
-        member = (group.get("members") or {}).get(str(user_id or ""))
-        if not isinstance(member, dict) or member.get("status") != "active":
+        members = group.get("members") or {}
+        member = next(
+            (members.get(key) for key in group_keys
+             if isinstance(members.get(key), dict) and members.get(key).get("status") == "active"),
+            None,
+        )
+        if member is None:
             continue
         for day_key, day in (group.get("days", {}) or {}).items():
-            submission = (day.get("submissions") or {}).get(str(user_id or ""))
+            submission = next(
+                ((day.get("submissions") or {}).get(key) for key in group_keys
+                 if isinstance((day.get("submissions") or {}).get(key), dict)),
+                None,
+            )
             if isinstance(submission, dict):
                 events.append(_event(
                     "group", f"{group_id}:{day_key}", f"ثبت روزانه {group.get('title') or 'گروه'}",

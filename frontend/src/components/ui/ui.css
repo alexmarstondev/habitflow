@@ -80,12 +80,12 @@
 .listrow-meta{color:var(--muted);font-size: var(--font-size-micro-10);flex:none;font-variant-numeric:tabular-nums}
 
 /* Section header --------------------------------------------------------- */
-.sectionhead{display:flex;align-items:flex-end;justify-content:space-between;gap: var(--sp-10)}
+.sectionhead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap: var(--sp-10)}
 .sectionhead-kicker{display:block;color:var(--muted);font-size: var(--font-size-micro-10);letter-spacing:.08em}
 .sectionhead h2{margin: var(--sp-2) 0 0;font-size: var(--font-size-body-plus)}
 
 /* Chart ------------------------------------------------------------------ */
-.chart{margin: 0;display:flex;flex-direction:column;gap: var(--sp-6)}
+.chart{margin: 0;min-width:0;display:flex;flex-direction:column;gap: var(--sp-6)}
 .chart svg{width:100%;overflow:visible}
 /* `--line-length` is measured from the real path at runtime (getTotalLength),
    so the sweep covers exactly one pass of the geometry. The draw only arms once
@@ -94,11 +94,14 @@
 .chart.is-drawn .chart-line{animation:chart-draw 700ms var(--ease-emphasized) forwards}
 .chart-dot{fill:var(--surface);stroke:var(--accent);stroke-width:2;opacity:0}
 .chart.is-drawn .chart-dot{animation:ui-pop .3s var(--ease-emphasized) both}
-.chart-bars{display:flex;align-items:flex-end;gap: var(--sp-6)}
+.chart-bars{display:flex;align-items:flex-end;gap: var(--sp-6);overflow-x:auto}
 .chart-bar-cell{flex:1;display:flex;flex-direction:column;align-items:center;gap: var(--sp-4);height:100%;justify-content:flex-end}
 .chart-bar{width:100%;min-height:2px;background:color-mix(in srgb,var(--accent) 78%,transparent);border-radius:var(--radius-sm) var(--radius-sm) 0 0;transform-origin:bottom;animation:ui-grow .7s var(--ease-out-quint) both}
 .chart-bar-cell small{color:var(--muted);font-size: var(--font-size-micro-9)}
 .chart-caption{color:var(--muted);font-size: var(--font-size-micro-10)}
+/* Long series (see ChartLine): the full text stays in the accessibility tree
+   but drops out of the layout instead of wrapping into a wall of dates. */
+.chart-caption.is-long{width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @keyframes chart-draw{to{stroke-dashoffset:0}}
 
 /* Completion check ------------------------------------------------------- */
@@ -153,7 +156,7 @@
 .switch-row.is-disabled{opacity:.6}
 
 /* Segmented control ------------------------------------------------------ */
-.segmented{display:inline-flex;gap: var(--sp-4);padding: var(--sp-4);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.segmented{display:inline-flex;gap: var(--sp-4);padding: var(--sp-4);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);max-width:100%;flex-wrap:wrap}
 .segmented button{min-height:32px;padding: var(--sp-4) var(--sp-12);background:transparent;border:1px solid transparent;border-radius:calc(var(--radius-sm) - 3px);color:var(--muted)}
 .segmented button[aria-selected="true"]{background:var(--surface);border-color:var(--line);color:var(--ink)}
 

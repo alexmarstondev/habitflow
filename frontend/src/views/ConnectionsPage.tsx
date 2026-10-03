@@ -121,12 +121,12 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
           <b>Telegram</b>
           {telegram?.connected
             ? <i className="chip-on"><Check size={11} /> متصل ({telegram.mode === 'native' ? 'حساب اصلی' : 'linked'})</i>
-            : <i className="chip-off">Telegram disconnected</i>}
+            : <i className="chip-off">اتصال تلگرام قطع است</i>}
         </div>
         <p>
           {telegram?.connected
             ? `حساب تلگرام: ${telegram.username ? `@${telegram.username}` : telegram.account_id}`
-            : 'Telegram disconnected — با یک کد امن، دوباره به حساب وب وصل شو؛ Mini App هم همچنان کار می‌کند.'}
+            : 'اتصال تلگرام قطع شده — با یک کد امن دوباره به حساب وب وصل شو؛ ربات تلگرام هم همچنان کار می‌کند.'}
         </p>
         <div className="conn-actions">
           {telegram?.connected && telegram.mode !== 'native' && (

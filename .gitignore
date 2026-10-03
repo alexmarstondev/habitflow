@@ -17,3 +17,6 @@ data/habitflow_data*.invalid.*.json
 **/.habitflow_store.json
 data/recovery/
 backend/main_backup.py
+
+# Runtime persistence - never tracked, git checkout/restore would clobber live data
+data/

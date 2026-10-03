@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import date as date_cls, datetime, timedelta
 from typing import Any
 
+from ..domain.names import is_deleted_account, resolved_display_name
+
 MAX_FREEZES = 3
 FREEZE_EVERY_LEVEL = 10          # +1 freeze at level 10, 20, 30...
 SEASON_LENGTH_DAYS = 30
@@ -23,18 +25,50 @@ WEEKLY_POOL: list[dict[str, Any]] = [
         "title": "هیچ روزی را از دست نده",
         "description": "هر روزِ این هفته لیستت را تحویل بده.",
         "target": 7,
+        "unit": "روز",
     },
     {
         "key": "early_bird",
         "title": "زودتر از همه",
         "description": "۳ روز از هفته را قبل از ساعت ۲۰ چک‌این کن.",
         "target": 3,
+        "unit": "روز",
     },
     {
         "key": "perfect_three",
         "title": "سه‌گانهٔ کمال",
         "description": "۳ روز این هفته همهٔ عادت‌هایت را کامل کن.",
         "target": 3,
+        "unit": "روز",
+    },
+]
+
+# Section 9.10 category taxonomy — pool entries carry their own category.
+WEEKLY_CATEGORY = {"no_miss": "consistency", "early_bird": "consistency", "perfect_three": "habits"}
+
+# Computed official challenges (Section 9.10's Focus/Study/Health categories).
+# Short, human, Persian titles — the naming rule from the spec.
+EXTRA_CHALLENGES: list[dict[str, Any]] = [
+    {
+        "key": "focus_10h", "category": "focus",
+        "title": "۱۰ ساعت تمرکز",
+        "description": "در این هفته در مجموع ۱۰ ساعت تمرکز کن.",
+        "goal": "۶۰۰ دقیقه تمرکز تا پایان هفته",
+        "target": 600, "unit": "دقیقه", "xp": 50,
+    },
+    {
+        "key": "study_50_tests", "category": "study",
+        "title": "۵۰ تست",
+        "description": "در این هفته ۵۰ تست کار کن.",
+        "goal": "۵۰ تست تا پایان هفته",
+        "target": 50, "unit": "تست", "xp": 50,
+    },
+    {
+        "key": "log_7_days", "category": "health",
+        "title": "۷ روز ثبت غذا",
+        "description": "هر روزِ این هفته غذایت را ثبت کن.",
+        "goal": "۷ روز ثبت غذا تا پایان هفته",
+        "target": 7, "unit": "روز", "xp": 50,
     },
 ]
 
@@ -98,11 +132,11 @@ def _finalize_season(data: dict[str, Any], season: dict[str, Any], today: date_c
         if not isinstance(user, dict):
             continue
         if rank == 1:
-            badge_key, badge_title = "season_champion", "🥇 Season Champion"
+            badge_key, badge_title = "season_champion", "🥇 قهرمان فصل"
         elif rank <= 3:
-            badge_key, badge_title = "elite_challenger", "🥈 Elite Challenger"
+            badge_key, badge_title = "elite_challenger", "🥈 چالش‌گر نخبه"
         elif rank <= 10:
-            badge_key, badge_title = "top10", "🎖 Top 10"
+            badge_key, badge_title = "top10", "🎖 ده برتر فصل"
         else:
             continue
         badges: list[dict[str, Any]] = user.setdefault("badges", [])
@@ -125,11 +159,11 @@ def season_standings(data: dict[str, Any], limit: int = 10) -> tuple[dict[str, A
         return None, []
     rows = []
     for uid, user in data.get("users", {}).items():
-        if not isinstance(user, dict):
+        if not isinstance(user, dict) or is_deleted_account(user):
             continue
         xp = season_xp_for(user, season["id"])
         if xp > 0:
-            name = user.get("username") and f"@{user['username']}" or user.get("display_name") or f"user {uid}"
+            name = user.get("username") and f"@{user['username']}" or resolved_display_name(user) or f"user {uid}"
             rows.append({"uid": uid, "name": name, "xp": xp})
     rows.sort(key=lambda r: (-r["xp"], r["uid"]))
     for i, row in enumerate(rows, start=1):
@@ -209,6 +243,93 @@ def weekly_progress(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
         "done": bool(completed_marker) or progress >= target,
         "claimed": bool(completed_marker),
     }
+
+
+def week_bounds(today: date_cls) -> tuple[date_cls, date_cls]:
+    start = week_start(today)
+    return start, start + timedelta(days=6)
+
+
+def extra_challenge_progress(user: dict[str, Any], today: date_cls) -> list[dict[str, Any]]:
+    """This week's real progress for the computed focus/study/health challenges."""
+    start, end = week_bounds(today)
+    start_key, end_key = start.isoformat(), end.isoformat()
+
+    focus_minutes = 0
+    tests_done = 0
+    for session in user.get("focus_sessions") or []:
+        if not isinstance(session, dict) or session.get("status") in {"active", "paused"}:
+            continue
+        day_key = str(session.get("date") or session.get("started_at") or "")[:10]
+        if not (start_key <= day_key <= end_key):
+            continue
+        focus_minutes += int(session.get("minutes") or 0)
+        tests_done += int(session.get("tests_correct") or 0) + int(session.get("tests_wrong") or 0)
+
+    logged_days = 0
+    days_map = user.get("days") or {}
+    cursor = start
+    while cursor <= end:
+        day = days_map.get(cursor.isoformat())
+        if isinstance(day, dict) and (day.get("nutrition") or {}).get("entries"):
+            logged_days += 1
+        cursor += timedelta(days=1)
+
+    values = {"focus_10h": focus_minutes, "study_50_tests": tests_done, "log_7_days": logged_days}
+    out: list[dict[str, Any]] = []
+    for definition in EXTRA_CHALLENGES:
+        raw = values[definition["key"]]
+        out.append({
+            **definition,
+            "progress": min(raw, int(definition["target"])),
+            "done": raw >= int(definition["target"]),
+            "start_date": start_key,
+            "end_date": end_key,
+            "duration_days": 7,
+        })
+    return out
+
+
+def weekly_participants(data: dict[str, Any], start: date_cls, end: date_cls) -> int:
+    """Distinct users who submitted a daily list inside the challenge window."""
+    start_key, end_key = start.isoformat(), end.isoformat()
+    count = 0
+    for user in data.get("users", {}).values():
+        if not isinstance(user, dict) or is_deleted_account(user):
+            continue
+        for day_key, day in (user.get("days") or {}).items():
+            if start_key <= day_key <= end_key and isinstance(day, dict) and day.get("submitted"):
+                count += 1
+                break
+    return count
+
+
+def claim_extra_challenges(data: dict[str, Any], uid: str, today: date_cls,
+                           save: Any = None) -> list[dict[str, Any]]:
+    """Award every completed computed challenge once per user/week.
+
+    Idempotency lives in the XP ledger's context keys, so no marker storage is
+    needed; the API reports ``claimed`` via ``has_context`` on the same key.
+    """
+    user = data.get("users", {}).get(uid)
+    if not isinstance(user, dict):
+        return []
+    from ..domain.xp import UserXPAccessor
+
+    accessor = UserXPAccessor(user, save=save, today=lambda: today.isoformat())
+    week = iso_week_key(today)
+    awarded: list[dict[str, Any]] = []
+    for item in extra_challenge_progress(user, today):
+        if not item["done"]:
+            continue
+        applied, _total = accessor.award(
+            int(item["xp"]),
+            reason=f"challenge:{item['key']}",
+            context_key=f"challenge:{item['key']}:{week}:{uid}",
+        )
+        if applied:
+            awarded.append({"key": item["key"], "title": item["title"], "xp": int(item["xp"])})
+    return awarded
 
 
 def claim_weekly_if_done(data: dict[str, Any], uid: str, today: date_cls,

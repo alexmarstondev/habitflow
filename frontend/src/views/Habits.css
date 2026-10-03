@@ -287,10 +287,10 @@
 .custom-category-field input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 .weekday-picker{display:flex;gap: var(--sp-8);flex-wrap:wrap;overflow:visible;padding: var(--sp-4) var(--sp-2)}
 .weekday-picker button{width:38px;height:38px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:var(--surface-2);cursor:pointer;font-weight:700}
-.weekday-picker button.active{color:#fff;border-color:transparent;background:var(--accent);box-shadow:0 5px 12px -8px var(--accent-glow)}
-.weekday-picker button.weekday-5.active{background:#22a06b}
-.weekday-picker button.weekday-2.active{background:#e05252}
-.weekday-picker button.weekday-6.active{background:#db9b2b}
+.weekday-picker button.active{color:var(--on-accent);border-color:transparent;background:var(--accent);box-shadow:0 5px 12px -8px var(--accent-glow)}
+.weekday-picker button.weekday-5.active{background:var(--success)}
+.weekday-picker button.weekday-2.active{background:var(--danger)}
+.weekday-picker button.weekday-6.active{background:var(--warning)}
 .icon-ghost.-delete:hover{color:var(--danger);border-color:var(--danger)}
 @media (max-width:767px){.modal-backdrop{overflow-y:auto;align-items:start}.habit-create-modal{margin: var(--sp-12) 0}.habit-create-footer{position:sticky;bottom:0;padding-top: var(--sp-8);background:var(--surface)}}
 

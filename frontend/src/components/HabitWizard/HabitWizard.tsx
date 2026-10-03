@@ -2,7 +2,7 @@ import { useMemo, useState, type ComponentType, type CSSProperties } from 'react
 import { ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Flame, Palette, Plus, Sparkles, Target, X } from 'lucide-react'
 import type { HabitSchedule } from '../../api'
 import { ColorPicker, IconPicker } from '../IconColorPicker'
-import { NumberStepper } from '../NumberStepper'
+import { NumberStepper } from '../ui/NumberStepper'
 import { renderHabitIcon } from '../../lib/habitIcon'
 import { Switch } from '../ui/Switch'
 import './HabitWizard.css'

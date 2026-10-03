@@ -43,12 +43,29 @@ export function ChartLine({ data, height = 180, unit = '', variant = 'line', cla
   const drawn = inView && measured === signature && data.length > 0
 
   // Measure the rendered path so `--line-length` matches the real geometry.
+  // getTotalLength() reports viewBox units, but the stroke carries
+  // vector-effect="non-scaling-stroke", so the dash pattern is painted in
+  // screen pixels while preserveAspectRatio="none" stretches the viewBox
+  // non-uniformly. Scaling by the larger axis is an upper bound on the
+  // rendered length: too long still draws the whole line, too short leaves
+  // the final dot floating past the end of the stroke.
   useEffect(() => {
     const path = pathRef.current
-    if (!path || typeof path.getTotalLength !== 'function') { setMeasured(signature); return }
-    const length = (() => { try { return path.getTotalLength() } catch { return 0 } })()
-    if (length > 0) path.style.setProperty('--line-length', String(Math.ceil(length)))
+    const svg = path?.ownerSVGElement ?? null
+    if (!path || !svg || typeof path.getTotalLength !== 'function') { setMeasured(signature); return }
+    const apply = () => {
+      const box = svg.getBoundingClientRect()
+      if (!box.width || !box.height) return
+      const scale = Math.max(box.width / VIEW_W, box.height / VIEW_H)
+      const length = (() => { try { return path.getTotalLength() } catch { return 0 } })()
+      if (length > 0) path.style.setProperty('--line-length', String(Math.ceil(length * scale)))
+    }
+    apply()
     setMeasured(signature)
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(apply)
+    observer.observe(svg)
+    return () => observer.disconnect()
   }, [signature, variant])
 
   // Arm the draw on first intersection only; without IO support, draw immediately.
@@ -68,8 +85,16 @@ export function ChartLine({ data, height = 180, unit = '', variant = 'line', cla
 
   if (data.length === 0) return null
 
-  const max = Math.max(...data.map((point) => point.value), 0)
-  const min = Math.min(...data.map((point) => point.value), 0)
+  const values = data.map((point) => point.value)
+  const peak = Math.max(...values, 0)
+  const base = Math.min(...values)
+  // Bars encode magnitude, so they keep a zero baseline — a truncated bar
+  // overstates its size. A line encodes level: pinning a non-negative series to
+  // zero wastes most of the figure on empty space, so the line gets a padded
+  // domain instead, and a flat series is centred rather than pinned to an edge.
+  const pad = peak > base ? (peak - base) * 0.15 : Math.max(Math.abs(peak) * 0.1, 1)
+  const min = variant === 'bar' ? Math.min(base, 0) : (base <= 0 ? base : base - pad)
+  const max = variant === 'bar' ? peak : peak + pad
   const span = max - min || 1
   const stepX = data.length > 1 ? (VIEW_W - PAD * 2) / (data.length - 1) : 0
   const y = (value: number) => VIEW_H - PAD - ((value - min) / span) * (VIEW_H - PAD * 2)
@@ -98,7 +123,12 @@ export function ChartLine({ data, height = 180, unit = '', variant = 'line', cla
           <small>{point.label}</small>
         </div>)}
       </div>}
-      <figcaption className="chart-caption">{data.map((point) => `${point.label}: ${show(point.value)}`).join(' · ')}</figcaption>
+      {/* Long series: every point already carries its own <title>, and a
+          joined caption wraps into a wall of dates. Keep the full text for
+          assistive tech, drop it from the layout. */}
+      <figcaption className={data.length > 14 ? 'chart-caption is-long' : 'chart-caption'}>
+        {data.map((point) => `${point.label}: ${show(point.value)}`).join(' · ')}
+      </figcaption>
     </figure>
   )
 }

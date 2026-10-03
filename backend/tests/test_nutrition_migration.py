@@ -8,7 +8,7 @@ def test_v8_adds_nutrition_without_touching_existing_records():
         "custom": {"keep": True},
     }
     applied = run_migrations(payload)
-    assert applied == ["v7->v8"]
+    assert applied[0] == "v7->v8"   # later migrations may append to the chain
     assert payload["version"] == LATEST_VERSION
     user = payload["users"]["1"]
     assert user["habits"][0]["name"] == "Read"

@@ -96,13 +96,14 @@ def process_group_day(data: dict[str, Any], group: dict[str, Any],
 
         # progression pre-steps: season rotation + weekly challenge claims
         try:
-            from .progression import ensure_current_season, claim_weekly_if_done
+            from .progression import ensure_current_season, claim_weekly_if_done, claim_extra_challenges
 
             if feature_enabled(data, group, "season"):
                 ensure_current_season(data, now_local.date())
             for uid in day["submissions"].keys():
                 if uid in data.get("users", {}) and feature_enabled(data, group, "weekly_challenge"):
                     claim_weekly_if_done(data, uid, now_local.date())
+                    claim_extra_challenges(data, uid, now_local.date())
         except Exception:
             logger.exception("Progression pre-step failed during summary")
 

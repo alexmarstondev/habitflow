@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MagneticButton } from '../components/MagneticButton'
-import { NumberStepper } from '../components/NumberStepper'
+import { MagneticButton } from '../components/ui/MagneticButton'
+import { NumberStepper } from '../components/ui/NumberStepper'
 import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Toast } from '../components/ui/Toast'
 import { Modal } from '../components/ui/Modal'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
 import {
   Activity as ActivityIcon, BarChart3, Bot, FileText, Gauge, Globe,
   Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Terminal, Users,

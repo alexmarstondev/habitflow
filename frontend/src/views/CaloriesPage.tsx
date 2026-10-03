@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Apple, ChevronRight, Coffee, Moon, Pencil, Plus, Search, Sparkles, Star, Sun, Trash2, X } from 'lucide-react'
+import { Apple, ChevronDown, ChevronRight, Coffee, Moon, Pencil, Plus, Search, Sparkles, Star, Sun, Trash2, X } from 'lucide-react'
 import {
   addNutritionEntry, createNutritionCustomFood, deleteNutritionEntry, getNutritionDay, getNutritionFoods,
   getNutritionProfile, saveNutritionProfile, setNutritionFavorite,
@@ -9,14 +9,14 @@ import {
 import { Select } from '../components/ui/Select'
 import { DateField } from '../components/ui/DateField'
 import { Button } from '../components/ui/Button'
-import { ErrorState } from '../components/ErrorState'
+import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Modal } from '../components/ui/Modal'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Toast } from '../components/ui/Toast'
 import { NutritionOnboarding } from '../components/calories/NutritionOnboarding'
 import './CaloriesPage.css'
-import { percentOf } from '../lib/format'
+import { parseFaDigits, percentOf, toFaDigits } from '../lib/format'
 
 const meals: { key: NutritionEntry['meal']; label: string; icon: typeof Coffee }[] = [
   { key: 'breakfast', label: 'صبحانه', icon: Coffee },
@@ -63,6 +63,7 @@ export default function CaloriesPage() {
   const [targets, setTargets] = useState<NutritionTargets | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [foodFilter, setFoodFilter] = useState<'all' | 'favorites' | 'recent'>('all')
+  const [openMeals, setOpenMeals] = useState<Record<NutritionEntry['meal'], boolean>>({ breakfast: true, lunch: true, dinner: true, snack: true })
   const [customOpen, setCustomOpen] = useState(false)
   const [customFood, setCustomFood] = useState({ name: '', category: 'غذای سفارشی', calories: 0, protein: 0, carbs: 0, fat: 0 })
   const [profile, setProfile] = useState<NutritionProfile | null | undefined>(undefined)
@@ -116,12 +117,22 @@ export default function CaloriesPage() {
   const remaining = day?.remaining.calories ?? 0
   const consumed = day?.totals.calories ?? 0
   const target = day?.targets.calories ?? 0
-  const progress = target ? percentOf(consumed, target) : 0
+  // percentOf owns the zero-denominator case: a hand-rolled `target ?` guard
+  // reported 0٪ for a day that already logged food but had no target set.
+  const progress = percentOf(consumed, target)
 
   function chooseFood(food: FoodResult) {
     setSelected(food)
     setUnit(food.unit)
     setQuantity('1')
+  }
+
+  /** Spec 9.7.3: every meal section owns an "add food" action. */
+  function addForMeal(mealKey: NutritionEntry['meal']) {
+    setMeal(mealKey)
+    const input = document.querySelector<HTMLInputElement>('.food-search input')
+    input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    input?.focus()
   }
 
   async function addFood() {
@@ -264,21 +275,21 @@ export default function CaloriesPage() {
 
   return <div className="page-view nutrition-page">
      <header className="page-header nutrition-header">
-       <div><span className="section-label">NUTRITION BETA</span><h1>سفرهٔ <em>{day.date === localDateKey() ? 'امروز' : day.date}</em></h1><p className="page-sub">ثبت سریع غذای ایرانی، بدون محاسبه‌های پیچیده.</p></div>
+        <div><span className="section-label">NUTRITION BETA</span><h1>سفرهٔ <em>{day.date === localDateKey() ? 'امروز' : toFaDigits(day.date)}</em></h1><p className="page-sub">ثبت سریع غذای ایرانی، بدون محاسبه‌های پیچیده.</p></div>
         <div className="nutrition-header-actions"><div className="nutrition-date-nav"><button onClick={() => void navigateDay(-1)} aria-label="روز قبل"><ChevronRight size={15} /></button><DateField className="nutrition-date-field" value={day.date} max={localDateKey()} onChange={(value) => void chooseDate(value)} /><button onClick={() => void navigateDay(1)} disabled={day.date >= localDateKey()} aria-label="روز بعد"><ChevronRight size={15} /></button></div><button className="btn secondary" onClick={() => setTargetsOpen((open) => !open)}><Sparkles size={15} /> هدف‌های امروز</button></div>
      </header>
 
     {error && <Toast tone="error" className="inline-toast" message={error} />}
     {targetsOpen && targets && <section className="nutrition-targets">
       <div><span className="section-label">DAILY TARGETS</span><b>هدف‌های تغذیه</b></div>
-      {(['calories', 'protein', 'carbs', 'fat'] as const).map((key) => <label key={key}><span>{key === 'calories' ? 'کالری' : key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><input inputMode="decimal" value={targets[key]} onChange={(event) => setTargets({ ...targets, [key]: Number(event.target.value.replace(',', '.')) || 0 })} /></label>)}
+      {(['calories', 'protein', 'carbs', 'fat'] as const).map((key) => <label key={key}><span>{key === 'calories' ? 'کالری' : key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><input inputMode="decimal" value={toFaDigits(targets[key])} onChange={(event) => setTargets({ ...targets, [key]: Number(parseFaDigits(event.target.value).replace(',', '.')) || 0 })} /></label>)}
       <button className="btn primary" onClick={() => void saveTargets()}>ذخیره هدف‌ها</button>
     </section>}
 
     <section className="nutrition-summary">
-      <div className="nutrition-ring" style={{ '--progress': `${progress * 3.6}deg` } as React.CSSProperties}><div><b>{faNumber(consumed)}</b><small>از {faNumber(target)} کالری</small></div></div>
-      <div className="nutrition-summary-copy"><span className="section-label">TODAY'S FUEL</span><h2>{remaining >= 0 ? `${faNumber(remaining)} کالری باقی مانده` : `${faNumber(Math.abs(remaining))} کالری عبور کرده‌ای`}</h2><p>{consumed === 0 ? 'اولین وعده‌ات را ثبت کن تا تصویر امروز شکل بگیرد.' : 'هدف امروز را با چند ثبت دقیق دنبال کن.'}</p></div>
-      <div className="macro-strip">{(['protein', 'carbs', 'fat'] as const).map((key) => <div key={key}><span>{key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><b>{faNumber(day.totals[key])}<small> / {faNumber(day.targets[key])}</small></b><i><em style={{ width: `${Math.min(100, day.targets[key] ? day.totals[key] / day.targets[key] * 100 : 0)}%` }} /></i></div>)}</div>
+      <div className="nutrition-ring" style={{ '--progress': `${progress * 3.6}deg` } as React.CSSProperties}><div><b>{faNumber(Math.max(remaining, 0))}</b><small>کالری باقی‌مانده</small></div></div>
+      <div className="nutrition-summary-copy"><span className="section-label">TODAY'S FUEL</span><h2>{remaining >= 0 ? `${faNumber(consumed)} کالری مصرف شده` : `${faNumber(Math.abs(remaining))} کالری عبور کرده‌ای`}</h2><p>{consumed === 0 ? 'اولین وعده‌ات را ثبت کن تا تصویر امروز شکل بگیرد.' : 'هدف امروز را با چند ثبت دقیق دنبال کن.'}</p></div>
+      <div className="macro-strip">{(['protein', 'carbs', 'fat'] as const).map((key) => <div key={key}><span>{key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><b>{faNumber(day.totals[key])}<small> / {faNumber(day.targets[key])} گرم</small></b>              <i><em style={{ width: `${percentOf(day.totals[key], day.targets[key])}%` }} /></i></div>)}</div>
     </section>
 
      <section className="nutrition-add">
@@ -295,16 +306,53 @@ export default function CaloriesPage() {
            <button type="button" className="food-favorite" aria-label={food.favorite ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'} onClick={() => void toggleFavorite(food)}><Star size={16} fill={food.favorite ? 'currentColor' : 'none'} /></button>
          </div>)}
       </div>
-      {selectedEntry && <div className="food-quantity"><div><span className="section-label">QUANTITY</span><b>{selectedEntry.name}</b></div><div className="quantity-control"><button onClick={() => setQuantity(String(Math.max(0.1, Number(quantity) - 1)))} aria-label="کمتر">−</button><input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value.replace(/[^0-9.,]/g, ''))} aria-label="مقدار" /><button onClick={() => setQuantity(String(Number(quantity) + 1))} aria-label="بیشتر">+</button></div><div className="unit-select"><Select aria-label="واحد" value={unit} onChange={setUnit} options={selectedEntry.portions.map((portion) => ({ value: portion.unit, label: portion.label }))} /></div><button className="btn primary" disabled={busy} onClick={() => void addFood()}>{busy ? '...' : <><Plus size={15} /> ثبت</>}</button></div>}
+      {selectedEntry && <div className="food-quantity"><div><span className="section-label">QUANTITY</span><b>{selectedEntry.name}</b></div><div className="quantity-control"><button onClick={() => setQuantity(String(Math.max(0.1, Number(quantity) - 1)))} aria-label="کمتر">−</button><input inputMode="decimal" value={toFaDigits(quantity)} onChange={(event) => setQuantity(parseFaDigits(event.target.value).replace(/[^0-9.,]/g, ''))} aria-label="مقدار" /><button onClick={() => setQuantity(String(Number(quantity) + 1))} aria-label="بیشتر">+</button></div><div className="unit-select"><Select aria-label="واحد" value={unit} onChange={setUnit} options={selectedEntry.portions.map((portion) => ({ value: portion.unit, label: portion.label }))} /></div><button className="btn primary" disabled={busy} onClick={() => void addFood()}>{busy ? '...' : <><Plus size={15} /> ثبت</>}</button></div>}
     </section>
 
-     <section className="nutrition-meals"><div className="section-head"><div><span className="section-label">MEAL BREAKDOWN</span><h2>وعده‌های امروز</h2></div><span className="nutrition-date">{day.date}</span></div><div className="meal-grid">{meals.map(({ key, label, icon: Icon }) => { const data = day.meals[key]; return <article className="meal-panel" key={key}><header><Icon size={16} /><b>{label}</b><span>{faNumber(data.calories)} کالری</span></header>{data.entries.length === 0 ? <p className="meal-empty">هنوز چیزی ثبت نشده.</p> : <ul>{data.entries.map((entry) => editing?.id === entry.id ? <li className="meal-entry editing" key={entry.id}><input inputMode="decimal" value={editing.quantity} onChange={(event) => setEditing({ ...editing, quantity: Number(event.target.value.replace(',', '.')) })} /><Select aria-label="واحد" value={editing.unit} onChange={(unit) => setEditing({ ...editing, unit })} options={Object.keys(unitLabels).map((unitKey) => ({ value: unitKey, label: unitLabels[unitKey] }))} /><button className="icon-action" onClick={() => void saveEdit()} aria-label="ذخیره"><Pencil size={13} /></button><button className="icon-action" onClick={() => setEditing(null)} aria-label="انصراف"><X size={13} /></button></li> : <li className="meal-entry" key={entry.id}><span><b>{entry.food_name}</b><small>{faNumber(entry.quantity)} {unitLabels[entry.unit] ?? entry.unit} · {faNumber(entry.calories)} کالری</small></span><span className="meal-entry-actions"><button className="icon-action" onClick={() => setEditing({ ...entry })} aria-label="ویرایش"><Pencil size={13} /></button><button className="icon-action danger" onClick={() => void removeEntry(entry)} aria-label="حذف"><Trash2 size={13} /></button></span></li>)}</ul>}</article> })}</div></section>
+     <section className="nutrition-meals">
+       <div className="section-head"><div><span className="section-label">MEAL BREAKDOWN</span><h2>وعده‌های امروز</h2></div><span className="nutrition-date">{toFaDigits(day.date)}</span></div>
+       <div className="meal-grid">
+         {meals.map(({ key, label, icon: Icon }) => {
+           const data = day.meals[key]
+           const open = openMeals[key]
+           return <article className={`meal-panel${open ? '' : ' is-collapsed'}`} key={key}>
+             <header>
+               <button type="button" className="meal-toggle" aria-expanded={open}
+                 onClick={() => setOpenMeals((state) => ({ ...state, [key]: !state[key] }))}>
+                 <Icon size={16} /><b>{label}</b><span>{faNumber(data.calories)} کالری</span>
+                 <ChevronDown size={13} className={open ? '' : 'is-flipped'} />
+               </button>
+             </header>
+             {!open ? null : <>
+               {data.entries.length === 0
+                 ? <p className="meal-empty">هنوز چیزی ثبت نشده.</p>
+                 : <ul>{data.entries.map((entry) => editing?.id === entry.id
+                   ? <li className="meal-entry editing" key={entry.id}>
+                       <input inputMode="decimal" value={toFaDigits(editing.quantity)} onChange={(event) => setEditing({ ...editing, quantity: Number(parseFaDigits(event.target.value).replace(',', '.')) || 0 })} />
+                       <Select aria-label="واحد" value={editing.unit} onChange={(unit) => setEditing({ ...editing, unit })} options={Object.keys(unitLabels).map((unitKey) => ({ value: unitKey, label: unitLabels[unitKey] }))} />
+                       <button className="icon-action" onClick={() => void saveEdit()} aria-label="ذخیره"><Pencil size={13} /></button>
+                       <button className="icon-action" onClick={() => setEditing(null)} aria-label="انصراف"><X size={13} /></button>
+                     </li>
+                   : <li className="meal-entry" key={entry.id}>
+                       <span><b>{entry.food_name}</b><small>{faNumber(entry.quantity)} × {unitLabels[entry.unit] ?? entry.unit} · {faNumber(entry.grams)} گرم</small></span>
+                       <span className="meal-entry-actions">
+                         <span className="meal-entry-calories">{faNumber(entry.calories)} کالری</span>
+                         <button className="icon-action" onClick={() => setEditing({ ...entry })} aria-label="ویرایش"><Pencil size={13} /></button>
+                         <button className="icon-action danger" onClick={() => void removeEntry(entry)} aria-label="حذف"><Trash2 size={13} /></button>
+                       </span>
+                     </li>)}</ul>}
+               <button type="button" className="meal-add" onClick={() => addForMeal(key)}><Plus size={14} /> افزودن غذا</button>
+             </>}
+           </article>
+         })}
+       </div>
+     </section>
      {customOpen && <Modal open onClose={() => setCustomOpen(false)} title="غذای سفارشی" className="nutrition-custom-modal">
        <span className="section-label">CUSTOM FOOD</span>
        <p className="modal-subtitle">مقادیر را برای ۱۰۰ گرم یا یک واحد وارد کن.</p>
        <label>نام غذا<input value={customFood.name} maxLength={80} onChange={(event) => setCustomFood({ ...customFood, name: event.target.value })} placeholder="مثلاً خوراک خانگی" /></label>
        <label>دسته‌بندی<input value={customFood.category} maxLength={40} onChange={(event) => setCustomFood({ ...customFood, category: event.target.value })} /></label>
-       <div className="custom-macro-grid">{([['calories', 'کالری'], ['protein', 'پروتئین'], ['carbs', 'کربوهیدرات'], ['fat', 'چربی']] as const).map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={customFood[key]} onChange={(event) => setCustomFood({ ...customFood, [key]: Number(event.target.value.replace(',', '.')) || 0 })} /></label>)}</div>
+        <div className="custom-macro-grid">{([['calories', 'کالری'], ['protein', 'پروتئین'], ['carbs', 'کربوهیدرات'], ['fat', 'چربی']] as const).map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={toFaDigits(customFood[key])} onChange={(event) => setCustomFood({ ...customFood, [key]: Number(parseFaDigits(event.target.value).replace(',', '.')) || 0 })} /></label>)}</div>
        <div className="modal-actions"><Button variant="ghost" onClick={() => setCustomOpen(false)}>انصراف</Button><Button variant="primary" loading={busy} disabled={!customFood.name.trim()} onClick={() => void saveCustomFood()}>ثبت غذا</Button></div>
      </Modal>}
    </div>

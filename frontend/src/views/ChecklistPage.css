@@ -152,7 +152,7 @@
 .checklist-checkbox.checked {
   background: linear-gradient(135deg, var(--accent), var(--accent-bright));
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   animation: cl-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.4);
 }
 

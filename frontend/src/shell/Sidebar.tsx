@@ -26,7 +26,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       )}
       {!collapsed && <span className="theme-graffiti" aria-hidden="true"><BrandMark size={17} /></span>}
       <button className="collapse-btn" onClick={onToggleCollapse}
-        aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Tab + B">
+        aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Ctrl+B">
         <ChevronLeft size={15} />
       </button>
     </div>
@@ -34,7 +34,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
     {levelNumber != null && !collapsed && (
       <div className="sidebar-level">
         <span>{levelEmoji}</span>
-        <div><small>LEVEL</small><b>{levelNumber}</b></div>
+        <div><small>سطح</small><b>{levelNumber}</b></div>
       </div>
     )}
 

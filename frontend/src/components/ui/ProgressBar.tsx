@@ -1,3 +1,4 @@
+import { clampPercent, formatPercent } from '../../lib/format'
 import './ui.css'
 
 type ProgressBarProps = {
@@ -10,11 +11,13 @@ type ProgressBarProps = {
 }
 
 export function ProgressBar({ value, label, showValue = false, size = 'md', className = '' }: ProgressBarProps) {
-  const safe = Math.max(0, Math.min(100, value))
+  // clampPercent, not Math.min/Math.max: Math.min(100, NaN) is NaN, which would
+  // put "NaN٪" in the label and width:NaN% on the fill (Section 0.9).
+  const safe = clampPercent(value)
   return <div className={`progressbar ${size === 'sm' ? 'sm' : ''} ${className}`.trim()}>
     {(label || showValue) && <div className="progressbar-head">
       {label && <span>{label}</span>}
-      {showValue && <b>{Math.round(safe)}٪</b>}
+      {showValue && <b>{formatPercent(safe)}</b>}
     </div>}
     <div
       className="progressbar-track"

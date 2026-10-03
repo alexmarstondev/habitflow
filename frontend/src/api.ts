@@ -25,6 +25,10 @@ export type CalendarHistoryRow = {
   completed: number
   total_habits: number
   habits: CalendarHabitDay[]
+  /** Section 9.13 day-cell indicators — historical reads, never derived state. */
+  focus_minutes?: number
+  checklist?: { done: number; total: number } | null
+  calories?: { eaten: number; target: number | null } | null
 }
 
 export type CalendarHistoryResponse = {
@@ -351,9 +355,11 @@ export type LevelInfo = {
 
 export type AchievementView = {
   key: string; title: string; emoji: string; description: string
+  unlock_condition?: string
   category?: string
   xp?: number
   unlocked: boolean; unlocked_at?: string | null
+  state?: 'locked' | 'in_progress' | 'unlocked'
   progress?: { current: number; target: number; percent: number } | null
 }
 
@@ -461,11 +467,13 @@ export type ChallengeItem = {
   goal?: string | null
   progress?: number | null
   target?: number | null
+  unit?: string | null
   xp_reward?: number | null
   status?: 'upcoming' | 'active' | 'completed' | 'ended'
   rank?: number | null
   member_count?: number | null
   participant_count?: number | null
+  participant_avatars?: { name: string; photo_url?: string | null }[]
   submitted_today?: number | null
   my_submitted?: boolean | null
   deadline?: string | null
@@ -498,14 +506,20 @@ export const getAnalytics = (days = 180) =>
   request<AnalyticsResponse>(`/api/analytics?days=${days}`)
 
 export type GroupSummary = {
-  id: string; title: string; timezone?: string; deadline?: string
+  id: string; title: string; description?: string | null
+  timezone?: string; deadline?: string
   minutes_left: number; my_submitted: boolean; member_count: number
+  current_user_role?: string
   today: { name: string; uid: string; submitted: boolean; early: boolean; at?: string | null; is_me: boolean }[]
 }
 
 export type UserGroupDetail = {
-  group: { id: string; title: string; timezone?: string; deadline?: string; active: boolean; member_count: number; current_user_role: string; telegram_linked?: boolean }
-  members: { user_id: string; name: string; role: string; joined_at?: string | null; is_current_user: boolean }[]
+  group: {
+    id: string; title: string; description?: string | null
+    timezone?: string; deadline?: string; active: boolean; member_count: number
+    current_user_role: string; telegram_linked?: boolean; telegram_chat_id?: string | null
+  }
+  members: { user_id: string; name: string; role: string; joined_at?: string | null; is_current_user: boolean; telegram_user_id?: string | null }[]
   activity: { date: string; submitted: number; expected: number; champion?: string | null }[]
   leaderboard: LeaderboardRow[]
   challenges: { id: string; title: string; description: string; goal_value: number; progress_value: number; status: string; participant_count: number }[]
@@ -570,11 +584,14 @@ export type ActivitySummary = {
   total_xp: number; total_focus_minutes: number; perfect_days: number
 }
 
-export const getActivity = (days = 365, options?: { range?: string; types?: string[]; cursor?: string }) => {
+export const getActivity = (days = 365, options?: { range?: string; types?: string[]; cursor?: string; from?: string; to?: string; event_limit?: number }) => {
   const query = new URLSearchParams({ days: String(days) })
   if (options?.range) query.set('range', options.range)
   if (options?.types?.length) query.set('types', options.types.join(','))
   if (options?.cursor) query.set('cursor', options.cursor)
+  if (options?.from) query.set('from', options.from)
+  if (options?.to) query.set('to', options.to)
+  if (options?.event_limit) query.set('event_limit', String(options.event_limit))
   return request<{ days: ActivityRow[]; summary: ActivitySummary; today: ActivityRow | null; events: ActivityEvent[]; next_cursor: string | null }>(
     `/api/activity?${query.toString()}`,
   )
@@ -643,6 +660,9 @@ export const createFocusSession = (payload: {
 
 export const getActiveFocusSession = () =>
   request<{ session: FocusSession | null }>('/api/focus/sessions/active')
+
+export const getFocusSession = (sessionId: string) =>
+  request<{ session: FocusSession }>(`/api/focus/${encodeURIComponent(sessionId)}`)
 
 export const pauseFocusSession = (sessionId: string) =>
   request<{ session: FocusSession }>(`/api/focus/sessions/${encodeURIComponent(sessionId)}/pause`, { method: 'PATCH' })

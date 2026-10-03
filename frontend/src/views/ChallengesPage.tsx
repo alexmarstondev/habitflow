@@ -1,26 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Award, CalendarDays, Clock, Crown, Globe, Medal, Star, Swords, Trophy, Users } from 'lucide-react'
 import { getChallenges, type ChallengeItem } from '../api'
+import { qk, useApiQuery } from '../queries'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
-import { formatNumber } from '../lib/format'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
+import { Avatar } from '../components/ui/Avatar'
+import { formatNumber, percentOf, toFaDigits } from '../lib/format'
+
+const CATEGORY_LABELS: Record<string, string> = {
+  focus: 'تمرکز',
+  study: 'مطالعه',
+  habits: 'عادت‌ها',
+  consistency: 'استمرار',
+  health: 'سلامت',
+  community: 'اجتماع',
+}
 
 export default function ChallengesPage() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof getChallenges>> | null>(null)
-  const [error, setError] = useState('')
-  const [nonce, setNonce] = useState(0)
   const [status, setStatus] = useState<'all' | 'upcoming' | 'active' | 'completed'>('all')
+  const { data, isError, isFetching, refetch } = useApiQuery(qk.challenges, getChallenges)
+  // A refetch keeps `isError` set until it resolves, so treat "failing right
+  // now" as distinct from "failed" to keep the retry spinner the old nonce
+  // counter used to produce.
+  const failed = isError && !isFetching
 
-  useEffect(() => {
-    getChallenges().then(setData).catch(() => setError('بارگذاری چالش‌ها انجام نشد.'))
-  }, [nonce])
-
-  if (!data && !error) return <PageSkeleton />
-  if (error) return <ErrorState title="چالش‌ها در دسترس نیستند" message={error} icon={<Swords size={26} />}
-    action={<Button variant="secondary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</Button>} />
+  if (!data && !failed) return <PageSkeleton />
+  if (failed) return <ErrorState title="چالش‌ها در دسترس نیستند" message="بارگذاری چالش‌ها انجام نشد." icon={<Swords size={26} />}
+    action={<Button variant="secondary" onClick={() => void refetch()}>تلاش دوباره</Button>} />
   if (!data) return null
 
   const official = data.official.filter((item) => status === 'all' || (status === 'completed' ? item.status === 'completed' || item.status === 'ended' : item.status === status))
@@ -77,12 +86,13 @@ export default function ChallengesPage() {
 }
 
 function ChallengeCard({ challenge: c, featured = false }: { challenge: ChallengeItem; featured?: boolean }) {
-  const pct = c.target
-    ? Math.min(100, Math.round((c.progress ?? 0) / c.target * 100))
-    : null
+  // "3 / 0" is not a ratio — hide the count whenever the goal itself is empty
+  // or zero, and let percentOf decide what the bar shows instead.
+  const hasTarget = (c.target ?? 0) > 0
   return <section className={`challenge-card big ${featured ? 'featured glass' : ''} ${c.status === 'completed' ? 'done' : ''}`}>
     <div className="challenge-head">
       <span className="challenge-source">{c.source === 'official' ? <><Swords size={12} /> رسمی</> : <><Users size={12} /> گروهی</>}</span>
+      {c.category && CATEGORY_LABELS[c.category] && <i className="challenge-cat">{CATEGORY_LABELS[c.category]}</i>}
       {c.status === 'completed' && <i className="challenge-done"><Award size={12} /> تکمیل شد</i>}
       {c.status === 'ended' && <i className="chip-off">پایان‌یافته</i>}
       {featured && c.status !== 'completed' && <i className="chip-on">چالش این هفته</i>}
@@ -92,35 +102,43 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
     {/* The goal is part of the card, not hidden in a tooltip (Section 9.10). */}
     {c.goal && <small className="challenge-goal">هدف: {c.goal}</small>}
 
-    {pct != null && (
-      <div className="goal-progress-line big" aria-label={`${pct}%`}>
-        <i style={{ width: `${pct}%` }} />
+    {c.target != null && (
+      <div className="goal-progress-line big" aria-label={`${toFaDigits(String(percentOf(c.progress ?? 0, c.target ?? 0)))}٪`}>
+        <i style={{ width: `${percentOf(c.progress ?? 0, c.target ?? 0)}%` }} />
       </div>
     )}
 
     <div className="challenge-meta">
-      {c.target != null && <span>{c.progress ?? 0} / {c.target}</span>}
+      {hasTarget && <span>{toFaDigits(String(c.progress ?? 0))} / {toFaDigits(String(c.target))}{c.unit ? ` ${c.unit}` : ''}</span>}
       {c.duration_days != null && (
-        <span><CalendarDays size={12} /> {c.duration_days} روزه</span>
+        <span><CalendarDays size={12} /> {toFaDigits(String(c.duration_days))} روزه</span>
       )}
       {(c.start_date || c.end_date) && (
-        <span>{c.start_date ?? ''}{c.end_date ? ` → ${c.end_date}` : ''}</span>
+        <span>{toFaDigits(c.start_date ?? '')}{c.end_date ? ` → ${toFaDigits(c.end_date)}` : ''}</span>
       )}
-      {c.deadline && <span><Clock size={12} /> ددلاین {c.deadline}</span>}
-      {c.member_count != null && <span><Users size={12} /> {c.member_count} عضو</span>}
-      {c.participant_count != null && c.member_count == null && <span><Users size={12} /> {c.participant_count} شرکت‌کننده</span>}
+      {c.deadline && <span><Clock size={12} /> ددلاین {toFaDigits(c.deadline)}</span>}
+      {c.member_count != null && <span><Users size={12} /> {toFaDigits(String(c.member_count))} عضو</span>}
+      {c.participant_count != null && c.member_count == null && <span><Users size={12} /> {toFaDigits(String(c.participant_count))} شرکت‌کننده</span>}
       {c.my_submitted != null && (c.my_submitted
         ? <span className="ok">✓ امروز تحویل دادی</span>
         : <span>امروز هنوز تحویل نشده است</span>)}
-      {!!c.xp_reward && <span className="reward">پاداش: <Star size={12} /> +{c.xp_reward} امتیاز</span>}
-      {c.rank != null && <span><Crown size={12} /> رتبه #{c.rank}</span>}
+      {!!c.xp_reward && <span className="reward">پاداش: <Star size={12} /> +{toFaDigits(String(c.xp_reward))} امتیاز</span>}
+      {c.rank != null && <span><Crown size={12} /> رتبه #{toFaDigits(String(c.rank))}</span>}
     </div>
+
+    {!!c.participant_avatars?.length && (
+      <div className="challenge-avatars">
+        {c.participant_avatars.slice(0, 4).map((person, index) => (
+          <Avatar key={`${person.name}-${index}`} photoUrl={person.photo_url} name={person.name} size={26} />
+        ))}
+      </div>
+    )}
 
     {c.top && c.top.length > 0 && (
       <ol className="season-top-listed">
         {c.top.slice(0, 5).map((row) => (
           <li key={row.rank}>
-            <span>{[<Medal size={14} key="1" />, <Medal size={14} key="2" />, <Medal size={14} key="3" />][row.rank - 1] ?? `#${row.rank}`}</span>
+            <span>{[<Medal size={14} key="1" />, <Medal size={14} key="2" />, <Medal size={14} key="3" />][row.rank - 1] ?? `#${toFaDigits(String(row.rank))}`}</span>
             {row.name}
             <i>{formatNumber(row.xp)} امتیاز</i>
           </li>
@@ -129,7 +147,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
     )}
 
     {c.source === 'official' && !featured && c.id.startsWith('season:') && (
-      <small className="season-note"><Trophy size={11} /> پایان فصل فقط رتبه‌بندی را ریست می‌کند؛ امتیاز رشد lifetime و نشان‌ها می‌مانند.</small>
+      <small className="season-note"><Trophy size={11} /> پایان فصل فقط رتبه‌بندی را ریست می‌کند؛ امتیاز رشد اصلی و نشان‌ها می‌مانند.</small>
     )}
   </section>
 }

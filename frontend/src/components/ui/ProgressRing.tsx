@@ -1,4 +1,4 @@
-import { toFaDigits } from '../lib/format'
+import { clampPercent, toFaDigits } from '../../lib/format'
 
 type ProgressRingProps = {
   value: number
@@ -10,7 +10,9 @@ type ProgressRingProps = {
 export function ProgressRing({ value, size = 132, label, className = '' }: ProgressRingProps) {
   const radius = 46
   const circumference = 2 * Math.PI * radius
-  const safeValue = Math.max(0, Math.min(100, value))
+  // clampPercent, not Math.min/Math.max: Math.min(100, NaN) is NaN, which would
+  // render "NaN٪" and a stroke offset of NaN (Section 0.9).
+  const safeValue = clampPercent(value)
 
   return <div
     className={`ring ${className}`.trim()}

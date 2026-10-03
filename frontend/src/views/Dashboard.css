@@ -1,7 +1,9 @@
 /* ============================== HOME ==============================
-   One continuous hierarchy, not a wall of cards:
-   header → today hero (today + next action) → weekly progress →
-   activity timeline + insight.
+   Section 9.1 — two columns, not one continuous stack. The primary column
+   (~65%) carries hierarchy items 1-5: greeting, weekly trend, today status,
+   next action, quick actions. The rail (~35%) carries 6-9: momentum, recent
+   activity, insight, goals. Notices span both so neither column is left
+   holding a banner meant for the whole page.
 
    Surfaces: exactly three levels. --bg is the base, --surface is an elevated
    section, --surface-2 is reserved for inset content inside a section.
@@ -10,9 +12,22 @@
 
 .dash-view {
   display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
   gap: var(--sp-16);
+  align-items: start;
   max-width: 1200px;
   margin-inline: auto;
+  min-width: 0;
+}
+.dash-inline-error,
+.dash-view > .modal-backdrop {
+  grid-column: 1 / -1;
+}
+.dash-main,
+.dash-rail {
+  display: grid;
+  gap: var(--sp-16);
+  align-content: start;
   min-width: 0;
 }
 
@@ -137,16 +152,22 @@
 
 /* --- notices ------------------------------------------------------------- */
 .dash-notice {
-  width: 100%;
-  text-align: start;
-  padding: var(--sp-10) var(--sp-16);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  padding: var(--sp-6) var(--sp-12);
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
-  border-radius: var(--radius-md);
-  color: var(--ink);
-  font-size: var(--font-size-secondary);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: var(--radius-pill);
+  color: var(--accent-bright);
+  font-size: var(--font-size-label);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+.dash-notice:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
 }
 .dash-inline-error {
   margin: 0;
@@ -252,15 +273,18 @@
   100% { transform: scale(1); }
 }
 
-/* momentum: a compact horizontal band inside the hero, not another card */
-.dt-momentum {
+/* Section 9.1 item 6 — the historical strip, its own card at the head of the
+   rail rather than a band bolted to the bottom of the next-action block. */
+.dash-momentum {
   display: grid;
-  gap: var(--sp-10);
-  width: 100%;
-  margin-top: auto;
-  padding-top: var(--sp-14);
-  border-top: 1px solid var(--line-soft);
+  gap: var(--sp-12);
+  padding: var(--sp-20);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  min-width: 0;
 }
+.dash-momentum > .dash-side-label { margin-bottom: calc(var(--sp-2) * -1); }
 .dt-momentum-figures {
   display: flex;
   gap: var(--sp-24);
@@ -294,13 +318,35 @@
 .dash-week-chart .chart-line { stroke-width: 3; }
 .dash-week .empty-state { padding: var(--sp-24) var(--sp-8); }
 
-/* --- lower row ----------------------------------------------------------- */
-.dash-lower {
+/* --- quick actions — Section 9.1 item 5 ---------------------------------- */
+.dash-quick {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
-  gap: var(--sp-16);
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-10);
 }
+.dash-quick button {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-12) var(--sp-14);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-size: var(--font-size-secondary);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+.dash-quick button:hover {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+.dash-quick button svg { flex: none; color: var(--accent-bright); }
+
+/* --- rail surfaces ------------------------------------------------------- */
 .dash-activity,
 .dash-side {
   padding: var(--sp-20);
@@ -539,26 +585,28 @@
 .dash-skeleton-metrics { display: flex; flex-wrap: wrap; gap: var(--sp-12); }
 .dash-skeleton-metrics > .skeleton { flex: 1 1 110px; }
 .dash-skeleton-week { display: grid; gap: var(--sp-16); }
-.dash-skeleton-lower {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
-  gap: var(--sp-16);
-  align-items: start;
-}
-.dash-skeleton-lower > section {
+/* Rail cards only: `.dash-today` and `.dash-week` already carry their own
+   surface, so re-declaring it here would flatten the hero's tint. */
+.dash-skeleton-rail > section {
   padding: var(--sp-20);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
 }
-.dash-skeleton-lower > section > .skeleton { border: 0; }
+.dash-skeleton-rail > section > .skeleton { border: 0; }
+.dash-skeleton-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-10);
+}
+.dash-skeleton-quick > .skeleton { block-size: 44px; }
 
 /* --- responsive ---------------------------------------------------------- */
 @media (max-width: 1023px) {
+  /* Section 9.1 mobile layout — one column, in the hierarchy's own order. */
+  .dash-view { grid-template-columns: minmax(0, 1fr); }
   .dash-today,
-  .dash-skeleton-today,
-  .dash-lower,
-  .dash-skeleton-lower { grid-template-columns: minmax(0, 1fr); }
+  .dash-skeleton-today { grid-template-columns: minmax(0, 1fr); }
   .dash-today-next {
     padding-inline-start: 0;
     padding-top: var(--sp-18);
@@ -570,7 +618,7 @@
   .dash-header { gap: var(--sp-10); }
   .dash-today { padding: var(--sp-18); gap: var(--sp-18); }
   .dash-today-main { flex-direction: column; align-items: flex-start; text-align: start; }
-  .dash-activity, .dash-side, .dash-week { padding: var(--sp-16); }
+  .dash-activity, .dash-side, .dash-week, .dash-momentum { padding: var(--sp-16); }
   .dash-week .sectionhead { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 560px) {

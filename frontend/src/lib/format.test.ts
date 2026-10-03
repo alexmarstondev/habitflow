@@ -16,10 +16,18 @@ describe('percentOf', () => {
     expect(percentOf(-2, 4)).toBe(0)
   })
 
-  it('returns 0 rather than NaN for an empty or invalid total', () => {
+  it('returns 0 rather than NaN for an empty or invalid total when nothing is recorded', () => {
     expect(percentOf(0, 0)).toBe(0)
-    expect(percentOf(5, 0)).toBe(0)
     expect(percentOf(Number.NaN, 10)).toBe(0)
+    expect(percentOf(Number.NaN, 0)).toBe(0)
+  })
+
+  it('never reports 0٪ for work already done over a stale/zero denominator', () => {
+    // Section 0.9: the Home ring showed 0٪ while the line above it read
+    // "3 فعالیت کامل شده". A zero denominator is a stale denominator, not an
+    // empty one, so recorded progress must not collapse to 0.
+    expect(percentOf(3, 0)).toBe(100)
+    expect(percentOf(1, Number.NaN)).toBe(100)
   })
 })
 
@@ -33,9 +41,10 @@ describe('clampPercent', () => {
 })
 
 describe('formatPercent', () => {
-  it('uses the Persian percent sign already used across the app', () => {
-    expect(formatPercent(42)).toBe('42٪')
-    expect(formatPercent(120)).toBe('100٪')
+  it('renders Persian digits behind the Persian percent sign', () => {
+    expect(formatPercent(42)).toBe('۴۲٪')
+    expect(formatPercent(120)).toBe('۱۰۰٪')
+    expect(formatPercent(66.6)).toBe('۶۷٪')
   })
 })
 

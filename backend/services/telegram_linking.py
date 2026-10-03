@@ -150,6 +150,11 @@ def complete_link(
         })
         if not isinstance(user, dict):
             return "invalid", None
+        # Section 0.6: the browser login path stores the Telegram handle only on
+        # the request row, so the account that session belongs to never got a
+        # username and Settings rendered an empty dash.
+        if telegram_username:
+            user["username"] = str(telegram_username).lstrip("@")
         request["status"] = "linked"
         request["uid"] = tg_id
         request["telegram_user_id"] = tg_id

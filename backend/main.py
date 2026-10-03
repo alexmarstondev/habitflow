@@ -27,6 +27,14 @@ from telegram.constants import ParseMode
 
 # Structured habit schedules (domain is the single source of truth).
 from .domain import schedules as _schedules
+# Display-name rules live in the domain so services can use them without
+# importing this module (which would be circular).
+from .domain.names import (  # noqa: F401  (re-exported for api.py)
+    TOMBSTONE_DISPLAY_NAMES,
+    is_deleted_account,
+    public_display_name,
+    resolved_display_name,
+)
 from telegram.error import (
     BadRequest,
     InvalidToken,
@@ -811,18 +819,8 @@ def record_user_display_name(user_id: int, display_name: str) -> None:
         save_data(data)
 
 
-# Telegram reports a deleted account as this literal string. It is account state,
-# not a name, so it must never be concatenated into a greeting (Section 9.1).
-TOMBSTONE_DISPLAY_NAMES = {"deleted account", "account deleted", "deleted", "حساب حذف شده", "حساب حذف‌شده"}
-
-
-def public_display_name(user: dict) -> str:
-    """Display name that is safe to render in the UI."""
-    name = str(user.get("display_name") or "").strip()
-    if not name or name.lower() in TOMBSTONE_DISPLAY_NAMES:
-        return ""
-    return name
-
+# Telegram deleted-account placeholders and merge tombstones are handled by
+# backend/domain/names.py — imported above so every surface shares one rule.
 
 @synchronized
 def resolve_canonical_uid(telegram_user_id) -> str:
@@ -867,6 +865,31 @@ def record_telegram_identity(user_id: int, username: str = "", first_name: str =
         changed = True
     if photo_url and user.get("photo_url") != photo_url:
         user["photo_url"] = photo_url
+        changed = True
+    if changed:
+        save_data(data)
+
+
+@synchronized
+def backfill_telegram_display_name(user_id: int, tg_user) -> None:
+    """Fill blank name fields from the Telegram profile at login time.
+
+    The bot deep-link login creates the account with an empty ``display_name``,
+    so a brand-new account reached Settings with both the display name and the
+    Telegram username rendering as dashes (Section 0.6). Only *empty* fields are
+    filled — a name the user already set is never overwritten.
+    """
+    if not tg_user:
+        return
+    user = get_user(user_id)
+    changed = False
+    full_name = (getattr(tg_user, "full_name", "") or "").strip()
+    if full_name and not public_display_name(user):
+        user["display_name"] = full_name
+        changed = True
+    username = (getattr(tg_user, "username", "") or "").lstrip("@")
+    if username and not str(user.get("username") or "").strip():
+        user["username"] = username
         changed = True
     if changed:
         save_data(data)
@@ -1008,6 +1031,7 @@ def evaluate_user_gamification(user_id: int | str) -> dict[str, Any]:
         habits_completed_total=habits_completed_total(uid),
         comeback=bool(stats.pop("_comeback_flag", False)),
         night_owl_hit=bool(stats.get("late_saves")),
+        **ach.activity_totals(user),
     )
 
     unlocked: list[dict[str, str]] = []
@@ -1108,12 +1132,14 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
     profile = levels.level_progress(int(user.get("xp_total", 0)))
 
     groups_view = []
+    from .services.groups import resolve_member as _resolve_group_member
+
     for group in data.get("groups", {}).values():
         if not isinstance(group, dict):
             continue
-        member = (group.get("members") or {}).get(uid)
-        if isinstance(member, dict) and member.get("status") == "active":
-            groups_view.append({"id": group["id"], "title": group.get("title", ""), "role": member.get("source", "auto")})
+        _key, member = _resolve_group_member(group, uid, user)
+        if member is not None:
+            groups_view.append({"id": group.get("id") or _key, "title": group.get("title", ""), "role": member.get("source", "auto")})
 
     # progression extras (season / weekly challenge / freezes)
     season = None
@@ -1161,6 +1187,7 @@ def build_profile_view(user_id: int | str) -> dict[str, Any]:
         checkin=checkin,
         perfect=perfect,
         habits_completed_total=habits_completed_total(uid),
+        **ach.activity_totals(user),
     )
 
     return {
@@ -1887,7 +1914,7 @@ def build_admin_daily_report(day_key: Optional[str] = None) -> str:
     def section(title: str, entries: list[tuple[int, dict, dict, dict]]) -> None:
         lines.extend(["", "━━━━━━━━━━━━", title])
         for user_id, user, day, stats in entries:
-            name = user.get("display_name") or f"کاربر {user_id}"
+            name = public_display_name(user) or f"کاربر {user_id}"
             lines.extend([
                 f"👤 {name} ({user_id})",
                 f"📈 {stats['completed_items']}/{stats['total_items']} — {stats['progress']}%",
@@ -3148,12 +3175,13 @@ async def personal_stats_command(update: Update, context: ContextTypes.DEFAULT_T
 
     # Season rotation + weekly challenge evaluation happen on every stats view.
     try:
-        from .services.progression import ensure_current_season, weekly_progress, claim_weekly_if_done
+        from .services.progression import ensure_current_season, weekly_progress, claim_weekly_if_done, claim_extra_challenges
 
         today = date.fromisoformat(today_key())
         season = ensure_current_season(data, today)
         save_data(data)
         claim_weekly_if_done(data, str(user.id), today, save=lambda: save_data(data))
+        claim_extra_challenges(data, str(user.id), today, save=lambda: save_data(data))
     except Exception:
         logger.exception("Progression pre-step failed in /stats")
         season = None
@@ -3490,6 +3518,8 @@ async def start(
         from .services import telegram_linking as tlink
 
         status, _ = tlink.complete_link(data, raw_start, user.id, user.username or "")
+        # A freshly created login account has no display name until this runs.
+        backfill_telegram_display_name(user.id, user)
         save_data(data)
         if status in {"linked", "already"}:
             await update.effective_message.reply_text(

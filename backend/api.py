@@ -932,6 +932,7 @@ def get_achievements(user_id: Optional[int] = Query(default=None), authorization
         checkin=checkin,
         perfect=perfect,
         habits_completed_total=habitflow.habits_completed_total(str(user_id)),
+        **ach.activity_totals(user),
     )
     return {
         "achievements": ach.public_view_with_context(user, context),
@@ -984,10 +985,14 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
 
     from .services.progression import (
         WEEKLY_XP_REWARD,
+        WEEKLY_CATEGORY,
         current_season,
         ensure_current_season,
+        extra_challenge_progress,
         season_standings,
         season_xp_for,
+        week_bounds,
+        weekly_participants,
         weekly_progress,
     )
 
@@ -996,23 +1001,52 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
     official: list[dict[str, Any]] = []
     weekly = weekly_progress(user, today)
     week_start = weekly.get("window_start") or None
+    w_start, w_end = week_bounds(today)
     official.append({
         "id": f"weekly:{weekly['week']}",
         "source": "official",
-        "category": "consistency",
+        "category": WEEKLY_CATEGORY.get(weekly["key"], "consistency"),
         "title": weekly["title"],
         "description": weekly["description"],
         "duration_days": 7,
-        "start_date": week_start,
-        "end_date": None,
+        "start_date": week_start or w_start.isoformat(),
+        "end_date": w_end.isoformat(),
         "goal": weekly["description"],
         "progress": weekly["progress"],
         "target": weekly["target"],
+        "unit": "روز",
         "xp_reward": WEEKLY_XP_REWARD,
-        "participant_count": int(weekly.get("participants", 0) or 0),
+        "participant_count": weekly_participants(habitflow.data, w_start, w_end),
         "status": "completed" if weekly["done"] else "active",
         "claimed": weekly["claimed"],
     })
+
+    # Computed focus/study/health challenges (Section 9.10 categories) —
+    # progress comes from the same immutable records the activity views use.
+    from .domain.xp import UserXPAccessor as _UserXPAccessor
+
+    _xp = _UserXPAccessor(user)
+    from .services.progression import iso_week_key as _iso_week_key
+
+    _week = _iso_week_key(today)
+    for item in extra_challenge_progress(user, today):
+        official.append({
+            "id": f"extra:{item['key']}",
+            "source": "official",
+            "category": item["category"],
+            "title": item["title"],
+            "description": item["description"],
+            "duration_days": item["duration_days"],
+            "start_date": item["start_date"],
+            "end_date": item["end_date"],
+            "goal": item["goal"],
+            "progress": item["progress"],
+            "target": item["target"],
+            "unit": item["unit"],
+            "xp_reward": item["xp"],
+            "status": "completed" if item["done"] else "active",
+            "claimed": _xp.has_context(f"challenge:{item['key']}:{_week}:{uid}"),
+        })
 
     season = current_season(habitflow.data)
     if isinstance(season, dict):
@@ -1023,11 +1057,11 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
             "source": "official",
             "category": "community",
             "title": season.get("title", ""),
-            "description": "فصل رقابت سراسری — XP این فصل جدا از lifetime جمع می‌شود و در پایان نشان‌های ویژه می‌گیرد.",
+            "description": "فصل رقابت سراسری — امتیاز این فصل جداگانه جمع می‌شود و در پایان، نشان‌های ویژه می‌گیرد.",
             "duration_days": 30,
             "start_date": season.get("start_date"),
             "end_date": season.get("end_date"),
-            "goal": "بالاترین XP فصل",
+            "goal": "بالاترین امتیاز فصل",
             "progress": season_xp_for(user, season["id"]),
             "target": None,
             "xp_reward": 0,
@@ -1039,19 +1073,28 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
 
     # group challenges: only REAL groups the user is an active member of
     groups_out: list[dict[str, Any]] = []
-    from .services.groups import active_members, get_group
+    from .services.groups import active_members, member_lookup_keys, resolve_member
 
+    my_keys = member_lookup_keys(uid, user)
     for gid, group in habitflow.data.get("groups", {}).items():
         if not isinstance(group, dict):
             continue
-        member = (group.get("members") or {}).get(uid)
-        if not isinstance(member, dict) or member.get("status") != "active":
+        _gkey, member = resolve_member(group, uid, user)
+        if member is None:
             continue
         day = (group.get("days") or {}).get(today.isoformat()) or {}
         subs = day.get("submissions", {})
         members = active_members(group)
-        submitted_today = uid in subs
+        submitted_today = any(k in subs for k in my_keys)
         streak = int(member.get("miss_streak", 0))
+        avatars = []
+        for member_uid in list(members)[:4]:
+            member_user = habitflow.data.get("users", {}).get(member_uid)
+            if isinstance(member_user, dict):
+                avatars.append({
+                    "name": habitflow.resolved_display_name(member_user) or f"کاربر {member_uid}",
+                    "photo_url": _avatar_proxy_url(member_user, member_uid),
+                })
         groups_out.append({
             "id": str(gid),
             "source": "group",
@@ -1062,6 +1105,7 @@ def get_challenges(user_id: Optional[int] = Query(default=None), authorization: 
             "timezone": group.get("timezone"),
             "member_count": len(members),
             "participant_count": len(members),
+            "participant_avatars": avatars,
             "submitted_today": len(subs),
             "my_submitted": submitted_today,
             "status": "active" if group.get("active") else "ended",
@@ -1082,7 +1126,7 @@ def get_xp_history(limit: int = Query(default=20, ge=1, le=100), user_id: Option
 
 
 @app.get("/api/analytics")
-def get_analytics(days: int = Query(default=180, ge=30, le=365), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+def get_analytics(days: int = Query(default=180, ge=7, le=365), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     """Real per-day aggregates for the activity heatmap and trend charts."""
     user_id = require_authenticated_user(user_id, authorization, session_token)
     user = habitflow.get_user(user_id)
@@ -1153,15 +1197,14 @@ def get_analytics(days: int = Query(default=180, ge=30, le=365), user_id: Option
 
 
 def _user_group_or_403(chat_id: str, user_id: Any) -> dict[str, Any]:
-    from .services.groups import active_members, get_group
+    from .services.groups import get_group, resolve_member
 
     group = get_group(habitflow.data, chat_id)
     if group is None:
         raise HTTPException(status_code=404, detail="Group not found.")
-    member = (group.get("members") or {}).get(str(user_id))
-    if not isinstance(member, dict) or member.get("status") != "active":
-        if str(user_id) not in active_members(group):
-            raise HTTPException(status_code=403, detail="You are not a member of this group.")
+    _key, member = resolve_member(group, user_id, habitflow.get_user(str(user_id)))
+    if member is None:
+        raise HTTPException(status_code=403, detail="You are not a member of this group.")
     return group
 
 
@@ -1170,16 +1213,19 @@ def get_my_groups(user_id: Optional[int] = Query(default=None), authorization: O
     """Groups the authenticated user belongs to â€” participation data only."""
     user_id = require_authenticated_user(user_id, authorization, session_token)
     uid = str(user_id)
+    user = habitflow.get_user(user_id)
     result = []
     from .services.groups import (
-        active_members, local_today, minutes_until_deadline, now_in_group,
+        active_members, local_today, member_lookup_keys, member_role,
+        minutes_until_deadline, now_in_group, resolve_member,
     )
 
+    keys = member_lookup_keys(uid, user)
     for group in habitflow.data.get("groups", {}).values():
         if not isinstance(group, dict):
             continue
-        member = (group.get("members") or {}).get(uid)
-        if not isinstance(member, dict) or member.get("status") != "active":
+        _key, member = resolve_member(group, uid, user)
+        if member is None:
             continue
         now_local = now_in_group(group)
         day_key = local_today(group, now_local).isoformat()
@@ -1190,20 +1236,22 @@ def get_my_groups(user_id: Optional[int] = Query(default=None), authorization: O
             sub = subs.get(other_uid)
             rows.append({
                 "name": (other_member.get("username") and f"@{other_member['username']}") or other_member.get("first_name", ""),
-                "uid": str(other_uid)[:4] + "â€¦",
+                "uid": str(other_uid)[:4] + "…",
                 "submitted": bool(sub),
                 "early": bool(sub and sub.get("early")),
                 "at": (sub or {}).get("at"),
-                "is_me": other_uid == uid,
+                "is_me": str(other_uid) in keys,
             })
         result.append({
             "id": group["id"],
             "title": group.get("title", ""),
+            "description": group.get("description") or None,
             "timezone": group.get("timezone"),
             "deadline": group.get("deadline"),
             "minutes_left": round(minutes_until_deadline(group, now_local)),
-            "my_submitted": uid in subs,
+            "my_submitted": any(k in subs for k in keys),
             "member_count": len(active_members(group)),
+            "current_user_role": member_role(member),
             "today": rows,
         })
     return {"groups": result}
@@ -1216,8 +1264,10 @@ def get_group_detail(chat_id: str, user_id: Optional[int] = Query(default=None),
     from .services.groups import active_members, leaderboard
 
     uid = str(user_id)
-    from .services.groups import member_role
+    from .services.groups import member_lookup_keys, member_role, resolve_member
 
+    keys = member_lookup_keys(uid, habitflow.get_user(user_id))
+    _my_key, my_member = resolve_member(group, uid, habitflow.get_user(user_id))
     members = []
     for member_id, member in active_members(group).items():
         members.append({
@@ -1225,7 +1275,8 @@ def get_group_detail(chat_id: str, user_id: Optional[int] = Query(default=None),
             "name": member.get("first_name") or (f"@{member['username']}" if member.get("username") else "عضو گروه"),
             "role": member_role(member),
             "joined_at": member.get("joined_at"),
-            "is_current_user": member_id == uid,
+            "is_current_user": str(member_id) in keys,
+            "telegram_user_id": str(member_id) if str(member_id).isdigit() else None,
         })
     recent_days = []
     for day_key, day in sorted((group.get("days", {}) or {}).items(), reverse=True)[:14]:
@@ -1243,12 +1294,14 @@ def get_group_detail(chat_id: str, user_id: Optional[int] = Query(default=None),
         "group": {
             "id": str(group.get("id", chat_id)),
             "title": group.get("title", ""),
+            "description": group.get("description") or None,
             "timezone": group.get("timezone"),
             "deadline": group.get("deadline"),
             "active": bool(group.get("active", True)),
             "member_count": len(members),
-            "current_user_role": member_role((group.get("members", {}) or {}).get(uid)),
+            "current_user_role": member_role(my_member),
             "telegram_linked": bool(group.get("telegram_chat_id")),
+            "telegram_chat_id": group.get("telegram_chat_id") or None,
         },
         "members": members,
         "activity": recent_days,
@@ -1258,7 +1311,7 @@ def get_group_detail(chat_id: str, user_id: Optional[int] = Query(default=None),
             "title": group.get("title") or "چالش گروهی",
             "description": "چک‌این روزانه گروه",
             "goal_value": 1,
-            "progress_value": 1 if uid in current_submissions else 0,
+            "progress_value": 1 if any(k in current_submissions for k in keys) else 0,
             "status": "active" if group.get("active", True) else "completed",
             "participant_count": len(members),
         }],
@@ -1302,12 +1355,16 @@ class GroupMemberRolePayload(BaseModel):
 
 
 def _group_role_or_403(chat_id: str, user_id: int | str, minimum: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Resolve the group and re-check the caller's role SERVER-SIDE."""
-    from .services.groups import get_group, has_role, member_role
+    """Resolve the group and re-check the caller's role SERVER-SIDE.
+
+    Membership resolves through the explicit Telegram linking table
+    (``email_auth.telegram_linked_id``), never through a client flag.
+    """
+    from .services.groups import get_group, has_role, resolve_member
 
     group = get_group(habitflow.data, chat_id)
-    member = (group.get("members", {}) or {}).get(str(user_id)) if group else None
-    if group is None or not isinstance(member, dict) or member.get("status") != "active":
+    _key, member = resolve_member(group, user_id, habitflow.get_user(str(user_id))) if group else (None, None)
+    if group is None or member is None:
         raise HTTPException(status_code=403, detail="عضو فعال این گروه نیستی.")
     if not has_role(member, minimum):
         raise HTTPException(status_code=403, detail="این عملیات نیاز به دسترسی بالاتری دارد.")
@@ -1363,9 +1420,12 @@ def remove_group_member(chat_id: str, target_uid: str, user_id: Optional[int] = 
     group, _caller = _group_role_or_403(chat_id, user_id, "admin")
     if str(target_uid) == str(user_id):
         raise HTTPException(status_code=403, detail="نمی‌توانی خودت را حذف کنی.")
+    target = (group.get("members", {}) or {}).get(str(target_uid))
+    if isinstance(target, dict) and member_role(target) == "owner":
+        # The owner can never be removed — there is no ownership-transfer flow.
+        raise HTTPException(status_code=403, detail="مالک گروه را نمی‌توان حذف کرد.")
     if not remove_member(group, target_uid):
         raise HTTPException(status_code=404, detail="عضو پیدا نشد.")
-    _ = member_role
     habitflow.save_data(habitflow.data)
     return {"ok": True}
 
@@ -1376,7 +1436,7 @@ def remove_group_member(chat_id: str, target_uid: str, user_id: Optional[int] = 
 
 @app.get("/api/activity")
 def get_activity(
-    days: int = Query(default=365, ge=30, le=365),
+    days: int = Query(default=365, ge=7, le=365),
     range_name: str = Query(default="all", alias="range"),
     from_date: Optional[str] = Query(default=None, alias="from", max_length=10),
     to_date: Optional[str] = Query(default=None, alias="to", max_length=10),
@@ -1440,11 +1500,35 @@ def get_activity(
 
 @app.get("/api/calendar/history")
 def get_calendar_history(days: int = Query(default=400, ge=30, le=3650), user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
-    """Return the real habit snapshot for each day used by Calendar heatmaps."""
+    """Return the real per-day snapshot for Calendar heatmaps (Section 9.13).
+
+    Besides habit completion each row carries the compact indicators the day
+    cells need — focus minutes, checklist progress, calorie balance — read from
+    historical records only, never from a derived "current state".
+    """
     user_id = require_authenticated_user(user_id, authorization, session_token)
     user = habitflow.get_user(user_id)
     today = date.fromisoformat(habitflow.today_key())
     start = today - timedelta(days=days - 1)
+
+    focus_by_day: dict[str, int] = {}
+    for session in user.get("focus_sessions", []):
+        if not isinstance(session, dict) or session.get("status") in {"active", "paused"}:
+            continue
+        session_day = str(session.get("date", ""))[:10]
+        if session_day:
+            focus_by_day[session_day] = focus_by_day.get(session_day, 0) + int(session.get("minutes", 0) or 0)
+
+    eaten_by_day: dict[str, int] = {}
+    nutrition = user.get("nutrition") if isinstance(user.get("nutrition"), dict) else {}
+    for entry in nutrition.get("entries", []):
+        if not isinstance(entry, dict):
+            continue
+        entry_day = str(entry.get("date", ""))[:10]
+        if entry_day:
+            eaten_by_day[entry_day] = eaten_by_day.get(entry_day, 0) + int(entry.get("calories", 0) or 0)
+    target_calories = int((nutrition.get("targets") or {}).get("calories", 0) or 0) or None
+
     rows: list[dict[str, Any]] = []
     habit_catalog: dict[str, dict[str, Any]] = {}
     for offset in range(days):
@@ -1466,11 +1550,21 @@ def get_calendar_history(days: int = Query(default=400, ge=30, le=3650), user_id
             }
             habits.append(item)
             habit_catalog[habit_id] = {key: value for key, value in item.items() if key != "completed"}
+        checklist_items = day.get("checklist")
+        checklist = None
+        if isinstance(checklist_items, list) and checklist_items:
+            checklist = {
+                "done": sum(1 for item in checklist_items if isinstance(item, dict) and item.get("done")),
+                "total": len(checklist_items),
+            }
         rows.append({
             "date": key,
             "completed": sum(1 for item in habits if item["completed"]),
             "total_habits": len(habits),
             "habits": habits,
+            "focus_minutes": focus_by_day.get(key, 0),
+            "checklist": checklist,
+            "calories": {"eaten": eaten_by_day[key], "target": target_calories} if key in eaten_by_day else None,
         })
     metrics = {
         habit_id: habitflow.habit_streaks(user_id, habit_id)
@@ -1535,6 +1629,10 @@ def get_leaderboard(
             continue
         if allowed is not None and str(uid) not in allowed:
             continue
+        # Section 0.6: a deleted or merged account is excluded from ranking
+        # outright — never merely relabelled, and never allowed to hold a seat.
+        if habitflow.is_deleted_account(user):
+            continue
         if start is not None:
             xp = sum(
                 int(user.get("xp_by_date", {}).get((start + timedelta(days=i)).isoformat(), 0) or 0)
@@ -1544,8 +1642,7 @@ def get_leaderboard(
             xp = int(user.get("xp_total", 0))
         if xp <= 0 and period != "all":
             continue
-        name = " ".join(p for p in (user.get("first_name"), user.get("last_name")) if p).strip()
-        name = name or user.get("display_name") or user.get("username") or f"کاربر {uid}"
+        name = habitflow.resolved_display_name(user) or f"کاربر {uid}"
         profile = _levels.level_progress(int(user.get("xp_total", 0)))
         rows.append({
             "user_id": str(uid),
@@ -1562,13 +1659,26 @@ def get_leaderboard(
 
     rows.sort(key=lambda r: -r["xp"])
     ranked = [{**row, "rank": index + 1} for index, row in enumerate(rows)]
-    top3 = ranked[:3]
     current = next((row for row in ranked if row["user_id"] == current_uid), None)
     current_index = next((index for index, row in enumerate(ranked) if row["user_id"] == current_uid), None)
-    context = ranked[:3]
-    if current_index is not None and current_index >= 3:
-        start = max(3, current_index - window)
-        context = [*top3, *ranked[start:current_index + window + 1]]
+
+    # A podium seat must be earned. Zero-score rows stay ranked (a 0-XP viewer
+    # can still find their own position on the all-time board) but are never
+    # pinned above the fold, and an all-zero board renders the empty state
+    # instead of a podium of zeroes (Section 9.9 / the "podium with no ranked
+    # rows" finding).
+    scored = [row for row in ranked if row["xp"] > 0]
+    top3 = scored[:3]
+    if not scored:
+        context: list[dict[str, Any]] = []
+    else:
+        # Pinned top 3, plus a window centred on the viewer when they sit
+        # outside it (Section 9.9 windowing, Section 0.8 regression).
+        pinned = {row["user_id"]: row for row in top3}
+        if current_index is not None:
+            for row in ranked[max(0, current_index - window): current_index + window + 1]:
+                pinned[row["user_id"]] = row
+        context = sorted(pinned.values(), key=lambda row: row["rank"])
     return {
         "period": period,
         "scope": scope,
@@ -1597,10 +1707,13 @@ class FocusCompletePayload(BaseModel):
     focus_score: int | None = Field(default=None, ge=1, le=10)
     next_step: str = Field(default="", max_length=500)
     target_minutes: int | None = Field(default=None, ge=1, le=480)
-    actual_seconds: int | None = Field(default=None, ge=1, le=28800)
+    # Wall clock is focus plus pause, so it legitimately exceeds the 8h planned
+    # maximum: capping it at 28800 rejected every paused long session with a 422
+    # and the client's only copy of the session was then discarded.
+    actual_seconds: int | None = Field(default=None, ge=1, le=57600)
     started_at: str | None = Field(default=None, max_length=64)
     ended_at: str | None = Field(default=None, max_length=64)
-    paused_seconds: int = Field(default=0, ge=0, le=28800)
+    paused_seconds: int = Field(default=0, ge=0, le=57600)
     focus_seconds: int | None = Field(default=None, ge=1, le=28800)
     part_type: Literal["study", "test", "review", "study_test"] = "study"
     tests_total: int | None = Field(default=None, ge=0, le=10000)
@@ -1879,8 +1992,7 @@ def get_daily_report(
     user = habitflow.get_user(user_id)
     day = user.get("days", {}).get(day_key)
     day = day if isinstance(day, dict) else {}
-    name = " ".join(str(user.get(key, "") or "") for key in ("first_name", "last_name")).strip()
-    name = name or str(user.get("display_name", "") or "")
+    name = habitflow.resolved_display_name(user)
     from .services.daily_reports import daily_report_payload, daily_report_stats, format_daily_report
 
     stats = daily_report_stats(day)
@@ -2220,6 +2332,10 @@ def telegram_login(payload: TelegramLoginPayload, request: Request, response: Re
     display_name = " ".join(part for part in (payload.first_name, payload.last_name) if part).strip()
     if display_name:
         habitflow.record_user_display_name(payload.id, display_name)
+    # Section 0.6: the widget verified payload.username and then dropped it, so
+    # the Telegram username field in Settings stayed empty for this login mode.
+    if payload.username:
+        habitflow.record_telegram_identity(payload.id, username=payload.username)
     token = _create_browser_session(payload.id)
     response.set_cookie(
         SESSION_COOKIE,
@@ -2229,7 +2345,7 @@ def telegram_login(payload: TelegramLoginPayload, request: Request, response: Re
         secure=_secure_cookie_for_request(request),
         samesite="lax",
     )
-    return {"authenticated": True, "user": {"id": payload.id, "name": user.get("display_name", "")}}
+    return {"authenticated": True, "user": {"id": payload.id, "name": habitflow.public_display_name(user)}}
 
 
 @app.post("/api/auth/telegram/start")
@@ -2307,7 +2423,7 @@ def test_login(payload: TestLoginPayload, request: Request, response: Response) 
         path="/",
         samesite="lax",
     )
-    return {"authenticated": True, "user": {"id": user_id, "name": user.get("display_name", user_id)}}
+    return {"authenticated": True, "user": {"id": user_id, "name": habitflow.public_display_name(user) or str(user_id)}}
 
 
 @app.get("/api/auth/debug-session")
@@ -2333,7 +2449,7 @@ def auth_session(
         "authenticated": True,
         "user": {
             "id": user_id,
-            "name": user.get("display_name", ""),
+            "name": habitflow.public_display_name(user),
             "guest": user.get("guest") is True,
         },
     }
@@ -2378,7 +2494,7 @@ def email_register(payload: EmailRegisterPayload, request: Request, response: Re
     account_key = acct.email_key(email)
     token = _create_browser_session(account_key)
     _set_session_cookie(response, request, token)
-    return {"authenticated": True, "user": {"id": account_key, "name": user.get("display_name", "")}}
+    return {"authenticated": True, "user": {"id": account_key, "name": habitflow.public_display_name(user)}}
 
 
 @app.post("/api/auth/email-login")
@@ -2392,7 +2508,7 @@ def email_login(payload: EmailLoginPayload, request: Request, response: Response
     uid = acct.find_user_by_email(habitflow.data, payload.email)[0]
     token = _create_browser_session(uid)
     _set_session_cookie(response, request, token)
-    return {"authenticated": True, "user": {"id": uid, "name": user.get("display_name", "")}}
+    return {"authenticated": True, "user": {"id": uid, "name": habitflow.public_display_name(user)}}
 
 
 def _set_session_cookie(response: Response, request: Request, token: str) -> None:
@@ -3154,6 +3270,17 @@ async def finalize_day_endpoint(
             raise HTTPException(status_code=400, detail="Invalid now_iso timestamp.")
     outcome = habitflow.finalize_user_day(user_id, action=payload.action, now=now)
 
+    # Claim completed weekly/extra challenges on day submission so web-only
+    # users get their rewards (mirrors the telegram /stats + scheduler hooks).
+    try:
+        from .services.progression import claim_extra_challenges, claim_weekly_if_done
+
+        _today = date.fromisoformat(habitflow.today_key())
+        claim_weekly_if_done(habitflow.data, str(user_id), _today, save=lambda: habitflow.save_data(habitflow.data))
+        claim_extra_challenges(habitflow.data, str(user_id), _today, save=lambda: habitflow.save_data(habitflow.data))
+    except Exception:
+        logger.exception("Challenge claim failed during day finalize for %s", user_id)
+
     # --------------------------------------------------------
     # BUILD + DELIVER REPORT TO TELEGRAM (mirrors bot submit_report)
     # --------------------------------------------------------
@@ -3796,10 +3923,10 @@ def admin_analytics(principal: dict = Depends(admin_any)) -> dict[str, Any]:
     # top users by XP
     top_users = sorted(
         ((str(uid), u) for uid, u in users.items()
-         if isinstance(u, dict) and not u.get("merged_into")),
+         if isinstance(u, dict) and not habitflow.is_deleted_account(u)),
         key=lambda kv: -int(kv[1].get("xp_total", 0)),
     )[:8]
-    top_users = [{"uid": uid[:4] + "…", "name": str(u.get("display_name", ""))[:24] or "—",
+    top_users = [{"uid": uid[:4] + "…", "name": habitflow.resolved_display_name(u)[:24] or "—",
                   "xp": int(u.get("xp_total", 0))} for uid, u in top_users]
 
     active_groups = sum(1 for g in groups.values()
@@ -3876,10 +4003,10 @@ def admin_users(limit: int = Query(default=100, ge=1, le=500), q: str = Query(de
     query = q.strip().lower()
     rows = []
     for uid_key, user in habitflow.data.get("users", {}).items():
-        if not isinstance(user, dict) or isinstance(user.get("merged_into"), str):
+        if not isinstance(user, dict) or habitflow.is_deleted_account(user):
             continue
         creds = user.get("email_auth") or {}
-        name = user.get("display_name", "")
+        name = habitflow.resolved_display_name(user)
         handle = user.get("username", "")
         if query and query not in name.lower() and query not in handle.lower() \
                 and query not in str(creds.get("email", "")).lower():

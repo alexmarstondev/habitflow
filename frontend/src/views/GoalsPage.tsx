@@ -2,22 +2,18 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Target, Trash2, Check } from 'lucide-react'
 import { createGoal, deleteGoal, getGoals, toggleGoalChecklistItem, updateGoal, type Goal } from '../api'
 import Illustration from '../components/Illustration'
-import { EmptyState } from '../components/EmptyState'
+import { EmptyState } from '../components/ui/EmptyState'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
-import { NumberStepper } from '../components/NumberStepper'
+import { NumberStepper } from '../components/ui/NumberStepper'
 import { renderHabitIcon } from '../lib/habitIcon'
+import { percentOf, toFaDigits } from '../lib/format'
 import { Input } from '../components/ui/Input'
 import { Select } from '../components/ui/Select'
 import { DateField } from '../components/ui/DateField'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Modal } from '../components/ui/Modal'
 import { Slider } from '../components/ui/Slider'
-
-const CATEGORIES: [string, string][] = [
-  ['learning', 'یادگیری'], ['coding', 'کدنویسی'], ['health', 'سلامت'],
-  ['mind', 'ذهن'], ['language', 'زبان'], ['work', 'کار'],
-  ['creative', 'خلاقیت'], ['other', 'سایر'],
-]
+import { GOAL_CATEGORIES as CATEGORIES } from '../lib/goalCategories'
 
 export default function GoalsPage() {
   const [goals, setGoals] = useState<Goal[] | null>(null)
@@ -34,7 +30,7 @@ export default function GoalsPage() {
     const next = Math.max(0, goal.current_value + delta)
     // optimistic
     setGoals((rows) => rows?.map((r) => r.id === goal.id
-      ? { ...r, current_value: next, progress_pct: Math.min(100, Math.round(next / (r.target_value || 1) * 100)) }
+      ? { ...r, current_value: next, progress_pct: percentOf(next, r.target_value) }
       : r) ?? null)
     try { await updateGoal(goal.id, next) } catch { refresh() }
   }
@@ -48,7 +44,7 @@ export default function GoalsPage() {
           ...r,
           checklist: r.checklist?.map((it, idx) => idx === index ? { ...it, done: !it.done } : it),
           checklist_done: done,
-          progress_pct: total ? Math.min(100, Math.round(done / total * 100)) : r.progress_pct,
+          progress_pct: total ? percentOf(done, total) : r.progress_pct,
           done: total > 0 && done >= total,
         }
       : r) ?? null)
@@ -143,14 +139,14 @@ export default function GoalsPage() {
               </ul>
               <div className="goal-meta">
                 <span>✓ {goal.checklist_done}/{goal.checklist_total} مورد</span>
-                <span>{goal.progress_pct}%{goal.target_date ? ` · تا ${goal.target_date}` : ''}</span>
+                <span>{toFaDigits(Math.round(goal.progress_pct))}٪{goal.target_date ? ` · تا ${goal.target_date}` : ''}</span>
               </div>
             </>
           ) : (
             <>
               <div className="goal-meta">
                 <span>{Math.round(goal.current_value * 10) / 10} / {goal.target_value} {goal.unit}</span>
-                <span>{goal.progress_pct}%{goal.target_date ? ` · تا ${goal.target_date}` : ''}</span>
+                <span>{toFaDigits(Math.round(goal.progress_pct))}٪{goal.target_date ? ` · تا ${goal.target_date}` : ''}</span>
               </div>
               {!goal.done && <>
                 <div className="goal-actions">

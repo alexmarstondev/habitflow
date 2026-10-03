@@ -1,27 +1,42 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Camera, Flame, Medal, Snowflake, Star, Trash2 } from 'lucide-react'
-import { getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type AnalyticsResponse, type LevelInfo } from '../api'
-import { Avatar } from '../components/Avatar'
+import { Camera, Flame, GraduationCap, Star, Target, Timer, Trash2 } from 'lucide-react'
+import { getActivity, getFocusHistory, getGoals, getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type ActivityEvent, type AnalyticsResponse, type FocusSession, type Goal, type LevelInfo } from '../api'
+import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ErrorState } from '../components/ui/ErrorState'
+import { ActivityEventRow } from '../components/activity/ActivityEventRow'
 import { getTelegramWebApp } from '../lib/telegram'
+import { clampPercent, formatNumber, percentOf, toFaDigits } from '../lib/format'
+import type { View } from '../lib/nav'
 import './Profile.css'
 import { Slider } from '../components/ui/Slider'
 
 type ProfileData = Awaited<ReturnType<typeof getMe>>
 
+const faDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric' })
+function formatFaDate(value: string) {
+  return faDate.format(new Date(value.length <= 10 ? `${value}T12:00:00` : value))
+}
+const GOAL_UNITS: Record<string, string> = {
+  km: 'کیلومتر', m: 'متر', cm: 'سانتی‌متر', book: 'کتاب', books: 'کتاب', pages: 'صفحه',
+  minute: 'دقیقه', minutes: 'دقیقه', hour: 'ساعت', hours: 'ساعت', day: 'روز', days: 'روز',
+  time: 'بار', times: 'بار', kg: 'کیلوگرم', step: 'قدم', steps: 'قدم', percent: 'درصد',
+}
+const unitFa = (unit: string) => GOAL_UNITS[unit] ?? unit
+
 
 function ProgressLine({ value }: { value: number }) {
   // Left as local markup: `.progress-line i` carries its own themed fill in
   // Profile.css, so it cannot adopt the ProgressBar primitive unchanged.
-  return <div className="progress-line" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
+  const safe = clampPercent(value)
+  return <div className="progress-line" role="progressbar" aria-valuenow={safe} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${safe}%` }} /></div>
 }
 
 function XPRing({ level }: { level: LevelInfo }) {
   const radius = 52
   const circumference = 2 * Math.PI * radius
-  const offset = circumference * (1 - level.progress / 100)
+  const offset = circumference * (1 - clampPercent(level.progress) / 100)
   return (
     <div className="xp-ring-wrap">
       <svg viewBox="0 0 130 130" width={130} height={130} role="img" aria-label={`سطح ${level.level}`}>
@@ -30,7 +45,7 @@ function XPRing({ level }: { level: LevelInfo }) {
       </svg>
       <div className="xp-ring-center">
         <span className="xp-emoji">{level.emoji}</span>
-        <b>{'Lv.' + level.level}</b>
+        <b>سطح {toFaDigits(level.level)}</b>
         <small>{level.title}</small>
       </div>
     </div>
@@ -67,14 +82,49 @@ export function Heatmap({ days }: { days: { date: string; completed: number; tot
   </div></div>
 }
 
+type FocusPayload = { sessions: FocusSession[]; summary: { today_minutes: number; week_minutes: number; total_minutes: number; sessions_count: number } }
+
 /** Account / identity / hero content. */
-function AccountPanel({ profile, analytics, refresh }: { profile: ProfileData; analytics: AnalyticsResponse | null; refresh: () => void }) {
+function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNavigate }: {
+  profile: ProfileData; analytics: AnalyticsResponse | null; refresh: () => void
+  focus: FocusPayload | null; goals: Goal[]; events: ActivityEvent[]
+  onNavigate?: (view: View) => void
+}) {
   const { level, checkin_streak, perfect_days, achievements } = profile
   // Recent achievements only; the full list lives on the Achievements page.
   const recentAchievements = achievements
     .filter((a) => a.unlocked)
     .sort((a, b) => String(b.unlocked_at ?? '').localeCompare(String(a.unlocked_at ?? '')))
     .slice(0, 3)
+  // Spec 9.14 stat row: focus totals, habit completion, study accuracy.
+  const habitCompletion = analytics && analytics.days.length
+    ? percentOf(
+        analytics.days.reduce((sum, day) => sum + day.completed, 0),
+        analytics.days.reduce((sum, day) => sum + day.total, 0),
+      )
+    : null
+  const studySessions = (focus?.sessions ?? []).filter((session) => (session.tests_total ?? 0) > 0)
+  const testsTotal = studySessions.reduce((sum, session) => sum + (session.tests_total ?? 0), 0)
+  const testsCorrect = studySessions.reduce((sum, session) => sum + (session.tests_correct ?? 0), 0)
+  const studyAccuracy = testsTotal > 0 ? Math.round((testsCorrect / testsTotal) * 100) : null
+  const activeGoals = goals.filter((goal) => !goal.done)
+  // Relative times for the recent-activity rows (static per mount is fine here).
+  const [nowMs] = useState(() => Date.now())
+  // Spec 9.14 — small weekly focus chart: minutes per day, Saturday-first.
+  const weekdayNames = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه']
+  const focusWeek = (() => {
+    const todayIso = profile.today.date
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(`${todayIso}T12:00:00`)
+      date.setDate(date.getDate() - (6 - index))
+      const iso = date.toISOString().slice(0, 10)
+      const minutes = (focus?.sessions ?? [])
+        .filter((session) => String(session.date ?? '').slice(0, 10) === iso && session.status !== 'active' && session.status !== 'paused')
+        .reduce((sum, session) => sum + (Number(session.minutes) || 0), 0)
+      return { iso, minutes, weekday: weekdayNames[(date.getDay() + 1) % 7] }
+    })
+  })()
+  const focusWeekMax = Math.max(1, ...focusWeek.map((day) => day.minutes))
   const weekly = profile.weekly_challenge
   const season = profile.season
   const tgUser = getTelegramWebApp()?.initDataUnsafe?.user
@@ -211,26 +261,38 @@ function AccountPanel({ profile, analytics, refresh }: { profile: ProfileData; a
       <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>
     </section>}
     <ProgressLine value={level.progress} />
-    <p className="profile-hero__sub">{level.xp_total.toLocaleString()} امتیاز رشد · تا سطح بعدی {level.xp_for_next} امتیاز ({level.next_emoji} {level.next_title})</p>
+    <p className="profile-hero__sub">{formatNumber(level.xp_total)} امتیاز رشد · {toFaDigits(checkin_streak.current)} روز استریک · تا سطح بعدی {toFaDigits(level.xp_for_next)} امتیاز ({level.next_emoji} {level.next_title})</p>
 
     {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
       <div className="milestone-banner" role="status">
-        {checkin_streak.current.toLocaleString()} روز استریک پیاپی! یک هفته کامل شکست‌ناپذیری — فردا هم ادامه بده تا رکوردت زنده بماند.
+        {toFaDigits(checkin_streak.current)} روز استریک پیاپی! یک هفته کامل شکست‌ناپذیری — فردا هم ادامه بده تا رکوردت زنده بماند.
       </div>
     )}
 
     <div className="stat-tiles">
-      <div className="stat-tile"><Flame size={17} /><b>{checkin_streak.current}</b><small>استریک چک‌این</small><span>رکورد: {checkin_streak.best}</span></div>
-      <div className="stat-tile"><Star size={17} /><b>{perfect_days.total}</b><small>روز کامل</small><span>رکورد: {perfect_days.best}</span></div>
-      <div className="stat-tile"><Medal size={17} /><b>{profile.achievements_unlocked}</b><small>دستاورد</small><span>از {achievements.length}</span></div>
-      <div className="stat-tile freeze-tile"><Snowflake size={17} /><b>{profile.streak_freezes ?? 0}</b><small>یخ استریک</small><span>محافظ استریک</span></div>
+      <div className="stat-tile"><Flame size={17} /><b>{toFaDigits(checkin_streak.current)}</b><small>استریک چک‌این</small><span>رکورد: {toFaDigits(checkin_streak.best)} · یخ: {toFaDigits(profile.streak_freezes ?? 0)}</span></div>
+      <div className="stat-tile"><Star size={17} /><b>{toFaDigits(perfect_days.total)}</b><small>روز کامل</small><span>رکورد: {toFaDigits(perfect_days.best)}</span></div>
+      <div className="stat-tile"><Timer size={17} /><b>{focus ? formatNumber(focus.summary.total_minutes) : '—'}</b><small>دقیقه تمرکز</small><span>این هفته: {focus ? toFaDigits(focus.summary.week_minutes) : '—'}</span></div>
+      <div className="stat-tile"><Target size={17} /><b>{habitCompletion != null ? `${toFaDigits(habitCompletion)}٪` : '—'}</b><small>تکمیل عادت‌ها</small><span>در {toFaDigits(analytics?.days.length ?? 0)} روز اخیر</span></div>
+      <div className="stat-tile"><GraduationCap size={17} /><b>{studyAccuracy != null ? `${toFaDigits(studyAccuracy)}٪` : '—'}</b><small>دقت مطالعه</small><span>{testsTotal > 0 ? `${toFaDigits(testsTotal)} تست` : 'داده‌ای ثبت نشده'}</span></div>
     </div>
+
+    {focus && <section className="account-card profile-focus-week">
+      <div className="section-head"><div><span className="section-label">FOCUS THIS WEEK</span><h2>تمرکز این هفته</h2></div><small className="pfw-total">{toFaDigits(focus.summary.week_minutes)} دقیقه از {formatNumber(focus.summary.total_minutes)} دقیقه کل</small></div>
+      <div className="pfw-bars">
+        {focusWeek.map((day) => <div key={day.iso} className="pfw-day" title={`${day.weekday}: ${toFaDigits(day.minutes)} دقیقه`}>
+          <i style={{ height: `${Math.max(6, Math.round((day.minutes / focusWeekMax) * 100))}%` }} className={day.minutes > 0 ? 'on' : ''} />
+          <b>{toFaDigits(day.minutes)}</b>
+          <small>{day.weekday.slice(0, 1)}</small>
+        </div>)}
+      </div>
+    </section>}
 
     <section className="account-card">
       <span className="section-label">ACCOUNT</span>
-      <div className="account-row"><span>ارتباط</span><b>{profile.provider === 'email' ? 'ایمیل' : 'Telegram'}</b></div>
-      {profile.habits_count != null && <div className="account-row"><span>عادت‌های فعال</span><b className="num">{profile.habits_count}</b></div>}
-      {profile.joined_at && <div className="account-row"><span>عضو از</span><b className="num">{profile.joined_at}</b></div>}
+      <div className="account-row"><span>ارتباط</span><b>{profile.provider === 'email' ? 'ایمیل' : 'تلگرام'}</b></div>
+      {profile.habits_count != null && <div className="account-row"><span>عادت‌های فعال</span><b>{toFaDigits(profile.habits_count)}</b></div>}
+      {profile.joined_at && <div className="account-row"><span>عضو از</span><b>{formatFaDate(profile.joined_at)}</b></div>}
     </section>
 
     {weekly && <section className={'challenge-card' + (weekly.done ? ' done' : '')}>
@@ -240,22 +302,22 @@ function AccountPanel({ profile, analytics, refresh }: { profile: ProfileData; a
       </div>
       <b>{weekly.title}</b>
       <p>{weekly.description}</p>
-      <ProgressLine value={Math.round(weekly.progress / weekly.target * 100)} />
-      <small>{weekly.progress} / {weekly.target}</small>
+      <ProgressLine value={percentOf(weekly.progress, weekly.target)} />
+      <small>{toFaDigits(weekly.progress)} / {toFaDigits(weekly.target)}</small>
     </section>}
 
     {season && <section className="season-card">
       <div className="season-head">
         <span className="section-label">SEASON {season.number}</span>
-        {season.rank && <b className="season-rank">رتبه #{season.rank}</b>}
+        {season.rank && <b className="season-rank">رتبه #{toFaDigits(season.rank)}</b>}
       </div>
       <b>{season.title}</b>
-      <p>{season.xp.toLocaleString()} امتیاز رشد در این فصل{season.ends_at ? ` · تا ${season.ends_at}` : ''}</p>
+      <p>{formatNumber(season.xp)} امتیاز رشد در این فصل{season.ends_at ? ` · تا ${formatFaDate(season.ends_at)}` : ''}</p>
       {season.top && season.top.length > 0 && (
         <div className="season-top">
           {season.top.map((row) => (
             <span key={row.rank} className={row.rank <= 3 ? 'podium' : ''}>
-              {`#${row.rank}`} {row.name} — {row.xp}
+              {`#${toFaDigits(row.rank)}`} {row.name} — {toFaDigits(row.xp)}
             </span>
           ))}
         </div>
@@ -269,10 +331,19 @@ function AccountPanel({ profile, analytics, refresh }: { profile: ProfileData; a
       </div>
     </>}
 
+    {activeGoals.length > 0 && <section className="account-card profile-goals">
+      <div className="section-head"><div><span className="section-label">ACTIVE GOALS</span><h2>اهداف فعال</h2></div></div>
+      {activeGoals.map((goal) => <div className="profile-goal" key={goal.id}>
+        <div className="profile-goal-head"><b>{goal.icon ? `${goal.icon} ` : ''}{goal.title}</b><small>{toFaDigits(Math.round(goal.progress_pct))}٪</small></div>
+        <div className="progress-line" role="progressbar" aria-valuenow={clampPercent(goal.progress_pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${clampPercent(goal.progress_pct)}%` }} /></div>
+        <small className="profile-goal-num">{toFaDigits(goal.current_value)} از {toFaDigits(goal.target_value)} {unitFa(goal.unit)}</small>
+      </div>)}
+    </section>}
+
     <div className="section-head"><div><span className="section-label">ACTIVITY CALENDAR / 180 DAYS</span><h2>نقشه فعالیت</h2></div></div>
     <Heatmap days={analytics?.days ?? []} />
 
-    <div className="section-head"><div><span className="section-label">ACHIEVEMENT VAULT</span><h2>دستاوردها</h2></div><a className="dash-link" href="#achievements">همهٔ دستاوردها ←</a></div>
+    <div className="section-head"><div><span className="section-label">ACHIEVEMENT VAULT</span><h2>دستاوردها</h2></div><button type="button" className="dash-link" onClick={() => onNavigate?.('achievements')}>همهٔ دستاوردها ←</button></div>
     <div className="achievement-grid">
       {recentAchievements.map((a) => (
         <div key={a.key} className={'achievement-card ' + (a.unlocked ? 'unlocked' : '')} title={a.description}>
@@ -283,13 +354,18 @@ function AccountPanel({ profile, analytics, refresh }: { profile: ProfileData; a
         </div>
       ))}
     </div>
-    <div className="section-head"><div><span className="section-label">RECENT ACTIVITY</span><h2>فعالیت اخیر</h2></div><a className="dash-link" href="#activity">فعالیت من ←</a></div>
+    <div className="section-head"><div><span className="section-label">RECENT ACTIVITY</span><h2>فعالیت اخیر</h2></div><button type="button" className="dash-link" onClick={() => onNavigate?.('activity')}>همهٔ فعالیت‌ها ←</button></div>
+    {events.length ? <ul className="activity-event-list">{events.map((event) => <li key={event.id}><ActivityEventRow event={event} nowMs={nowMs} /></li>)}</ul>
+      : <p className="profile-empty-note">هنوز فعالیتی برای نمایش ثبت نشده است.</p>}
   </div>
 }
 
-export function ProfileView() {
+export function ProfileView({ onNavigate }: { onNavigate?: (view: View) => void } = {}) {
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
+  const [focus, setFocus] = useState<FocusPayload | null>(null)
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [events, setEvents] = useState<ActivityEvent[]>([])
   const [error, setError] = useState('')
 
   const refresh = useCallback(() => {
@@ -299,12 +375,15 @@ export function ProfileView() {
   useEffect(() => {
     refresh()
     getAnalytics(180).then(setAnalytics).catch(() => setAnalytics(null))
+    getFocusHistory(100).then(setFocus).catch(() => setFocus(null))
+    getGoals().then((payload) => setGoals(payload.goals)).catch(() => setGoals([]))
+    getActivity(30, { event_limit: 5 }).then((payload) => setEvents(payload.events)).catch(() => setEvents([]))
   }, [refresh])
 
   if (error) return <ErrorState message={error} />
   if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
 
-  return <div className="profile-center"><div className="pc-panel"><AccountPanel profile={profile} analytics={analytics} refresh={refresh} /></div></div>
+  return <div className="profile-center"><div className="pc-panel"><AccountPanel profile={profile} analytics={analytics} refresh={refresh} focus={focus} goals={goals} events={events} onNavigate={onNavigate} /></div></div>
 }
 
 export default ProfileView

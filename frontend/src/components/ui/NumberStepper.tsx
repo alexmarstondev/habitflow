@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
+import { toFaDigits } from '../../lib/format'
 import './NumberStepper.css'
 
 type NumberValue = number | ''
@@ -47,7 +48,7 @@ export function NumberStepper({
        inputMode="numeric"
        dir="ltr"
        pattern="[0-9۰-۹٠-٩]*"
-      value={value}
+      value={value === '' ? '' : toFaDigits(value)}
       onChange={(event) => {
         const raw = normalizeDigits(event.target.value).replace(/[^\d]/g, '')
         update(raw === '' ? '' : Number(raw))
