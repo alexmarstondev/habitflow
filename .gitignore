@@ -19,4 +19,4 @@ data/recovery/
 backend/main_backup.py
 
 # Runtime persistence - never tracked, git checkout/restore would clobber live data
-data/
+/data/
