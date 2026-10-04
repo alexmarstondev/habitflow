@@ -57,11 +57,14 @@ function readPersisted(): FocusTimerState | null {
 }
 
 export type FocusAlarmKey = 'chime' | 'bell' | 'digital' | 'soft'
+export type AlarmPlayback = 'idle' | 'ringing' | 'paused'
 
 const FOCUS_ALARM_KEY = 'zentra-focus-alarm-v1' // legacy: soundId only
 const FOCUS_ALARM_SETTINGS_KEY = 'zentra-alarm-settings-v1'
 let alarmContext: AudioContext | null = null
 let alarmInterval: number | null = null
+let alarmPlayback: AlarmPlayback = 'idle'
+let ringingAlarm: FocusAlarmKey = 'chime'
 
 function sanitizeAlarmId(value: unknown): FocusAlarmKey {
   return value === 'bell' || value === 'digital' || value === 'soft' ? value : 'chime'
@@ -133,20 +136,29 @@ function playAlarmBurst(alarm: FocusAlarmKey, ctx: AudioContext): void {
 }
 
 export function previewFocusAlarm(alarm: FocusAlarmKey): void {
-  stopFocusAlarm()
+  silenceAlarm()
+  ringingAlarm = alarm
+  alarmPlayback = 'idle'
   const ctx = alarmContextOrNull()
   if (!ctx) return
+  alarmPlayback = 'ringing'
   playAlarmBurst(alarm, ctx)
   window.setTimeout(() => {
     if (alarmInterval === null && alarmContext === ctx) {
       void ctx.close()
       alarmContext = null
+      if (alarmPlayback === 'ringing') alarmPlayback = 'idle'
     }
   }, 2200)
 }
 
 export function acknowledgeFocusAlarm(): void {
   stopFocusAlarm()
+}
+
+/** Playback state for the report/alarm controls: idle, ringing or paused. */
+export function getAlarmPlayback(): AlarmPlayback {
+  return alarmPlayback
 }
 
 /**
@@ -156,7 +168,9 @@ export function acknowledgeFocusAlarm(): void {
  * that path transitioned to Review silently with no alarm at all.
  */
 export function startFocusAlarm(alarm: FocusAlarmKey = getFocusAlarm()): void {
-  stopFocusAlarm()
+  silenceAlarm()
+  ringingAlarm = alarm
+  alarmPlayback = 'idle'
   const settings = getFocusAlarmSettings()
   if (settings.muted) return
   const ctx = alarmContextOrNull()
@@ -169,11 +183,33 @@ export function startFocusAlarm(alarm: FocusAlarmKey = getFocusAlarm()): void {
     played += 1
     if (played >= limit) stopFocusAlarm()
   }
+  alarmPlayback = 'ringing'
   ring()
   if (played < limit) alarmInterval = window.setInterval(ring, 2400)
 }
 
-function stopFocusAlarm(): void {
+/** Immediate stop — dismiss and save both land here, so the ringing never outlives the report. */
+export function stopFocusAlarm(): void {
+  silenceAlarm()
+  alarmPlayback = 'idle'
+}
+
+/** Halt the ringing but remember it was playing, so Resume can pick it back up. */
+export function pauseFocusAlarm(): void {
+  if (alarmPlayback !== 'ringing') return
+  silenceAlarm()
+  alarmPlayback = 'paused'
+}
+
+export function resumeFocusAlarm(): void {
+  if (alarmPlayback !== 'paused') return
+  const key = ringingAlarm
+  alarmPlayback = 'idle'
+  startFocusAlarm(key)
+}
+
+/** Cut every scheduled oscillator and the repeat interval. Playback state untouched. */
+function silenceAlarm(): void {
   if (alarmInterval !== null) {
     window.clearInterval(alarmInterval)
     alarmInterval = null

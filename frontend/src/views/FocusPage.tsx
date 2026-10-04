@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Pause, Play, Repeat, Square, Star, Trees, Volume2, VolumeX, Waves, Wind, Target, Check, X, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BookOpen, CloudRain, Coffee, Flame, Keyboard, Minus, Pause, Play, Repeat, Square, Star, Trees, Volume2, VolumeX, Waves, Wind, Target, Check, X, type LucideIcon } from 'lucide-react'
 import {
   abandonFocusSession, completeActiveFocusSession, completeFocus, createFocusSession, getActiveFocusSession,
   getDailyReport, getFocusDayHistory, getFocusHistory, getFocusSession, pauseFocusSession, resumeFocusSession,
@@ -10,7 +10,8 @@ import {
   useFocusTimer, startFocusTimer, pauseFocusTimer, resumeFocusTimer,
   cancelFocusTimer, stopFocusTimer, getFocusAlarmSettings, setFocusAlarmSettings,
   previewFocusAlarm, acknowledgeFocusAlarm, startFocusAlarm, COMPLETED_SESSION_KEY,
-  subscribeFocusCompletion, type FocusAlarmKey, type FinishedFocusSession,
+  getAlarmPlayback, pauseFocusAlarm, resumeFocusAlarm, stopFocusAlarm,
+  subscribeFocusCompletion, type AlarmPlayback, type FocusAlarmKey, type FinishedFocusSession,
 } from '../lib/focusTimer'
 import {
   PENDING_FOCUS_REPORT_KEY, PENDING_FOCUS_SAVE_KEY,
@@ -22,7 +23,7 @@ import {
   saveFavorites, saveLoops, saveTrackVolumes, type AlarmSettings, type SoundTrack,
 } from '../lib/soundscape'
 import Illustration from '../components/Illustration'
-import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
+import { animatePageEnter, animateSvgPath, useCountThrough } from '../lib/motion/anime'
 import { NumberStepper } from '../components/ui/NumberStepper'
 import { EmptyState } from '../components/ui/EmptyState'
 import './FocusPage.css'
@@ -265,6 +266,9 @@ export default function FocusPage() {
     try { return window.localStorage.getItem('zentra-focus-mode-v1') === 'study' } catch { return false }
   })
   const [alarmSettings, setAlarmSettings] = useState<AlarmSettings>(() => getFocusAlarmSettings())
+  // Mirrors the engine's playback so Play/Pause/Stop enable and disable live.
+  const [alarmPlayback, setAlarmPlayback] = useState<AlarmPlayback>(() => getAlarmPlayback())
+  const syncAlarm = () => setAlarmPlayback(getAlarmPlayback())
   const [sessionName, setSessionName] = useState(() => readStudyDraft()?.sessionName ?? '')
   const [subject, setSubject] = useState(() => readStudyDraft()?.subject ?? '')
   const [objective, setObjective] = useState(() => readStudyDraft()?.objective ?? '')
@@ -289,6 +293,7 @@ export default function FocusPage() {
     minutes: number; label: string; sessionId: string; serverSessionId?: string | null; targetMinutes: number; actualSeconds: number
     focusSeconds: number; pausedSeconds: number; startedAt: string | null; endedAt: string; partType: typeof partType
     testsTotal?: number | ''; testsCorrect?: number | ''; testsWrong?: number | ''
+    completedWork?: string; focusScore?: number | ''
   } | null>(null)
   const [selectedSession, setSelectedSession] = useState<FocusSession | null>(null)
   const [editingSession, setEditingSession] = useState(false)
@@ -491,6 +496,8 @@ const storageRestoreDone = useRef(false)
             if (typeof session.testsTotal === 'number') setTestsTotal(session.testsTotal)
             if (typeof session.testsCorrect === 'number') setTestsCorrect(session.testsCorrect)
             if (typeof session.testsWrong === 'number') setTestsWrong(session.testsWrong)
+            if (typeof session.completedWork === 'string') setCompletedWork(session.completedWork)
+            if (typeof session.focusScore === 'number') setFocusScore(session.focusScore)
             setReportOpen(true)
             setAlarmAcknowledged(true)
           }
@@ -527,10 +534,10 @@ const storageRestoreDone = useRef(false)
     if (!reportOpen || !pendingStudy?.sessionId) return
     try {
       window.localStorage.setItem(PENDING_FOCUS_REPORT_KEY, JSON.stringify({
-        ...pendingStudy, partType, testsTotal, testsCorrect, testsWrong,
+        ...pendingStudy, partType, testsTotal, testsCorrect, testsWrong, completedWork, focusScore,
       }))
     } catch { /* storage unavailable */ }
-  }, [reportOpen, pendingStudy, partType, testsTotal, testsCorrect, testsWrong])
+  }, [reportOpen, pendingStudy, partType, testsTotal, testsCorrect, testsWrong, completedWork, focusScore])
 
   // When active, the shared engine is the source of truth for display.
   const active = shared.status !== 'idle'
@@ -549,12 +556,13 @@ const storageRestoreDone = useRef(false)
   }, [displayPhase])
 
   // The report flow reveals each step as it activates; the modal shell itself
-  // stays CSS-owned (motion.css's modal-pop).
+  // stays CSS-owned (motion.css's modal-pop). A part without tests never
+  // renders the entry step, so nothing is targeted there.
   useEffect(() => {
-    if (alarmAcknowledged) animatePageEnter('.test-result-step', { duration: 340 })
+    if (alarmAcknowledged && document.querySelector('.test-result-step')) animatePageEnter('.test-result-step', { duration: 340 })
   }, [alarmAcknowledged])
   useEffect(() => {
-    if (testEntryConfirmed) animatePageEnter('.test-result-summary', { duration: 340 })
+    if (testEntryConfirmed && document.querySelector('.test-result-summary')) animatePageEnter('.test-result-summary', { duration: 340 })
   }, [testEntryConfirmed])
 
   function localDateKey() {
@@ -881,7 +889,7 @@ const storageRestoreDone = useRef(false)
     // The engine rings from its own expiry handler; if this page's tick won
     // the race to zero, nobody has rung yet — spec 9.5 requires the alarm to
     // start automatically either way. Restart-safe (stop + start).
-    if (expired) startFocusAlarm()
+    if (expired) { startFocusAlarm(); syncAlarm() }
     const sessionId = activeSessionIdRef.current ?? stableSessionId(session)
     const draft = { ...session, sessionId, serverSessionId: activeSessionIdRef.current }
     if (advanced) {
@@ -889,7 +897,7 @@ const storageRestoreDone = useRef(false)
       setTestEntryConfirmed(false)
       // Carry the entered counts in the draft: a refresh mid-report would
       // otherwise reopen the screen with the numbers the user already typed gone.
-      const pending = { ...draft, partType, testsTotal, testsCorrect, testsWrong }
+      const pending = { ...draft, partType, testsTotal, testsCorrect, testsWrong, completedWork, focusScore }
       setPendingStudy(pending)
       window.localStorage.setItem(PENDING_FOCUS_REPORT_KEY, JSON.stringify(pending))
       setReportOpen(true)
@@ -952,6 +960,7 @@ const storageRestoreDone = useRef(false)
       window.localStorage.removeItem(PENDING_FOCUS_SAVE_KEY)
       window.localStorage.removeItem(COMPLETED_SESSION_KEY)
       acknowledgeFocusAlarm()
+      syncAlarm()
       setCompletedWork(''); setExercises(''); setPages(''); setStudyProgress(''); setFocusScore(''); setNextStep('')
       setTestsTotal(''); setTestsCorrect(''); setTestsWrong(''); setTestEntryConfirmed(false)
       void loadHistory()
@@ -1012,14 +1021,50 @@ const storageRestoreDone = useRef(false)
   const ss = toFaDigits(String(displayRemaining % 60).padStart(2, '0'))
   const total = preset * 60
   const timerProgress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
+  // A part only ever carries a review when it was set up with tests — "no
+  // tests" parts must never show the test block at all.
+  const reportHasTests = partTypeHasTests(pendingStudy?.partType ?? partType)
   const testTotal = testsTotal === '' ? 0 : testsTotal
   const testCorrect = testsCorrect === '' ? 0 : testsCorrect
-  const testAnswered = testCorrect + (testsWrong === '' ? 0 : testsWrong)
+  const testWrong = testsWrong === '' ? 0 : testsWrong
+  const testAnswered = testCorrect + testWrong
   // Section 17: attempted = correct + wrong, unanswered = total - attempted,
-  // accuracy = attempted === 0 ? 0 : correct / attempted.
+  // accuracy = attempted === 0 ? 0 : correct / attempted. Two decimals, so
+  // 12/17 reads 70.59% instead of being flattened to 70.6%.
   const testUnanswered = Math.max(0, testTotal - testAnswered)
-  const testAccuracy = testAnswered === 0 ? 0 : Math.round((testCorrect * 1000) / testAnswered) / 10
-  const testReportValid = !hasTests || (testTotal > 0 && testAnswered <= testTotal)
+  const testAccuracy = testAnswered === 0 ? 0 : Math.round((testCorrect / testAnswered) * 10000) / 100
+  const testReportValid = !reportHasTests || (testTotal > 0 && testAnswered <= testTotal)
+
+  // Impossible states are stopped at the door: neither count may exceed the
+  // total, and correct + wrong may never exceed the total either.
+  function setTestsTotalSafe(value: number | '') {
+    setTestsTotal(value)
+    const nextTotal = value === '' ? 0 : value
+    if (nextTotal <= 0) return
+    const correct = Math.min(testCorrect, nextTotal)
+    const wrong = Math.min(testWrong, nextTotal - correct)
+    if (correct !== testCorrect) setTestsCorrect(correct)
+    if (wrong !== testWrong) setTestsWrong(wrong)
+  }
+  function setTestsCorrectSafe(value: number | '') {
+    const next = value === '' || testTotal <= 0 ? value : Math.min(value, testTotal)
+    setTestsCorrect(next)
+    const correct = next === '' ? 0 : next
+    if (testTotal > 0 && correct + testWrong > testTotal) setTestsWrong(Math.max(0, testTotal - correct))
+  }
+  function setTestsWrongSafe(value: number | '') {
+    setTestsWrong(value === '' || testTotal <= 0 ? value : Math.min(value, Math.max(0, testTotal - testCorrect)))
+  }
+
+  // Planned and actual are two different numbers and stay that way: a 90
+  // minute plan the user cut short at 15 reads 90 planned, 15 actual.
+  const reportStart = pendingStudy?.startedAt
+    ? new Date(pendingStudy.startedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'
+  const reportEnd = pendingStudy
+    ? new Date(pendingStudy.endedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'
+  const reportPlanned = pendingStudy?.targetMinutes ?? 0
+  const reportActual = pendingStudy ? Math.max(1, Math.round(pendingStudy.focusSeconds / 60)) : 0
+  const difficultyLabel = difficulty === 'easy' ? 'آسان' : difficulty === 'hard' ? 'سخت' : 'متوسط'
 
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
@@ -1149,6 +1194,30 @@ const storageRestoreDone = useRef(false)
             ))}
           </div>
           <div className="alarm-settings">
+            <div className="alarm-transport" role="group" aria-label="پخش زنگ">
+              <button type="button" className="alarm-ctl" aria-label="پخش زنگ" title="پخش"
+                disabled={alarmPlayback === 'ringing'}
+                onClick={() => {
+                  if (alarmPlayback === 'paused') resumeFocusAlarm()
+                  else previewFocusAlarm(alarmSettings.soundId as FocusAlarmKey)
+                  syncAlarm()
+                }}>
+                <Play size={14} />
+              </button>
+              <button type="button" className="alarm-ctl" aria-label="توقف موقت زنگ" title="توقف موقت"
+                disabled={alarmPlayback !== 'ringing'}
+                onClick={() => { pauseFocusAlarm(); syncAlarm() }}>
+                <Pause size={14} />
+              </button>
+              <button type="button" className="alarm-ctl" aria-label="قطع زنگ" title="قطع"
+                disabled={alarmPlayback === 'idle'}
+                onClick={() => { stopFocusAlarm(); syncAlarm() }}>
+                <Square size={13} />
+              </button>
+              <span className="alarm-ctl-state" aria-live="polite">
+                {alarmPlayback === 'ringing' ? 'در حال پخش' : alarmPlayback === 'paused' ? 'متوقف شده' : 'آماده'}
+              </span>
+            </div>
             <Slider className="alarm-vol" label="میزان صدای زنگ" value={alarmSettings.volume} min={0} max={1} step={0.01}
               onChange={(v) => updateAlarmSettings({ volume: v })} />
             <NumberStepper value={alarmSettings.repeatCount} min={1} max={10} label="تعداد تکرار زنگ"
@@ -1192,39 +1261,62 @@ const storageRestoreDone = useRef(false)
       <div className="modal study-report-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <button className="report-close" aria-label="بستن فرم ثبت" onClick={() => setReportOpen(false)}><X size={18} /></button>
         <span className="section-label">PART COMPLETE</span><h2>{alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}</h2>
-        <div className="completion-summary"><b>{subject || 'پارت تمرکز'}</b><span>{pendingStudy.startedAt ? new Date(pendingStudy.startedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'} → {new Date(pendingStudy.endedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}</span><div><strong>{toFaDigits(Math.floor(pendingStudy.focusSeconds / 60))} دقیقه</strong><small>تمرکز خالص از هدف {toFaDigits(pendingStudy.targetMinutes)} دقیقه</small></div></div>
-        {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true) }}>متوجه شدم</button>}
+        <div className="completion-summary"><b>{subject || 'پارت تمرکز'}</b><span>{reportStart} → {reportEnd}</span><div><strong>{toFaDigits(reportActual)} دقیقه</strong><small>مطالعه واقعی از {toFaDigits(reportPlanned)} دقیقه برنامه</small></div></div>
+        {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true); syncAlarm() }}>متوجه شدم</button>}
 
-        {alarmAcknowledged && hasTests && !testEntryConfirmed && <div className="test-result-step" data-testid="test-result-step">
-          <span className="section-label">TEST RESULT</span>
-          <h3>نتیجه تست‌های این پارت</h3>
-          <div className="study-numbers">
-            {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><NumberStepper value={value} min={0} label={name} onChange={setter} /></label>)}
-            <div className="test-summary">
-              <span>زده <b>{toFaDigits(testAnswered)}</b></span>
-              <span>نزده <b>{toFaDigits(testUnanswered)}</b></span>
-              <span>درصد صحیح <b>{formatNumber(testAccuracy)}٪</b></span>
-            </div>
-            {!testReportValid && <small className="inline-error">برای ثبت تست، تعداد کل باید بیشتر از صفر باشد و مجموع درست و غلط از آن بیشتر نشود.</small>}
-          </div>
-          <div className="modal-actions">
-            <button className="btn primary" disabled={!testReportValid} onClick={() => setTestEntryConfirmed(true)}>ادامه به گزارش پارت</button>
-          </div>
-        </div>}
+        {alarmAcknowledged && <div className="study-report-body">
+          <div className="part-report-col">
+            {alarmAcknowledged && reportHasTests && !testEntryConfirmed && <div className="test-result-step" data-testid="test-result-step">
+              <span className="section-label">TEST RESULT</span>
+              <h3>نتیجه تست‌های این پارت</h3>
+              <div className="test-entry-grid">
+                <label className="metric-stepper"><span><Target size={14} />کل تست</span>
+                  <NumberStepper value={testsTotal} min={0} max={10000} label="کل تست" onChange={setTestsTotalSafe} /></label>
+                <label className="metric-stepper"><span><Check size={14} />درست</span>
+                  <NumberStepper value={testsCorrect} min={0} max={testTotal > 0 ? testTotal : undefined} label="درست" onChange={setTestsCorrectSafe} /></label>
+                <label className="metric-stepper"><span><X size={14} />غلط</span>
+                  <NumberStepper value={testsWrong} min={0} max={testTotal > 0 ? Math.max(0, testTotal - testCorrect) : undefined} label="غلط" onChange={setTestsWrongSafe} /></label>
+                <div className="metric-stepper is-derived"><span><Minus size={14} />نزده</span>
+                  <div className="derived-value">{toFaDigits(testUnanswered)}</div></div>
+              </div>
+              <ul className="test-relations">
+                <li>زده = درست + غلط <b>{toFaDigits(testAnswered)}</b></li>
+                <li>نزده = کل − زده <b>{toFaDigits(testUnanswered)}</b></li>
+                <li>دقت = درست ÷ زده <b>{formatNumber(testAccuracy)}٪</b></li>
+              </ul>
+              {!testReportValid && <small className="inline-error">برای ثبت تست، تعداد کل باید بیشتر از صفر باشد و مجموع درست و غلط از آن بیشتر نشود.</small>}
+              <div className="modal-actions">
+                <button className="btn primary" disabled={!testReportValid} onClick={() => setTestEntryConfirmed(true)}>ادامه به گزارش پارت</button>
+              </div>
+            </div>}
 
-        {alarmAcknowledged && (!hasTests || testEntryConfirmed) && <><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} />
-        {hasTests && <div className="test-summary test-result-summary" data-testid="test-result-summary">
-          <span>کل <b>{toFaDigits(testTotal)}</b></span>
-          <span>زده <b>{toFaDigits(testAnswered)}</b></span>
-          <span>نزده <b>{toFaDigits(testUnanswered)}</b></span>
-          <span>درست <b>{toFaDigits(testCorrect)}</b></span>
-          <span>غلط <b>{toFaDigits(testsWrong === '' ? 0 : testsWrong)}</b></span>
-          <span>درصد صحیح <b>{formatNumber(testAccuracy)}٪</b></span>
+            {(!reportHasTests || testEntryConfirmed) && <div className="part-report">
+              {reportHasTests && <div className="test-summary test-result-summary" data-testid="test-result-summary">
+                <span>کل <b>{toFaDigits(testTotal)}</b></span>
+                <span>زده <b>{toFaDigits(testAnswered)}</b></span>
+                <span>درست <b>{toFaDigits(testCorrect)}</b></span>
+                <span>غلط <b>{toFaDigits(testWrong)}</b></span>
+                <span>نزده <b>{toFaDigits(testUnanswered)}</b></span>
+                <span>دقت <b>{formatNumber(testAccuracy)}٪</b></span>
+              </div>}
+              <dl className="part-report-grid">
+                <div className="pr-row"><dt>درس</dt><dd>{subject || '—'}</dd></div>
+                <div className="pr-row"><dt>موضوع</dt><dd>{objective || '—'}</dd></div>
+                <div className="pr-row"><dt>زمان برنامه‌ریزی‌شده</dt><dd className="pr-num">{toFaDigits(reportPlanned)} دقیقه</dd></div>
+                <div className="pr-row"><dt>زمان واقعی</dt><dd className="pr-num">{toFaDigits(reportActual)} دقیقه</dd></div>
+                <div className="pr-row"><dt>شروع</dt><dd className="pr-num">{reportStart}</dd></div>
+                <div className="pr-row"><dt>پایان</dt><dd className="pr-num">{reportEnd}</dd></div>
+                <div className="pr-row"><dt>سختی</dt><dd>{difficultyLabel}</dd></div>
+                <div className="pr-row"><dt>کیفیت</dt><dd><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></dd></div>
+                <div className="pr-row pr-notes"><dt>یادداشت</dt><dd><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} /></dd></div>
+              </dl>
+              <div className="modal-actions"><button className="btn primary" disabled={!testReportValid} onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div>
+            </div>}
+          </div>
+          <aside className="report-viz-col">
+            <StudyDistribution sessions={history} />
+          </aside>
         </div>}
-         <div className="study-numbers">
-           <NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} />
-         </div>
-         <div className="modal-actions"><button className="btn primary" disabled={!testReportValid} onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div></>}
 
       </div>
     </div>}
@@ -1236,6 +1328,126 @@ const storageRestoreDone = useRef(false)
     </div>}
     {dailyReportOpen && dailyReport && <DailyReportDialog report={dailyReport} onClose={() => setDailyReportOpen(false)} />}
   </div>
+}
+
+type VizMode = 'donut' | 'ring' | 'bar'
+
+/** One theme-aware colour per slice; every token already adapts per theme. */
+const VIZ_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--accent)', 'var(--success)', 'var(--warning)']
+const VIZ_MODES: [VizMode, string][] = [['donut', 'دونات'], ['ring', 'حلقه'], ['bar', 'نوار فشرده']]
+
+function polarPoint(cx: number, cy: number, r: number, angleDeg: number) {
+  const angle = ((angleDeg - 90) * Math.PI) / 180
+  return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) }
+}
+
+function donutArcPath(cx: number, cy: number, r: number, fromDeg: number, toDeg: number): string {
+  const start = polarPoint(cx, cy, r, fromDeg)
+  const end = polarPoint(cx, cy, r, toDeg)
+  const largeArc = toDeg - fromDeg > 180 ? 1 : 0
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`
+}
+
+/**
+ * Study distribution for the part report: every slice is real recorded time,
+ * grouped by subject out of the loaded focus history. Donut/ring share one
+ * SVG (the ring is just a thinner stroke), the compact bar is a stacked
+ * width bar — switching between them is a CSS transition, and the arc draw
+ * itself runs once, when the report opens.
+ */
+function StudyDistribution({ sessions }: { sessions: FocusSession[] }) {
+  const [mode, setMode] = useState<VizMode>('donut')
+  const svgRef = useRef<SVGSVGElement | null>(null)
+
+  const segments = useMemo(() => {
+    const bySubject = new Map<string, number>()
+    for (const session of sessions) {
+      const minutes = Number(session.minutes) || 0
+      if (minutes <= 0) continue
+      const key = (session.subject || session.session_name || session.label || 'سایر').trim() || 'سایر'
+      bySubject.set(key, (bySubject.get(key) ?? 0) + minutes)
+    }
+    const rows = [...bySubject.entries()]
+      .map(([name, minutes]) => ({ name, minutes }))
+      .sort((a, b) => b.minutes - a.minutes)
+    const head = rows.slice(0, 5)
+    const rest = rows.slice(5).reduce((sum, row) => sum + row.minutes, 0)
+    if (rest > 0) head.push({ name: 'سایر', minutes: rest })
+    return head.map((row, index) => ({ ...row, color: VIZ_COLORS[index % VIZ_COLORS.length] }))
+  }, [sessions])
+
+  const totalMinutes = segments.reduce((sum, row) => sum + row.minutes, 0)
+
+  const arcs = useMemo(() => {
+    if (totalMinutes <= 0) return []
+    let cursor = 0
+    return segments.map((segment) => {
+      const sweep = (segment.minutes / totalMinutes) * 360
+      const gap = segments.length > 1 ? 2.5 : 0
+      const from = cursor + gap / 2
+      const rawTo = cursor + sweep - gap / 2
+      const to = rawTo - from >= 359.9 ? from + 359.9 : Math.max(from + 0.5, rawTo)
+      cursor += sweep
+      return { ...segment, d: donutArcPath(90, 90, 64, from, to) }
+    })
+  }, [segments, totalMinutes])
+
+  // Draw once on open — the modal unmounts between reports, so a reopened
+  // report animates again while the same open report never loops.
+  const drawnRef = useRef(false)
+  useEffect(() => {
+    if (drawnRef.current || !svgRef.current) return
+    const paths = svgRef.current.querySelectorAll<SVGPathElement>('.viz-seg')
+    if (paths.length === 0) return
+    drawnRef.current = true
+    paths.forEach((path, index) => animateSvgPath(path, 640, 60 + index * 70))
+  }, [arcs.length])
+
+  return (
+    <div className="viz" data-mode={mode} data-testid="study-distribution">
+      <div className="viz-head">
+        <span className="section-label">STUDY DISTRIBUTION</span>
+        <h3>توزیع زمان مطالعه</h3>
+      </div>
+
+      {totalMinutes === 0 && <p className="viz-empty">هنوز داده‌ای برای توزیع مطالعه ثبت نشده است.</p>}
+
+      {totalMinutes > 0 && <>
+        <div className="viz-stage">
+          <svg className="viz-graphic" ref={svgRef} viewBox="0 0 180 180" role="img" aria-label="توزیع زمان مطالعه به تفکیک درس">
+            <circle className="viz-track" cx="90" cy="90" r="64" />
+            {arcs.map((arc) => (
+              <path key={arc.name} className="viz-seg" d={arc.d} stroke={arc.color} />
+            ))}
+          </svg>
+          <div className="viz-bar" aria-hidden="true">
+            {arcs.map((arc) => (
+              <i key={arc.name} style={{ width: `${(arc.minutes / totalMinutes) * 100}%`, background: arc.color }} />
+            ))}
+          </div>
+          <div className="viz-total"><b>{toFaDigits(totalMinutes)}</b><small>دقیقه</small></div>
+        </div>
+
+        <div className="viz-modes" role="group" aria-label="حالت نمایش">
+          {VIZ_MODES.map(([value, text]) => (
+            <button key={value} type="button" className={mode === value ? 'active' : ''}
+              aria-pressed={mode === value} onClick={() => setMode(value)}>{text}</button>
+          ))}
+        </div>
+
+        <ul className="viz-legend">
+          {arcs.map((arc) => (
+            <li key={arc.name}>
+              <i style={{ background: arc.color }} />
+              <span>{arc.name}</span>
+              <b>{toFaDigits(arc.minutes)} دقیقه</b>
+              <small>{toFaDigits(Math.round((arc.minutes / totalMinutes) * 100))}٪</small>
+            </li>
+          ))}
+        </ul>
+      </>}
+    </div>
+  )
 }
 
 function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {

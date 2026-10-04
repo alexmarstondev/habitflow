@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -176,12 +176,129 @@ describe('Focus state machine', () => {
     expect(summary).toContain('۱۰')      // total (Persian digits)
     expect(summary).toContain('۹')       // attempted = 7 + 2
     expect(summary).toContain('۱')       // unanswered = 10 - 9
-    expect(summary).toContain('۷۷٫۸٪')  // accuracy = correct / attempted = 7 / 9
+    expect(summary).toContain('۷۷٫۷۸٪')  // accuracy = 7/9, two decimals of precision
 
     // The counts are written back to the draft, so a refresh mid-report reopens
     // with them instead of wiping what the user typed.
     const saved = JSON.parse(window.localStorage.getItem('zentra-focus-pending-report-v1') ?? '{}')
     expect(saved).toMatchObject({ testsTotal: 10, testsCorrect: 7, testsWrong: 2, partType: 'test' })
     expect(api.completeActiveFocusSession).not.toHaveBeenCalled()
+  })
+
+  // Planned and actual are separate numbers: a 90 minute plan cut short at 15
+  // must save and show 90 planned, 15 actual — never a single merged figure.
+  it('keeps planned and actual apart, and shows no test review for a no-tests part', async () => {
+    window.localStorage.setItem('zentra-focus-mode-v1', 'study')
+    window.localStorage.setItem('zentra-focus-pending-report-v1', JSON.stringify({
+      minutes: 15, label: 'مطالعه', targetMinutes: 90, actualSeconds: 900, focusSeconds: 900,
+      pausedSeconds: 0, startedAt: '2026-03-10T09:35:00.000Z', endedAt: '2026-03-10T09:50:00.000Z',
+      sessionId: 'srv-plan-1', serverSessionId: 'srv-plan-1', sessionLabel: 'مطالعه',
+      partType: 'study',
+    }))
+
+    render(<FocusPage />)
+    await screen.findByPlaceholderText('در این پارت چه کاری انجام دادی؟')
+
+    // No tests were carried by this part, so there is no test review at all.
+    expect(screen.queryByTestId('test-result-summary')).toBeNull()
+    expect(screen.queryByTestId('test-result-step')).toBeNull()
+
+    const planned = screen.getByText('زمان برنامه‌ریزی‌شده').closest('.pr-row') as HTMLElement
+    const actual = screen.getByText('زمان واقعی').closest('.pr-row') as HTMLElement
+    expect(planned.textContent).toContain('۹۰ دقیقه')
+    expect(actual.textContent).toContain('۱۵ دقیقه')
+    expect(planned.textContent).not.toContain('۱۵ دقیقه')
+  })
+
+  // Section 17 arithmetic: 20 total, 12 correct, 5 wrong leaves 3 unanswered
+  // and 12/17 = 70.59% — shown to two decimals, with impossible counts refused.
+  it('computes accuracy to two decimals and refuses impossible test counts', async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem('zentra-focus-mode-v1', 'study')
+    window.localStorage.setItem('zentra-focus-pending-report-v1', JSON.stringify({
+      minutes: 25, label: 'تست', targetMinutes: 25, actualSeconds: 1500, focusSeconds: 1500,
+      pausedSeconds: 0, startedAt: null, endedAt: '2026-03-10T10:00:00.000Z',
+      sessionId: 'srv-acc-1', serverSessionId: 'srv-acc-1', sessionLabel: 'تست',
+      partType: 'test',
+    }))
+
+    render(<FocusPage />)
+    const step = await screen.findByTestId('test-result-step')
+    const input = (name: string) => step.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement
+
+    await user.type(input('کل تست'), '20')
+    // correct may never exceed the total
+    await user.type(input('درست'), '30')
+    expect(input('درست').value).toBe('۲۰')
+    await user.clear(input('درست'))
+    await user.type(input('درست'), '12')
+    // wrong may never exceed total - correct, so correct + wrong <= total
+    await user.type(input('غلط'), '99')
+    expect(input('غلط').value).toBe('۸')
+    await user.clear(input('غلط'))
+    await user.type(input('غلط'), '5')
+
+    // The relationships are visible before submitting, and the unanswered
+    // count is derived rather than typed.
+    expect(screen.getByText('زده = درست + غلط')).toBeInTheDocument()
+    expect(screen.getByText('نزده = کل − زده')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'ادامه به گزارش پارت' }))
+    const summary = (await screen.findByTestId('test-result-summary')).textContent ?? ''
+    expect(summary).toContain('۲۰')   // total
+    expect(summary).toContain('۱۷')   // attempted = 12 + 5
+    expect(summary).toContain('۳')    // unanswered = 20 - 17
+    expect(summary).toContain('۷۰٫۵۹٪') // 12 / 17 = 70.59%
+  })
+
+  // The alarm must never depend on browser-default audio controls.
+  it('exposes play, pause, stop, volume and sound selection for the alarm', async () => {
+    render(<FocusPage />)
+    await screen.findByText('محیط صوتی')
+
+    expect(screen.getByRole('button', { name: 'پخش زنگ' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'توقف موقت زنگ' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'قطع زنگ' })).toBeDisabled()
+    expect(screen.getByText('میزان صدای زنگ')).toBeInTheDocument()
+    expect(screen.getByText('زنگ شاد')).toBeInTheDocument()
+  })
+
+  // Real history only: every slice is recorded minutes, and the three modes
+  // swap over rather than re-rendering from scratch.
+  it('renders the study distribution from real history and switches mode', async () => {
+    const user = userEvent.setup()
+    api.getFocusDayHistory.mockResolvedValue({
+      sessions: [
+        { id: 'h1', minutes: 40, subject: 'ریاضی', date: '2026-03-10', at: '2026-03-10T09:00:00.000Z', xp: 10 },
+        { id: 'h2', minutes: 25, subject: 'فیزیک', date: '2026-03-10', at: '2026-03-10T10:00:00.000Z', xp: 6 },
+        { id: 'h3', minutes: 15, subject: 'ادبیات', date: '2026-03-09', at: '2026-03-09T18:00:00.000Z', xp: 4 },
+      ],
+      summary: { today_minutes: 65, week_minutes: 80, total_minutes: 80, sessions_count: 3 },
+    })
+    window.localStorage.setItem('zentra-focus-mode-v1', 'study')
+    window.localStorage.setItem('zentra-focus-pending-report-v1', JSON.stringify({
+      minutes: 15, label: 'مطالعه', targetMinutes: 90, actualSeconds: 900, focusSeconds: 900,
+      pausedSeconds: 0, startedAt: '2026-03-10T09:35:00.000Z', endedAt: '2026-03-10T09:50:00.000Z',
+      sessionId: 'srv-viz-1', serverSessionId: 'srv-viz-1', sessionLabel: 'مطالعه',
+      partType: 'study',
+    }))
+
+    render(<FocusPage />)
+    await screen.findByPlaceholderText('در این پارت چه کاری انجام دادی؟')
+
+    const viz = screen.getByTestId('study-distribution')
+    expect(viz).toHaveAttribute('data-mode', 'donut')
+    // One legend row per subject, sized by real minutes (the same sessions
+    // also appear in the history list, so the assertions stay scoped).
+    expect(within(viz).getByText('ریاضی')).toBeInTheDocument()
+    expect(within(viz).getByText('۴۰ دقیقه')).toBeInTheDocument()
+    expect(within(viz).getByText('۵۰٪')).toBeInTheDocument() // 40 of 80 minutes
+
+    await user.click(screen.getByRole('button', { name: 'نوار فشرده' }))
+    expect(viz).toHaveAttribute('data-mode', 'bar')
+    expect(screen.getByRole('button', { name: 'نوار فشرده' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'حلقه' }))
+    expect(viz).toHaveAttribute('data-mode', 'ring')
   })
 })
