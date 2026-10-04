@@ -703,11 +703,11 @@ html.theme-switching .daily-progress-panel{
 
 /* Post-login bridge (Section 9.16 / 17): one short branded settle, everything
    under 300ms. The per-screen skeleton stands in for anything longer. */
-.loading-screen--bridge{animation:zentra-enter var(--motion-fast) var(--ease-standard) both}
-.loading-screen--bridge .loading-mark{animation:zentra-enter var(--motion-normal) var(--ease-emphasized) both}
-@media (prefers-reduced-motion:reduce){.loading-screen--bridge,.loading-screen--bridge .loading-mark{animation:none}}
+.loading-screen--bridge{animation:loading-settle var(--motion-fast) var(--ease-standard) both}
+.loading-screen--bridge .loading-grid{animation:loading-settle var(--motion-normal) var(--ease-emphasized) both}
+@media (prefers-reduced-motion:reduce){.loading-screen--bridge,.loading-screen--bridge .loading-grid{animation:none}}
 [data-motion="reduced"] .loading-screen--bridge,
-[data-motion="reduced"] .loading-screen--bridge .loading-mark{animation:none}
+[data-motion="reduced"] .loading-screen--bridge .loading-grid{animation:none}
 /* Login: single tagline instead of a marketing hero panel */
 .auth-tagline{max-width:34ch;margin: var(--sp-18) 0 0;color:var(--muted);font-size: var(--font-size-secondary);line-height:1.9}
 @media (prefers-reduced-motion:reduce){.auth-slide-icon,.auth-glow{animation:none}}

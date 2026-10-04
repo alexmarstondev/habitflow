@@ -7,7 +7,8 @@
  * lib/viewTransition = page/layout transitions. CSS = hover/focus.
  */
 import { useEffect, useRef } from 'react'
-import { animate, stagger, svg } from 'animejs'
+import { animate, createTimeline, stagger, svg } from 'animejs'
+import type { StaggerParams } from 'animejs'
 import { prefersReducedMotion } from '../viewTransition'
 
 /** ≈ cubic-bezier(.22, 1, .36, 1) — the house ease (same curve as pageEnter). */
@@ -140,4 +141,30 @@ export function animateSvgPath(path: SVGElement | string, duration = 800, delay 
     delay,
     ease: EASE,
   })
+}
+
+/**
+ * Post-login loading bridge: the 13×13 dot grid breathing out from the
+ * centre — the reference snippet (scale stagger([1.1, .75]) across
+ * grid [13, 13] from center, inOutQuad, 200ms per grid step) built as a
+ * looping timeline: pulse out centre-first, retract edge-first, short rest.
+ * Returns a cleanup for React effects; no-op under reduced motion (the
+ * grid stays visible, still).
+ */
+export function animateDotGrid(grid: HTMLElement | null): () => void {
+  const dots = grid?.querySelectorAll('.loading-dot')
+  if (!dots || dots.length === 0 || prefersReducedMotion()) return () => {}
+  const options: StaggerParams = { grid: [13, 13], from: 'center' }
+  const timeline = createTimeline({ loop: true, loopDelay: 450 })
+    .add(dots, {
+      scale: stagger([1.1, 0.75], options),
+      duration: 420,
+      ease: 'inOutQuad',
+    }, stagger(200, options))
+    .add(dots, {
+      scale: 1,
+      duration: 420,
+      ease: 'inOutQuad',
+    }, stagger(200, { ...options, reversed: true }))
+  return () => { timeline.revert() }
 }

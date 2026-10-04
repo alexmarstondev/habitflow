@@ -254,6 +254,8 @@
 .loading-wordmark .accent{color:var(--accent-bright);margin-inline-start:1px}
 .loading-label{color:var(--muted);font-size: var(--font-size-secondary);animation:loading-settle var(--motion-page) var(--ease-emphasized) 70ms both}
 @keyframes loading-settle{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.loading-grid{display:grid;grid-template-columns:repeat(13,6px);gap:6px}
+.loading-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
 @media (max-width:560px){
   .loading-wordmark{font-size: var(--font-size-h3-plus)}
 }

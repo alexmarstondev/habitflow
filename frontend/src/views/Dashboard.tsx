@@ -43,10 +43,6 @@ function shiftDate(date: string, amount: number): string {
   return value.toISOString().slice(0, 10)
 }
 
-function timeGreeting(hour: number): string {
-  return hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
-}
-
 const EVENT_ICON: Record<ActivityEvent['type'], ZentraName> = {
   focus: 'focus', habit: 'habit', checklist: 'checklist',
   calorie: 'calories', achievement: 'achievement', challenge: 'challenge', group: 'group',
@@ -243,7 +239,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const weeklyAverage = week.length ? Math.round(week.reduce((sum, row) => sum + row.score, 0) / week.length) : 0
   const submitted = profile.today.submitted
   const streak = profile.checkin_streak.current
-  const hour = new Date().getHours()
   const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
   const viewingToday = board.selected_date === board.today
   const selectedDateLabel = viewingToday ? 'امروز' : board.selected_jalali_date
@@ -288,7 +283,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       <HomeHeader
         profile={profile}
         firstName={firstName}
-        hour={hour}
         jalali={jalali}
         statusLine={statusLine}
         level={level}
@@ -344,12 +338,11 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
    no level titles, no stock copy — name, numbers and the day selector only.
    ------------------------------------------------------------------------- */
 function HomeHeader({
-  profile, firstName, hour, jalali, statusLine, level, streak, unread, board,
+  profile, firstName, jalali, statusLine, level, streak, unread, board,
   selectedDateLabel, onNavigate, onOpenNotifications, onDateChange,
 }: {
   profile: { display_name: string; photo_url?: string | null; avatar_icon?: string | null }
   firstName: string
-  hour: number
   jalali: string
   statusLine: ReactNode
   level: LevelInfo
@@ -368,7 +361,7 @@ function HomeHeader({
         <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={56} ring />
       </button>
       <div className="home-id">
-        <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
+        <h1>{firstName ? `خوش آمدی، ${firstName}` : 'خوش آمدی'}</h1>
         <p>
           {statusLine}
           {jalali && <span className="home-id-date">امروز {jalali}</span>}

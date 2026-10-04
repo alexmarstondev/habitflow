@@ -27,6 +27,9 @@ Pages import helpers, **never `animejs` directly**:
   - `animateReveal(inner, delay?)` — masked line rise (y 110% → 0).
   - `animateSuccess(target|selector)` — one-shot scale pop (checks, chips).
   - `animateSvgPath(path, duration?, delay?)` — geometry-accurate stroke draw via `svg.createDrawable`.
+  - `animateDotGrid(grid)` — the post-login bridge's 13×13 dot grid breathing from the centre
+    (`createTimeline`, scale `stagger([1.1, .75])` across `grid: [13, 13]`, `inOutQuad`, 200ms per
+    grid step; loops with a short rest). Returns a cleanup; no-op (static grid) under reduced motion.
 - `motion.ts` — re-exports the View Transition adapter (page/layout ownership, visible as its own module).
 - `reducedMotion.ts` — single source of truth: `prefersReducedMotion()` re-exported from `lib/viewTransition`
   (checks `<html data-motion="reduced">` first, then the OS preference).
@@ -60,12 +63,14 @@ landing hero CSS reveal, so JS and CSS motion share one feel.
   stays Bklit (`animationDuration`), macro bars stay CSS.
 - `pages/Landing` — deliberately not anime: the staged entrance and section reveals are CSS + one
   IntersectionObserver (see `motionsites.md`).
+- `components/LoadingScreen.tsx` — post-login bridge: the 13×13 dot grid ripples out from the centre
+  and loops while data arrives (`animateDotGrid`); wordmark/label settle stays CSS.
 
 Still owned elsewhere: entry staggers (`.stagger`), every bar/ring fill (CSS transitions),
 chart internals (Bklit), modal pops (CSS), page/layout (View Transitions).
 
 ## Anime.js v4 notes
 
-- API: `animate`, `stagger`, `svg.createDrawable`, eases as `'out(3)'`, `'inOut(1)'` …
+- API: `animate`, `stagger`, `createTimeline`, `svg.createDrawable`, eases as `'out(3)'`, `'inOut(1)'` …
 - Keyframes: `scale: [{ value: 1.2, duration: 180 }, { value: 1, duration: 320 }]`.
 - Targets may be selectors, elements, or plain proxy objects (used by `animateNumber`).
