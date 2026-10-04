@@ -22,6 +22,7 @@ import {
   saveFavorites, saveLoops, saveTrackVolumes, type AlarmSettings, type SoundTrack,
 } from '../lib/soundscape'
 import Illustration from '../components/Illustration'
+import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
 import { NumberStepper } from '../components/ui/NumberStepper'
 import { EmptyState } from '../components/ui/EmptyState'
 import './FocusPage.css'
@@ -535,6 +536,26 @@ const storageRestoreDone = useRef(false)
   const active = shared.status !== 'idle'
   const displayPhase: Phase = active ? shared.status : phase
   const displayRemaining = active ? shared.remainingSec : remaining
+
+  // Today's focus minutes count through when a session saves.
+  useCountThrough(todayMinutes, '.focus-today b', (v) => toFaDigits(String(Math.round(v))))
+
+  // Timer state transitions: the status label re-enters on start/pause/resume
+  // (mount skipped — the first paint is already in place).
+  const phaseSeen = useRef(false)
+  useEffect(() => {
+    if (!phaseSeen.current) { phaseSeen.current = true; return }
+    animatePageEnter('.focus-timer-card .timer-display small', { duration: 320 })
+  }, [displayPhase])
+
+  // The report flow reveals each step as it activates; the modal shell itself
+  // stays CSS-owned (motion.css's modal-pop).
+  useEffect(() => {
+    if (alarmAcknowledged) animatePageEnter('.test-result-step', { duration: 340 })
+  }, [alarmAcknowledged])
+  useEffect(() => {
+    if (testEntryConfirmed) animatePageEnter('.test-result-summary', { duration: 340 })
+  }, [testEntryConfirmed])
 
   function localDateKey() {
     const now = new Date()

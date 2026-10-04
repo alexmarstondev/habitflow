@@ -98,6 +98,12 @@
   color: var(--muted);
   font-family: var(--font-num);
 }
+/* The count-through target inside the status line: keeps the line's own
+   weight (a bare <b> would bold it) and the numerals tabular. */
+.home-status-pct {
+  font-family: var(--font-num);
+  font-weight: inherit;
+}
 .home-chips {
   display: flex;
   align-items: center;

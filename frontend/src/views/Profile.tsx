@@ -8,6 +8,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { ActivityEventRow } from '../components/activity/ActivityEventRow'
 import { getTelegramWebApp } from '../lib/telegram'
 import { clampPercent, formatNumber, percentOf, toFaDigits } from '../lib/format'
+import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 import type { View } from '../lib/nav'
 import './Profile.css'
 import { Slider } from '../components/ui/Slider'
@@ -151,6 +152,19 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   // `capture` is only offered where a camera actually exists (mobile).
   const [isTouch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
 
+  // Stat numbers count through when their data changes (null keeps the dash).
+  useCountThrough(checkin_streak.current, '.stat-tiles .stat-tile:nth-child(1) b',
+    (v) => toFaDigits(String(Math.round(v))))
+  useCountThrough(perfect_days.total, '.stat-tiles .stat-tile:nth-child(2) b',
+    (v) => toFaDigits(String(Math.round(v))))
+  useCountThrough(focus ? focus.summary.total_minutes : null, '.stat-tiles .stat-tile:nth-child(3) b',
+    (v) => formatNumber(Math.round(v)))
+  useCountThrough(habitCompletion, '.stat-tiles .stat-tile:nth-child(4) b',
+    (v) => `${toFaDigits(String(Math.round(v)))}٪`)
+  useCountThrough(studyAccuracy, '.stat-tiles .stat-tile:nth-child(5) b',
+    (v) => `${toFaDigits(String(Math.round(v)))}٪`)
+  useCountThrough(level.xp_total, '.profile-hero__sub .num', (v) => formatNumber(Math.round(v)))
+
   /** Draws a centred square crop to a 512×512 canvas and returns a data URL. */
   function squareCrop(source: string, scale: number, shift: { x: number; y: number }): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -198,6 +212,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       const cropped = await squareCrop(cropSource, zoom, offset)
       await uploadAvatar(cropped)
       setCropSource(null)
+      animateSuccess('.profile-hero__avatar .avatar')
       void refresh()
       // The topbar/identity snapshot in App is fetched once per session —
       // reload after a successful upload (same pattern as saveProfile).
@@ -269,7 +284,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>
     </section>}
     <ProgressLine value={level.progress} />
-    <p className="profile-hero__sub">{formatNumber(level.xp_total)} امتیاز رشد · {toFaDigits(checkin_streak.current)} روز استریک · تا سطح بعدی {toFaDigits(level.xp_for_next)} امتیاز ({level.next_emoji} {level.next_title})</p>
+    <p className="profile-hero__sub"><span className="num">{formatNumber(level.xp_total)}</span> امتیاز رشد · {toFaDigits(checkin_streak.current)} روز استریک · تا سطح بعدی {toFaDigits(level.xp_for_next)} امتیاز ({level.next_emoji} {level.next_title})</p>
 
     {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
       <div className="milestone-banner" role="status">

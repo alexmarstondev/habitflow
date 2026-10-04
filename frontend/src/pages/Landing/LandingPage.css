@@ -5,6 +5,11 @@
    ========================================================================== */
 
 .lh-page {
+  position: relative;
+  /* isolate: the atmosphere layer uses z-index:-1 and must sit above this
+     background but below the content; clip: it overflows its inset by 8%. */
+  isolation: isolate;
+  overflow-x: clip;
   min-height: 100vh;
   color: var(--ink);
   font-family: var(--font-sans);
@@ -13,6 +18,23 @@
     radial-gradient(ellipse at -12% 34%, color-mix(in srgb, var(--accent) 11%, transparent) 0, transparent 46%),
     radial-gradient(ellipse at 60% 110%, color-mix(in srgb, var(--accent) 8%, transparent) 0, transparent 50%),
     var(--bg);
+}
+/* Atmosphere (MotionSites: large background, subtle movement): two soft
+   accent glows that drift almost imperceptibly behind every section. */
+.lh-page::before {
+  content: '';
+  position: absolute;
+  inset: -8%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 30% at 78% 18%, color-mix(in srgb, var(--accent-bright) 10%, transparent) 0, transparent 70%),
+    radial-gradient(ellipse 36% 26% at 16% 62%, color-mix(in srgb, var(--accent) 9%, transparent) 0, transparent 70%);
+  animation: lh-atmos 56s ease-in-out infinite;
+}
+@keyframes lh-atmos {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-2.5%, 3%, 0); }
 }
 .lh-page b, .lh-page h1, .lh-page h2 { font-family: var(--font-display); }
 
@@ -315,15 +337,74 @@
 }
 .lh-foot b { color: var(--ink); font: 700 13px var(--mono); letter-spacing: 3px; }
 
-/* ---- motion: one-shot intro, then everything is static ---- */
+/* ---- motion ----
+   MotionSites/Orbit choreography, one-shot: brand → nav → eyebrow →
+   headline → subtitle → CTA → preview (~1.4s), then the page is static.
+   Armed ONLY when JS adds .is-ready (the effect skips reduced motion), so
+   a reduced-motion visit paints everything in final position with no
+   animation. `backwards` fill: hidden during the delay, and after the
+   entrance the element returns to its normal styles (hover keeps working). */
 @keyframes lh-rise { to { transform: translateY(0); } }
+@keyframes lh-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes lh-preview-in {
+  from { opacity: 0; transform: translateY(26px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.lh-page.is-ready .lh-brand { animation: lh-fade-up 0.6s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards 0.02s; }
+.lh-page.is-ready .lh-links a { animation: lh-fade-up 0.55s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards; }
+.lh-page.is-ready .lh-links a:nth-child(1) { animation-delay: 0.10s; }
+.lh-page.is-ready .lh-links a:nth-child(2) { animation-delay: 0.16s; }
+.lh-page.is-ready .lh-links a:nth-child(3) { animation-delay: 0.22s; }
+.lh-page.is-ready .lh-nav > .lh-cta { animation: lh-fade-up 0.55s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards 0.28s; }
+
+.lh-page.is-ready .lh-hero .lh-kicker { animation: lh-fade-up 0.6s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards 0.38s; }
+/* headline mask lines — the spec's own example, just retimed into the stage */
+.lh-page.is-ready .lh-mask > span {
+  animation: lh-rise 0.85s var(--ease-emphasized, cubic-bezier(0.18, 0.85, 0.26, 1)) both 0.46s;
+}
+.lh-page.is-ready .lh-mask:nth-child(2) > span { animation-delay: 0.60s; }
+.lh-page.is-ready .lh-sub { animation: lh-fade-up 0.6s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards 0.74s; }
+.lh-page.is-ready .lh-actions .lh-cta { animation: lh-fade-up 0.55s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards; }
+.lh-page.is-ready .lh-actions .lh-cta:nth-child(1) { animation-delay: 0.86s; }
+.lh-page.is-ready .lh-actions .lh-cta:nth-child(2) { animation-delay: 0.94s; }
+.lh-page.is-ready .lh-trust li { animation: lh-fade-up 0.5s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards; }
+.lh-page.is-ready .lh-trust li:nth-child(1) { animation-delay: 1.04s; }
+.lh-page.is-ready .lh-trust li:nth-child(2) { animation-delay: 1.10s; }
+.lh-page.is-ready .lh-trust li:nth-child(3) { animation-delay: 1.16s; }
+.lh-page.is-ready .lh-hero__visual .lh-mock { animation: lh-preview-in 0.75s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) backwards 0.62s; }
+
+/* Section reveal: each section rises once when it first enters the viewport
+   (the effect adds .in-view and never removes it). Section-as-a-unit only —
+   the spec asks for purposeful reveals, not cinematic per-child staging. */
+.lh-page.is-ready .lh-section,
+.lh-page.is-ready .lh-closing {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.7s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 0.7s var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.lh-page.is-ready .lh-section.in-view,
+.lh-page.is-ready .lh-closing.in-view {
+  opacity: 1;
+  transform: translateY(0);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .lh-mask > span { animation: none; transform: none; }
   .lh-cta:hover { transform: none; }
+  .lh-page::before { animation: none; }
+  .lh-page.is-ready .lh-section,
+  .lh-page.is-ready .lh-closing { opacity: 1; transform: none; transition: none; }
 }
 [data-motion='reduced'] .lh-mask > span { animation: none; transform: none; }
 [data-motion='reduced'] .lh-cta:hover { transform: none; }
+[data-motion='reduced'] .lh-page::before { animation: none; }
+[data-motion='reduced'] .lh-page.is-ready .lh-section,
+[data-motion='reduced'] .lh-page.is-ready .lh-closing { opacity: 1; transform: none; transition: none; }
 
 /* ---- responsive ---- */
 @media (max-width: 960px) {

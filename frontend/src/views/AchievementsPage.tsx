@@ -12,6 +12,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { Toast } from '../components/ui/Toast'
 import { formatNumber, percentOf, toFaDigits } from '../lib/format'
+import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 
 export default function AchievementsPage() {
   const [filter, setFilter] = useState('all')
@@ -42,6 +43,15 @@ export default function AchievementsPage() {
     }
   }, [data])
 
+  // The unlocked count ticks through the summary line on a live unlock.
+  useCountThrough(data ? data.unlocked_count : null, '.ach-summary b .num',
+    (v) => toFaDigits(String(Math.round(v))))
+  // The XP chip pops on the freshly revealed card (runs after the render that
+  // applied .just-unlocked; the card's own scale is stylesheet-owned).
+  useEffect(() => {
+    if (justUnlocked.size > 0) animateSuccess('.achievement-card.just-unlocked .ach-xp-chip')
+  }, [justUnlocked])
+
   const items = useMemo(() => {
     if (!data) return []
     return data.achievements.filter((a) =>
@@ -67,7 +77,7 @@ export default function AchievementsPage() {
     <section className="ach-summary glass">
       <ProgressRing value={pct} size={84} className="ach-summary-ring" />
       <div>
-        <b>{toFaDigits(unlockedCount)} از {toFaDigits(total)} دستاورد باز شده</b>
+        <b><span className="num">{toFaDigits(unlockedCount)}</span> از {toFaDigits(total)} دستاورد باز شده</b>
         <p><Zap size={12} /> مجموع پاداش قابل کسب: {formatNumber(data.total_xp_available)} امتیاز — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
       </div>
     </section>

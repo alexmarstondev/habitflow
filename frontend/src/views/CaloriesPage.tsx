@@ -19,6 +19,7 @@ import { RingChart } from '../components/ui/charts/ring-chart'
 import { Ring } from '../components/ui/charts/ring'
 import './CaloriesPage.css'
 import { parseFaDigits, percentOf, toFaDigits } from '../lib/format'
+import { useCountThrough } from '../lib/motion/anime'
 
 const meals: { key: NutritionEntry['meal']; label: string; icon: typeof Coffee }[] = [
   { key: 'breakfast', label: 'صبحانه', icon: Coffee },
@@ -119,6 +120,17 @@ export default function CaloriesPage() {
   const remaining = day?.remaining.calories ?? 0
   const consumed = day?.totals.calories ?? 0
   const target = day?.targets.calories ?? 0
+
+  // Ring centre and macro numbers tick through on day change / new entry
+  // (the ring arc and the macro bars are chart/CSS-owned).
+  useCountThrough(day ? Math.max(remaining, 0) : null, '.nutrition-ring-center b',
+    (v) => faNumber(Math.round(v)))
+  useCountThrough(day ? day.totals.protein : null, '.macro-strip > div:nth-child(1) .macro-num',
+    (v) => faNumber(Math.round(v)))
+  useCountThrough(day ? day.totals.carbs : null, '.macro-strip > div:nth-child(2) .macro-num',
+    (v) => faNumber(Math.round(v)))
+  useCountThrough(day ? day.totals.fat : null, '.macro-strip > div:nth-child(3) .macro-num',
+    (v) => faNumber(Math.round(v)))
 
   function chooseFood(food: FoodResult) {
     setSelected(food)
@@ -288,7 +300,7 @@ export default function CaloriesPage() {
     <section className="nutrition-summary">
       <div className="nutrition-ring"><RingChart data={[{ label: 'مصرف', value: Math.max(consumed, 0), maxValue: Math.max(target, consumed, 1) }]} size={136} strokeWidth={11} animationDuration={700} className="bklit-chart nutrition-ring-chart"><Ring index={0} /></RingChart><div className="nutrition-ring-center"><b>{faNumber(Math.max(remaining, 0))}</b><small>کالری باقی‌مانده</small></div></div>
       <div className="nutrition-summary-copy"><span className="section-label">TODAY'S FUEL</span><h2>{remaining >= 0 ? `${faNumber(consumed)} کالری مصرف شده` : `${faNumber(Math.abs(remaining))} کالری عبور کرده‌ای`}</h2><p>{consumed === 0 ? 'اولین وعده‌ات را ثبت کن تا تصویر امروز شکل بگیرد.' : 'هدف امروز را با چند ثبت دقیق دنبال کن.'}</p></div>
-      <div className="macro-strip">{(['protein', 'carbs', 'fat'] as const).map((key) => <div key={key}><span>{key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><b>{faNumber(day.totals[key])}<small> / {faNumber(day.targets[key])} گرم</small></b>              <i><em style={{ width: `${percentOf(day.totals[key], day.targets[key])}%` }} /></i></div>)}</div>
+      <div className="macro-strip">{(['protein', 'carbs', 'fat'] as const).map((key) => <div key={key}><span>{key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><b><span className="macro-num">{faNumber(day.totals[key])}</span><small> / {faNumber(day.targets[key])} گرم</small></b>              <i><em style={{ width: `${percentOf(day.totals[key], day.targets[key])}%` }} /></i></div>)}</div>
     </section>
 
      <section className="nutrition-add">

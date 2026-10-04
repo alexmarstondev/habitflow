@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'react'
 import { BrandMark } from '../../components/Brand'
+import { prefersReducedMotion } from '../../lib/viewTransition'
 import { Hero } from './sections/Hero'
 import { Story } from './sections/Story'
 import { Product } from './sections/Product'
@@ -10,8 +12,40 @@ import './LandingPage.css'
 const enterApp = () => { window.location.hash = 'login' }
 
 export default function LandingPage() {
+  const pageRef = useRef<HTMLDivElement>(null)
+
+  // MotionSites choreography: (1) one staged entrance timeline on mount —
+  // brand → nav → eyebrow → headline → sub → CTA → preview — then it is
+  // static forever; (2) each section rises once when it first scrolls into
+  // view. Both are skipped entirely under reduced motion (the CSS is the
+  // final state then; the observer never marks anything hidden).
+  // useLayoutEffect so `.is-ready` lands before the first paint — otherwise
+  // the hero would paint in its final state for a frame, then jump to hidden.
+  useLayoutEffect(() => {
+    const root = pageRef.current
+    if (!root || prefersReducedMotion()) return
+    const seen = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        entry.target.classList.add('in-view')
+        observer.unobserve(entry.target)
+      }
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.15 })
+    for (const section of root.querySelectorAll('.lh-section, .lh-closing')) {
+      // Sections already on screen at mount are visible before we arm the
+      // hidden state — mark them first so it never flashes, then arm .is-ready.
+      if (section.getBoundingClientRect().top < window.innerHeight) {
+        section.classList.add('in-view')
+      } else {
+        seen.observe(section)
+      }
+    }
+    root.classList.add('is-ready')
+    return () => seen.disconnect()
+  }, [])
+
   return (
-    <div className="lh-page" dir="rtl">
+    <div className="lh-page" dir="rtl" ref={pageRef}>
       <header className="lh-nav">
         <a className="lh-brand" href="/landing" aria-label="زنترا">
           <BrandMark size={30} />

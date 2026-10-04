@@ -21,7 +21,7 @@ import { ZentraIcon, type ZentraName } from '../components/ui/ZentraIcon'
 import { LineChart } from '../components/ui/charts/line-chart'
 import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
-import { animatePageEnter } from '../lib/motion/anime'
+import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
 import { percentOf, toFaDigits } from '../lib/format'
 import './Dashboard.css'
 
@@ -157,6 +157,16 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     animatePageEnter('.home-activity .activity-event', { delayStep: 45, duration: 340 })
   }, [recent.length])
 
+  // Percent counts through on change (check-off, date switch) — never on load.
+  // Both targets live past the loading gates below; a null board just skips.
+  const boardPercent = board && board.stats.total_items > 0
+    ? percentOf(board.stats.completed_items, board.stats.total_items)
+    : null
+  useCountThrough(boardPercent, '.home-status-pct', (v) => toFaDigits(String(Math.round(v))))
+  // …and the hero ring's centre number ticks alongside it (the arc itself is
+  // CSS-transitioned in motion.css).
+  useCountThrough(boardPercent, '.home-hero .ring strong', (v) => `${toFaDigits(String(Math.round(v)))}%`)
+
   const [lastSynced, setLastSynced] = useState(data)
   if (data && data !== lastSynced) {
     setLastSynced(data)
@@ -253,8 +263,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   })
 
   const todayPercent = percentOf(stats.completed_items, stats.total_items)
-  const statusLine = stats.total_items > 0
-    ? `امروز ${toFaDigits(String(todayPercent))}٪ پیش رفتی`
+  const statusLine: ReactNode = stats.total_items > 0
+    ? <span>امروز <b className="home-status-pct">{toFaDigits(String(todayPercent))}</b>٪ پیش رفتی</span>
     : 'امروزت رو شروع کن'
 
   // Today's real items — habits first, then checklist — as one ✓/○ list.
@@ -341,7 +351,7 @@ function HomeHeader({
   firstName: string
   hour: number
   jalali: string
-  statusLine: string
+  statusLine: ReactNode
   level: LevelInfo
   streak: number
   unread: number
@@ -360,7 +370,7 @@ function HomeHeader({
       <div className="home-id">
         <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
         <p>
-          <span>{statusLine}</span>
+          {statusLine}
           {jalali && <span className="home-id-date">امروز {jalali}</span>}
         </p>
       </div>
@@ -403,6 +413,10 @@ function TodayHero({
   busy: boolean
   celebrate: boolean
 }) {
+  // Completed count ticks through the "n / m" line whenever a check-off lands.
+  useCountThrough(stats.total_items > 0 ? stats.completed_items : null,
+    '.hero-completion b',
+    (v) => `${toFaDigits(String(Math.round(v)))} / ${toFaDigits(String(stats.total_items))}`)
   return (
     <section className="home-hero" aria-label="امروز">
       <div className="hero-top">
@@ -502,6 +516,9 @@ function QuickActions({ onNavigate }: { onNavigate: (view: View) => void }) {
    as one compact surface (not three cards).
    ------------------------------------------------------------------------- */
 function MomentumCard({ streak, best, weekly, hasWeekData }: { streak: number; best: number; weekly: number; hasWeekData: boolean }) {
+  useCountThrough(streak, '.momentum-figures div:nth-child(1) b', (v) => toFaDigits(String(Math.round(v))))
+  useCountThrough(best, '.momentum-figures div:nth-child(2) b', (v) => toFaDigits(String(Math.round(v))))
+  useCountThrough(weekly, '.momentum-figures div:nth-child(3) b', (v) => `${toFaDigits(String(Math.round(v)))}٪`)
   return (
     <section className="home-momentum" aria-label="استمرار">
       <span className="home-label">استمرار</span>

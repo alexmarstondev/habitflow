@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Archive, Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
   archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, toggleHabit, updateHabit,
@@ -11,6 +11,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
 import { percentOf } from '../lib/format'
+import { animateNumber, animateSuccess, useCountThrough } from '../lib/motion/anime'
 import { HABIT_CATEGORIES } from '../lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/HabitWizard'
 import { NumberStepper } from '../components/ui/NumberStepper'
@@ -199,6 +200,36 @@ export default function HabitsToday() {
     getHabits().then((r) => setHabits(r.habits)).catch(() => undefined)
   }
   useEffect(() => { load() }, [])
+
+  // Completion micro-feedback: the check glyph pops while the card flashes.
+  // Targeted at the SVG — .habit-check itself carries a CSS transform
+  // transition + hover scale, so animating it would fight both.
+  useEffect(() => {
+    if (justDone) animateSuccess('.habit-card.flash .habit-check svg')
+  }, [justDone])
+
+  // Today's count ticks through the "n / m" label beside the bar; the bar's
+  // width stays CSS-owned.
+  const totalHabits = dashboard?.stats.total_habits ?? 0
+  const doneHabits = dashboard ? dashboard.stats.completed_habits : null
+  useCountThrough(totalHabits > 0 ? doneHabits : null, '.today-progress-line span',
+    (v) => `${toFa(Math.round(v))}/${toFa(totalHabits)}`)
+
+  // The flashed habit's streak counts through when the post-toggle refetch
+  // lands (the sync render captures the pre-toggle value first).
+  const flashStreak = useRef<number | null>(null)
+  useEffect(() => {
+    if (!justDone) { flashStreak.current = null; return }
+    const current = dashboard?.habits.find((h) => h.id === justDone)?.streak?.current
+    if (current === undefined) return
+    const previous = flashStreak.current
+    flashStreak.current = current
+    if (previous !== null && previous !== current) {
+      animateNumber(previous, current,
+        document.querySelector<HTMLElement>('.habit-card.flash .habit-streak .num'),
+        { format: (v) => toFa(Math.round(v)) })
+    }
+  }, [justDone, dashboard])
 
   function openAddModal() {
     setName('')
@@ -458,7 +489,7 @@ export default function HabitsToday() {
                 </span>}
                 <span className="habit-sched">{info.label}</span>
                 {streak && streak.current > 0
-                  ? <span className="habit-streak"><Flame size={13} /> {toFa(streak.current)} روز</span>
+                  ? <span className="habit-streak"><Flame size={13} /> <span className="num">{toFa(streak.current)}</span> روز</span>
                   : <span className="habit-streak muted">بدون رشته</span>}
                 {periodLabel && <span className="habit-period">{periodLabel}</span>}
                 {habit.period && <span className="habit-activity-mini" title="فعالیت این عادت در دوره">

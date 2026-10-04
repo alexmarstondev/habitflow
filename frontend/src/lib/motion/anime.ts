@@ -6,6 +6,7 @@
  * Anime = numbers, micro-feedback, SVG draws, small reveals.
  * lib/viewTransition = page/layout transitions. CSS = hover/focus.
  */
+import { useEffect, useRef } from 'react'
 import { animate, stagger, svg } from 'animejs'
 import { prefersReducedMotion } from '../viewTransition'
 
@@ -104,6 +105,26 @@ export function animateSuccess(target: string | Element) {
   animate(target, {
     scale: [{ value: 1.2, duration: 180, ease: EASE }, { value: 1, duration: 320, ease: EASE }],
   })
+}
+
+/**
+ * Count a value through inside `selector`'s element whenever it changes
+ * (ChecklistPage's prevRef pattern, shared by every page that shows a
+ * number). Skips the first render (data arrival paints, it never counts
+ * from zero) and renders straight through when the value is null.
+ */
+export function useCountThrough(
+  value: number | null,
+  selector: string,
+  format: (value: number) => string,
+) {
+  const prev = useRef<number | null>(null)
+  useEffect(() => {
+    const from = prev.current
+    prev.current = value
+    if (value === null || from === null || from === value) return
+    animateNumber(from, value, document.querySelector<HTMLElement>(selector), { format })
+  }, [value, selector, format])
 }
 
 /**

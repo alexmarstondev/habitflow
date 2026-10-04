@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Award, CalendarDays, Clock, Crown, Globe, Medal, Star, Swords, Trophy, Users } from 'lucide-react'
 import { getChallenges, type ChallengeItem } from '../api'
 import { qk, useApiQuery } from '../queries'
@@ -9,6 +9,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { Avatar } from '../components/ui/Avatar'
 import { formatNumber, percentOf, toFaDigits } from '../lib/format'
+import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 
 const CATEGORY_LABELS: Record<string, string> = {
   focus: 'تمرکز',
@@ -26,6 +27,29 @@ export default function ChallengesPage() {
   // now" as distinct from "failed" to keep the retry spinner the old nonce
   // counter used to produce.
   const failed = isError && !isFetching
+
+  // The featured card's count ticks through when a refetch moves its progress;
+  // the bar width below it stays CSS-owned.
+  const featuredItem = data?.official.find((c) => c.status === 'active' && c.id.startsWith('weekly:'))
+    ?? data?.official.find((c) => c.status === 'active')
+  useCountThrough(featuredItem && (featuredItem.target ?? 0) > 0 ? featuredItem.progress ?? 0 : null,
+    '.challenge-card.featured .challenge-count',
+    (v) => `${toFaDigits(String(Math.round(v)))} / ${toFaDigits(String(featuredItem?.target ?? 0))}${featuredItem?.unit ? ` ${featuredItem.unit}` : ''}`)
+
+  // Completion feedback: a challenge that flips to completed between refetches
+  // pops its «تکمیل شد» chip (bootstrap pass is skipped).
+  const prevCompleted = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!data) return
+    const now = new Set([...data.official, ...data.groups]
+      .filter((c) => c.status === 'completed').map((c) => c.id))
+    const prev = prevCompleted.current
+    prevCompleted.current = now
+    if (!prev) return
+    for (const id of now) {
+      if (!prev.has(id)) animateSuccess(`[data-challenge="${id}"] .challenge-done`)
+    }
+  }, [data])
 
   if (!data && !failed) return <PageSkeleton />
   if (failed) return <ErrorState title="چالش‌ها در دسترس نیستند" message="بارگذاری چالش‌ها انجام نشد." icon={<Swords size={26} />}
@@ -89,7 +113,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
   // "3 / 0" is not a ratio — hide the count whenever the goal itself is empty
   // or zero, and let percentOf decide what the bar shows instead.
   const hasTarget = (c.target ?? 0) > 0
-  return <section className={`challenge-card big ${featured ? 'featured glass' : ''} ${c.status === 'completed' ? 'done' : ''}`}>
+  return <section data-challenge={c.id} className={`challenge-card big ${featured ? 'featured glass' : ''} ${c.status === 'completed' ? 'done' : ''}`}>
     <div className="challenge-head">
       <span className="challenge-source">{c.source === 'official' ? <><Swords size={12} /> رسمی</> : <><Users size={12} /> گروهی</>}</span>
       {c.category && CATEGORY_LABELS[c.category] && <i className="challenge-cat">{CATEGORY_LABELS[c.category]}</i>}
@@ -109,7 +133,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
     )}
 
     <div className="challenge-meta">
-      {hasTarget && <span>{toFaDigits(String(c.progress ?? 0))} / {toFaDigits(String(c.target))}{c.unit ? ` ${c.unit}` : ''}</span>}
+      {hasTarget && <span className="challenge-count">{toFaDigits(String(c.progress ?? 0))} / {toFaDigits(String(c.target))}{c.unit ? ` ${c.unit}` : ''}</span>}
       {c.duration_days != null && (
         <span><CalendarDays size={12} /> {toFaDigits(String(c.duration_days))} روزه</span>
       )}

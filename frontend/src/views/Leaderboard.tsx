@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Crown, Flame, Medal, Sparkles, Trophy, Users } from 'lucide-react'
 import {
   getLeaderboard, getMe,
@@ -14,6 +14,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Badge } from '../components/ui/Badge'
 import { formatNumber, toFaDigits } from '../lib/format'
+import { animateNumber, animateSuccess } from '../lib/motion/anime'
 
 const PERIODS: { key: 'today' | 'week' | 'month' | 'all'; label: string }[] = [
   { key: 'today', label: 'امروز' },
@@ -34,7 +35,7 @@ function xp(n: number) {
 
 function Row({ row, me }: { row: LeaderboardRow; me: boolean }) {
   return (
-    <div className={`lb-row ${me ? 'lb-row--me' : ''}`} aria-current={me ? 'true' : undefined}>
+    <div className={`lb-row ${me ? 'lb-row--me' : ''}`} data-lb={row.user_id} aria-current={me ? 'true' : undefined}>
       <span className={`lb-rank lb-rank--${row.rank <= 3 ? row.rank : 'n'}`}>{toFaDigits(String(row.rank))}</span>
       <Avatar photoUrl={row.photo_url} name={row.name} size={42} />
       <div className="lb-id">
@@ -63,6 +64,28 @@ export function LeaderboardPage() {
   const failed = isError && !isFetching
   const loading = isFetching || (!data && !failed)
   const error = failed ? 'بارگذاری جدول امتیازات ناموفق بود.' : ''
+
+  // Only rows the refetch actually moved animate: their XP ticks through and
+  // a changed rank pops its badge — the rest of the list stays still.
+  const prevRows = useRef<Map<string, { xp: number; rank: number }> | null>(null)
+  useEffect(() => {
+    if (!data) return
+    const rows = [...(data.top3 ?? []), ...(data.window ?? [])]
+    const prev = prevRows.current
+    prevRows.current = new Map(rows.map((row) => [String(row.user_id), { xp: row.xp, rank: row.rank }]))
+    if (!prev) return
+    for (const row of rows) {
+      const before = prev.get(String(row.user_id))
+      if (!before || (before.xp === row.xp && before.rank === row.rank)) continue
+      const cell = document.querySelector(`[data-lb="${row.user_id}"]`)
+      if (before.xp !== row.xp) {
+        animateNumber(before.xp, row.xp,
+          cell?.querySelector('.lb-xp') ?? cell?.querySelector('.lb-podium__xp') ?? null,
+          { format: (v) => `${formatNumber(Math.round(v))} امتیاز` })
+      }
+      if (before.rank !== row.rank) animateSuccess(`[data-lb="${row.user_id}"] .lb-rank`)
+    }
+  }, [data])
 
   const contextRows = data?.window ?? []
   const top3 = data?.top3 ?? []
@@ -107,7 +130,7 @@ export function LeaderboardPage() {
                 const row = top3[idx]
                 if (!row) return null
                 return (
-                  <div key={row.user_id} className={`lb-podium__col lb-podium__col--${row.rank}`}>
+                  <div key={row.user_id} data-lb={row.user_id} className={`lb-podium__col lb-podium__col--${row.rank}`}>
                     <Avatar photoUrl={row.photo_url} name={row.name} size={row.rank === 1 ? 72 : 58} ring />
                     <span className="lb-podium__crown">
                       {row.rank === 1 ? <Crown size={20} /> : <Medal size={18} />}

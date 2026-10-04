@@ -21,6 +21,8 @@ Pages import helpers, **never `animejs` directly**:
 - `anime.ts`
   - `animatePageEnter(selector|elements, {delayStep?, duration?})` — staggered fade/rise for a list.
   - `animateNumber(from, to, element, {duration?, format?, onDone?})` — count through a change with a Persian formatter.
+  - `useCountThrough(value | null, selector, format)` — React hook that runs `animateNumber` on change; skips the
+    first render (data arrival paints, it never counts from zero) and skips `null` (the «—»/fallback state).
   - `animateProgress(element, value)` — programmatic bar fill (0–1) via inline width. *The app's current bars are CSS-transition owners; this exists for JS-driven surfaces.*
   - `animateReveal(inner, delay?)` — masked line rise (y 110% → 0).
   - `animateSuccess(target|selector)` — one-shot scale pop (checks, chips).
@@ -38,11 +40,29 @@ landing hero CSS reveal, so JS and CSS motion share one feel.
 
 ## Current call sites
 
-- `views/Dashboard.tsx` — activity feed reveal on data land (`animatePageEnter`).
+- `views/Dashboard.tsx` — status-percent and hero-ring centre count-through, «n / m» completion line,
+  momentum figures (streak / best / weekly), activity feed reveal (`animatePageEnter`).
+  The chart line's draw stays with Bklit's own `animationDuration`.
+- `views/Habits.tsx` — check-glyph pop on completion (`animateSuccess`, targeted at the SVG so the card's
+  CSS hover/transition keeps ownership of `.habit-check`), «n / m» progress label, flashed habit's streak tick.
 - `views/ChecklistPage.tsx` — «n/m (٪)» count-through (`animateNumber`) and check-pop on completion (`animateSuccess`).
-- Deliberately **not** wired: Habits (CSS `.stagger` + `.flash` already own entry/feedback),
-  Achievements (existing `justUnlocked` reveal), all progress bars (CSS transitions),
-  Calories rings (Bklit owns chart motion).
+- `views/FocusPage.tsx` — timer status re-entrance per phase change, report-flow step reveals
+  (`.test-result-step`, `.test-result-summary`), today-minutes count-through. The modal shell pop is CSS
+  (`motion.css modal-pop`), the ring/arc is CSS.
+- `views/AchievementsPage.tsx` — unlocked-count summary count-through and XP-chip pop on a live unlock.
+  The card's own reveal stays CSS (`.just-unlocked` / `ach-unlock`, reduced-motion short-circuit included).
+- `views/ChallengesPage.tsx` — featured card's progress count-through; «تکمیل شد» chip pops when a refetch
+  flips a challenge to completed (`data-challenge` selector).
+- `views/Leaderboard.tsx` — only rows the refetch actually moved: XP ticks through and a changed rank pops
+  its badge. The rest of the list is deliberately still.
+- `views/Profile.tsx` — five stat-tile count-throughs, XP-total count-through, avatar-upload success pop.
+- `views/CaloriesPage.tsx` — ring-centre remaining-calories and the three macro count-throughs; the ring arc
+  stays Bklit (`animationDuration`), macro bars stay CSS.
+- `pages/Landing` — deliberately not anime: the staged entrance and section reveals are CSS + one
+  IntersectionObserver (see `motionsites.md`).
+
+Still owned elsewhere: entry staggers (`.stagger`), every bar/ring fill (CSS transitions),
+chart internals (Bklit), modal pops (CSS), page/layout (View Transitions).
 
 ## Anime.js v4 notes
 
