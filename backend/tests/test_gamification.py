@@ -22,6 +22,27 @@ def test_award_updates_total_and_daily_aggregate():
     assert user["xp_by_date"]["2026-03-05"] == 35
 
 
+def test_event_day_matches_aggregate_inside_boundary_window():
+    """00:00-DAY_BOUNDARY_HOUR belongs to the previous schedule day.
+
+    The event log and xp_by_date must stay in lockstep or the leaderboard
+    windows (which read xp_by_date) disagree with what the user is shown.
+    """
+    from datetime import datetime
+
+    user = make_user()
+    acc = UserXPAccessor(
+        user,
+        now=lambda: datetime(2026, 3, 5, 1, 30),  # wall clock: past midnight
+        today=lambda: "2026-03-04",  # schedule day: still yesterday
+    )
+    acc.award(20, "late night check-in")
+
+    assert list(user["xp_by_date"]) == ["2026-03-04"]
+    assert user["xp_events"][0]["at"][:10] == "2026-03-04"
+    assert sum(int(e["amount"]) for e in user["xp_events"]) == user["xp_total"]
+
+
 def test_context_key_prevents_duplicate_awards():
     user = make_user()
     acc = UserXPAccessor(user, today=lambda: "2026-03-05")

@@ -76,11 +76,23 @@ class UserXPAccessor:
                 del stored_keys[: len(stored_keys) - max_keys]
             self.user["xp_keys"] = stored_keys
 
+        # The event's day prefix must be the same schedule day the aggregate
+        # files it under. Between midnight and DAY_BOUNDARY_HOUR the calendar
+        # date is ahead of ``_today()``, and xp_by_date plus the event log would
+        # disagree for those two hours (leaderboard windows read xp_by_date).
+        today_key = self._today()
+        stamp = self._now()
+        if stamp.date().isoformat() != today_key:
+            try:
+                stamp = datetime.combine(date_cls.fromisoformat(today_key), stamp.time())
+            except ValueError:
+                pass  # a caller's placeholder bucket key must never break an award
+
         event = {
             "id": uuid.uuid4().hex[:12],
             "amount": int(amount),
             "reason": reason,
-            "at": self._now().isoformat(),
+            "at": stamp.isoformat(),
         }
         if context_key:
             event["context_key"] = context_key
@@ -95,7 +107,6 @@ class UserXPAccessor:
         self.user["xp_total"] = int(self.user.get("xp_total", 0)) + int(amount)
         by_date: dict[str, int] = self.user.setdefault("xp_by_date", {})
         # ``_today`` is injectable and must return an ISO date string.
-        today_key = self._today()
         by_date[today_key] = int(by_date.get(today_key, 0)) + int(amount)
 
         stats: dict[str, Any] = self.user.setdefault("stats", {})
