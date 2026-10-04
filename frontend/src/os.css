@@ -56,13 +56,7 @@
 .side-item::before{content:"";position:absolute;inset-inline-start:-12px;top:50%;width:3px;height:0;border-radius:99px;background:linear-gradient(180deg,var(--accent-bright),var(--accent));transform:translateY(-50%);transition:height var(--motion-normal) var(--ease-out-quint),box-shadow var(--motion-normal) var(--ease-standard)}
 .side-item.active::before{height:0;box-shadow:none}
 .side-item .nav-dot{width:6px;height:6px;border-radius:50%;margin-inline-start:auto;background:var(--line);opacity:0;transition:all var(--motion-fast) var(--ease-standard)}
-.side-item.active .nav-dot{background:var(--accent-bright);opacity:1;box-shadow:0 0 8px var(--accent-glow)}
-.sidebar-nav .nav-group .side-item{animation:nav-in .4s var(--ease-out-quint) both}
-.sidebar-nav .nav-group:nth-child(1) .side-item{animation-delay:0.04s}
-.sidebar-nav .nav-group:nth-child(2) .side-item{animation-delay:0.09s}
-.sidebar-nav .nav-group:nth-child(3) .side-item{animation-delay:0.14s}
-.sidebar-nav .nav-group:nth-child(4) .side-item{animation-delay:0.19s}
-@keyframes nav-in{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:translateX(0)}}
+.side-item.active .nav-dot{background:var(--accent-bright);opacity:1}
 
 /* ---- premium mobile bottom nav ---- */
 .bottom-nav{display:none !important;border-top:1px solid var(--line-soft);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden;justify-content:space-around}
@@ -530,7 +524,30 @@
   background:var(--surface-2);
   border-color:var(--line);
   border-radius:var(--radius-sm);
+  box-shadow:none;
 }
+/* Compact identity: real name/avatar, first tap target after the brand. */
+.sidebar-identity{
+  display:flex;
+  align-items:center;
+  gap: var(--sp-10);
+  width:100%;
+  margin: var(--sp-6) 0 var(--sp-4);
+  padding: var(--sp-8) var(--sp-10);
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  color:var(--ink);
+  text-align:start;
+  cursor:pointer;
+  transition:transform var(--motion-fast) var(--ease-standard),border-color 180ms ease,background-color 180ms ease;
+}
+.sidebar-identity:hover{border-color:color-mix(in srgb,var(--accent) 38%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface-2))}
+.sidebar-identity:active{transform:scale(.98)}
+.sidebar-identity .si-copy{display:grid;gap:1px;min-width:0;line-height:1.2}
+.sidebar-identity .si-copy b{overflow:hidden;font-size: var(--font-size-secondary);font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-identity .si-copy small{color:var(--muted);font-size: var(--font-size-micro-9);letter-spacing:.4px}
+.sidebar-identity .si-emoji{margin-inline-start:auto;font-size: var(--font-size-h3);font-style:normal}
 .sidebar-nav{gap: var(--sp-18);padding-top: var(--sp-6)}
 .nav-group{gap: var(--sp-4)}
 .nav-group-title{
@@ -555,6 +572,7 @@
 }
 .side-item::before{inset-inline-start:0;width:3px;background:var(--accent-bright)}
 .side-item.active::before{height:58%;box-shadow:none}
+.side-item.active svg{color:inherit}
 .side-item svg,.side-item:hover svg{transform:none}
 .side-item kbd{font-size: var(--font-size-micro-9)}
 .sidebar-foot{font-size: var(--font-size-micro-10)}
@@ -586,6 +604,26 @@
   background:var(--accent);
 }
 .icon-btn.accent-btn:hover{background:var(--accent-bright)}
+/* Add: one obvious control, accent-tinted with elevation — no glow. */
+.add-btn{
+  width:40px;
+  height:40px;
+  color:var(--on-accent);
+  background:var(--accent);
+  border-color:var(--accent);
+  box-shadow:0 6px 16px -10px var(--accent-glow);
+  transition:transform var(--motion-fast) var(--ease-standard),background-color 180ms ease;
+}
+.add-btn:hover{background:var(--accent-bright);transform:translateY(-1px)}
+.add-btn:active{transform:scale(.98)}
+/* Profile shortcut: the avatar itself, not a second text button. */
+.icon-btn.top-profile{
+  border-radius:var(--radius-pill);
+  border-color:var(--line);
+  overflow:hidden;
+}
+.icon-btn.top-profile .avatar{transition:transform var(--motion-fast) var(--ease-standard)}
+.icon-btn.top-profile:hover .avatar{transform:scale(1.06)}
 .os-content{width:min(100%,1320px);max-width:1320px;padding:30px clamp(18px,3vw,40px) 96px}
 .card,.dash-level,.dash-today,.dash-week,.goal-card,.account-card,.challenge-card,.settings-card,.conn-card{
   background:var(--surface);

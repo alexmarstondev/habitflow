@@ -68,7 +68,11 @@ function currentDeltas(weekly: WeeklyReviewResponse): Record<string, number | nu
   }
 }
 
-export default function AnalyticsPage() {
+/**
+ * `embedded` drops the page title (the host — Progress's «تحلیل» tab — owns the
+ * header) but keeps the range switcher, tabs and every chart untouched.
+ */
+export default function AnalyticsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [range, setRange] = useState<number>(30)
   const [domain, setDomain] = useState<Domain>('focus')
   const [days, setDays] = useState<ActivityRow[] | null>(null)
@@ -186,7 +190,7 @@ export default function AnalyticsPage() {
   return <PageTransition pageKey={`analytics-${domain}`}>
     <div className="page-view">
       <header className="page-header">
-        <div><span className="section-label">DIAGNOSTIC ANALYTICS</span><h1>چرا این‌طور <em>پیش می‌روم؟</em></h1><p className="page-sub">تحلیل‌ها از داده‌های ثبت‌شده می‌آیند؛ هیچ عدد ساختگی نمایش داده نمی‌شود.</p></div>
+        {!embedded && <div><span className="section-label">DIAGNOSTIC ANALYTICS</span><h1>چرا این‌طور <em>پیش می‌روم؟</em></h1><p className="page-sub">تحلیل‌ها از داده‌های ثبت‌شده می‌آیند؛ هیچ عدد ساختگی نمایش داده نمی‌شود.</p></div>}
         <SegmentedControl label="بازه" value={String(range)} onChange={(next) => setRange(Number(next))}
           options={RANGES.map((value) => ({ value: String(value), label: value === 365 ? 'یک سال' : `${toFaDigits(value)} روز` }))} />
       </header>

@@ -1,5 +1,8 @@
 import { ChevronLeft } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
+import { Avatar } from '../components/ui/Avatar'
+import { ZentraIcon } from '../components/ui/ZentraIcon'
+import { toFaDigits } from '../lib/format'
 import { NAV_SECTIONS, ADMIN_NAV_ITEM, type View } from '../lib/nav'
 
 type SidebarProps = {
@@ -7,15 +10,20 @@ type SidebarProps = {
   onNavigate: (view: View) => void
   collapsed: boolean
   onToggleCollapse: () => void
+  name?: string
+  photoUrl?: string | null
+  avatarIcon?: string | null
   levelEmoji?: string
   levelNumber?: number
   isAdmin?: boolean
 }
 
-export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEmoji, levelNumber, isAdmin }: SidebarProps) {
+export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, name, photoUrl, avatarIcon, levelEmoji, levelNumber, isAdmin }: SidebarProps) {
   const sections = isAdmin
     ? [...NAV_SECTIONS, { items: [ADMIN_NAV_ITEM] }]
     : NAV_SECTIONS
+  const displayName = (name ?? '').trim()
+  const firstName = displayName ? displayName.split(/\s+/)[0] : ''
   return <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
     <div className="sidebar-brand">
       <BrandMark size={collapsed ? 30 : 34} />
@@ -31,12 +39,22 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       </button>
     </div>
 
-    {levelNumber != null && !collapsed && (
+    {!collapsed && (firstName ? (
+      <button type="button" className="sidebar-identity" onClick={() => onNavigate('profile')}
+        aria-label={`پروفایل ${displayName}`}>
+        <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={34} />
+        <span className="si-copy">
+          <b>{firstName}</b>
+          <small>{levelNumber != null ? `سطح ${toFaDigits(String(levelNumber))}` : 'پروفایل'}</small>
+        </span>
+        {levelEmoji && <i className="si-emoji" aria-hidden="true">{levelEmoji}</i>}
+      </button>
+    ) : levelNumber != null ? (
       <div className="sidebar-level">
         <span>{levelEmoji}</span>
         <div><small>سطح</small><b>{levelNumber}</b></div>
       </div>
-    )}
+    ) : null)}
 
     <nav className="sidebar-nav" role="navigation" aria-label="ناوبری اصلی">
       {sections.map((section, idx) => (
@@ -54,7 +72,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
               <div className="nav-group-title">{section.title}</div>
             )
           )}
-          {section.items.map(({ view: key, icon: Icon, label, shortcut }) => (
+          {section.items.map(({ view: key, icon, label, shortcut }) => (
             <button
               key={key}
               className={`side-item ${view === key ? 'active' : ''}`}
@@ -62,7 +80,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
               data-tooltip={label}
               aria-current={view === key ? 'page' : undefined}
             >
-              <Icon size={17} strokeWidth={1.7} />
+              <ZentraIcon name={icon} size={17} />
               {!collapsed && <span>{label}</span>}
               {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
             </button>

@@ -53,54 +53,94 @@ function renderHome() {
   return render(<Dashboard onNavigate={() => undefined} loading={false} unread={0} data={BOARD} />)
 }
 
+/** Wait until the skeleton has been swapped for the real Home. */
+async function whenLoaded() {
+  await screen.findByText('پیشرفت امروز')
+}
+
 afterEach(() => vi.clearAllMocks())
 
-describe('Section 9.1 — information hierarchy', () => {
-  it('splits the page into the primary column (items 1-5) and the rail (6-9)', async () => {
+describe('Home structure — rebuilt hierarchy', () => {
+  it('splits into primary column (header→hero→next→quick) and rail (momentum→rhythm→activity)', async () => {
     mockEmptyHome()
     renderHome()
-    // The skeleton stands in until `overview` resolves; query after the swap.
-    await screen.findByText('پیشرفت امروز')
+    await whenLoaded()
 
-    const main = document.querySelector('.dash-main')
-    const rail = document.querySelector('.dash-rail')
-    expect(main).not.toBeNull()
+    const view = document.querySelector('.home-view')
+    expect(view).not.toBeNull()
+
+    // 1 — personal header sits above the grid.
+    expect(view!.querySelector(':scope > .home-header')).not.toBeNull()
+
+    const grid = view!.querySelector('.home-grid')
+    const primary = grid?.querySelector('.home-primary')
+    const rail = grid?.querySelector('.home-rail')
+    expect(grid).not.toBeNull()
+    expect(primary).not.toBeNull()
     expect(rail).not.toBeNull()
 
-    // Primary column: greeting → weekly trend → today status → next action → quick actions.
-    expect(main!.querySelector('.dash-header')).not.toBeNull()
-    expect(main!.querySelector('.dash-week')).not.toBeNull()
-    expect(main!.querySelector('.dash-today')).not.toBeNull()
-    expect(main!.querySelector('.dash-today-next')).not.toBeNull()
-    expect(main!.querySelector('.dash-quick')).not.toBeNull()
+    // Primary: today hero → next action → quick actions.
+    expect(primary!.querySelector('.home-hero')).not.toBeNull()
+    expect(primary!.querySelector('.home-next')).not.toBeNull()
+    expect(primary!.querySelector('.home-quick')).not.toBeNull()
 
-    // Rail: momentum → recent activity → (optional) insight → (optional) goals.
-    expect(rail!.querySelector('.dash-momentum')).not.toBeNull()
-    expect(rail!.querySelector('.dash-activity')).not.toBeNull()
+    // Rail: momentum → weekly rhythm → recent activity.
+    expect(rail!.querySelector('.home-momentum')).not.toBeNull()
+    expect(rail!.querySelector('.home-week')).not.toBeNull()
+    expect(rail!.querySelector('.home-activity')).not.toBeNull()
 
-    // Mobile stacks in this DOM order, so main must precede the rail.
-    expect(main!.compareDocumentPosition(rail!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    // Mobile stacks in DOM order: primary must precede the rail.
+    expect(primary!.compareDocumentPosition(rail!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  it('omits the optional insight and goal sections instead of showing a placeholder', async () => {
+  it('renders exactly one primary CTA — the next action, never a wall of buttons', async () => {
     mockEmptyHome()
     renderHome()
+    await whenLoaded()
 
-    await screen.findByText('پیشرفت امروز')
+    const view = document.querySelector('.home-view')!
+    expect(view.querySelectorAll('.home-hero')).toHaveLength(1)
+    expect(view.querySelectorAll('.btn.primary')).toHaveLength(1)
+    // The hero's own affordance is secondary, so it can never compete.
+    expect(view.querySelector('.hero-continue')?.classList.contains('primary')).toBe(false)
+  })
+
+  it('drops the old card-wall surfaces and the goals/insight sections entirely', async () => {
+    mockEmptyHome()
+    renderHome()
+    await whenLoaded()
+
+    // Rebuilt from scratch: none of the old Dashboard surface names survive
+    // (`.dash-link` / `.dash-inline-error` are shared utilities kept on purpose).
+    for (const stale of ['.dash-main', '.dash-header', '.dash-week', '.dash-today', '.dash-today-next', '.dash-quick', '.dash-momentum', '.dash-activity', '.dash-event', '.dash-insight', '.dash-goals', '.dash-side']) {
+      expect(document.querySelector(stale)).toBeNull()
+    }
     expect(document.body.textContent).not.toContain('هنوز داده کافی نیست')
-    expect(document.querySelector('.dash-insight')).toBeNull()
-    expect(document.querySelector('.dash-goals')).toBeNull()
-    expect(document.querySelector('.dash-side')).toBeNull()
+    // Home no longer asks the server for goals.
+    expect(vi.mocked(getGoals)).not.toHaveBeenCalled()
+  })
+
+  it('greets the real person, never a brand slogan or a level title', async () => {
+    mockEmptyHome()
+    renderHome()
+    await whenLoaded()
+
+    expect((await screen.findAllByText(/Sara/)).length).toBeGreaterThan(0)
+    for (const forbidden of ['Personal Growth OS', 'Rookie', 'Builder', 'undefined', 'null']) {
+      expect(document.body.textContent).not.toContain(forbidden)
+    }
+    // Level renders as a number chip, not as the English rank title.
+    expect(await screen.findByText(/سطح/)).toBeInTheDocument()
   })
 })
 
-describe('Section 9.1 item 5 — quick actions', () => {
+describe('Home item 4 — quick actions', () => {
   it('renders four shortcuts, each icon plus label and never icon-only', async () => {
     mockEmptyHome()
     renderHome()
+    await whenLoaded()
 
-    await screen.findByText('پیشرفت امروز')
-    const quick = document.querySelector('.dash-quick')
+    const quick = document.querySelector('.home-quick')
     expect(quick).not.toBeNull()
 
     const buttons = Array.from(quick!.querySelectorAll('button'))
@@ -118,7 +158,7 @@ describe('Section 9.1 item 5 — quick actions', () => {
   })
 })
 
-describe('Section 9.1 item 7 — recent activity', () => {
+describe('Home item 7 — recent activity', () => {
   it('shows the last five events rather than the whole feed', async () => {
     mockEmptyHome()
     const events = Array.from({ length: 8 }, (_, index) => ({
@@ -132,7 +172,7 @@ describe('Section 9.1 item 7 — recent activity', () => {
 
     renderHome()
 
-    await waitFor(() => expect(document.querySelectorAll('.dash-event')).toHaveLength(5))
+    await waitFor(() => expect(document.querySelectorAll('.activity-event')).toHaveLength(5))
     expect(screen.getByText('عادت 0')).toBeInTheDocument()
     expect(screen.queryByText('عادت 5')).toBeNull()
   })

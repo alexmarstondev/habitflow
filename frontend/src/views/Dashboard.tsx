@@ -1,11 +1,8 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Check, Circle } from 'lucide-react'
 import {
-  Bell, CheckCircle2, CircleDot, Flame, Focus, ListChecks,
-  Target, Trophy, Users, Utensils,
-} from 'lucide-react'
-import {
-  getActivity, getDashboard, getDailyReport, getGoals, getNutritionDay, getOverview, toggleHabit,
-  type ActivityEvent, type ActivityRow, type ActivitySummary, type DailyReportResponse,
+  getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, toggleHabit,
+  type ActivityEvent, type ActivityRow, type DailyReportResponse,
   type DashboardResponse, type LevelInfo,
 } from '../api'
 import { qk, useApiQuery, useRefresh } from '../queries'
@@ -15,15 +12,13 @@ import { ProgressRing } from '../components/ui/ProgressRing'
 import { Modal } from '../components/ui/Modal'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { StatBlock } from '../components/ui/StatBlock'
-import { StreakStrip } from '../components/ui/StreakStrip'
-import { SegmentedControl } from '../components/ui/SegmentedControl'
-import { ChartLine } from '../components/ui/ChartLine'
+import { ProgressBar } from '../components/ui/ProgressBar'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
+import { ZentraIcon, type ZentraName } from '../components/ui/ZentraIcon'
 import { percentOf, toFaDigits } from '../lib/format'
-import { goalCategoryLabel } from '../lib/goalCategories'
 import './Dashboard.css'
 
 type Props = {
@@ -48,14 +43,9 @@ function timeGreeting(hour: number): string {
   return hour < 5 ? 'شب بخیر' : hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : 'عصر بخیر'
 }
 
-const WEEK_DAYS = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش']
-const WEEK_DAY_BY_INDEX = [6, 0, 1, 2, 3, 4, 5]
-/** `best_weekday` comes from Python's `weekday()` — 0=Monday … 6=Sunday. */
-const WEEKDAY_NAMES = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه']
-
-const EVENT_ICONS: Record<ActivityEvent['type'], typeof Focus> = {
-  focus: Focus, habit: CheckCircle2, checklist: ListChecks,
-  calorie: Utensils, achievement: Trophy, challenge: Target, group: Users,
+const EVENT_ICON: Record<ActivityEvent['type'], ZentraName> = {
+  focus: 'focus', habit: 'habit', checklist: 'checklist',
+  calorie: 'calories', achievement: 'achievement', challenge: 'challenge', group: 'group',
 }
 
 const EVENT_LABELS: Record<ActivityEvent['type'], string> = {
@@ -68,13 +58,15 @@ const EVENT_STATUS: Record<string, string> = {
   completed: 'تکمیل شد', submitted: 'ثبت شد', abandoned: 'رها شد',
 }
 
-type MetricKey = 'focus' | 'habits' | 'consistency' | 'checklist'
-
-const METRICS: { key: MetricKey; label: string; unit: string; value: (row: ActivityRow) => number }[] = [
-  { key: 'focus', label: 'تمرکز', unit: '′', value: (row) => row.focus_minutes },
-  { key: 'habits', label: 'عادت‌ها', unit: '٪', value: (row) => percentOf(row.completed, row.total_habits) },
-  { key: 'consistency', label: 'استمرار', unit: '٪', value: (row) => row.score },
-  { key: 'checklist', label: 'چک‌لیست', unit: '٪', value: (row) => percentOf(row.checklist_done, row.checklist_total) },
+/** شنبه → جمعه, the Persian week order; `day` is JS `Date.getDay()` (0=Sunday). */
+const WEEK_RHYTHM: { day: number; label: string; name: string }[] = [
+  { day: 6, label: 'ش', name: 'شنبه' },
+  { day: 0, label: 'ی', name: 'یکشنبه' },
+  { day: 1, label: 'د', name: 'دوشنبه' },
+  { day: 2, label: 'س', name: 'سه‌شنبه' },
+  { day: 3, label: 'چ', name: 'چهارشنبه' },
+  { day: 4, label: 'پ', name: 'پنجشنبه' },
+  { day: 5, label: 'ج', name: 'جمعه' },
 ]
 
 type NextAction = {
@@ -103,50 +95,23 @@ function nextActionFor(input: {
     return { key: 'report', message: 'امروزت ثبت شد.', cta: 'گزارش روز' }
   }
   if (input.focusMinutes === 0) {
-    return { key: 'focus', message: 'جلسه تمرکز امروز را شروع کن', cta: 'شروع تمرکز', view: 'focus' }
+    return { key: 'focus', message: 'یک جلسه تمرکز امروز شروع کن', cta: 'شروع تمرکز', view: 'focus' }
   }
   if (input.pendingHabits > 0) {
     return {
       key: 'habits',
       message: `${toFaDigits(String(input.pendingHabits))} عادت برای تکمیل باقی مانده`,
-      cta: 'ادامه امروز',
+      cta: 'ادامه بده',
       view: 'habits',
     }
   }
   if (input.pendingChecklist > 0) {
-    return { key: 'checklist', message: 'چک‌لیست امروز ناقص است', cta: 'ادامه امروز', view: 'checklist' }
+    return { key: 'checklist', message: 'چک‌لیست امروز ناقص است', cta: 'ادامه بده', view: 'checklist' }
   }
   if (input.caloriesShort) {
-    return { key: 'calories', message: 'هدف کالری امروز هنوز کامل نشده', cta: 'ادامه امروز', view: 'calories' }
+    return { key: 'calories', message: 'هدف کالری امروز هنوز کامل نشده', cta: 'ادامه بده', view: 'calories' }
   }
   return { key: 'report', message: 'همه‌چیز امروز ثبت شد.', cta: 'گزارش روز' }
-}
-
-/**
- * One insight, real data only (Section 9). Prefers the week-over-week focus
- * delta; falls back to the most active weekday once there are enough active
- * days to support it. Returns null rather than inventing anything.
- */
-function insightFor(twoWeeks: ActivityRow[], summary: ActivitySummary | null): string | null {
-  if (twoWeeks.length >= 14) {
-    const previous = twoWeeks.slice(-14, -7)
-    const current = twoWeeks.slice(-7)
-    const total = (rows: ActivityRow[]) => rows.reduce((sum, row) => sum + row.focus_minutes, 0)
-    const before = total(previous)
-    if (before > 0) {
-      const delta = Math.round(((total(current) - before) / before) * 100)
-      if (Math.abs(delta) >= 3) {
-        const amount = toFaDigits(String(Math.abs(delta)))
-        return delta > 0
-          ? `این هفته ${amount}٪ بیشتر از هفته قبل تمرکز داشتی.`
-          : `این هفته ${amount}٪ کمتر از هفته قبل تمرکز داشتی.`
-      }
-    }
-  }
-  if (summary && summary.active_days >= 3 && summary.best_weekday != null) {
-    return `${WEEKDAY_NAMES[summary.best_weekday] ?? 'روز فعال'} فعال‌ترین روزت بود.`
-  }
-  return null
 }
 
 function eventTime(iso: string): string {
@@ -171,23 +136,15 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportBusy, setReportBusy] = useState(false)
-  const [metric, setMetric] = useState<MetricKey>('consistency')
 
-  // Section 5.5 — the four reads are queries now. Only `overview` failing takes
-  // the page down, and only while it has no data, which is what the old
-  // mount-only `.catch(() => setError(...))` did.
   const { data: overview, isError: overviewFailed } = useApiQuery(qk.overview, getOverview)
-  const { data: goalsPayload } = useApiQuery(qk.goals, getGoals)
   const { data: activity } = useApiQuery(qk.activity(30), () => getActivity(30))
   const { data: nutrition } = useApiQuery(qk.nutritionDay, getNutritionDay)
   const refreshOverview = useRefresh(qk.overview)
   const error = overviewFailed && !overview ? 'بارگذاری داشبورد ناموفق بود.' : ''
 
-  const goals = (goalsPayload?.goals ?? []).filter((goal) => !goal.done).slice(0, 3)
-  // Section 9.1 item 7 — the last 3–5, not a second full Activity page.
+  // The last 3–5, not a second full Activity page.
   const recent = (activity?.events ?? []).slice(0, 5)
-  const twoWeeks = (activity?.days ?? []).slice(-14)
-  const summary: ActivitySummary | null = activity?.summary ?? null
 
   const [lastSynced, setLastSynced] = useState(data)
   if (data && data !== lastSynced) {
@@ -256,7 +213,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   }
 
   if (error) return <ErrorState message={error} />
-  if (loading || !overview || !board) return <DashSkeleton />
+  if (loading || !overview || !board) return <HomeSkeleton />
 
   const { profile, week_activity: week, focus } = overview
   const level: LevelInfo = profile.level
@@ -284,15 +241,16 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     caloriesShort,
   })
 
-  const insight = insightFor(twoWeeks, summary)
-  const hasWeekData = week.some((row) => row.score > 0 || row.focus_minutes > 0)
-  const metricDef = METRICS.find((item) => item.key === metric) ?? METRICS[2]
-  const chartPoints = week.map((row) => ({
-    label: WEEK_DAYS[WEEK_DAY_BY_INDEX[new Date(`${row.date}T00:00:00`).getDay()]],
-    value: Math.max(0, metricDef.value(row)),
-  }))
+  const todayPercent = percentOf(stats.completed_items, stats.total_items)
+  const statusLine = stats.total_items > 0
+    ? `امروز ${toFaDigits(String(todayPercent))}٪ پیش رفتی`
+    : 'امروزت رو شروع کن'
 
-  const streakDays = (twoWeeks.length ? twoWeeks : week).map((row) => ({ date: row.date, active: row.score > 0 }))
+  // Today's real items — habits first, then checklist — as one ✓/○ list.
+  const heroItems: { key: string; text: string; done: boolean }[] = [
+    ...board.habits.slice(0, 3).map((habit) => ({ key: `h-${habit.id}`, text: habit.name, done: habit.completed ?? false })),
+    ...board.checklist.slice(0, 3).map((item) => ({ key: `c-${item.id}`, text: item.text, done: item.done ?? false })),
+  ].slice(0, 5)
 
   const groups: { date: string; events: ActivityEvent[] }[] = []
   for (const event of recent) {
@@ -302,217 +260,330 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     else groups.push({ date, events: [event] })
   }
 
-  // Section 17: `overview` always starts null, so this node can only mount after
-  // a skeleton stood in for it — the settle runs on the skeleton→content swap,
-  // by which point the shell's view transition has already captured the
-  // skeleton and released, so the two never overlap.
   return (
-    <div className="dash-view zentra-enter">
+    <div className="home-view">
       {actionError && <p className="dash-inline-error" role="alert">{actionError}</p>}
 
-      {/* Section 9.1 — primary column: 1 greeting · 2 trend · 3 today status ·
-          4 next action · 5 quick actions. */}
-      <div className="dash-main">
-        <header className="dash-header">
-          <button className="dash-avatar-action" onClick={() => onNavigate('profile')} aria-label="ویرایش پروفایل و عکس">
-            <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={56} ring />
-            <span aria-hidden="true">ویرایش</span>
-          </button>
-          <div className="dash-head-copy">
-            <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
-            {jalali && <p>امروز {jalali}</p>}
-          </div>
-          <div className="dash-head-chips">
-            <span className="dash-chip">سطح {toFaDigits(String(level.level))}</span>
-            <span className="dash-chip is-streak"><Flame size={13} aria-hidden="true" />{toFaDigits(String(streak))} روز استمرار</span>
-            {unread > 0 && (
-              <button className="dash-notice" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
-                <Bell size={13} aria-hidden="true" />
-                {toFaDigits(String(unread))} پیام جدید داری
-              </button>
-            )}
-          </div>
-          <div className="dash-date-nav" aria-label="انتخاب روز">
-            <button aria-label="روز بعد" disabled={board.selected_date >= board.today} onClick={() => onDateChange?.(shiftDate(board.selected_date, 1))}>›</button>
-            <b>{selectedDateLabel}</b>
-            <button aria-label="روز قبل" onClick={() => onDateChange?.(shiftDate(board.selected_date, -1))}>‹</button>
-          </div>
-        </header>
+      <HomeHeader
+        profile={profile}
+        firstName={firstName}
+        hour={hour}
+        jalali={jalali}
+        statusLine={statusLine}
+        level={level}
+        streak={streak}
+        unread={unread}
+        board={board}
+        selectedDateLabel={selectedDateLabel}
+        onNavigate={onNavigate}
+        onOpenNotifications={onOpenNotifications}
+        onDateChange={onDateChange}
+      />
 
-        <section className="dash-week" aria-label="پیشرفت این هفته">
-          <SectionHeader
-            title="پیشرفت این هفته"
-            action={
-              <SegmentedControl<MetricKey>
-                label="معیار نمودار"
-                value={metric}
-                onChange={setMetric}
-                options={METRICS.map((item) => ({ value: item.key, label: item.label }))}
-                className="dash-metric-switch"
-              />
-            }
+      <div className="home-grid">
+        <div className="home-primary">
+          <TodayHero
+            stats={stats}
+            focusMinutes={focus.today_minutes}
+            submitted={submitted}
+            calories={calories}
+            calorieTarget={calorieTarget}
+            items={heroItems}
+            onContinue={() => runAction(action)}
+            busy={completing || reportBusy}
+            celebrate={celebrate}
           />
-          {hasWeekData
-            ? <ChartLine
-                data={chartPoints}
-                height={190}
-                unit={metricDef.unit}
-                className="dash-week-chart"
-              />
-            : <EmptyState
-                title="هنوز داده‌ای برای این هفته ثبت نشده"
-                description="اولین روز فعالیتت را ثبت کن تا نمودار هفته شکل بگیرد."
-                action={<Button variant="primary" onClick={() => onNavigate('habits')}>ثبت اولین فعالیت</Button>}
-              />}
-        </section>
 
-        <section className="dash-today" aria-label="امروز">
-          <div className="dash-today-main">
-            <div className="dt-ring">
-              {/* Derived from the same snapshot as the "3 / 5" line below — a
-                  separately-served `stats.progress` went stale and the ring
-                  rendered 0٪ while the count above it was already nonzero. */}
-              <ProgressRing
-                value={percentOf(stats.completed_items, stats.total_items)}
-                size={140}
-                label={submitted ? 'تحویل شد ✓' : 'در جریان'}
-              />
-            </div>
-            <div className="dt-copy">
-              <h2>پیشرفت امروز</h2>
-              <p className="dt-completion">
-                <b>{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</b> فعالیت کامل شده
-              </p>
-              <div className="dt-metrics">
-                <StatBlock label="تمرکز" value={<>{toFaDigits(String(focus.today_minutes))} دقیقه</>} />
-                <StatBlock label="عادت‌ها" value={<>{toFaDigits(String(stats.completed_habits))} / {toFaDigits(String(stats.total_habits))}</>} />
-                <StatBlock label="چک‌لیست" value={<>{toFaDigits(String(stats.completed_checklist))} / {toFaDigits(String(stats.total_checklist))}</>} />
-                {calories !== null && (
-                  <StatBlock label="کالری" value={<>{toFaDigits(String(calories))} / {toFaDigits(String(calorieTarget))}</>} />
-                )}
-              </div>
-            </div>
-          </div>
+          <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
 
-          <div className="dash-today-next">
-            <span className="dt-next-label">قدم بعدی</span>
-            <p className="dt-next-message">{action.message}</p>
-            <Button
-              variant="primary"
-              className={`dt-cta${celebrate ? ' celebrate' : ''}`}
-              onClick={() => runAction(action)}
-              disabled={completing || reportBusy}
-            >
-              {reportBusy ? 'در حال بارگذاری…' : action.cta}
-            </Button>
-          </div>
-        </section>
+          <QuickActions onNavigate={onNavigate} />
+        </div>
 
-        {/* Section 9.1 item 5 — icon plus label, four at most, never icon-only. */}
-        <nav className="dash-quick" aria-label="دسترسی سریع">
-          <button type="button" onClick={() => onNavigate('focus')}>
-            <Focus size={16} aria-hidden="true" /><span>شروع تمرکز</span>
-          </button>
-          <button type="button" onClick={() => onNavigate('habits')}>
-            <CheckCircle2 size={16} aria-hidden="true" /><span>ثبت عادت</span>
-          </button>
-          <button type="button" onClick={() => onNavigate('calories')}>
-            <Utensils size={16} aria-hidden="true" /><span>ثبت وعده</span>
-          </button>
-          <button type="button" onClick={() => onNavigate('checklist')}>
-            <ListChecks size={16} aria-hidden="true" /><span>چک‌لیست</span>
-          </button>
-        </nav>
-      </div>
-
-      {/* Section 9.1 — rail: 6 momentum · 7 recent activity · 8 insight · 9 goals. */}
-      <div className="dash-rail">
-        <section className="dash-momentum" aria-label="استمرار">
-          <span className="dash-side-label">استمرار</span>
-          <StreakStrip days={streakDays} />
-          <div className="dt-momentum-figures">
-            <div><b>{toFaDigits(String(profile.checkin_streak.best))}</b><span>بهترین رکورد</span></div>
-            <div><b>{toFaDigits(String(weeklyAverage))}٪</b><span>این هفته</span></div>
-          </div>
-        </section>
-
-        <section className="dash-activity" aria-label="فعالیت‌های اخیر">
-          <SectionHeader
-            title="فعالیت‌های اخیر"
-            action={<button className="dash-link" onClick={() => onNavigate('activity')}>همه</button>}
+        <div className="home-rail">
+          <MomentumCard
+            streak={streak}
+            best={profile.checkin_streak.best}
+            weekly={weeklyAverage}
+            hasWeekData={week.length > 0}
           />
-          {recent.length === 0
-            ? <EmptyState
-                title="هنوز فعالیتی ثبت نشده"
-                description="با شروع یک جلسه تمرکز یا انجام یک عادت، اینجا پر می‌شود."
-              />
-            : groups.map((group) => (
-              <div className="dash-day" key={group.date}>
-                <h3>{dayLabel(group.date, board.today)}</h3>
-                <ol className="dash-timeline">
-                  {group.events.map((event) => {
-                    const Icon = EVENT_ICONS[event.type] ?? CircleDot
-                    const status = event.status ? EVENT_STATUS[event.status] : undefined
-                    return (
-                      <li className="dash-event" key={event.id}>
-                        <span className="de-time">{eventTime(event.occurredAt)}</span>
-                        <span className="de-mark" aria-hidden="true"><Icon size={13} /></span>
-                        <button type="button" className="de-body" onClick={() => onNavigate('activity')}>
-                          <b>{event.title}</b>
-                          <small>
-                            {EVENT_LABELS[event.type]}
-                            {event.subtitle ? ` · ${event.subtitle}` : ''}
-                          </small>
-                        </button>
-                        <span className="de-meta">
-                          {event.durationMinutes ? `${toFaDigits(String(event.durationMinutes))} دقیقه` : status}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ol>
-              </div>
-            ))}
-        </section>
 
-        {/* Section 9.1 item 8 — optional and computed, so when there is no real
-            insight the section is absent instead of carrying a placeholder. */}
-        {(insight || goals.length > 0) && (
-          <div className="dash-side">
-            {insight && (
-              <section className="dash-insight" aria-label="جمع‌بندی">
-                <span className="dash-side-label">جمع‌بندی</span>
-                <p className="dash-insight-text">{insight}</p>
-              </section>
-            )}
+          <WeeklyRhythm week={week} />
 
-            {goals.length > 0 && (
-              <section className="dash-goals" aria-label="هدف‌های فعال">
-                <div className="dw-head">
-                  <span className="dash-side-label">هدف‌های فعال</span>
-                  <button className="dash-link" onClick={() => onNavigate('progress')}>جزئیات</button>
-                </div>
-                <ul className="dash-goals-list">
-                  {goals.map((goal) => (
-                    <li key={goal.id}>
-                      <button className="dash-goal" onClick={() => onNavigate('progress')}>
-                        <span className="dg-copy">
-                          <small>{goalCategoryLabel(goal.category)}</small>
-                          <b>{goal.title}</b>
-                        </span>
-                        <span className="dg-pct">{toFaDigits(String(Math.round(goal.progress_pct)))}٪</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        )}
+          <RecentActivity groups={groups} today={board.today} onNavigate={onNavigate} />
+        </div>
       </div>
 
       {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
     </div>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   1 — Personal header: who I am, real status, real date. No brand slogans,
+   no level titles, no stock copy — name, numbers and the day selector only.
+   ------------------------------------------------------------------------- */
+function HomeHeader({
+  profile, firstName, hour, jalali, statusLine, level, streak, unread, board,
+  selectedDateLabel, onNavigate, onOpenNotifications, onDateChange,
+}: {
+  profile: { display_name: string; photo_url?: string | null; avatar_icon?: string | null }
+  firstName: string
+  hour: number
+  jalali: string
+  statusLine: string
+  level: LevelInfo
+  streak: number
+  unread: number
+  board: DashboardResponse
+  selectedDateLabel: string
+  onNavigate: (view: View) => void
+  onOpenNotifications?: () => void
+  onDateChange?: (date: string) => void
+}) {
+  const viewingToday = board.selected_date === board.today
+  return (
+    <header className="home-header">
+      <button className="home-avatar-action" onClick={() => onNavigate('profile')} aria-label="ویرایش پروفایل و عکس">
+        <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={56} ring />
+      </button>
+      <div className="home-id">
+        <h1>{firstName ? `${timeGreeting(hour)} ${firstName}` : 'خوش آمدی'}</h1>
+        <p>
+          <span>{statusLine}</span>
+          {jalali && <span className="home-id-date">امروز {jalali}</span>}
+        </p>
+      </div>
+      <div className="home-chips">
+        <span className="home-chip">سطح {toFaDigits(String(level.level))}</span>
+        <span className="home-chip is-streak">{toFaDigits(String(streak))} روز استمرار</span>
+        {unread > 0 && (
+          <button className="home-notice" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
+            {toFaDigits(String(unread))} پیام جدید
+          </button>
+        )}
+      </div>
+      {onDateChange && (
+        <div className="home-date-nav" aria-label="انتخاب روز">
+          <button aria-label="روز بعد" disabled={board.selected_date >= board.today}
+            onClick={() => onDateChange(shiftDate(board.selected_date, 1))}>›</button>
+          <b>{selectedDateLabel}</b>
+          <button aria-label="روز قبل" disabled={!viewingToday && board.selected_date <= board.today}
+            onClick={() => onDateChange(shiftDate(board.selected_date, -1))}>‹</button>
+        </div>
+      )}
+    </header>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   2 — Today hero: the dominant surface. Real ring, real counts, real
+   ✓/○ list and one «ادامه بده» — nothing invented, nothing mocked.
+   ------------------------------------------------------------------------- */
+function TodayHero({
+  stats, focusMinutes, submitted, calories, calorieTarget, items, onContinue, busy, celebrate,
+}: {
+  stats: DashboardResponse['stats']
+  focusMinutes: number
+  submitted: boolean
+  calories: number | null
+  calorieTarget: number
+  items: { key: string; text: string; done: boolean }[]
+  onContinue: () => void
+  busy: boolean
+  celebrate: boolean
+}) {
+  return (
+    <section className="home-hero" aria-label="امروز">
+      <div className="hero-top">
+        <ProgressRing
+          value={percentOf(stats.completed_items, stats.total_items)}
+          size={132}
+          label={submitted ? 'تحویل شد ✓' : 'در جریان'}
+        />
+        <div className="hero-copy">
+          <span className="home-label">امروز</span>
+          <p className="hero-completion">
+            <b>{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</b> فعالیت کامل شده
+          </p>
+          <ProgressBar
+            label="پیشرفت امروز"
+            value={percentOf(stats.completed_items, stats.total_items)}
+            showValue
+          />
+          <div className="hero-stats">
+            <StatBlock label="تمرکز" value={<>{toFaDigits(String(focusMinutes))} دقیقه</>} />
+            {/* A stat only appears when its denominator is real — no "۰ / ۰". */}
+            {stats.total_habits > 0 && (
+              <StatBlock label="عادت‌ها" value={<>{toFaDigits(String(stats.completed_habits))} / {toFaDigits(String(stats.total_habits))}</>} />
+            )}
+            {stats.total_checklist > 0 && (
+              <StatBlock label="چک‌لیست" value={<>{toFaDigits(String(stats.completed_checklist))} / {toFaDigits(String(stats.total_checklist))}</>} />
+            )}
+            {calories !== null && (
+              <StatBlock label="کالری" value={<>{toFaDigits(String(calories))}{calorieTarget > 0 && <> / {toFaDigits(String(calorieTarget))}</>}</>} />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {items.length > 0 && (
+        <ul className="hero-checklist">
+          {items.map((item) => (
+            <li key={item.key} className={item.done ? 'is-done' : ''}>
+              <span className="hc-mark" aria-hidden="true">
+                {item.done ? <Check size={13} /> : <Circle size={13} />}
+              </span>
+              <span className="hc-text">{item.text}</span>
+              <span className="hc-state">{item.done ? 'انجام شد' : 'مانده'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Button variant="secondary" className={`hero-continue${celebrate ? ' celebrate' : ''}`}
+        onClick={onContinue} disabled={busy}>
+        ادامه بده
+      </Button>
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   3 — Next action: exactly one primary CTA, derived from real state.
+   ------------------------------------------------------------------------- */
+function NextActionCard({ action, onRun, busy }: { action: NextAction; onRun: () => void; busy: boolean }) {
+  return (
+    <section className="home-next" aria-label="قدم بعدی">
+      <span className="home-label">قدم بعدی</span>
+      <p className="next-message">{action.message}</p>
+      <Button variant="primary" className="next-cta" onClick={onRun} disabled={busy}>
+        {action.cta}
+      </Button>
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   4 — Quick actions: four destinations, line icons, labels — never emoji,
+   never icon-only.
+   ------------------------------------------------------------------------- */
+function QuickActions({ onNavigate }: { onNavigate: (view: View) => void }) {
+  const actions: { view: View; icon: ZentraName; label: string }[] = [
+    { view: 'focus', icon: 'focus', label: 'شروع تمرکز' },
+    { view: 'habits', icon: 'habit', label: 'ثبت عادت' },
+    { view: 'checklist', icon: 'checklist', label: 'چک‌لیست' },
+    { view: 'calories', icon: 'calories', label: 'ثبت وعده' },
+  ]
+  return (
+    <nav className="home-quick" aria-label="دسترسی سریع">
+      {actions.map(({ view, icon, label }) => (
+        <button key={view} type="button" onClick={() => onNavigate(view)}>
+          <ZentraIcon name={icon} size={16} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   5 — Momentum: current streak, personal best and this week's consistency,
+   as one compact surface (not three cards).
+   ------------------------------------------------------------------------- */
+function MomentumCard({ streak, best, weekly, hasWeekData }: { streak: number; best: number; weekly: number; hasWeekData: boolean }) {
+  return (
+    <section className="home-momentum" aria-label="استمرار">
+      <span className="home-label">استمرار</span>
+      <div className="momentum-figures">
+        <div><b>{toFaDigits(String(streak))}</b><span>روز جاری</span></div>
+        <div><b>{toFaDigits(String(best))}</b><span>بهترین رکورد</span></div>
+        <div><b>{toFaDigits(String(weekly))}٪</b><span>این هفته</span></div>
+      </div>
+      <ProgressBar label="نظم این هفته" value={weekly} showValue size="sm" />
+      {!hasWeekData && <small className="momentum-empty">هنوز داده‌ای برای این هفته ثبت نشده.</small>}
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   6 — Weekly rhythm: شنبه → جمعه as low/medium/high dots from the real
+   week scores. No axes, no graph box, no animation theatre.
+   ------------------------------------------------------------------------- */
+function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
+  const byDay = new Map<number, ActivityRow>()
+  for (const row of week) {
+    const day = new Date(`${row.date}T12:00:00`).getDay()
+    if (!Number.isNaN(day)) byDay.set(day, row)
+  }
+  const activeDays = week.filter((row) => row.score > 0).length
+  return (
+    <section className="home-week" aria-label="ریتم هفته">
+      <span className="home-label">این هفته</span>
+      <div className="week-dots">
+        {WEEK_RHYTHM.map(({ day, label, name }) => {
+          const row = byDay.get(day)
+          const score = row?.score ?? 0
+          const tone = score >= 70 ? 'high' : score >= 30 ? 'mid' : score > 0 ? 'low' : 'none'
+          return (
+            <span key={day} className={`week-dot is-${tone}`}
+              title={`${name} · ${toFaDigits(String(score))}٪`}
+              aria-label={`${name}، ${toFaDigits(String(score))}٪`}>
+              <i aria-hidden="true" />
+              <small>{label}</small>
+            </span>
+          )
+        })}
+      </div>
+      {activeDays === 0 && <small className="week-empty">هنوز داده‌ای برای این هفته ثبت نشده.</small>}
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   7 — Recent activity: a real vertical timeline, last five events only.
+   ------------------------------------------------------------------------- */
+function RecentActivity({ groups, today, onNavigate }: {
+  groups: { date: string; events: ActivityEvent[] }[]
+  today: string
+  onNavigate: (view: View) => void
+}) {
+  return (
+    <section className="home-activity" aria-label="فعالیت‌های اخیر">
+      <SectionHeader
+        title="فعالیت‌های اخیر"
+        action={<button className="dash-link" onClick={() => onNavigate('activity')}>همه</button>}
+      />
+      {groups.length === 0
+        ? <EmptyState
+            title="هنوز فعالیتی ثبت نشده"
+            description="اولین قدم امروزت را بردار."
+          />
+        : groups.map((group) => (
+          <div className="activity-day" key={group.date}>
+            <h3>{dayLabel(group.date, today)}</h3>
+            <ol className="activity-timeline">
+              {group.events.map((event) => (
+                <li className="activity-event" key={event.id}>
+                  <span className="ae-time">{eventTime(event.occurredAt)}</span>
+                  <span className="ae-mark" aria-hidden="true">
+                    <ZentraIcon name={EVENT_ICON[event.type] ?? 'activity'} size={13} />
+                  </span>
+                  <button type="button" className="ae-body" onClick={() => onNavigate('activity')}>
+                    <b>{event.title}</b>
+                    <small>
+                      {EVENT_LABELS[event.type]}
+                      {event.subtitle ? ` · ${event.subtitle}` : ''}
+                    </small>
+                  </button>
+                  <span className="ae-meta">
+                    {event.durationMinutes ? `${toFaDigits(String(event.durationMinutes))} دقیقه` : (event.status ? EVENT_STATUS[event.status] : '')}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+    </section>
   )
 }
 
@@ -541,69 +612,62 @@ function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; o
   </Modal>
 }
 
-function DashSkeleton() {
+function SkeletonBlock({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`home-skel ${className}`.trim()}>{children}</section>
+}
+
+/** Mirrors the real layout: header · hero · next · quick · rail. */
+function HomeSkeleton() {
   return (
-    <div className="dash-view dash-skeleton-view" role="status" aria-busy="true" aria-label="در حال بارگذاری داشبورد">
-      <div className="dash-main dash-skeleton-main">
-        <header className="dash-header dash-skeleton-header">
-          <Skeleton width="56px" height="56px" radius="50%" />
-          <div className="dash-skeleton-copy">
-            <Skeleton width="min(240px, 60%)" height="24px" />
-            <Skeleton width="140px" height="12px" />
-          </div>
-          <Skeleton width="96px" height="30px" radius="999px" />
-          <Skeleton width="120px" height="34px" radius="var(--radius-md)" />
-        </header>
+    <div className="home-view home-skeleton" role="status" aria-busy="true" aria-label="در حال بارگذاری خانه">
+      <header className="home-header home-skel-head">
+        <Skeleton width="56px" height="56px" radius="50%" />
+        <div className="home-id home-skel-copy">
+          <Skeleton width="min(240px, 60%)" height="24px" />
+          <Skeleton width="160px" height="12px" />
+        </div>
+        <Skeleton width="96px" height="30px" radius="999px" />
+      </header>
 
-        <section className="dash-week dash-skeleton-week">
-          <Skeleton width="160px" height="22px" />
-          <Skeleton height="190px" />
-        </section>
-
-        <section className="dash-today dash-skeleton-today">
-          <div className="dash-today-main">
-            <Skeleton width="140px" height="140px" radius="50%" />
-            <div className="dt-copy dash-skeleton-copy">
-              <Skeleton width="160px" height="22px" />
-              <Skeleton width="min(300px, 80%)" height="14px" />
-              <div className="dash-skeleton-metrics">
-                <Skeleton height="56px" />
-                <Skeleton height="56px" />
-                <Skeleton height="56px" />
-                <Skeleton height="56px" />
-              </div>
+      <div className="home-grid">
+        <div className="home-primary">
+          <SkeletonBlock className="home-skel-hero">
+            <Skeleton width="132px" height="132px" radius="50%" />
+            <div className="home-skel-copy">
+              <Skeleton width="80px" height="12px" />
+              <Skeleton width="min(240px, 80%)" height="16px" />
+              <Skeleton width="100%" height="8px" radius="999px" />
+              <Skeleton width="100%" height="56px" />
             </div>
-          </div>
-          <div className="dash-today-next dash-skeleton-copy">
+          </SkeletonBlock>
+          <SkeletonBlock className="home-skel-next">
             <Skeleton width="72px" height="12px" />
             <Skeleton width="min(260px, 90%)" height="16px" />
             <Skeleton width="140px" height="42px" radius="var(--radius-md)" />
+          </SkeletonBlock>
+          <div className="home-skel-quick">
+            <Skeleton height="44px" />
+            <Skeleton height="44px" />
+            <Skeleton height="44px" />
+            <Skeleton height="44px" />
           </div>
-        </section>
-
-        <div className="dash-skeleton-quick">
-          <Skeleton height="44px" />
-          <Skeleton height="44px" />
-          <Skeleton height="44px" />
-          <Skeleton height="44px" />
         </div>
-      </div>
 
-      <div className="dash-rail dash-skeleton-rail">
-        <section className="dash-skeleton-copy">
-          <Skeleton width="90px" height="12px" />
-          <Skeleton height="64px" />
-        </section>
-        <section className="dash-skeleton-copy">
-          <Skeleton width="140px" height="22px" />
-          <Skeleton height="54px" />
-          <Skeleton height="54px" />
-          <Skeleton height="54px" />
-        </section>
-        <section className="dash-skeleton-copy">
-          <Skeleton width="90px" height="12px" />
-          <Skeleton width="min(280px, 92%)" height="18px" />
-        </section>
+        <div className="home-rail">
+          <SkeletonBlock>
+            <Skeleton width="72px" height="12px" />
+            <Skeleton width="100%" height="58px" />
+          </SkeletonBlock>
+          <SkeletonBlock>
+            <Skeleton width="72px" height="12px" />
+            <Skeleton width="100%" height="64px" />
+          </SkeletonBlock>
+          <SkeletonBlock>
+            <Skeleton width="140px" height="22px" />
+            <Skeleton width="100%" height="54px" />
+            <Skeleton width="100%" height="54px" />
+          </SkeletonBlock>
+        </div>
       </div>
     </div>
   )

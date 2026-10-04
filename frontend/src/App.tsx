@@ -1,11 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Bell, Check, Command, Ellipsis, Palette, Plus, RefreshCw, Search, X, Zap } from 'lucide-react'
+import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X, Zap } from 'lucide-react'
 import {
   createHabit, getAdminSession, getDashboard, getMe, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar } from './shell/Sidebar'
 import { MOBILE_NAV, NAV_ITEMS, ADMIN_NAV_ITEM, type View } from './lib/nav'
+import { ZentraIcon } from './components/ui/ZentraIcon'
+import { Avatar } from './components/ui/Avatar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
 import { HABIT_CATEGORIES } from './lib/habitCategories'
@@ -188,17 +190,26 @@ function App() {
     }
   }, [telegramStatus])
 
-  // ---- sidebar level badge: one best-effort fetch per session ----
-  const [userLevel, setUserLevel] = useState<{ level: number; emoji: string } | null>(null)
+  // ---- compact identity for the sidebar: one best-effort fetch per session ----
+  const [identity, setIdentity] = useState<{ name: string; photoUrl?: string | null; avatarIcon?: string | null; level?: number; emoji?: string } | null>(null)
   useEffect(() => {
-    if (userLevel) return
+    if (identity) return
     if (browserAuth !== 'authenticated' && telegramStatus !== 'inside') return
     let cancelled = false
     getMe()
-      .then((me) => { if (!cancelled && me.level) setUserLevel({ level: me.level.level, emoji: me.level.emoji }) })
+      .then((me) => {
+        if (cancelled) return
+        setIdentity({
+          name: me.display_name || '',
+          photoUrl: me.photo_url,
+          avatarIcon: me.avatar_icon,
+          level: me.level?.level,
+          emoji: me.level?.emoji,
+        })
+      })
       .catch(() => undefined)
     return () => { cancelled = true }
-  }, [browserAuth, telegramStatus, userLevel])
+  }, [browserAuth, telegramStatus, identity])
 
   // ---- onboarding gate: trust the server when reachable, else local flag ----
   useEffect(() => {
@@ -470,7 +481,8 @@ function App() {
   return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
     <Sidebar view={view} onNavigate={handleNavigateWithTransition} collapsed={sidebarCollapsed}
       onToggleCollapse={toggleSidebar} isAdmin={isAdmin}
-      levelEmoji={userLevel?.emoji} levelNumber={userLevel?.level} />
+      name={identity?.name} photoUrl={identity?.photoUrl} avatarIcon={identity?.avatarIcon}
+      levelEmoji={identity?.emoji} levelNumber={identity?.level} />
 
     <div className="os-main">
       <header className="topbar os-topbar">
@@ -525,8 +537,14 @@ function App() {
             {unread > 0 && <i className="badge-dot">{unread}</i>}
           </button>
           <ReportButton onClick={() => setReportOpen(true)} />
-          <button className="icon-btn accent-btn" aria-label="افزودن عادت" onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
-            <Plus size={17} />
+          <button className="add-btn" aria-label="افزودن عادت" title="افزودن عادت"
+            onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
+            <ZentraIcon name="plus" size={17} strokeWidth={2.2} />
+          </button>
+          <button className="icon-btn top-profile" aria-label="پروفایل" title="پروفایل"
+            onClick={() => handleNavigateWithTransition('profile')}>
+            <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
+              name={identity?.name || 'کاربر'} size={24} />
           </button>
           <button className="logout-button" onClick={() => { void logout().then(() => window.location.reload()) }}>خروج</button>
         </div>
@@ -547,20 +565,23 @@ function App() {
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
-      {[...MOBILE_NAV.slice(0, 5), { view: '__more' as View, icon: Ellipsis, label: 'بیشتر' }].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => label === 'بیشتر' ? setMobileMoreOpen((open) => !open) : handleNavigateWithTransition(key)}>
-          <Icon size={18} strokeWidth={1.6} /><span>{label}</span>
+      {MOBILE_NAV.slice(0, 5).map(({ view: key, icon, label }) => (
+        <button key={key} className={view === key ? 'active' : ''} onClick={() => handleNavigateWithTransition(key)}>
+          <ZentraIcon name={icon} size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}
+      <button onClick={() => setMobileMoreOpen((open) => !open)}>
+        <Ellipsis size={18} strokeWidth={1.6} aria-hidden="true" /><span>بیشتر</span>
+      </button>
     </nav>
     {mobileMoreOpen && <div className="mobile-more-menu mobile-only">
-      {[...MOBILE_NAV.slice(5), ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon: Icon, label }) => (
-        <button key={key} onClick={() => { handleNavigateWithTransition(key); setMobileMoreOpen(false) }}><Icon size={17} />{label}</button>
+      {[...MOBILE_NAV.slice(5), ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon, label }) => (
+        <button key={key} onClick={() => { handleNavigateWithTransition(key); setMobileMoreOpen(false) }}><ZentraIcon name={icon} size={17} />{label}</button>
       ))}
     </div>}
 
     <button className="btn fab mobile-only" aria-label="افزودن عادت" onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
-      <Plus size={22} />
+      <ZentraIcon name="plus" size={22} strokeWidth={2.2} />
     </button>
 
     <CommandPalette key={paletteOpen ? 'palette-open' : 'palette-close'} open={paletteOpen} onClose={() => setPaletteOpen(false)}

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Activity, BarChart3, BookOpen, CircleHelp, Focus, Leaf, Target, TrendingUp, Trophy } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Activity, BarChart3, BookOpen, CircleHelp, Focus, Leaf, PieChart, Target, TrendingUp, Trophy } from 'lucide-react'
 import { getActivity, getAnalytics, getAchievements, getFocusHistory, getNutritionDay, getXPHistory, type ActivityRow, type AnalyticsResponse, type FocusSession, type NutritionDay, type XPEvent } from '../api'
 import { Tabs } from '../components/ui/Tabs'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
@@ -16,7 +16,10 @@ import { formatNumber, percentOf, toFaDigits } from '../lib/format'
 import type { View } from '../lib/nav'
 import './Progress.css'
 
-type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'nutrition' | 'consistency' | 'xp'
+/** The diagnostic page lives behind the «تحلیل» tab — code-split like the route. */
+const AnalyticsPage = lazy(() => import('./AnalyticsPage'))
+
+type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'nutrition' | 'consistency' | 'xp' | 'analytics'
 /** The four series the Overview trend switcher offers (Section 9.3). */
 type OverviewMetric = 'consistency' | 'focus' | 'habits' | 'study'
 type Point = { label: string; value: number }
@@ -29,6 +32,7 @@ const DOMAINS: { key: Domain; label: string; icon: typeof Activity }[] = [
   { key: 'nutrition', label: 'تغذیه', icon: Leaf },
   { key: 'consistency', label: 'استمرار', icon: Activity },
   { key: 'xp', label: 'XP و سطوح', icon: Trophy },
+  { key: 'analytics', label: 'تحلیل', icon: PieChart },
 ]
 
 function fa(value: number): string { return toFaDigits(Number(value.toFixed(1))) }
@@ -113,6 +117,7 @@ const DOMAIN_CTA: Record<Domain, { view: View; label: string }> = {
   nutrition: { view: 'calories', label: 'ثبت وعده غذایی' },
   consistency: { view: 'checklist', label: 'ثبت فعالیت امروز' },
   xp: { view: 'focus', label: 'شروع یک جلسه Focus' },
+  analytics: { view: 'checklist', label: 'ثبت فعالیت امروز' },
 }
 
 /** Window the "current value" number describes, so Change and Current never read as the same period. */
@@ -124,12 +129,13 @@ const DOMAIN_WINDOW: Record<Domain, string> = {
   nutrition: 'امروز',
   consistency: 'امروز',
   xp: '۷ روز اخیر',
+  analytics: '۳۰ روز اخیر',
 }
 
 /** Nutrition has no server-side yesterday to compare against — don't claim a weekly change. */
 const HAS_WEEK_COMPARISON: Record<Domain, boolean> = {
   overview: true, focus: true, habits: true, study: true,
-  nutrition: false, consistency: true, xp: true,
+  nutrition: false, consistency: true, xp: true, analytics: true,
 }
 
 export default function Progress({ onNavigate }: { onNavigate?: (view: View) => void } = {}) {
@@ -150,7 +156,8 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
   // Current → Trend → Change → History must all describe ONE metric (Section
   // 9.3). On Overview that metric is whatever the switcher picks, so the panel
   // never shows a "current value" from a different series than its chart.
-  const active: Domain = domain === 'overview' ? overviewMetric : domain
+  // «تحلیل» early-returns AnalyticsPage, so its hooks stay on overview values.
+  const active: Domain = domain === 'overview' || domain === 'analytics' ? overviewMetric : domain
 
   useEffect(() => {
     Promise.allSettled([getActivity(30), getAnalytics(30), getFocusHistory(100), getNutritionDay(), getXPHistory(100), getAchievements()]).then(([activityResult, analyticsResult, focusResult, nutritionResult, xpResult, achievementResult]) => {
@@ -279,7 +286,12 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
       </div>
     </section>}
 
-    <section className="progress-domain-panel">
+    {/* Analytics is not a top-level destination — it is this page's «تحلیل»
+        tab, rendered under the same header and tab bar so the way back is
+        always visible. */}
+    {domain === 'analytics'
+      ? <Suspense fallback={<Skeleton height="260px" />}><AnalyticsPage embedded /></Suspense>
+      : <section className="progress-domain-panel">
       <SectionHeader kicker="DOMAIN TREND" title={domainLabel} action={
         domain === 'overview'
           ? <SegmentedControl<OverviewMetric>
@@ -331,7 +343,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
           {history.slice(0, 25).map((row) => <li key={row.id}><ListRow title={row.title} subtitle={row.subtitle} meta={row.meta} /></li>)}
         </ul>}
       </div>}
-    </section>
+    </section>}
 
     {domain === 'xp' && xp && xp.events.length === 0 && <EmptyState title="هنوز رویداد XP ثبت نشده" description="هر امتیاز از یک رویداد مشخص می‌آید؛ با ثبت اولین فوکوس یا عادت اینجا ساخته می‌شود." />}
   </div>
