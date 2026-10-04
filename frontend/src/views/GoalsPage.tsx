@@ -12,12 +12,14 @@ import { Select } from '../components/ui/Select'
 import { DateField } from '../components/ui/DateField'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Modal } from '../components/ui/Modal'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 import { Slider } from '../components/ui/Slider'
 import { GOAL_CATEGORIES as CATEGORIES } from '../lib/goalCategories'
 
 export default function GoalsPage() {
   const [goals, setGoals] = useState<Goal[] | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const { confirm, dialog } = useConfirm()
 
   function refresh() { getGoals().then((g) => setGoals(g.goals)).catch(() => setGoals([])) }
   useEffect(() => { refresh() }, [])
@@ -59,7 +61,12 @@ export default function GoalsPage() {
   }
 
   async function remove(goalId: string) {
-    if (!window.confirm('این هدف و همهٔ گام‌هایش حذف شود؟ این عمل بازگشت‌پذیر نیست.')) return
+    const ok = await confirm({
+      title: 'حذف هدف',
+      message: 'این هدف و همهٔ گام‌هایش حذف شود؟ این عمل بازگشت‌پذیر نیست.',
+      tone: 'danger',
+    })
+    if (!ok) return
     await deleteGoal(goalId).catch(() => undefined)
     refresh()
   }
@@ -172,6 +179,7 @@ export default function GoalsPage() {
     </div>
 
     {createOpen && <CreateModal onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); refresh() }} />}
+    {dialog}
   </div>
 }
 

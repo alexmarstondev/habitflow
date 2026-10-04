@@ -355,7 +355,11 @@ input[type="number"]::-webkit-outer-spin-button {
 [data-theme="minimal"] { color-scheme: light; }
 
 @supports (view-transition-name: page-content) {
-  .os-content { view-transition-name: page-content; }
+  /* Scoped to the transition itself: `view-transition-name` creates a stacking
+     context, so leaving it on at rest traps every fixed overlay inside
+     `.os-content` (modals, habit wizard, onboarding, toasts) beneath the app
+     chrome — `.bottom-nav` sits at z:50 and swallows their taps. */
+  html.is-view-transitioning .os-content { view-transition-name: page-content; }
   .view-enter,
   .page-view { animation: none; }
 

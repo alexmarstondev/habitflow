@@ -26,6 +26,9 @@ import Illustration from '../components/Illustration'
 import { animatePageEnter, animateSvgPath, useCountThrough } from '../lib/motion/anime'
 import { NumberStepper } from '../components/ui/NumberStepper'
 import { EmptyState } from '../components/ui/EmptyState'
+import { Toast } from '../components/ui/Toast'
+import { useToast } from '../components/ui/useToast'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 import './FocusPage.css'
 import { Slider } from '../components/ui/Slider'
 
@@ -261,7 +264,8 @@ export default function FocusPage() {
   const [label, setLabel] = useState(shared.label)
   const [history, setHistory] = useState<FocusSession[]>([])
   const [todayMinutes, setTodayMinutes] = useState(0)
-  const [toast, setToast] = useState('')
+  const { message: toast, showToast, dismiss } = useToast()
+  const { confirm, dialog } = useConfirm()
   const [advanced, setAdvanced] = useState(() => {
     try { return window.localStorage.getItem('zentra-focus-mode-v1') === 'study' } catch { return false }
   })
@@ -585,8 +589,7 @@ const storageRestoreDone = useRef(false)
       setDailyReport(report)
       setDailyReportOpen(true)
     } catch {
-      setToast('گزارش روز بارگذاری نشد.')
-      window.setTimeout(() => setToast(''), 3500)
+      showToast('گزارش روز بارگذاری نشد.', 3500)
     }
   }
 
@@ -749,13 +752,11 @@ const storageRestoreDone = useRef(false)
     const mins = Math.min(480, Math.max(1, Math.round(minutes ?? (typeof customMinutes === 'number' ? customMinutes : preset))))
     if (mins < 1) return
     if (advanced && !objective.trim()) {
-      setToast('هدف این پارت را وارد کن.')
-      window.setTimeout(() => setToast(''), 3500)
+      showToast('هدف این پارت را وارد کن.', 3500)
       return
     }
     if (hasTests && !(Number(plannedTests) > 0)) {
-      setToast('تعداد تست پیش‌بینی‌شده را وارد کن.')
-      window.setTimeout(() => setToast(''), 3500)
+      showToast('تعداد تست پیش‌بینی‌شده را وارد کن.', 3500)
       return
     }
     let serverSessionId: string | null = null
@@ -775,8 +776,7 @@ const storageRestoreDone = useRef(false)
     } catch (error) {
       const status = (error as { status?: number }).status
       if (status !== 401 && status !== 403) {
-        setToast('شروع جلسه تمرکز ثبت نشد.')
-        window.setTimeout(() => setToast(''), 3500)
+        showToast('شروع جلسه تمرکز ثبت نشد.', 3500)
         return
       }
     }
@@ -823,7 +823,7 @@ const storageRestoreDone = useRef(false)
     if (phase !== 'running') return
     if (activeSessionIdRef.current) {
       try { await pauseFocusSession(activeSessionIdRef.current) }
-      catch { setToast('توقف موقت روی سرور ثبت نشد.'); return }
+      catch { showToast('توقف موقت روی سرور ثبت نشد.'); return }
     }
     clearInterval(intervalRef.current!)
     pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
@@ -838,7 +838,7 @@ const storageRestoreDone = useRef(false)
     if (remainingSec <= 0) { void finish(true); return }
     if (activeSessionIdRef.current) {
       try { await resumeFocusSession(activeSessionIdRef.current) }
-      catch { setToast('ادامه جلسه روی سرور ثبت نشد.'); return }
+      catch { showToast('ادامه جلسه روی سرور ثبت نشد.'); return }
     }
     deadlineRef.current = Date.now() + remainingSec * 1000
     phaseRef.current = 'running'
@@ -863,6 +863,15 @@ const storageRestoreDone = useRef(false)
       window.removeEventListener('focus', onVisible)
     }
   }, [])
+
+  async function confirmFinish() {
+    const ok = await confirm({
+      title: 'پایان پارت',
+      message: `این پارت همین حالا تمام شود؟\nتمرکز واقعی: ${toFaDigits(Math.max(1, Math.ceil((preset * 60 - displayRemaining) / 60)))} دقیقه`,
+      tone: 'danger',
+    })
+    if (ok) void finish()
+  }
 
   async function finish(expired = false) {
     const session = stopFocusTimer() ?? {
@@ -912,7 +921,7 @@ const storageRestoreDone = useRef(false)
 
   async function saveSession(input: FinishedFocusSession & { sessionId: string; serverSessionId?: string | null; sessionLabel: string }) {
     if (advanced && !testReportValid) {
-      setToast('برای ثبت تست، تعداد کل و درست/غلط را کامل و درست وارد کن.')
+      showToast('برای ثبت تست، تعداد کل و درست/غلط را کامل و درست وارد کن.')
       return
     }
     try {
@@ -952,9 +961,8 @@ const storageRestoreDone = useRef(false)
         session = result.session
         xpAwarded = result.xp_awarded
       }
-      setToast(`جلسه ثبت شد · ${toFaDigits(input.minutes)} دقیقه${xpAwarded ? ` · +${toFaDigits(session.xp)} امتیاز رشد` : ''}`)
+      showToast(`جلسه ثبت شد · ${toFaDigits(input.minutes)} دقیقه${xpAwarded ? ` · +${toFaDigits(session.xp)} امتیاز رشد` : ''}`, 4000)
       activeSessionIdRef.current = null
-      window.setTimeout(() => setToast(''), 4000)
       setReportOpen(false); setPendingStudy(null)
       window.localStorage.removeItem(PENDING_FOCUS_REPORT_KEY)
       window.localStorage.removeItem(PENDING_FOCUS_SAVE_KEY)
@@ -966,8 +974,7 @@ const storageRestoreDone = useRef(false)
       void loadHistory()
     } catch {
       // Keep the local draft so the session is retried on reload instead of lost.
-      setToast('ثبت جلسه ناموفق بود؛ نگه‌داشته شد تا با اتصال دوباره ثبت شود.')
-      window.setTimeout(() => setToast(''), 5000)
+      showToast('ثبت جلسه ناموفق بود؛ نگه‌داشته شد تا با اتصال دوباره ثبت شود.', 5000)
     }
 
   }
@@ -982,8 +989,8 @@ const storageRestoreDone = useRef(false)
         progress: studyProgress === '' ? null : studyProgress, focus_score: focusScore === '' ? null : focusScore, next_step: nextStep,
       })
       setSelectedSession(result.session); setEditingSession(false); void loadHistory()
-      setToast('گزارش جلسه ویرایش شد.')
-    } catch { setToast('ویرایش جلسه ناموفق بود.') }
+      showToast('گزارش جلسه ویرایش شد.')
+    } catch { showToast('ویرایش جلسه ناموفق بود.') }
   }
 
   finishedHandlerRef.current = handleFinishedSession
@@ -1002,7 +1009,7 @@ const storageRestoreDone = useRef(false)
   async function abort() {
     if (activeSessionIdRef.current) {
       try { await abandonFocusSession(activeSessionIdRef.current) }
-      catch { setToast('لغو جلسه روی سرور ثبت نشد.'); return }
+      catch { showToast('لغو جلسه روی سرور ثبت نشد.'); return }
     }
     clearInterval(intervalRef.current!)
     phaseRef.current = 'idle'
@@ -1132,7 +1139,7 @@ const storageRestoreDone = useRef(false)
           {displayPhase === 'idle' && <button className="focus-cta" onClick={() => start()}><Play size={18} /> <span>شروع پارت</span><small>{toFaDigits(preset)} دقیقه{advanced && subject ? ` · ${subject}` : ''}</small></button>}
           {displayPhase === 'running' && <button className="btn primary" onClick={pause}><Pause size={16} /> توقف موقت</button>}
           {displayPhase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه مطالعه</button>}
-          {displayPhase !== 'idle' && <button className="btn danger-action" onClick={() => { if (window.confirm(`این پارت همین حالا تمام شود؟\nتمرکز واقعی: ${toFaDigits(Math.max(1, Math.ceil((preset * 60 - displayRemaining) / 60)))} دقیقه`)) void finish() }}><Square size={15} /> پایان پارت</button>}
+          {displayPhase !== 'idle' && <button className="btn danger-action" onClick={() => void confirmFinish()}><Square size={15} /> پایان پارت</button>}
           {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
         <p className="focus-note">پایان جلسه خودکار ثبت می‌شود؛ گزارش Study Focus بعد از پایان باز می‌شود.</p>
@@ -1233,7 +1240,8 @@ const storageRestoreDone = useRef(false)
       </aside>
     </div>
 
-    {toast && <div className="xp-toast">{toast}</div>}
+      {toast && <Toast message={toast} onDismiss={dismiss} />}
+      {dialog}
 
     <div className="section-head focus-history-head">
       <div><span className="section-label">{fullHistory ? 'ALL SESSIONS' : 'TODAY SESSIONS'}</span><h2>{fullHistory ? 'تمام تاریخچه' : 'جلسه‌های امروز'}</h2></div>

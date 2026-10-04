@@ -11,13 +11,14 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { Toast } from '../components/ui/Toast'
+import { useToast } from '../components/ui/useToast'
 import { formatNumber, percentOf, toFaDigits } from '../lib/format'
 import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 
 export default function AchievementsPage() {
   const [filter, setFilter] = useState('all')
   const [justUnlocked, setJustUnlocked] = useState<Set<string>>(new Set())
-  const [toast, setToast] = useState('')
+  const { message: toast, showToast, dismiss } = useToast()
   const prevUnlocked = useRef<Set<string> | null>(null)
   const { data, isError, isFetching, refetch } = useApiQuery(qk.achievements, getAchievements)
   const failed = isError && !isFetching
@@ -34,14 +35,10 @@ export default function AchievementsPage() {
     if (fresh.length === 0) return
     const first = data.achievements.find((a) => a.key === fresh[0])
     setJustUnlocked(new Set(fresh))
-    setToast(`دستاورد باز شد: ${first?.emoji ?? ''} ${first?.title ?? ''}`.trim())
+    showToast(`دستاورد باز شد: ${first?.emoji ?? ''} ${first?.title ?? ''}`.trim(), 4000)
     const clearAnim = window.setTimeout(() => setJustUnlocked(new Set()), 1600)
-    const clearToast = window.setTimeout(() => setToast(''), 4000)
-    return () => {
-      window.clearTimeout(clearAnim)
-      window.clearTimeout(clearToast)
-    }
-  }, [data])
+    return () => window.clearTimeout(clearAnim)
+  }, [data, showToast])
 
   // The unlocked count ticks through the summary line on a live unlock.
   useCountThrough(data ? data.unlocked_count : null, '.ach-summary b .num',
@@ -97,7 +94,7 @@ export default function AchievementsPage() {
       <EmptyState icon={<Trophy size={26} />} title="در این دسته هنوز دستاوردی نیست" />
     )}
 
-    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
+    {toast && <Toast tone="ok" className="inline-toast" message={toast} onDismiss={dismiss} />}
   </div>
 }
 

@@ -7,6 +7,7 @@ import {
 } from '../api'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Toast } from '../components/ui/Toast'
+import { useToast } from '../components/ui/useToast'
 
 /** Human-readable status chip derived from REAL connection fields only. */
 function statusChip(info: ProviderInfo): { label: string; cls: string } {
@@ -22,7 +23,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
   const [telegram, setTelegram] = useState<TelegramConnection | null>(null)
   const [usernameInput, setUsernameInput] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
-  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const { message: toast, tone, showToast, dismiss } = useToast()
   const [groupJoined, setGroupJoined] = useState(false)
 
   function refresh() {
@@ -32,8 +33,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
   useEffect(() => { refresh() }, [])
 
   function flash(kind: 'ok' | 'err', text: string) {
-    setToast({ kind, text })
-    window.setTimeout(() => setToast(null), 4000)
+    showToast(text, 4000, kind === 'err' ? 'error' : 'ok')
   }
 
   async function doConnect(info: ProviderInfo) {
@@ -110,7 +110,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
       </div>
     </aside>
 
-    {toast && <Toast tone={toast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={toast.text} />}
+      {toast && <Toast tone={tone} className="inline-toast" message={toast} onDismiss={dismiss} />}
 
     {!providers && <PageSkeleton />}
     <div className="conn-list">

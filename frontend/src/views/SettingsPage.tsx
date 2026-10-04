@@ -10,6 +10,7 @@ import type { View } from '../lib/nav'
 import { Switch } from '../components/ui/Switch'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
+import { useToast } from '../components/ui/useToast'
 import './Profile.css'
 
 type SettingsSection = 'account' | 'security' | 'notifications' | 'privacy' | 'data' | 'appearance'
@@ -32,7 +33,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
   const [emailInput, setEmailInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
-  const [linkToast, setLinkToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const { message: linkToast, tone: linkToastTone, showToast, dismiss: dismissLinkToast } = useToast()
 
   useEffect(() => {
     import('../api').then(({ getMe }) => getMe().then(setMe).catch(() => undefined))
@@ -50,8 +51,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   }
 
   function flash(kind: 'ok' | 'err', text: string) {
-    setLinkToast({ kind, text })
-    window.setTimeout(() => setLinkToast(null), 4000)
+    showToast(text, 4000, kind === 'err' ? 'error' : 'ok')
   }
 
   async function addEmail() {
@@ -226,7 +226,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         <small className="settings-hint">با این کار می‌توانی بدون تلگرام، با ایمیل وارد زنترا شوی؛ داده‌ها همان حساب می‌مانند.</small>
       </>}
 
-      {linkToast && <Toast tone={linkToast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={linkToast.text} />}
+      {linkToast && <Toast tone={linkToastTone} className="inline-toast" message={linkToast} onDismiss={dismissLinkToast} />}
     </section>}
 
     {show('security') && <section className="settings-card">

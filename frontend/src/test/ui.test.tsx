@@ -10,6 +10,7 @@ import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { TextArea } from '../components/ui/Input'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 import { updateWithViewTransition } from '../lib/viewTransition'
 
 describe('Button', () => {
@@ -95,6 +96,29 @@ describe('View transitions', () => {
     expect(startViewTransition).not.toHaveBeenCalled()
     expect(update).toHaveBeenCalledOnce()
   })
+
+  it('scopes the named stacking context to the running transition', async () => {
+    let resolveFinished: () => void = () => undefined
+    const finished = new Promise<void>((resolve) => { resolveFinished = resolve })
+    const startViewTransition = vi.fn((update: () => void) => {
+      update()
+      return { finished }
+    })
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition,
+    })
+    const root = document.documentElement
+
+    updateWithViewTransition(vi.fn())
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(root.classList.contains('is-view-transitioning')).toBe(true)
+
+    resolveFinished()
+    await finished
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(root.classList.contains('is-view-transitioning')).toBe(false)
+  })
 })
 
 describe('Progress primitives', () => {
@@ -176,5 +200,41 @@ describe('SegmentedControl', () => {
     expect(tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true')).toHaveLength(1)
     await user.click(screen.getByRole('tab', { name: 'سال' }))
     expect(screen.getByRole('tab', { name: 'سال' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+describe('useConfirm', () => {
+  function Harness({ onAnswer }: { onAnswer: (value: boolean) => void }) {
+    const { confirm, dialog } = useConfirm()
+    return <>
+      <button onClick={() => { void confirm({ title: 'حذف مورد', message: 'برای همیشه حذف شود؟', confirmLabel: 'حذف کن' }).then(onAnswer) }}>ask</button>
+      {dialog}
+    </>
+  }
+
+  it('resolves true from the confirm action and closes the dialog', async () => {
+    const user = userEvent.setup()
+    let answer: boolean | null = null
+    render(<Harness onAnswer={(value) => { answer = value }} />)
+
+    await user.click(screen.getByRole('button', { name: 'ask' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'حذف کن' }))
+    await waitFor(() => expect(answer).toBe(true))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('resolves false when the dialog is dismissed with Escape', async () => {
+    const user = userEvent.setup()
+    let answer: boolean | null = null
+    render(<Harness onAnswer={(value) => { answer = value }} />)
+
+    await user.click(screen.getByRole('button', { name: 'ask' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(answer).toBe(false))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

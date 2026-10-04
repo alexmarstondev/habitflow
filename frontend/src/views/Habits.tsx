@@ -6,6 +6,9 @@ import {
 } from '../api'
 import Illustration from '../components/Illustration'
 import { Button } from '../components/ui/Button'
+import { Toast } from '../components/ui/Toast'
+import { useToast } from '../components/ui/useToast'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
@@ -191,7 +194,8 @@ export default function HabitsToday() {
   const [editIcon, setEditIcon] = useState('')
   const [editColor, setEditColor] = useState('')
   const [editCategory, setEditCategory] = useState('custom')
-  const [toast, setToast] = useState('')
+  const { message: toast, showToast, dismiss } = useToast()
+  const { confirm, dialog } = useConfirm()
   const [addError, setAddError] = useState('')
   const [customCategory, setCustomCategory] = useState('')
 
@@ -263,11 +267,10 @@ export default function HabitsToday() {
       const result = await toggleHabit(id, dashboard.today)
       if (result.completed) {
         const habit = dashboard.habits.find((h) => h.id === id)
-        setToast(`«${habit?.name ?? 'عادت'}» انجام شد!`)
+        showToast(`«${habit?.name ?? 'عادت'}» انجام شد!`, 2500)
         setJustDone(id)
         window.setTimeout(() => setJustDone(null), 800)
         spawnGrowthFloat()
-        window.setTimeout(() => setToast(''), 2500)
       }
       void load()
     } catch {
@@ -321,13 +324,11 @@ export default function HabitsToday() {
     if (!editingId) return
     const trimmedName = editName.trim()
     if (!trimmedName) {
-      setToast('نام عادت نمی‌تواند خالی باشد.')
-      window.setTimeout(() => setToast(''), 3000)
+      showToast('نام عادت نمی‌تواند خالی باشد.', 3000)
       return
     }
     if (editSchedule.type === 'weekdays' && !editSchedule.days_of_week?.length) {
-      setToast('حداقل یک روز هفته را انتخاب کن.')
-      window.setTimeout(() => setToast(''), 3000)
+      showToast('حداقل یک روز هفته را انتخاب کن.', 3000)
       return
     }
     setBusy('edit')
@@ -342,14 +343,18 @@ export default function HabitsToday() {
       setEditingId(null)
       load()
     } catch (error) {
-      setToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ویرایش عادت ناموفق بود.')
-      window.setTimeout(() => setToast(''), 3000)
+      showToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ویرایش عادت ناموفق بود.', 3000)
     } finally { setBusy(null) }
   }
 
   async function toggleArchive(habit: HabitWithSchedule) {
     // Section 10: destructive/hidden-out actions always confirm first.
-    if (!window.confirm(`عادت «${habit.name}» بایگانی شود؟ از فهرست فعال حذف می‌شود ولی سابقه‌اش می‌ماند.`)) return
+    const ok = await confirm({
+      title: 'بایگانی عادت',
+      message: `عادت «${habit.name}» بایگانی شود؟ از فهرست فعال حذف می‌شود ولی سابقه‌اش می‌ماند.`,
+      tone: 'danger',
+    })
+    if (!ok) return
     setBusy(`arch:${habit.id}`)
     try {
       await archiveHabit(habit.id, true)
@@ -358,7 +363,12 @@ export default function HabitsToday() {
   }
 
   async function removeHabit(habit: HabitWithSchedule) {
-    if (!window.confirm(`عادت «${habit.name}» حذف شود؟ سابقهٔ انجام آن حفظ می‌شود.`)) return
+    const ok = await confirm({
+      title: 'حذف عادت',
+      message: `عادت «${habit.name}» حذف شود؟ سابقهٔ انجام آن حفظ می‌شود.`,
+      tone: 'danger',
+    })
+    if (!ok) return
     setBusy(`delete:${habit.id}`)
     try {
       await deleteHabit(habit.id)
@@ -368,7 +378,7 @@ export default function HabitsToday() {
       setCategories(nextCategories)
       load()
     } catch (error) {
-      setToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'حذف عادت انجام نشد.')
+      showToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'حذف عادت انجام نشد.')
     } finally { setBusy(null) }
   }
 
@@ -526,7 +536,8 @@ export default function HabitsToday() {
       onSubmit={(value) => { void add(value) }}
     />}
 
-    {toast && <div className="xp-toast">{toast}</div>}
+    {toast && <Toast message={toast} onDismiss={dismiss} />}
+    {dialog}
   </div>
 }
 

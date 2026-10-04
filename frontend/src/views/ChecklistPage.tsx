@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Modal } from '../components/ui/Modal'
 import { Button } from '../components/ui/Button'
+import { Toast } from '../components/ui/Toast'
+import { useToast } from '../components/ui/useToast'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import {
   Check, ChevronLeft, ChevronRight, ClipboardCheck, GripVertical, Pencil, Plus, Trash2, CalendarClock, Archive,
@@ -51,7 +53,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
   const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
-  const [toast, setToast] = useState('')
+  const { message: toast, showToast, dismiss } = useToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmStep, setConfirmStep] = useState<'initial' | 'warning'>('initial')
   const [dragId, setDragId] = useState<string | null>(null)
@@ -65,9 +67,9 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
       setDay(r.day)
       setSubmitted(r.submitted)
       setShowFinalization(r.show_finalization)
-    }).catch(() => setToast('بارگذاری چک‌لیست انجام نشد'))
+    }).catch(() => showToast('بارگذاری چک‌لیست انجام نشد'))
       .finally(() => setLoading(false))
-  }, [selectedDate])
+  }, [selectedDate, showToast])
 
   useEffect(() => { load() }, [load])
 
@@ -102,7 +104,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
       setNewText('')
       inputRef.current?.focus()
     } catch {
-      setToast('افزودن مورد انجام نشد')
+      showToast('افزودن مورد انجام نشد')
     } finally { setBusy(false) }
   }
 
@@ -112,7 +114,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
     try {
       await editChecklistItem(item.id, { done: !item.done }, selectedDate)
     } catch {
-      setToast('تغییر وضعیت ذخیره نشد')
+      showToast('تغییر وضعیت ذخیره نشد')
       load()
     }
   }
@@ -132,7 +134,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
     try {
       await deleteChecklistItem(id, selectedDate)
     } catch {
-      setToast('حذف مورد انجام نشد؛ دوباره تلاش کن.')
+      showToast('حذف مورد انجام نشد؛ دوباره تلاش کن.')
       load()
     }
   }
@@ -149,7 +151,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
     try {
       await editChecklistItem(editingId, { text: editText.trim() }, selectedDate)
     } catch {
-      setToast('ویرایش مورد انجام نشد')
+      showToast('ویرایش مورد انجام نشد')
       load()
     }
   }
@@ -166,7 +168,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
     try {
       await reorderChecklist(newItems.map((i) => i.id), selectedDate)
     } catch {
-      setToast('ترتیب موارد ذخیره نشد')
+      showToast('ترتیب موارد ذخیره نشد')
       load()
     }
   }
@@ -189,9 +191,8 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
       } else if (result.report_queued) {
         msg += ' — گزارش در صف ارسال'
       }
-      setToast(msg)
-      window.setTimeout(() => setToast(''), 4000)
-    } catch { setToast('خطا در ثبت روز') }
+      showToast(msg, 4000)
+    } catch { showToast('خطا در ثبت روز') }
     finally { setBusy(false); finalizingRef.current = false }
   }
 
@@ -267,7 +268,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
                 newItems.splice(toIdx, 0, moved)
                 setItems(newItems)
                 reorderChecklist(newItems.map((i) => i.id), selectedDate).catch(() => {
-                  setToast('ترتیب موارد ذخیره نشد')
+                  showToast('ترتیب موارد ذخیره نشد')
                   load()
                 })
               }
@@ -419,7 +420,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
         </div>
       )}
 
-      {toast && <div className="xp-toast">{toast}</div>}
+      {toast && <Toast message={toast} onDismiss={dismiss} />}
     </div>
   )
 }

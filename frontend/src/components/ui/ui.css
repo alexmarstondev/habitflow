@@ -33,12 +33,16 @@
 .tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--line);background:var(--surface-2)}
 
 /* Toast ------------------------------------------------------------------ */
-.toast{display:flex;align-items:center;gap: var(--sp-8);padding: var(--sp-10) var(--sp-12);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font-size: var(--font-size-label);animation:ui-slide-in var(--motion-fast) var(--ease-out-quint) both}
+/* The only .toast definition: position, box, entrance and tones. The competing
+   block that used to live in motion.css declared `.ok`/`.err` variants nothing
+   rendered, and its transform was overridden by the translateY-only keyframes
+   here, so the toast entered off-centre and stayed off-centre. */
+.toast{position:fixed;left:50%;bottom:96px;z-index:90;transform:translateX(-50%);display:flex;align-items:center;gap: var(--sp-8);padding: var(--sp-10) var(--sp-12);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font-size: var(--font-size-label);animation:toast-in var(--motion-fast) var(--ease-out-quint) both}
 .toast>span{flex:1;min-width:0}
 .toast-ok{border-color:color-mix(in srgb,var(--success) 40%,var(--line));background:color-mix(in srgb,var(--success) 10%,var(--surface));color:var(--success)}
 .toast-error{border-color:color-mix(in srgb,var(--danger) 45%,var(--line));background:color-mix(in srgb,var(--danger) 10%,var(--surface));color:var(--danger)}
 .toast-info{color:var(--ink)}
-@keyframes ui-slide-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* Skeleton --------------------------------------------------------------- */
 .skeleton{position:relative;display:block;overflow:hidden;background:color-mix(in srgb,var(--surface-raised,var(--surface-2)) 88%,var(--line));border-radius:var(--radius-control)}

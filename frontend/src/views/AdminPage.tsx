@@ -5,6 +5,7 @@ import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Toast } from '../components/ui/Toast'
+import { useToast } from '../components/ui/useToast'
 import { Modal } from '../components/ui/Modal'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
@@ -246,17 +247,16 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
 
 function FeaturesPane({ group, busyGuard }: { group: AdminGroup; busyGuard: () => void }) {
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState('')
+  const { message: toast, showToast, dismiss } = useToast()
 
   async function patch(payload: Parameters<typeof updateAdminGroup>[1]) {
     setBusy(true)
     try {
       await updateAdminGroup(group.id, payload)
-      setToast('ذخیره شد')
-      window.setTimeout(() => setToast(''), 2200)
+      showToast('ذخیره شد', 2200)
       busyGuard()
     } catch (e) {
-      setToast(e instanceof Error ? e.message : 'خطا')
+      showToast(e instanceof Error ? e.message : 'خطا')
     } finally { setBusy(false) }
   }
 
@@ -274,7 +274,7 @@ function FeaturesPane({ group, busyGuard }: { group: AdminGroup; busyGuard: () =
         </div>
       ))}
     </div>
-    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
+      {toast && <Toast tone="ok" className="inline-toast" message={toast} onDismiss={dismiss} />}
   </>
 }
 
@@ -285,7 +285,7 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
   const [reminders, setReminders] = useState('60')
   const [summaryHour, setSummaryHour] = useState('23:55')
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState('')
+  const { message: toast, showToast, dismiss } = useToast()
 
   async function save() {
     setBusy(true)
@@ -297,11 +297,10 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
         reminder_minutes_before: reminders.split(',').map((value) => Number(value.trim())).filter((n) => n > 0),
         summary_hour: summaryHour,
       })
-      setToast('زمان‌بندی ذخیره شد')
-      window.setTimeout(() => setToast(''), 2200)
+      showToast('زمان‌بندی ذخیره شد', 2200)
       onSaved()
     } catch (e) {
-      setToast(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
+      showToast(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
     } finally { setBusy(false) }
   }
 
@@ -330,22 +329,21 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
       </label>
       <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره زمان‌بندی</button>
     </div>
-    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
+      {toast && <Toast tone="ok" className="inline-toast" message={toast} onDismiss={dismiss} />}
   </>
 }
 
 function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: GroupDetail | null; onSaved: () => void }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const { message: toast, tone, showToast, dismiss } = useToast()
   const custom = detail?.welcome.custom_text
   // The stored text is server-escaped; mirror that for the live preview so
   // what you see is exactly what the group will receive.
   const previewText = escapeHtml(text.trim()) || custom || 'به Ascend خوش اومدی، <b>دوست عزیز</b>! …'
 
   function flash(kind: 'ok' | 'err', message: string) {
-    setToast({ kind, text: message })
-    window.setTimeout(() => setToast(null), 3000)
+    showToast(message, 3000, kind === 'err' ? 'error' : 'ok')
   }
 
   async function saveWelcome() {
@@ -403,7 +401,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
     <div className="onboard-row">
       <button className="btn primary" disabled={busy || !text.trim()} onClick={() => void saveWelcome()}>ذخیره متن</button>
     </div>
-    {toast && <Toast tone={toast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={toast.text} />}
+    {toast && <Toast tone={tone} className="inline-toast" message={toast} onDismiss={dismiss} />}
   </>
 }
 
@@ -544,7 +542,7 @@ function FeaturesTab({ role }: { role: AdminSession['role'] }) {
 function ReportsTab({ role }: { role: AdminSession['role'] }) {
   const [reports, setReports] = useState<AdminReportView[] | null>(null)
   const [configured, setConfigured] = useState(0)
-  const [toast, setToast] = useState('')
+  const { message: toast, showToast, dismiss } = useToast()
 
   const load = useCallback(() => {
     getAdminReports().then((r) => { setReports(r.reports); setConfigured(r.destinations_configured) })
@@ -555,23 +553,21 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
   async function resend(id: string) {
     try {
       await retryAdminReport(id)
-      setToast('برای ارسال مجدد صف شد')
+      showToast('برای ارسال مجدد صف شد')
       load()
     } catch (e) {
-      setToast(e instanceof Error ? e.message : 'خطا')
+      showToast(e instanceof Error ? e.message : 'خطا')
     }
-    window.setTimeout(() => setToast(''), 2400)
   }
 
   async function sendTest() {
     try {
       await sendTestAdminReport()
-      setToast('گزارش تست برای همه مقصدها ارسال شد')
+      showToast('گزارش تست برای همه مقصدها ارسال شد')
       load()
     } catch (e) {
-      setToast(e instanceof Error ? e.message : 'خطا')
+      showToast(e instanceof Error ? e.message : 'خطا')
     }
-    window.setTimeout(() => setToast(''), 2600)
   }
 
   return <section className="settings-card wide">
@@ -581,7 +577,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
         <button className="btn secondary" onClick={() => void sendTest()}><Send size={13} /> ارسال گزارش تست</button>
       )}
     </header>
-    {toast && <Toast tone="ok" className="inline-toast" message={toast} />}
+      {toast && <Toast tone="ok" className="inline-toast" message={toast} onDismiss={dismiss} />}
     {!reports ? <ViewSkeleton /> : !reports.length ? <EmptyState title="هنوز گزارشی ساخته نشده." /> :
       <table className="admin-table">
         <thead><tr><th>گزارش</th><th>زمان</th><th>ارسال</th><th>وضعیت مقصدها</th><th /></tr></thead>
@@ -708,7 +704,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
   const [g, setG] = useState(detail?.goodbye)
   const [tag, setTag] = useState(detail?.tag)
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const { message: toast, tone, showToast, dismiss } = useToast()
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -718,7 +714,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
   if (!detail || !m || !g || !tag) return <ViewSkeleton />
 
   function flash(kind: 'ok' | 'err', text: string) {
-    setToast({ kind, text }); window.setTimeout(() => setToast(null), 3000)
+    showToast(text, 3000, kind === 'err' ? 'error' : 'ok')
   }
 
   async function save() {
@@ -789,7 +785,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
     <div className="onboard-row">
       <button className="btn primary" disabled={busy} onClick={() => void save()}>ذخیره تنظیمات</button>
     </div>
-    {toast && <Toast tone={toast.kind === 'err' ? 'error' : 'ok'} className="inline-toast" message={toast.text} />}
+    {toast && <Toast tone={tone} className="inline-toast" message={toast} onDismiss={dismiss} />}
   </>
 }
 
