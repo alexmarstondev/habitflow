@@ -221,13 +221,14 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
           <label className="field">
             <span>نام نمایشی</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
-              placeholder="مثلاً آرشام" autoComplete="off" name="hf_display_off" />
+              placeholder="مثلاً آرشام" autoComplete="off" name="hf_display_off" autoFocus />
           </label>
         )}
         <label className="field">
           <span><Mail size={13} /> ایمیل</span>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com" autoComplete="email" maxLength={254} dir="ltr" />
+            placeholder="you@example.com" autoComplete="email" maxLength={254} dir="ltr"
+            autoFocus={mode === 'login'} />
         </label>
         <label className="field">
           <span><Lock size={13} /> رمز عبور</span>
@@ -253,6 +254,11 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
         ادامه بدون ورود (مهمان)
       </button>
+
+      {/* Reassurance footer (Clerk-style) — plain text, no fabricated links. */}
+      <p className="auth-footnote">
+        <Lock size={12} /> نشست امن؛ هر وقت خواستی از حساب خارج می‌شوی — با ایمیل، گوگل یا تلگرام.
+      </p>
     </div>
   </main>
 }

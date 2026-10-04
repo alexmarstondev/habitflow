@@ -135,7 +135,9 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   const handle = (profile.username || tgUser?.username || '').replace(/^@/, '')
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(profile.display_name || '')
-  const [photoUrl, setPhotoUrl] = useState(profile.photo_url || '')
+  // The server returns an uploaded photo as a data: URL for display; never
+  // seed the https-only "آدرس تصویر" field with it (save would 422).
+  const [photoUrl, setPhotoUrl] = useState(() => profile.photo_url?.startsWith('data:') ? '' : profile.photo_url || '')
   const [avatarIcon, setAvatarIcon] = useState(profile.avatar_icon || '')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -197,6 +199,9 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       await uploadAvatar(cropped)
       setCropSource(null)
       void refresh()
+      // The topbar/identity snapshot in App is fetched once per session —
+      // reload after a successful upload (same pattern as saveProfile).
+      window.setTimeout(() => window.location.reload(), 350)
     } catch (error) {
       setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره تصویر انجام نشد.')
     } finally { setAvatarBusy(false) }
@@ -204,7 +209,10 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
 
   async function handleAvatarRemove() {
     setAvatarBusy(true)
-    try { await removeAvatar(); setCropSource(null); void refresh() } catch (error) { setSaveError(error instanceof Error ? error.message : 'حذف تصویر انجام نشد.') } finally { setAvatarBusy(false) }
+    try {
+      await removeAvatar(); setCropSource(null); void refresh()
+      window.setTimeout(() => window.location.reload(), 350)
+    } catch (error) { setSaveError(error instanceof Error ? error.message : 'حذف تصویر انجام نشد.') } finally { setAvatarBusy(false) }
   }
 
   async function saveProfile() {

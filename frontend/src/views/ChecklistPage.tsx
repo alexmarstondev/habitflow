@@ -11,6 +11,7 @@ import {
 } from '../api'
 import './ChecklistPage.css'
 import { percentOf, toFaDigits } from '../lib/format'
+import { animateNumber, animateSuccess } from '../lib/motion/anime'
 
 function addDays(date: string | undefined, amount: number): string {
   const value = new Date(`${date ?? new Date().toISOString().slice(0, 10)}T12:00:00`)
@@ -73,6 +74,24 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
   const done = items.filter((i) => i.done).length
   const total = items.length
   const progress = percentOf(done, total)
+
+  // Micro-motion (Anime.js): count the «n/m (٪)» text through the change
+  // instead of teleporting it; the bar fill itself stays CSS-transitioned.
+  const prevDone = useRef<number | null>(null)
+  useEffect(() => {
+    const element = document.querySelector<HTMLElement>('.checklist-progress-text')
+    const from = prevDone.current
+    prevDone.current = done
+    if (element && from !== null && from !== done) {
+      animateNumber(from, done, element, {
+        duration: 420,
+        format: (value) => {
+          const current = Math.round(value)
+          return `${toFaDigits(current)}/${toFaDigits(total)} (${toFaDigits(percentOf(current, total))}٪)`
+        },
+      })
+    }
+  }, [done, total])
 
   async function addItem() {
     if (!newText.trim() || busy) return
@@ -257,7 +276,10 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
           >
             <button
               className={`checklist-checkbox ${item.done ? 'checked' : ''}`}
-              onClick={() => toggleItem(item)}
+              onClick={(event) => {
+                toggleItem(item)
+                if (!item.done) animateSuccess(event.currentTarget)
+              }}
               aria-label={item.done ? 'انجام‌نشده' : 'انجام‌شده'}
             >
               {item.done && (

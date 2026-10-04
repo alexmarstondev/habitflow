@@ -9,7 +9,10 @@ export default defineConfig([
   // `dist` is build output. The Python caches are excluded because a stray
   // `.pytest_cache` with a broken ACL under this folder makes ESLint's file
   // walker fail with EPERM before it can lint anything.
-  globalIgnores(['dist', '**/node_modules/**', '**/.pytest_cache/**', '**/__pycache__/**', '**/*.pyc']),
+  // `components/ui/charts` is vendored Bklit UI (MIT, shadcn registry output)
+  // kept byte-faithful to upstream except path/comment tweaks — linting it
+  // against this repo's rules only produces noise, so it is exempt.
+  globalIgnores(['dist', '**/node_modules/**', '**/.pytest_cache/**', '**/__pycache__/**', '**/*.pyc', 'src/components/ui/charts/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

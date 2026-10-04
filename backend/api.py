@@ -688,14 +688,20 @@ def update_me(
     if photo_url and not re.match(r"^https://", photo_url, re.IGNORECASE):
         raise HTTPException(status_code=422, detail="آدرس تصویر باید با https شروع شود.")
     user["display_name"] = name[:80] or user.get("display_name", "")
-    if photo_url:
-        user["photo_url"] = photo_url
-    else:
-        user.pop("photo_url", None)
+    # Avatar priority (Section 9.14): uploaded photo > explicit https photo >
+    # chosen emoji icon. Setting one form of identity clears the other so the
+    # three never disagree between /api/me, /api/overview and the UI.
     if avatar_icon:
         user["avatar_icon"] = avatar_icon
+        user.pop("avatar_data", None)
+        user.pop("avatar_updated_at", None)
     else:
         user.pop("avatar_icon", None)
+    if photo_url:
+        user["photo_url"] = photo_url
+        user.pop("avatar_icon", None)
+    else:
+        user.pop("photo_url", None)
     habitflow.save_data(habitflow.data)
     return {
         "ok": True,
@@ -746,6 +752,8 @@ def upload_avatar(payload: AvatarPayload, user_id: Optional[int] = Query(default
     user = habitflow.get_user(user_id)
     user["avatar_data"] = data_url
     user["avatar_updated_at"] = datetime.now().isoformat()
+    # An explicit upload beats any previously chosen emoji icon (Section 9.14).
+    user.pop("avatar_icon", None)
     habitflow.save_data(habitflow.data)
     return {"ok": True, "photo_url": data_url, "updated_at": user["avatar_updated_at"]}
 
@@ -2300,6 +2308,10 @@ def get_overview(user_id: Optional[int] = Query(default=None), authorization: Op
     today = date.fromisoformat(habitflow.today_key())
 
     profile = habitflow.build_profile_view(uid)  # type: ignore[arg-type]
+    # Same avatar override as /api/me so the uploaded photo and chosen icon
+    # appear on the dashboard, not just on the profile page.
+    profile["photo_url"] = user.get("avatar_data") or _avatar_proxy_url(user, user_id)
+    profile["avatar_icon"] = user.get("avatar_icon", "")
     week_rows = aggregate_days(user, 7, today)
     unread = unread_count(user)
     focus = focus_summary(user, today)

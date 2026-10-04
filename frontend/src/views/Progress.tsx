@@ -4,7 +4,9 @@ import { getActivity, getAnalytics, getAchievements, getFocusHistory, getNutriti
 import { Tabs } from '../components/ui/Tabs'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { StatBlock } from '../components/ui/StatBlock'
-import { ChartLine } from '../components/ui/ChartLine'
+import { AreaChart } from '../components/ui/charts/area-chart'
+import { Area } from '../components/ui/charts/area'
+import { XAxis } from '../components/ui/charts/x-axis'
 import { ListRow } from '../components/ui/ListRow'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { Button } from '../components/ui/Button'
@@ -22,7 +24,7 @@ const AnalyticsPage = lazy(() => import('./AnalyticsPage'))
 type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'nutrition' | 'consistency' | 'xp' | 'analytics'
 /** The four series the Overview trend switcher offers (Section 9.3). */
 type OverviewMetric = 'consistency' | 'focus' | 'habits' | 'study'
-type Point = { label: string; value: number }
+type Point = { date: string; label: string; value: number }
 
 const DOMAINS: { key: Domain; label: string; icon: typeof Activity }[] = [
   { key: 'overview', label: 'نمای کلی', icon: BarChart3 },
@@ -55,7 +57,7 @@ function metricUnit(domain: Domain): string {
 }
 
 function buildActivityPoints(domain: Domain, days: ActivityRow[]): Point[] {
-  return days.map((row) => ({ label: dateLabel(row.date), value: metricValue(domain, row) }))
+  return days.map((row) => ({ date: row.date, label: dateLabel(row.date), value: metricValue(domain, row) }))
 }
 
 function focusMinutes(session: FocusSession): number {
@@ -70,13 +72,13 @@ function buildFocusPoints(sessions: FocusSession[]): Point[] {
     if (session.mode !== 'study') continue
     grouped.set(session.date, (grouped.get(session.date) ?? 0) + focusMinutes(session))
   }
-  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ label: dateLabel(date), value }))
+  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, label: dateLabel(date), value }))
 }
 
 function buildXpPoints(events: XPEvent[]): Point[] {
   const grouped = new Map<string, number>()
   for (const event of events) grouped.set(event.at.slice(0, 10), (grouped.get(event.at.slice(0, 10)) ?? 0) + event.amount)
-  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ label: dateLabel(date), value }))
+  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, label: dateLabel(date), value }))
 }
 
 /** Sum of the last 7 rows minus the 7 before them — a real period comparison. */
@@ -176,7 +178,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     if (active === 'xp') return xp ? buildXpPoints(xp.events) : []
     if (active === 'nutrition') {
       if (!nutrition) return []
-      return nutrition.totals.calories > 0 ? [{ label: dateLabel(nutrition.date), value: nutrition.totals.calories }] : []
+      return nutrition.totals.calories > 0 ? [{ date: nutrition.date, label: dateLabel(nutrition.date), value: nutrition.totals.calories }] : []
     }
     if (active === 'study') return buildFocusPoints(focusSessions)
     return days ? buildActivityPoints(active, days) : []
@@ -316,7 +318,13 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
       </div>
 
       {hasPoints
-        ? <ChartLine data={points} unit={metricUnit(active)} height={200} />
+        ? <div className="bklit-chart progress-trend-chart">
+            <AreaChart data={points} xDataKey="date" dateLabels={points.map((point) => point.label)} animationDuration={900}
+              margin={{ top: 24, right: 16, bottom: 24, left: 16 }} style={{ height: 200 }}>
+              <Area dataKey="value" />
+              <XAxis />
+            </AreaChart>
+          </div>
         : <EmptyState
           title={`${domainLabel} هنوز شروع نشده`}
           description="وقتی اولین داده‌ی واقعی این حوزه ثبت شود، روند و تاریخچه‌اش اینجا ساخته می‌شود."

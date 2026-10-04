@@ -8,9 +8,9 @@
 .nutrition-targets input,.food-quantity input,.quantity-control input,.meal-entry input,.meal-entry select,.unit-select select{width:100%;min-width:0;padding: var(--sp-10) var(--sp-12);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;font:500 12px var(--font-sans)}
 .nutrition-targets input:focus,.food-quantity input:focus,.quantity-control input:focus,.meal-entry input:focus,.meal-entry select:focus,.unit-select select:focus{outline:0;border-color:var(--accent);box-shadow:var(--ring)}
 .nutrition-summary{display:grid;grid-template-columns:148px 1fr minmax(260px,1.1fr);align-items:center;gap: var(--sp-26);padding: var(--sp-24);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
-.nutrition-ring{display:grid;place-items:center;width:136px;height:136px;border-radius:50%;background:conic-gradient(var(--accent) var(--progress),var(--surface-2) 0);position:relative}
-.nutrition-ring::after{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--surface)}
-.nutrition-ring>div{position:relative;z-index:1;display:grid;justify-items:center;gap: var(--sp-2)}
+.nutrition-ring{display:grid;place-items:center;width:136px;height:136px;border-radius:50%;position:relative}
+.nutrition-ring>*{grid-area:1/1}
+.nutrition-ring-center{display:grid;justify-items:center;gap: var(--sp-2);pointer-events:none}
 .nutrition-ring b{font:700 27px var(--font-num)}
 .nutrition-ring small{color:var(--muted);font-size: var(--font-size-micro-10)}
 .nutrition-summary-copy{display:grid;gap: var(--sp-4)}.nutrition-summary-copy h2{font-size: var(--font-size-metric)}.nutrition-summary-copy p{margin: 0;color:var(--muted);font-size: var(--font-size-label);line-height:1.8}

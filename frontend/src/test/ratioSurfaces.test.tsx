@@ -147,12 +147,25 @@ describe('Calorie ring', () => {
     })
 
     render(<CaloriesPage />)
+    // The conic `--progress` ring was replaced by the vendored Bklit RingChart.
+    // Same scenario, same intent: 500 kcal consumed with a 0-calorie target
+    // must render a *full* ring, not an empty one. The progress arc's `d` is
+    // "" while empty, so a drawn ring contributes a second path beside the
+    // always-present background arc.
     const ring = await waitFor(() => {
       const node = document.querySelector('.nutrition-ring')
       expect(node).not.toBeNull()
+      const drawn = Array.from(node!.querySelectorAll('path')).filter(
+        (path) => (path.getAttribute('d') ?? '').length > 0,
+      )
+      expect(drawn.length).toBeGreaterThanOrEqual(2)
       return node as HTMLElement
-    })
-    expect(ring.style.getPropertyValue('--progress')).toBe('360deg')
+    }, { timeout: 3000 })
+    // Centre clamps the negative remainder instead of rendering it.
+    expect(ring.querySelector('.nutrition-ring-center b')?.textContent).toBe('۰')
+    // Headline reports food already eaten — the zero-denominator case.
+    expect(document.body.textContent).toContain('کالری عبور کرده‌ای')
+    expect(document.body.textContent).not.toContain('NaN')
   })
 })
 

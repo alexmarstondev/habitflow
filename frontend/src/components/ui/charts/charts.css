@@ -1,0 +1,135 @@
+/* ------------------------------------------------------------------
+   Bklit UI (MIT) vendored charts — CSS bridge for a Tailwind-less app.
+
+   The vendored components ship Tailwind utility classes. Rather than
+   adopting Tailwind into the whole build, this file implements exactly
+   the utility subset those components use, plus the shadcn semantic
+   tokens they read, mapped onto the existing ZENTRA theme tokens.
+   Zero hardcoded colour: everything resolves through var()/color-mix.
+   ------------------------------------------------------------------ */
+
+/* ZENTRA's `--muted` is a TEXT colour; shadcn's `--muted` is a surface.
+   The chart scope below redefines `--muted` as the surface (for bg-muted),
+   so the app's muted text colour is captured here first, outside the scope. */
+:root { --muted-text: var(--muted); }
+
+/* shadcn semantic + chart tokens, scoped to the chart root
+   (pass className="bklit-chart …" on every integration). */
+.bklit-chart {
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--muted-text);
+  --border: var(--line);
+  --color: var(--muted-foreground);
+
+  --chart-4: color-mix(in srgb, var(--chart-3) 65%, white);
+  --chart-5: color-mix(in srgb, var(--chart-2) 65%, var(--accent));
+  --chart-background: transparent;
+  --chart-foreground: var(--ink);
+  --chart-foreground-muted: var(--muted-text);
+  --chart-label: var(--muted-text);
+  --chart-grid: var(--line);
+  --chart-line-primary: var(--accent);
+  --chart-line-secondary: var(--chart-2);
+  --chart-brush-border: var(--line);
+  --chart-crosshair: color-mix(in srgb, var(--muted-text) 60%, transparent);
+  --chart-indicator-color: var(--accent);
+  --chart-indicator-secondary-color: var(--chart-2);
+  --chart-marker-background: var(--surface-2);
+  --chart-marker-foreground: var(--ink);
+  --chart-marker-border: var(--line);
+  --chart-marker-badge-background: var(--accent);
+  --chart-marker-badge-foreground: var(--on-accent);
+  --chart-segment-background: var(--accent-soft);
+  --chart-segment-line: var(--accent);
+  --chart-tooltip-background: var(--elevated);
+  --chart-tooltip-foreground: var(--ink);
+  --chart-tooltip-muted: var(--muted-text);
+}
+
+/* ---- utility subset used by the vendored components ---- */
+
+/* display / position */
+.absolute { position: absolute }
+.relative { position: relative }
+.inset-0 { inset: 0 }
+.flex { display: flex }
+.inline-flex { display: inline-flex }
+.inline-block { display: inline-block }
+.grid { display: grid }
+.flex-col { flex-direction: column }
+.items-center { align-items: center }
+.justify-center { justify-content: center }
+.justify-between { justify-content: space-between }
+.gap-1 { gap: 0.25rem }
+.gap-2 { gap: 0.5rem }
+.gap-4 { gap: 1rem }
+.shrink-0 { flex-shrink: 0 }
+.space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem }
+.z-50 { z-index: 50 }
+.overflow-hidden { overflow: hidden }
+.overflow-visible { overflow: visible }
+.pointer-events-none { pointer-events: none }
+.select-none { user-select: none }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0 }
+
+/* sizing */
+.aspect-square { aspect-ratio: 1 / 1 }
+.h-2\.5 { height: 0.625rem }
+.h-6 { height: 1.5rem }
+.h-12 { height: 3rem }
+.w-2\.5 { width: 0.625rem }
+.w-12 { width: 3rem }
+.w-full { width: 100% }
+.min-w-\[140px\] { min-width: 140px }
+.size-full { width: 100%; height: 100% }
+
+/* spacing */
+.mb-2 { margin-bottom: 0.5rem }
+.mt-0\.5 { margin-top: 0.125rem }
+.mt-2 { margin-top: 0.5rem }
+.px-3 { padding-left: 0.75rem; padding-right: 0.75rem }
+.px-4 { padding-left: 1rem; padding-right: 1rem }
+.py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem }
+.py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem }
+.pr-2 { padding-right: 0.5rem }
+
+/* typography */
+.text-left { text-align: left }
+.text-center { text-align: center }
+.text-xs { font-size: 0.75rem; line-height: 1rem }
+.text-sm { font-size: 0.875rem; line-height: 1.25rem }
+.font-medium { font-weight: 500 }
+.leading-none { line-height: 1 }
+.tracking-wide { letter-spacing: 0.025em }
+.tabular-nums { font-variant-numeric: tabular-nums }
+.whitespace-nowrap { white-space: nowrap }
+.whitespace-pre { white-space: pre }
+.text-white { color: white }
+
+/* colour (theme-token only) */
+.text-foreground { color: var(--foreground) }
+.text-chart-label { color: var(--chart-label) }
+.text-chart-tooltip-foreground { color: var(--chart-tooltip-foreground) }
+.text-chart-tooltip-muted { color: var(--chart-tooltip-muted) }
+.bg-zinc-900 { background-color: color-mix(in srgb, var(--foreground) 12%, var(--background)) }
+.bg-muted\/50 { background-color: color-mix(in srgb, var(--muted) 50%, transparent) }
+.bg-chart-tooltip-background { background-color: var(--chart-tooltip-background) }
+
+/* effects */
+.rounded-lg { border-radius: 0.5rem }
+.rounded-full { border-radius: 9999px }
+.shadow-lg { box-shadow: 0 10px 15px -3px color-mix(in srgb, black 10%, transparent), 0 4px 6px -4px color-mix(in srgb, black 10%, transparent) }
+.backdrop-blur-md { backdrop-filter: blur(12px) }
+.transition-opacity { transition-property: opacity }
+.duration-200 { transition-duration: 200ms }
+.ease-out { transition-timing-function: cubic-bezier(0, 0, 0.2, 1) }
+.ease-in-out { transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) }
+
+/* arbitrary custom-property utilities */
+.\[--color\:var\(--muted-foreground\)\] { --color: var(--muted-foreground) }
+.\[--shimmering-color\:var\(--foreground\)\] { --shimmering-color: var(--foreground) }
+
+/* dark-theme tooltip variants: the app themes itself (no .dark class),
+   so the base rules above serve both modes. */

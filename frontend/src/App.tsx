@@ -13,7 +13,6 @@ import Onboarding from './shell/Onboarding'
 import { HABIT_CATEGORIES } from './lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
-import { BrandMark } from './components/Brand'
 import { ReportButton, ReportModal } from './components/ReportModal'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
@@ -37,6 +36,7 @@ const VIEW_BY_PATH: Record<string, View> = {
   appearance: 'appearance',
   progress: 'progress',
   calories: 'calories',
+  landing: 'landing',
 }
 function viewFromPath(): View {
   const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
@@ -404,6 +404,12 @@ function App() {
   }
 
   // ---- auth gates ----
+  // /landing is the public marketing page: it renders before any gate so an
+  // anonymous visitor never sees a spinner. `#login` (the page's own CTA)
+  // falls through to the normal login flow below.
+  if (view === 'landing' && !loginRequested) return <Suspense fallback={<LoadingScreen label="زنترا" />}>
+    <LandingPage />
+  </Suspense>
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
     if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
@@ -453,6 +459,7 @@ function App() {
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
+      case 'landing': return <LandingPage />
       case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView onNavigate={handleNavigateWithTransition} />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={handleNavigateWithTransition} />
@@ -486,9 +493,13 @@ function App() {
 
     <div className="os-main">
       <header className="topbar os-topbar">
-        {/* Section 9.1 correction — the wolf mark is the brand identity and
-            belongs in the top bar as well as the sidebar header. */}
-        <BrandMark size={26} />
+        {/* Rightmost slot in RTL now belongs to ME — the profile avatar,
+            not the brand mark (Section 9.14: identity leads the top bar). */}
+        <button className="icon-btn top-profile" aria-label="پروفایل" title="پروفایل"
+          onClick={() => handleNavigateWithTransition('profile')}>
+          <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
+            name={identity?.name || 'کاربر'} size={26} ring />
+        </button>
         <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
           <Search size={15} /> <span>جستجوی سریع…</span> <kbd>Ctrl K</kbd>
         </button>
@@ -541,11 +552,6 @@ function App() {
             onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>
             <ZentraIcon name="plus" size={17} strokeWidth={2.2} />
           </button>
-          <button className="icon-btn top-profile" aria-label="پروفایل" title="پروفایل"
-            onClick={() => handleNavigateWithTransition('profile')}>
-            <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
-              name={identity?.name || 'کاربر'} size={24} />
-          </button>
           <button className="logout-button" onClick={() => { void logout().then(() => window.location.reload()) }}>خروج</button>
         </div>
         <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} />
@@ -596,6 +602,7 @@ function App() {
 
 const WelcomePage = lazy(() => import('./views/WelcomePage'))
 const LoginView = lazy(() => import('./views/LoginView'))
+const LandingPage = lazy(() => import('./pages/Landing/LandingPage'))
 
 function LazyLogin({ onDone }: { onDone: () => void }) {
   return <Suspense fallback={

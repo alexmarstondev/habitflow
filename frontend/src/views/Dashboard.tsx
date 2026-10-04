@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Check, Circle } from 'lucide-react'
 import {
   getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, toggleHabit,
@@ -18,6 +18,10 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { ZentraIcon, type ZentraName } from '../components/ui/ZentraIcon'
+import { LineChart } from '../components/ui/charts/line-chart'
+import { Line } from '../components/ui/charts/line'
+import { XAxis } from '../components/ui/charts/x-axis'
+import { animatePageEnter } from '../lib/motion/anime'
 import { percentOf, toFaDigits } from '../lib/format'
 import './Dashboard.css'
 
@@ -145,6 +149,13 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
 
   // The last 3–5, not a second full Activity page.
   const recent = (activity?.events ?? []).slice(0, 5)
+
+  // Micro-motion (Anime.js): Home's activity feed is the one list without a
+  // CSS stagger — reveal it once, when data actually lands. No-op when empty
+  // or under reduced motion (handled inside the helper).
+  useEffect(() => {
+    animatePageEnter('.home-activity .activity-event', { delayStep: 45, duration: 340 })
+  }, [recent.length])
 
   const [lastSynced, setLastSynced] = useState(data)
   if (data && data !== lastSynced) {
@@ -506,34 +517,30 @@ function MomentumCard({ streak, best, weekly, hasWeekData }: { streak: number; b
 }
 
 /* -------------------------------------------------------------------------
-   6 — Weekly rhythm: شنبه → جمعه as low/medium/high dots from the real
-   week scores. No axes, no graph box, no animation theatre.
+   6 — Weekly rhythm: the real week scores as one compact trend line —
+   no axes theatre, no decoration, شنبه → جمعه in Persian order.
    ------------------------------------------------------------------------- */
 function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
-  const byDay = new Map<number, ActivityRow>()
-  for (const row of week) {
-    const day = new Date(`${row.date}T12:00:00`).getDay()
-    if (!Number.isNaN(day)) byDay.set(day, row)
-  }
   const activeDays = week.filter((row) => row.score > 0).length
+  const labelByDay = new Map(WEEK_RHYTHM.map(({ day, label }) => [day, label]))
+  const rows = [...week]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((row) => {
+      const day = new Date(`${row.date}T12:00:00`).getDay()
+      return { date: row.date, label: labelByDay.get(day) ?? row.date.slice(8), value: row.score }
+    })
   return (
     <section className="home-week" aria-label="ریتم هفته">
       <span className="home-label">این هفته</span>
-      <div className="week-dots">
-        {WEEK_RHYTHM.map(({ day, label, name }) => {
-          const row = byDay.get(day)
-          const score = row?.score ?? 0
-          const tone = score >= 70 ? 'high' : score >= 30 ? 'mid' : score > 0 ? 'low' : 'none'
-          return (
-            <span key={day} className={`week-dot is-${tone}`}
-              title={`${name} · ${toFaDigits(String(score))}٪`}
-              aria-label={`${name}، ${toFaDigits(String(score))}٪`}>
-              <i aria-hidden="true" />
-              <small>{label}</small>
-            </span>
-          )
-        })}
-      </div>
+      {rows.length > 0 && (
+        <div className="bklit-chart home-week-chart">
+          <LineChart data={rows} xDataKey="date" dateLabels={rows.map((row) => row.label)} aspectRatio="3 / 1" animationDuration={700}
+            margin={{ top: 16, right: 12, bottom: 24, left: 12 }}>
+            <Line dataKey="value" strokeWidth={2} />
+            <XAxis />
+          </LineChart>
+        </div>
+      )}
       {activeDays === 0 && <small className="week-empty">هنوز داده‌ای برای این هفته ثبت نشده.</small>}
     </section>
   )
