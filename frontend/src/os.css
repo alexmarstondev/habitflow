@@ -39,6 +39,8 @@
 .side-item svg{width:20px;height:20px}
 .side-item span{white-space:nowrap}
 .side-item kbd{margin-inline-start:auto;color:var(--muted);opacity:.55;font-family:var(--mono);font-size: var(--font-size-micro-9)}
+.side-item .nav-soon{margin-inline-start:auto;font-style:normal}
+.side-item.active .nav-soon{color:color-mix(in srgb,var(--on-accent) 78%,transparent);background:color-mix(in srgb,var(--on-accent) 18%,transparent)}
 .sidebar.collapsed .side-item{justify-content:center;padding: var(--sp-10) 0}
 .sidebar.collapsed .side-item[data-tooltip]:hover::after{content:attr(data-tooltip);position:fixed;inset-inline-end:62px;z-index:60;padding: var(--sp-4) var(--sp-10);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size: var(--font-size-caption);white-space:nowrap;box-shadow:0 6px 22px rgba(0,0,0,.5)}
 .sidebar-foot{display:flex;align-items:center;justify-content:center;gap: var(--sp-8);margin-top: auto;padding-top: var(--sp-12);border-top:1px solid var(--line-soft);color:var(--muted);font-size: var(--font-size-micro-10)}

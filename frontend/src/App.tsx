@@ -67,7 +67,7 @@ const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
 const ProgressView = lazy(() => import('./views/Progress'))
-const CaloriesPage = lazy(() => import('./views/CaloriesPage'))
+const CaloriesSoon = lazy(() => import('./views/CaloriesSoon'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
 
 function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
@@ -460,7 +460,7 @@ function App() {
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
       case 'landing': return <LandingPage />
-      case 'calories': return <CaloriesPage />
+      case 'calories': return <CaloriesSoon />
       case 'profile': return <ProfileView onNavigate={handleNavigateWithTransition} />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={handleNavigateWithTransition} />
       case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={handleNavigateWithTransition} />

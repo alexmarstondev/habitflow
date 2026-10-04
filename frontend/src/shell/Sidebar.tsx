@@ -72,7 +72,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, name, p
               <div className="nav-group-title">{section.title}</div>
             )
           )}
-          {section.items.map(({ view: key, icon, label, shortcut }) => (
+          {section.items.map(({ view: key, icon, label, shortcut, soon }) => (
             <button
               key={key}
               className={`side-item ${view === key ? 'active' : ''}`}
@@ -82,7 +82,9 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, name, p
             >
               <ZentraIcon name={icon} size={17} />
               {!collapsed && <span>{label}</span>}
-              {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
+              {/* A not-yet-shipped destination trades its shortcut for the badge. */}
+              {!collapsed && soon && <i className="chip-soon nav-soon">به‌زودی</i>}
+              {!collapsed && !soon && shortcut && <kbd>{shortcut}</kbd>}
             </button>
           ))}
         </div>

@@ -6,7 +6,7 @@ export type View =
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'appearance' | 'leaderboard' | 'admin'
   | 'progress' | 'calories' | 'landing'
 
-export type NavItem = { view: View; icon: ZentraName; label: string; shortcut?: string }
+export type NavItem = { view: View; icon: ZentraName; label: string; shortcut?: string; soon?: boolean }
 export type NavSection = { title?: string; view?: View; items: NavItem[] }
 
 /**
@@ -26,7 +26,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { view: 'habits', icon: 'habit', label: 'عادت‌ها', shortcut: 'G H' },
       { view: 'checklist', icon: 'checklist', label: 'چک‌لیست', shortcut: 'G C' },
       { view: 'focus', icon: 'focus', label: 'تمرکز', shortcut: 'G F' },
-      { view: 'calories', icon: 'calories', label: 'کالری‌شمار', shortcut: 'G L' },
+      { view: 'calories', icon: 'calories', label: 'کالری‌شمار', shortcut: 'G L', soon: true },
     ],
   },
   {

@@ -78,7 +78,8 @@ type NextAction = {
 
 /**
  * One prioritised suggestion (Section 4). Fixed precedence — Focus > Habits >
- * Checklist > Calories — and never more than one primary action.
+ * Checklist — and never more than one primary action. Calories is a coming
+ * soon destination, so it never becomes the thing Home pushes you toward.
  */
 function nextActionFor(input: {
   viewingToday: boolean
@@ -86,7 +87,6 @@ function nextActionFor(input: {
   focusMinutes: number
   pendingHabits: number
   pendingChecklist: number
-  caloriesShort: boolean
 }): NextAction {
   if (!input.viewingToday) {
     return { key: 'today', message: 'در حال مرور روز دیگری هستی؛ اقدام بعدی فقط برای امروز است.', cta: 'بازگشت به امروز' }
@@ -107,9 +107,6 @@ function nextActionFor(input: {
   }
   if (input.pendingChecklist > 0) {
     return { key: 'checklist', message: 'چک‌لیست امروز ناقص است', cta: 'ادامه بده', view: 'checklist' }
-  }
-  if (input.caloriesShort) {
-    return { key: 'calories', message: 'هدف کالری امروز هنوز کامل نشده', cta: 'ادامه بده', view: 'calories' }
   }
   return { key: 'report', message: 'همه‌چیز امروز ثبت شد.', cta: 'گزارش روز' }
 }
@@ -246,7 +243,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const pendingHabits = stats.total_habits - stats.completed_habits
   const calories = nutrition && viewingToday ? nutrition.totals.calories : null
   const calorieTarget = nutrition?.targets.calories ?? 0
-  const caloriesShort = calories !== null && calorieTarget > 0 && calories < calorieTarget
 
   const action = nextActionFor({
     viewingToday,
@@ -254,7 +250,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     focusMinutes: focus.today_minutes,
     pendingHabits,
     pendingChecklist,
-    caloriesShort,
   })
 
   const todayPercent = percentOf(stats.completed_items, stats.total_items)
