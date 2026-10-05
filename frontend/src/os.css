@@ -203,7 +203,6 @@
 .goal-top button:hover{color:var(--accent-bright)}
 .goal-card p{margin: 0 0 var(--sp-8);color:var(--muted);font-size: var(--font-size-caption);line-height:1.8}
 .goal-progress-line{position:relative;height:8px;margin-bottom: var(--sp-8);background:var(--line-soft);border-radius:99px;overflow:hidden}
-.goal-progress-line.big{height:11px}
 .goal-progress-line i{position:absolute;inset-block:0;inset-inline-start:0;background:linear-gradient(90deg,var(--accent-soft),var(--accent-bright));border-radius:99px;transition:width .4s ease}
 .goal-meta{display:flex;justify-content:space-between;color:var(--muted);font-size: var(--font-size-micro-10)}
 .goal-actions{display:flex;gap: var(--sp-8);margin-top: var(--sp-10)}

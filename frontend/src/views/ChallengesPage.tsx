@@ -5,6 +5,7 @@ import { qk, useApiQuery } from '../queries'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Button } from '../components/ui/Button'
+import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { Avatar } from '../components/ui/Avatar'
@@ -33,7 +34,7 @@ export default function ChallengesPage() {
   const featuredItem = data?.official.find((c) => c.status === 'active' && c.id.startsWith('weekly:'))
     ?? data?.official.find((c) => c.status === 'active')
   useCountThrough(featuredItem && (featuredItem.target ?? 0) > 0 ? featuredItem.progress ?? 0 : null,
-    '.challenge-card.featured .challenge-count',
+    '.challenge-card.featured .progressbar-head span',
     (v) => `${toFaDigits(String(Math.round(v)))} / ${toFaDigits(String(featuredItem?.target ?? 0))}${featuredItem?.unit ? ` ${featuredItem.unit}` : ''}`)
 
   // Completion feedback: a challenge that flips to completed between refetches
@@ -71,7 +72,7 @@ export default function ChallengesPage() {
       <div><span className="section-label">COMPETE & WIN</span><h1>چالش‌ها <em>و رقابت</em></h1></div>
     </header>
     <p className="page-sub">چالش‌های رسمی زنترا و رقابت گروه‌های واقعی خودت — همه از یک منبع مشخص.</p>
-    <div className="range-tabs challenge-status-tabs"><SegmentedControl label="وضعیت چالش‌ها" value={status} onChange={setStatus} options={([['all', 'همه'], ['upcoming', 'آینده'], ['active', 'فعال'], ['completed', 'تکمیل‌شده']] as const).map(([value, label]) => ({ value, label }))} /></div>
+    <SegmentedControl label="وضعیت چالش‌ها" value={status} onChange={setStatus} options={([['all', 'همه'], ['upcoming', 'آینده'], ['active', 'فعال'], ['completed', 'تکمیل‌شده']] as const).map(([value, label]) => ({ value, label }))} />
 
     {/* ---- Featured challenge ---- */}
     {featured && <ChallengeCard challenge={featured} featured />}
@@ -127,13 +128,14 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
     {c.goal && <small className="challenge-goal">هدف: {c.goal}</small>}
 
     {c.target != null && (
-      <div className="goal-progress-line big" aria-label={`${toFaDigits(String(percentOf(c.progress ?? 0, c.target ?? 0)))}٪`}>
-        <i style={{ width: `${percentOf(c.progress ?? 0, c.target ?? 0)}%` }} />
-      </div>
+      <ProgressBar
+        value={percentOf(c.progress ?? 0, c.target ?? 0)}
+        label={hasTarget ? `${toFaDigits(String(c.progress ?? 0))} / ${toFaDigits(String(c.target))}${c.unit ? ` ${c.unit}` : ''}` : undefined}
+        showValue
+      />
     )}
 
     <div className="challenge-meta">
-      {hasTarget && <span className="challenge-count">{toFaDigits(String(c.progress ?? 0))} / {toFaDigits(String(c.target))}{c.unit ? ` ${c.unit}` : ''}</span>}
       {c.duration_days != null && (
         <span><CalendarDays size={12} /> {toFaDigits(String(c.duration_days))} روزه</span>
       )}

@@ -178,7 +178,7 @@ describe('Challenge progress bar', () => {
 
     render(<ChallengesPage />)
     const fill = await waitFor(() => {
-      const node = document.querySelector('.goal-progress-line i')
+      const node = document.querySelector('.progressbar-fill')
       expect(node).not.toBeNull()
       return node as HTMLElement
     })
