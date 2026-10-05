@@ -1031,6 +1031,11 @@ const storageRestoreDone = useRef(false)
   const ss = toFaDigits(String(displayRemaining % 60).padStart(2, '0'))
   const total = preset * 60
   const timerProgress = displayPhase === 'idle' ? 0 : 1 - displayRemaining / total
+  // Timer-specific ring (audit §1.5): 691.15 is 2π·r for the r=110 stroke in
+  // this 240 viewBox. The offset is countdown-driven state, not a generic
+  // percentage, so this circle intentionally stays hand-rolled instead of
+  // using the shared ProgressRing.
+  const TIMER_RING_LENGTH = 691.15
   // A part only ever carries a review when it was set up with tests — "no
   // tests" parts must never show the test block at all.
   const reportHasTests = partTypeHasTests(pendingStudy?.partType ?? partType)
@@ -1099,7 +1104,7 @@ const storageRestoreDone = useRef(false)
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />
             <circle className="focus-ring-fg" cx="120" cy="120" r="110"
-              style={{ strokeDashoffset: 691.15 * (1 - timerProgress) }} />
+              style={{ strokeDashoffset: TIMER_RING_LENGTH * (1 - timerProgress) }} />
           </svg>
           <div className="timer-display" role="timer" aria-live="off">
             <span key={mm} className="tick num">{mm}</span>
