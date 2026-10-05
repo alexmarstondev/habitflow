@@ -368,7 +368,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 /* ----------------------------- Tabs / segmented controls ------------------- */
-.range-tabs button,
+.range-tabs > button,
 .preset-tab {
   position: relative;
   overflow: hidden;
@@ -377,9 +377,9 @@ input[type="checkbox"], input[type="radio"] {
     background-color var(--motion-normal) var(--ease-standard),
     transform var(--motion-fast) var(--ease-standard);
 }
-.range-tabs button:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-.range-tabs button:active { transform: translateY(1px); }
-.range-tabs button.active {
+.range-tabs > button:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.range-tabs > button:active { transform: translateY(1px); }
+.range-tabs > button.active {
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   border-color: color-mix(in srgb, var(--accent-bright) 60%, transparent);
   color: var(--ink);

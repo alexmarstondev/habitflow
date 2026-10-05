@@ -1216,7 +1216,7 @@
 [data-theme] .accent-btn:hover,
 [data-theme] .quick-action:hover { background: linear-gradient(135deg, var(--accent), var(--accent-bright)); color: var(--theme-button-label); box-shadow: 0 10px 24px -14px var(--accent-glow); }
 [data-theme] .side-item.active,
-[data-theme] .range-tabs button.active,
+[data-theme] .range-tabs > button.active,
 [data-theme] .calendar-views button.active,
 [data-theme] .preset-tab.active { color: var(--theme-button-label); background: var(--theme-highlight-strong); }
 [data-theme] .theme-card-concept { color: var(--accent-bright); }

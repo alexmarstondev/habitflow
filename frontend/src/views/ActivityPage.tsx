@@ -12,7 +12,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { StatBlock } from '../components/ui/StatBlock'
 import { Skeleton } from '../components/ui/Skeleton'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { percentOf, toFaDigits } from '../lib/format'
+import { percentOf, toFaDecimal, toFaDigits } from '../lib/format'
 import { formatNumber } from '../lib/format'
 
 const RANGES = [
@@ -111,7 +111,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
   }
 
   const weeks = useMemo(() => {
-    if (!days) return []
+    if (!days?.length) return []
     const first = new Date(days[0].date + 'T00:00:00')
     const lead = (first.getDay() + 1) % 7          // Saturday-start grid
     const cells: (ActivityRow | null)[] = [...Array(lead).fill(null), ...days]
@@ -347,7 +347,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         <StatBlock label="استریک فعالیت" value={<>{toFa(summary.current_streak)} روز</>} />
         <StatBlock label="روزهای فعال" value={toFa(summary.active_days)} />
         <StatBlock label="مجموع امتیاز رشد" value={toFa(summary.total_xp)} />
-        <StatBlock label="فوکوس کل" value={`${toFa(Math.round(summary.total_focus_minutes / 60 * 10) / 10)} ساعت`} />
+        <StatBlock label="فوکوس کل" value={`${toFaDecimal(summary.total_focus_minutes / 60)} ساعت`} />
         <StatBlock label="روزهای عالی" value={toFa(summary.perfect_days)} />
         {summary.best_day && <StatBlock label="بهترین روز" value={faShortDate(summary.best_day.date)} />}
         {summary.best_weekday != null && <StatBlock label="پرکاربردترین روز هفته" value={WEEKDAYS_FA[summary.best_weekday]} />}
