@@ -5,6 +5,7 @@ import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ActivityEventRow } from '../components/activity/ActivityEventRow'
 import { getTelegramWebApp } from '../lib/telegram'
 import { clampPercent, formatNumber, percentOf, toFaDigits } from '../lib/format'
@@ -404,7 +405,7 @@ export function ProfileView({ onNavigate }: { onNavigate?: (view: View) => void 
   }, [refresh])
 
   if (error) return <ErrorState message={error} />
-  if (!profile) return <div className="loading-inline">در حال بارگذاری پروفایل…</div>
+  if (!profile) return <div className="profile-center"><PageSkeleton title cards={3} /></div>
 
   return <div className="profile-center"><div className="pc-panel"><AccountPanel profile={profile} analytics={analytics} refresh={refresh} focus={focus} goals={goals} events={events} onNavigate={onNavigate} /></div></div>
 }

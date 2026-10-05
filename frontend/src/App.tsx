@@ -20,7 +20,7 @@ import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { retryPendingFocusSaves } from './lib/focusRecovery'
 import { THEMES, applyAppearanceMode, applyTheme, applyReduceMotion, getReduceMotion, getStoredAppearanceMode, getStoredTheme, THEME_CHANGE_EVENT, type AppearanceMode, type ThemeId } from './lib/theme'
 import { Switch } from './components/ui/Switch'
-import { Skeleton } from './components/ui/Skeleton'
+import { PageSkeleton } from './components/ui/PageSkeleton'
 import { updateWithViewTransition } from './lib/viewTransition'
 import './App.css'
 
@@ -84,26 +84,6 @@ function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
     <b className="num">{mm}:{ss}</b>
     <span>{shared.status === 'running' ? 'تمرکز' : 'متوقف'}</span>
   </button>
-}
-
-function ViewSkeleton() {
-  return <div className="skeleton-view" role="status" aria-busy="true" aria-label="در حال بارگذاری بخش">
-    <div className="skeleton-heading">
-      <Skeleton width="108px" height="10px" />
-      <Skeleton width="min(280px, 70%)" height="30px" />
-    </div>
-    <div className="skeleton-stat-row">
-      <Skeleton className="skeleton-stat" height="76px" />
-      <Skeleton className="skeleton-stat" height="76px" />
-      <Skeleton className="skeleton-stat" height="76px" />
-    </div>
-    <Skeleton className="skeleton-feature" height="190px" />
-    <div className="skeleton-list">
-      <Skeleton height="56px" />
-      <Skeleton height="56px" />
-      <Skeleton height="56px" />
-    </div>
-  </div>
 }
 
 function App() {
@@ -569,7 +549,7 @@ function App() {
       {guestMode && <div className="guest-banner"><span>حالت آزمایشی فعال است؛ Focus آزاد است و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
       <main className={`os-content ${guestMode ? 'guest-mode' : ''}`}>
         <div key={view} className="view-enter">
-          <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
+          <Suspense fallback={<PageSkeleton title stats />}>{currentView()}</Suspense>
         </div>
       </main>
       <FocusWidget onNavigate={navigate} />

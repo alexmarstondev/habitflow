@@ -81,7 +81,7 @@ export default function AdminPage() {
   }, [])
 
   if (error) return <ErrorState message={error.replace(/^API error \d+:\s*/, '')} />
-  if (!session) return <ViewSkeleton />
+  if (!session) return <PageSkeleton title cards={1} />
 
   return <div className="page-view">
     <header className="page-header">
@@ -114,10 +114,6 @@ export default function AdminPage() {
   </div>
 }
 
-function ViewSkeleton() {
-  return <PageSkeleton title cards={1} />
-}
-
 /* ---------------- Overview ---------------- */
 
 function OverviewTab() {
@@ -128,7 +124,7 @@ function OverviewTab() {
   }, [])
   useEffect(load, [load])
 
-  if (!data) return <ViewSkeleton />
+  if (!data) return <PageSkeleton title cards={1} />
   const stats = [
     { label: 'Total Users', value: data.total_users },
     { label: 'Active Today', value: data.active_today },
@@ -171,7 +167,7 @@ function GroupsTab() {
   }, [])
   useEffect(load, [load])
 
-  if (!groups) return <ViewSkeleton />
+  if (!groups) return <PageSkeleton title cards={1} />
   if (!groups.length) return <EmptyState title="هنوز گروهی ثبت نشده. ربات را به یک گروه اضافه کن." />
 
   return <div className="admin-groups-layout">
@@ -406,7 +402,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
 }
 
 function MembersPane({ detail }: { detail: GroupDetail | null }) {
-  if (!detail) return <ViewSkeleton />
+  if (!detail) return <PageSkeleton title cards={1} />
   if (!detail.members.length) return <EmptyState title="هنوز عضوی ثبت نشده." />
   return <table className="admin-table">
     <thead><tr><th>عضو</th><th>وضعیت</th><th>منبع</th><th>miss</th><th>امتیاز</th><th>Streak</th></tr></thead>
@@ -427,7 +423,7 @@ function MembersPane({ detail }: { detail: GroupDetail | null }) {
 
 function GroupLeaderboardPane({ detail, recentDays }: { detail: GroupDetail | null; recentDays: GroupDetail['recent_days'] }) {
   const [period, setPeriod] = useState<'today' | 'week' | 'all'>('today')
-  if (!detail) return <ViewSkeleton />
+  if (!detail) return <PageSkeleton title cards={1} />
   const rows = detail.leaderboard[period] ?? []
   return <>
     <div className="range-tabs">
@@ -481,7 +477,7 @@ function UsersTab() {
   return <section className="settings-card wide">
     <input className="admin-search" placeholder="جستجوی نام، یوزرنیم یا ایمیل…" value={query}
       onChange={(e) => setQuery(e.target.value)} />
-    {!rows ? <ViewSkeleton /> : <table className="admin-table">
+    {!rows ? <PageSkeleton title cards={1} /> : <table className="admin-table">
       <thead><tr><th>کاربر</th><th>نوع</th><th>ایمیل</th><th>Lv</th><th>امتیاز</th><th>Streak</th></tr></thead>
       <tbody>
         {rows.map((row) => (
@@ -509,7 +505,7 @@ function FeaturesTab({ role }: { role: AdminSession['role'] }) {
     getAdminSettings().then(setSettings).catch(() => setSettings(null))
   }, [])
 
-  if (!settings) return <ViewSkeleton />
+  if (!settings) return <PageSkeleton title cards={1} />
 
   async function toggle(key: string, value: boolean) {
     if (readOnly || !settings) return
@@ -578,7 +574,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
       )}
     </header>
       {toast && <Toast tone="ok" className="inline-toast" message={toast} onDismiss={dismiss} />}
-    {!reports ? <ViewSkeleton /> : !reports.length ? <EmptyState title="هنوز گزارشی ساخته نشده." /> :
+    {!reports ? <PageSkeleton title cards={1} /> : !reports.length ? <EmptyState title="هنوز گزارشی ساخته نشده." /> :
       <table className="admin-table">
         <thead><tr><th>گزارش</th><th>زمان</th><th>ارسال</th><th>وضعیت مقصدها</th><th /></tr></thead>
         <tbody>
@@ -618,7 +614,7 @@ function AnnouncementsTab() {
   useEffect(() => {
     getAdminAnnouncements().then((r) => setItems(r.announcements)).catch(() => setItems([]))
   }, [])
-  if (!items) return <ViewSkeleton />
+  if (!items) return <PageSkeleton title cards={1} />
   return <section className="settings-card wide">
     <b>وضعیت اعلان‌ها</b>
     {items.map((item) => (
@@ -639,7 +635,7 @@ function AuditTab() {
   useEffect(() => {
     getAuditLog(150).then((r) => setEntries(r.entries)).catch(() => setEntries([]))
   }, [])
-  if (!entries) return <ViewSkeleton />
+  if (!entries) return <PageSkeleton title cards={1} />
   return <section className="settings-card wide">
     <b>Audit Log <small>(۱۰۰۰ رویداد اخیر نگه داشته می‌شود)</small></b>
     {!entries.length ? <EmptyState title="هنوز رویدادی ثبت نشده." /> :
@@ -662,7 +658,7 @@ function HealthTab() {
   useEffect(() => {
     getAdminHealth().then(setHealth).catch(() => undefined)
   }, [])
-  if (!health) return <ViewSkeleton />
+  if (!health) return <PageSkeleton title cards={1} />
   const rows: [string, string][] = [
     ['Bot status', health.bot.started ? 'Running' : health.bot.configured ? 'Stopped' : 'Not configured'],
     ['Scheduler', health.scheduler.active ? 'Minute-tick active' : 'Inactive'],
@@ -711,7 +707,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
     if (detail) { setM(detail.moderation); setG(detail.goodbye); setTag(detail.tag) }
   }, [detail])
 
-  if (!detail || !m || !g || !tag) return <ViewSkeleton />
+  if (!detail || !m || !g || !tag) return <PageSkeleton title cards={1} />
 
   function flash(kind: 'ok' | 'err', text: string) {
     showToast(text, 3000, kind === 'err' ? 'error' : 'ok')
@@ -842,7 +838,7 @@ function BotTab() {
     getAdminBot().then((next) => { if (alive) setBot(next) }).catch(() => { if (alive) setBot(null) })
     return () => { alive = false }
   }, [])
-  if (!bot) return <ViewSkeleton />
+  if (!bot) return <PageSkeleton title cards={1} />
 
   const live = bot.bot_started
   const identity: { label: string; value: number | string; dir?: boolean }[] = [
@@ -936,7 +932,7 @@ function CommandsTab() {
 function AnalyticsTab() {
   const [a, setA] = useState<AdminAnalytics | null>(null)
   useEffect(() => { getAdminAnalytics().then(setA).catch(() => setA(null)) }, [])
-  if (!a) return <ViewSkeleton />
+  if (!a) return <PageSkeleton title cards={1} />
   const maxGroup = Math.max(1, ...a.top_groups.map((g) => g.submissions_today))
   const maxUser = Math.max(1, ...a.top_users.map((u) => u.xp))
   const kpis = [

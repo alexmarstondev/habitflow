@@ -8,6 +8,7 @@ import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type T
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import type { View } from '../lib/nav'
 import { Switch } from '../components/ui/Switch'
+import { Skeleton } from '../components/ui/Skeleton'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
@@ -162,7 +163,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
           <li><span>نام کاربری تلگرام</span><b dir="ltr">{me.username ? `@${me.username}` : '—'}</b></li>
           <li><span>شناسه داخلی</span><b dir="ltr">{me.user_id}</b></li>
         </ul>
-      ) : <small>در حال بارگذاری…</small>}
+      ) : <Skeleton height="14px" width="45%" />}
     </section>}
 
     {/* ---------- Notifications ---------- */}

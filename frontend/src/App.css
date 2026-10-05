@@ -24,7 +24,6 @@
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 /* ============ GAMIFICATION / GROUPS / PROFILE VIEWS ============ */
-.loading-inline{padding: var(--sp-40) 0;color:var(--muted);font-size: var(--font-size-secondary);text-align:center}
 .level-card{display:flex;align-items:center;gap: var(--sp-22);padding: var(--sp-20);background:linear-gradient(135deg,var(--surface) 0,var(--surface-2) 100%);border:1px solid var(--line)}
 .xp-ring-wrap{position:relative;display:grid;place-items:center;flex-shrink:0}
 .xp-ring-bg{fill:none;stroke:var(--line);stroke-width:9}

@@ -11,6 +11,7 @@ import { ListRow } from '../components/ui/ListRow'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
@@ -259,7 +260,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     }
   }, [active, focusSessions, xp, nutrition, days])
 
-  if (loading) return <div className="progress-page"><Skeleton height="42px" /><Skeleton height="220px" /><Skeleton height="120px" /></div>
+  if (loading) return <div className="progress-page"><PageSkeleton title cards={3} /></div>
   if (error) return <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={25} />}
     action={<Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button>} />
 

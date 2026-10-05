@@ -7,6 +7,7 @@ import {
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
+import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Input } from '../components/ui/Input'
 import { formatNumber, toFaDigits } from '../lib/format'
 
@@ -97,7 +98,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
     return () => { active = false }
   }, [selected, period])
 
-  if (loading) return <div className="loading-inline">در حال بارگذاری…</div>
+  if (loading) return <PageSkeleton title cards={3} />
   if (error && !rows.length) return <ErrorState message={error} />
   if (!groups.length) return (
     <EmptyState

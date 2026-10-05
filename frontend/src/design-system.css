@@ -326,10 +326,8 @@ input[type="number"]::-webkit-outer-spin-button {
 .skeleton-heading { display: grid; gap: var(--sp-10); margin-block-end: 4px; }
 .skeleton-stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-12); }
 .skeleton-stat,
-.skeleton-feature,
 .skeleton-list > .skeleton { border: 1px solid var(--line-soft); }
 .skeleton-stat { border-radius: var(--radius-card) !important; }
-.skeleton-feature { border-radius: var(--radius-dialog) !important; }
 .skeleton-list { display: grid; gap: var(--sp-8); }
 
 .modal { color: var(--ink); }
