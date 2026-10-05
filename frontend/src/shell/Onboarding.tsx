@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Check, ChevronLeft, Code2, Dumbbell, ExternalLink, Flame, Github, Hand, Link, MessageSquare, Repeat, Sparkles, Target, X, Zap } from 'lucide-react'
 import { createHabit, getMe } from '../api'
+import { useFocusTrap } from '../lib/useFocusTrap'
 
 type Step = 0 | 1 | 2 | 3 | 4
 
@@ -25,6 +26,8 @@ export default function Onboarding({ onDone }: {
   const [habitName, setHabitName] = useState('')
   const [busy, setBusy] = useState(false)
   const [displayName, setDisplayName] = useState('')
+  const panelRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(panelRef, true, skip)
 
   useEffect(() => {
     getMe().then((me) => setDisplayName((me.display_name || '').split(' ')[0])).catch(() => undefined)
@@ -41,7 +44,7 @@ export default function Onboarding({ onDone }: {
     onDone(goal)
   }
 
-  return <div className="onboard-backdrop" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) skip(); }}>
+  return <div className="onboard-backdrop" ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1} onClick={(e) => { if (e.target === e.currentTarget) skip(); }}>
     <div className="onboard-card" onClick={(e) => e.stopPropagation()}>
       <button className="onboard-skip" onClick={skip} aria-label="رد کردن"><X size={16} /></button>
 

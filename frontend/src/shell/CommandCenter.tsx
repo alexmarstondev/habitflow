@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Search, Sparkles, X } from 'lucide-react'
 import { NAV_ITEMS, type View } from '../lib/nav'
 import { syncProvider } from '../api'
+import { useFocusTrap } from '../lib/useFocusTrap'
 
 type Command = {
   id: string
@@ -24,6 +25,8 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(panelRef, open, onClose)
 
   useEffect(() => {
     if (open) { window.setTimeout(() => inputRef.current?.focus(), 30) }
@@ -70,7 +73,7 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
   }
 
   return <div className="palette-backdrop" onClick={onClose}>
-    <div className="palette" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Command Center">
+    <div className="palette" ref={panelRef} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Command Center" tabIndex={-1}>
       <div className="palette-input">
         <Search size={16} />
         <input ref={inputRef} value={query} placeholder="جستجوی دستور… (Add habit، Focus، Activity)"
@@ -103,6 +106,14 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
     notifications: { id: string; kind: string; title: string; text: string; at: string; read: boolean }[]
     unread: number
   } | null>(null)
+
+  // Anchored popover, not a modal: no Tab trap, but Escape still dismisses.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
 
   useEffect(() => {
     if (!open) return
