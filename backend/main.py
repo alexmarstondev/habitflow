@@ -1242,10 +1242,15 @@ def add_habit(user_id: int, name: str, schedule: Optional[dict] = None, **extra)
 
     user["habits"].append(habit)
     today = get_today(user_id)
-    today.setdefault("habit_snapshot", []).append({
-        "id": habit["id"],
-        "name": habit["name"],
-    })
+    # get_day may have just materialized today's row from user["habits"],
+    # which already contains this habit — append only when genuinely
+    # missing, or the first habit of a fresh day counts twice.
+    snapshot = today.setdefault("habit_snapshot", [])
+    if not any(str(entry.get("id")) == str(habit["id"]) for entry in snapshot):
+        snapshot.append({
+            "id": habit["id"],
+            "name": habit["name"],
+        })
     save_data(data)
 
     return habit
@@ -1386,6 +1391,12 @@ def delete_habit(
     Soft delete.
     اطلاعات قدیمی پاک نمی‌شوند.
     فقط Habit دیگر در لیست فعال نمایش داده نمی‌شود.
+
+    Today's habit_snapshot is live (add_habit appends to it), so the entry
+    must come off again here — the reconstruction rule already excludes
+    habits deleted on the target day, and without this the deleted habit
+    stays in today's stats as an un-completable phantom. Past days keep
+    their frozen snapshots.
     """
 
     habit = find_habit(user_id, habit_id)
@@ -1395,6 +1406,14 @@ def delete_habit(
 
     habit["active"] = False
     habit["deleted_at"] = datetime.now().isoformat()
+
+    today = get_today(user_id)
+    today["habit_snapshot"] = [
+        entry
+        for entry in today.get("habit_snapshot", [])
+        if str(entry.get("id")) != str(habit_id)
+    ]
+
     save_data(data)
 
     return True
