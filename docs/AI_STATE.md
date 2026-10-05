@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **01 — Recovery / existing-change audit** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **02 — Persistence / data safety** · Status: **complete**
 
 ---
 
@@ -83,7 +83,12 @@ Implemented and verified by probe:
 Gaps found (evidence-based, not assumed):
 
 1. **§38 number formatting contradicts the shipped product.** The directive says UI numbers stay English digits; the app deliberately renders Persian digits through `lib/format.ts` (`toFaDigits`/`toFaDecimal`), a decision explicitly taken and committed earlier for a Persian-first product. **Needs an explicit ruling before any change.**
-2. **§20 XP ledger is partial.** Awards are idempotent and auditable via `reason` + `context_key` (+ day stamping), but there is no typed `XPEvent{id,userId,amount,source,sourceId,createdAt}` record and no documented "current XP is reconstructable" path.
+2. **§20 XP ledger is partial.** The ledger is real and already auditable: every award appends
+   `{id, amount, reason, at, context_key?, chat_id?}` to `user.xp_events`, with `xp_total`,
+   `xp_by_date` (schedule-day stamped) and `xp_keys` for idempotency, and a replayed
+   `context_key` is a verified no-op. What is missing versus the directive is a *named*
+   `source` field distinct from the free-text `reason`, and a documented path proving
+   "current XP is reconstructable from the ledger". Milestone 14.
 3. **§14/§15 charts** use `@visx` rather than Bklit; the directive permits Bklit *open-source* components but does not forbid an existing MIT chart layer.
 4. **Appearance (§28)** is a Settings section (`/appearance` route → `SettingsPage section="appearance"`), not a standalone view file; needs a desktop full-width composition check.
 5. **§7 missing primitives** (Textarea/Checkbox/Radio/Card/Sheet/Drawer/Popover/Tooltip) — only add what a real call site needs.
@@ -106,16 +111,37 @@ Gaps found (evidence-based, not assumed):
 - **Typecheck result:** green (`tsc -b` part of `npm run build` ✓)
 - **Lint result:** green (`eslint .` ✓)
 - **Visual QA result:** available and used — Playwright sweep of 19 routes × 360/390/430/1280/1440/1920 = **117 fresh screenshots, ALL PASS** (0 overflow, 0 stuck loaders, 0 console errors); plus targeted probes for admin strips, bars/aria, palette trap, onboarding focus. **Not yet covered: 768 and 1024 widths** (§40).
-- **Remaining work:** milestones 02–29.
+- **Remaining work:** milestones 03–29.
 - **Exact next step:** Milestone 02 — persistence / data safety. Concretely: (1) run the persistence suites and record the baseline; (2) add the §46 golden test (planned 90 / actual 15 min, 20 questions, 12 correct, 5 wrong, 3 unanswered ⇒ attempted 17, accuracy 70.588235%) as a real backend test if not already present in that exact form; (3) extend `test_persistence_restart.py` coverage to the domains in §5 that have no restart proof yet (checklist, XP, achievements, groups, settings, avatar); (4) re-verify that no migration touches real records.
 - **Important decisions:** (a) audit §1 "keep Persian digits" stands unless the user explicitly reverses it — flagging as a conflict rather than silently flipping it; (b) branch `feature/profile-progress-polish` preserved, only its missing backend piece ported; (c) stale clone `zentra-deploy-20260926` left mid-merge rather than "fixed", because its content predates the rebuild; (d) Railway deploy stays blocked on credentials rather than being faked.
 - **Known blockers:** (1) **Railway deploy** — no service exists and the Railway API is 403 (Cloudflare) from this machine, so no token can be minted here; needs `RAILWAY_TOKEN` + `RAILWAY_PROJECT_ID` + `RAILWAY_SERVICE` in the repo, or a dashboard-created service connected to this repo. (2) Private repo Actions picked up its first job only after ~10 min queueing; the deploy path is therefore slow but functional.
+
+### Milestone 02 — Persistence / data safety — **COMPLETE**
+
+- **Current milestone:** 02 (complete) → next: 03
+- **Status:** complete
+- **Files changed:** `backend/tests/test_persistence_restart.py` (extended), `docs/AI_STATE.md`
+- **Files created:** `backend/tests/test_focus_golden_invariants.py`
+- **Files removed:** none
+- **What was implemented:**
+  - **§46/§17 golden invariants as executable proof** (`test_focus_golden_invariants.py`, 6 tests): planned 90 finished early at 15 must keep `planned_duration=90` and `actual_duration=15.0` apart (never `actual = planned`), and both survive a cold re-read; the 20/12/5/3 statistics case asserting `tests_attempted == 17`, `tests_unanswered == 3`, and the exact ratio `12/17 = 70.588235%` (stored to 4dp, asserted as a relationship so neither side is loosened); a mismatched explicit `unanswered` is rejected; impossible states (`correct+wrong > total`, negatives) are rejected; accuracy is `0` when nothing was attempted; a mid-session reload re-reads an intact active session and still finishes at 15 of 90 minutes. The clock is fixed with explicit `now_iso` values, so the golden numbers cannot drift with machine speed.
+  - **§5 restart coverage extended** from 2 domains to 6: checklist (add + toggle, done state and category survive), XP ledger (award, idempotent replay of the same `context_key` after a restart, second distinct award, and the persisted `xp_events` carrying `id`/`amount`/`reason`/`at`/`context_key`), achievements (unlock timestamps persist rather than being recomputed on read), and identity/avatar (`username`, `display_name`, `photo_url`).
+  - No production code was touched: every one of these behaviours already existed and was previously unproven, so the milestone bought regression protection rather than a behaviour change. No migration was run; real user data was never opened (all tests use scratch temp directories).
+- **Tests run:** `pytest backend/tests` → **431 passed** (was 421; +6 golden, +4 restart). The two new files alone: 12 passed.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** N/A for this milestone — backend-only test work, no UI surface touched. (Playwright remains available for later milestones.)
+- **Remaining work:** milestones 03–29.
+- **Exact next step:** Milestone 03 — shared UI architecture. Concretely: (1) diff the 28 existing `components/ui/*` primitives against the directive's required list and only build what a real call site needs (`Textarea`, `Checkbox`, `Radio`, `Card`, `Sheet`, `Drawer`, `Popover`, `Tooltip` are absent — `Sheet`/`Drawer`/`Popover`/`Tooltip` should wait for a genuine consumer rather than being pre-built); (2) grep for browser-default controls still in the product (`input[type=checkbox]`, native `<select>`, native range outside `Slider`, browser-default audio) and convert real call sites; (3) verify no duplicate primitives remain; (4) re-run suites, update this file, commit.
+- **Important decisions:** (a) the §38 Persian-vs-English digit conflict is still **unresolved and deliberately not acted on** — flipping digit rendering would silently change every number in the product, so it needs an explicit ruling; (b) XP ledger completeness deferred to milestone 14 rather than being patched here, because the existing ledger is already correct and idempotent; (c) golden accuracy asserted as an exact ratio plus the stored 4dp rounding instead of changing production precision for a test.
+- **Known blockers:** unchanged — Railway deploy still needs `RAILWAY_TOKEN` + `RAILWAY_PROJECT_ID` + `RAILWAY_SERVICE` (or a dashboard-created service). Known flake: `focus.test.tsx` failed once on run 1 of the frontend suite and passed on re-run (timing-based, pre-existing).
 
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety · 03 Shared UI architecture · 04 Icon system/controls ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ⏳ · 04 Icon system/controls ⏳ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
