@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { MagneticButton } from '../components/ui/MagneticButton'
 import { NumberStepper } from '../components/ui/NumberStepper'
+import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
@@ -93,13 +94,13 @@ export default function AdminPage() {
       <i className="chip-on">{session.role === 'super_admin' ? 'SUPER ADMIN' : session.role.toUpperCase()}</i>
     </header>
 
-    <nav className="range-tabs admin-tabs">
-      {TABS.map(({ key, label, icon: Icon }) => (
-        <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>
-          <Icon size={14} /> {label}
-        </button>
-      ))}
-    </nav>
+    <SegmentedControl
+      className="admin-tabs"
+      value={tab}
+      onChange={setTab}
+      label="Admin sections"
+      options={TABS.map(({ key, label, icon: Icon }) => ({ value: key, label: <><Icon size={14} /> {label}</> }))}
+    />
 
     {tab === 'overview' && <OverviewTab />}
     {tab === 'groups' && <GroupsTab />}
@@ -224,11 +225,13 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
       <div><small>آخرین خلاصه</small><b dir="ltr">{group.last_summary_date ?? '—'}</b></div>
     </div>
 
-    <nav className="range-tabs group-tabs">
-      {GROUP_TABS.map(({ key, label }) => (
-        <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
-      ))}
-    </nav>
+    <SegmentedControl
+      className="group-tabs"
+      value={tab}
+      onChange={setTab}
+      label="Group settings tabs"
+      options={GROUP_TABS.map(({ key, label }) => ({ value: key, label }))}
+    />
 
     {tab === 'features' && <FeaturesPane group={group} busyGuard={onSaved} />}
     {tab === 'permissions' && <PermissionsPane group={group} detail={detail} onSaved={onSaved} />}
@@ -427,14 +430,16 @@ function GroupLeaderboardPane({ detail, recentDays }: { detail: GroupDetail | nu
   if (!detail) return <PageSkeleton title cards={1} />
   const rows = detail.leaderboard[period] ?? []
   return <>
-    <div className="range-tabs">
-      {(['today', 'week', 'all'] as const).map((key) => (
-        <button key={key} className={period === key ? 'active' : ''}
-          onClick={() => setPeriod(key)}>
-          {key === 'today' ? 'امروز' : key === 'week' ? 'هفته' : 'کلی'}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      value={period}
+      onChange={setPeriod}
+      label="Leaderboard period"
+      options={[
+        { value: 'today', label: 'امروز' },
+        { value: 'week', label: 'هفته' },
+        { value: 'all', label: 'کلی' },
+      ]}
+    />
     <table className="admin-table">
       <thead><tr><th>#</th><th>عضو</th><th>امتیاز دوره</th><th>Streak</th></tr></thead>
       <tbody>
