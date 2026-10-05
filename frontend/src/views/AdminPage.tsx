@@ -5,6 +5,7 @@ import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Select } from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { ProgressBar } from '../components/ui/ProgressBar'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
 import { Modal } from '../components/ui/Modal'
@@ -25,6 +26,7 @@ import {
   type AdminReportView, type AdminSession, type AdminSettings, type AdminUserRow,
   type AnnouncementStateView, type AuditEntry, type AdminHealth, type GroupDetail,
 } from '../api'
+import { percentOf } from '../lib/format'
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: Gauge },
@@ -961,7 +963,7 @@ function AnalyticsTab() {
           {a.top_groups.map((g) => (
             <div key={g.id} className="bar-row">
               <span className="bar-label">{g.title || g.id}</span>
-              <div className="bar-track"><div className="bar-fill" style={{ width: `${g.submissions_today / maxGroup * 100}%` }} /></div>
+              <ProgressBar className="bar-row-track" value={percentOf(g.submissions_today, maxGroup)} />
               <b dir="ltr">{g.submissions_today}</b>
             </div>
           ))}
@@ -973,7 +975,7 @@ function AnalyticsTab() {
           {a.top_users.map((u) => (
             <div key={u.uid} className="bar-row">
               <span className="bar-label">{u.name}</span>
-              <div className="bar-track"><div className="bar-fill" style={{ width: `${u.xp / maxUser * 100}%`, background: 'var(--chart-2)' }} /></div>
+              <ProgressBar className="bar-row-track alt" value={percentOf(u.xp, maxUser)} />
               <b dir="ltr">{u.xp}</b>
             </div>
           ))}

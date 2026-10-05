@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { ProgressBar } from '../components/ui/ProgressBar'
 import { ActivityEventRow } from '../components/activity/ActivityEventRow'
 import { getTelegramWebApp } from '../lib/telegram'
 import { clampPercent, formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
@@ -27,13 +28,6 @@ const GOAL_UNITS: Record<string, string> = {
 }
 const unitFa = (unit: string) => GOAL_UNITS[unit] ?? unit
 
-
-function ProgressLine({ value }: { value: number }) {
-  // Left as local markup: `.progress-line i` carries its own themed fill in
-  // Profile.css, so it cannot adopt the ProgressBar primitive unchanged.
-  const safe = clampPercent(value)
-  return <div className="progress-line" role="progressbar" aria-valuenow={safe} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${safe}%` }} /></div>
-}
 
 function XPRing({ level }: { level: LevelInfo }) {
   const radius = 52
@@ -284,7 +278,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       {saved && <p className="inline-success">پروفایل ذخیره شد.</p>}
       <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>
     </section>}
-    <ProgressLine value={level.progress} />
+    <ProgressBar className="progress-line" value={level.progress} />
     <p className="profile-hero__sub"><span className="num">{formatNumber(level.xp_total)}</span> امتیاز رشد · {toFaDigits(checkin_streak.current)} روز استریک · تا سطح بعدی {toFaDigits(level.xp_for_next)} امتیاز ({level.next_emoji} {level.next_title})</p>
 
     {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
@@ -326,7 +320,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       </div>
       <b>{weekly.title}</b>
       <p>{weekly.description}</p>
-      <ProgressLine value={percentOf(weekly.progress, weekly.target)} />
+          <ProgressBar className="progress-line" value={percentOf(weekly.progress, weekly.target)} />
       <small>{toFaDigits(weekly.progress)} / {toFaDigits(weekly.target)}</small>
     </section>}
 
@@ -359,7 +353,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       <div className="section-head"><div><span className="section-label">ACTIVE GOALS</span><h2>اهداف فعال</h2></div></div>
       {activeGoals.map((goal) => <div className="profile-goal" key={goal.id}>
         <div className="profile-goal-head"><b>{goal.icon ? `${goal.icon} ` : ''}{goal.title}</b><small>{toFaDigits(Math.round(goal.progress_pct))}٪</small></div>
-        <div className="progress-line" role="progressbar" aria-valuenow={clampPercent(goal.progress_pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${clampPercent(goal.progress_pct)}%` }} /></div>
+        <ProgressBar className="progress-line" value={clampPercent(goal.progress_pct)} />
         <small className="profile-goal-num">{toFaDigits(goal.current_value)} از {toFaDigits(goal.target_value)} {unitFa(goal.unit)}</small>
       </div>)}
     </section>}
