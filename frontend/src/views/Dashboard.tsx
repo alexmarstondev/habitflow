@@ -415,9 +415,11 @@ function TodayHero({
         />
         <div className="hero-copy">
           <span className="home-label">امروز</span>
-          <p className="hero-completion">
-            <b>{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</b> فعالیت کامل شده
-          </p>
+          {(stats.total_items > 0 || stats.completed_items > 0) && (
+            <p className="hero-completion">
+              <b>{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</b> فعالیت کامل شده
+            </p>
+          )}
           <ProgressBar
             label="پیشرفت امروز"
             value={percentOf(stats.completed_items, stats.total_items)}
@@ -444,7 +446,7 @@ function TodayHero({
           {items.map((item) => (
             <li key={item.key} className={item.done ? 'is-done' : ''}>
               <span className="hc-mark" aria-hidden="true">
-                {item.done ? <Check size={13} /> : <Circle size={13} />}
+                {item.done ? <Check size={14} /> : <Circle size={14} />}
               </span>
               <span className="hc-text">{item.text}</span>
               <span className="hc-state">{item.done ? 'انجام شد' : 'مانده'}</span>
@@ -537,7 +539,7 @@ function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
   return (
     <section className="home-week" aria-label="ریتم هفته">
       <span className="home-label">این هفته</span>
-      {rows.length > 0 && (
+      {activeDays > 0 && (
         <div className="bklit-chart home-week-chart">
           <LineChart data={rows} xDataKey="date" dateLabels={rows.map((row) => row.label)} aspectRatio="3 / 1" animationDuration={700}
             margin={{ top: 16, right: 12, bottom: 24, left: 12 }}>
@@ -578,7 +580,7 @@ function RecentActivity({ groups, today, onNavigate }: {
                 <li className="activity-event" key={event.id}>
                   <span className="ae-time">{eventTime(event.occurredAt)}</span>
                   <span className="ae-mark" aria-hidden="true">
-                    <ZentraIcon name={EVENT_ICON[event.type] ?? 'activity'} size={13} />
+                    <ZentraIcon name={EVENT_ICON[event.type] ?? 'activity'} size={14} />
                   </span>
                   <button type="button" className="ae-body" onClick={() => onNavigate('activity')}>
                     <b>{event.title}</b>
