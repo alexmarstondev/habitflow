@@ -79,12 +79,10 @@ export default function AchievementsPage() {
       </div>
     </section>
 
-    <div className="range-tabs">
-      <SegmentedControl label="دسته" value={filter} onChange={setFilter} options={[
-        { value: 'all', label: 'همه' },
-        ...Object.entries(data.categories).filter(([key]) => key !== 'all').map(([value, label]) => ({ value, label })),
-      ]} />
-    </div>
+    <SegmentedControl label="دسته" value={filter} onChange={setFilter} options={[
+      { value: 'all', label: 'همه' },
+      ...Object.entries(data.categories).filter(([key]) => key !== 'all').map(([value, label]) => ({ value, label })),
+    ]} />
 
     <div className="ach-grid">
       {items.map((a, index) => <AchievementCard key={a.key} a={a} index={index} revealing={justUnlocked.has(a.key)} />)}
