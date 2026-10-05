@@ -1,5 +1,7 @@
 from datetime import date, datetime, timedelta, time as datetime_time
 import asyncio
+import base64
+import binascii
 import hashlib
 import hmac
 import html
@@ -22,7 +24,7 @@ from urllib.request import urlopen
 from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 try:
     from . import main as habitflow
@@ -56,7 +58,8 @@ class NotePayload(BaseModel):
 
 class ProfileUpdatePayload(BaseModel):
     display_name: str = Field(default="", max_length=80)
-    photo_url: str = Field(default="", max_length=500)
+    photo_url: str | None = Field(default=None, max_length=500)
+    photo_upload: str = Field(default="", max_length=1_400_000)
     avatar_icon: str = Field(default="", max_length=8)
 
 
@@ -65,6 +68,9 @@ class HabitPayload(BaseModel):
     schedule: dict[str, Any] | None = None
     icon: str = Field(default="", max_length=64)
     color: str = Field(default="", max_length=16)
+    description: str = Field(default="", max_length=120)
+    goal: str = Field(default="", max_length=80)
+    reminder: str = Field(default="", max_length=5)
 
 
 class HabitUpdatePayload(BaseModel):
@@ -72,6 +78,9 @@ class HabitUpdatePayload(BaseModel):
     schedule: dict[str, Any] | None = None
     icon: str | None = Field(default=None, max_length=64)
     color: str | None = Field(default=None, max_length=16)
+    description: str | None = Field(default=None, max_length=120)
+    goal: str | None = Field(default=None, max_length=80)
+    reminder: str | None = Field(default=None, max_length=5)
 
 
 class HabitArchivePayload(BaseModel):
@@ -370,13 +379,50 @@ def _avatar_proxy_url(user: dict[str, Any], uid: Any) -> Optional[str]:
     photos never expire. In local/dev without a bot token we fall back to the
     stored (temporary) Telegram URL so avatars still render during development.
     """
-    raw = user.get("photo_url")
-    if not raw or not os.getenv("BOT_TOKEN", "").strip():
+    custom_url = user.get("custom_avatar_url")
+    if custom_url:
+        return str(custom_url)
+    if user.get("custom_avatar_ext"):
+        return f"/api/profile/avatar/{uid}"
+    if user.get("avatar_icon"):
         return None
+    raw = user.get("photo_url")
+    if not raw:
+        return None
+    if not os.getenv("BOT_TOKEN", "").strip() or not str(raw).lower().startswith(
+        "https://api.telegram.org/"
+    ):
+        return str(raw)
     try:
         return f"/api/avatar/{int(uid)}"
     except (TypeError, ValueError):
         return None
+
+
+def _custom_avatar_path(uid: Any, extension: str) -> Path:
+        safe_uid = hashlib.sha256(str(uid).encode()).hexdigest()
+        return habitflow.DATA_DIR / "profile_avatars" / f"{safe_uid}.{extension}"
+
+
+@app.get("/api/profile/avatar/{user_id}")
+def profile_avatar(
+        user_id: str,
+        authorization: Optional[str] = Header(default=None),
+        session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> Response:
+        require_authenticated_user(None, authorization, session_token)
+        user = habitflow.get_user(user_id)
+        extension = user.get("custom_avatar_ext")
+        content_types = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+        if extension not in content_types:
+            raise HTTPException(status_code=404, detail="avatar unavailable")
+        path = _custom_avatar_path(user_id, extension)
+        try:
+            body = path.read_bytes()
+        except OSError as error:
+            raise HTTPException(status_code=404, detail="avatar unavailable") from error
+        return Response(content=body, media_type=content_types[extension],
+                        headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.get("/api/avatar/{user_id}")
@@ -617,8 +663,10 @@ def persistence_status() -> dict[str, Any]:
 def get_me(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
     view = habitflow.build_profile_view(user_id)
-    view["photo_url"] = _avatar_proxy_url(habitflow.get_user(user_id), user_id)
-    view["avatar_icon"] = habitflow.get_user(user_id).get("avatar_icon", "")
+    user = habitflow.get_user(user_id)
+    view["photo_url"] = _avatar_proxy_url(user, user_id)
+    view["custom_avatar_url"] = user.get("custom_avatar_url", "")
+    view["avatar_icon"] = user.get("avatar_icon", "")
     return view
 
 
@@ -632,15 +680,42 @@ def update_me(
     uid = require_registered_user(user_id, authorization, session_token)
     user = habitflow.get_user(uid)
     name = payload.display_name.strip()
-    photo_url = payload.photo_url.strip()
+    photo_url = (payload.photo_url or "").strip()
     avatar_icon = payload.avatar_icon.strip()
     if photo_url and not re.match(r"^https://", photo_url, re.IGNORECASE):
         raise HTTPException(status_code=422, detail="آدرس تصویر باید با https شروع شود.")
     user["display_name"] = name[:80] or user.get("display_name", "")
-    if photo_url:
-        user["photo_url"] = photo_url
-    else:
-        user.pop("photo_url", None)
+    avatar_changed = payload.photo_url is not None or bool(payload.photo_upload)
+    if payload.photo_upload:
+        try:
+            image = base64.b64decode(payload.photo_upload, validate=True)
+        except (binascii.Error, ValueError) as error:
+            raise HTTPException(status_code=422, detail="فایل تصویر معتبر نیست.") from error
+        if len(image) > 1_048_576:
+            raise HTTPException(status_code=413, detail="حجم تصویر باید کمتر از ۱ مگابایت باشد.")
+        if image.startswith(b"\xff\xd8\xff"):
+            extension = "jpg"
+        elif image.startswith(b"\x89PNG\r\n\x1a\n"):
+            extension = "png"
+        elif image.startswith(b"RIFF") and image[8:12] == b"WEBP":
+            extension = "webp"
+        else:
+            raise HTTPException(status_code=415, detail="فقط تصویر JPG، PNG یا WebP پشتیبانی می‌شود.")
+        avatar_dir = habitflow.DATA_DIR / "profile_avatars"
+        avatar_dir.mkdir(parents=True, exist_ok=True)
+        for old_extension in ("jpg", "png", "webp"):
+            _custom_avatar_path(uid, old_extension).unlink(missing_ok=True)
+        _custom_avatar_path(uid, extension).write_bytes(image)
+        user.pop("custom_avatar_url", None)
+        user["custom_avatar_ext"] = extension
+    elif avatar_changed:
+        for old_extension in ("jpg", "png", "webp"):
+            _custom_avatar_path(uid, old_extension).unlink(missing_ok=True)
+        user.pop("custom_avatar_ext", None)
+        if photo_url:
+            user["custom_avatar_url"] = photo_url
+        else:
+            user.pop("custom_avatar_url", None)
     if avatar_icon:
         user["avatar_icon"] = avatar_icon
     else:
@@ -650,6 +725,7 @@ def update_me(
         "ok": True,
         "display_name": user.get("display_name", ""),
         "photo_url": _avatar_proxy_url(user, uid),
+        "custom_avatar_url": user.get("custom_avatar_url", ""),
         "avatar_icon": user.get("avatar_icon", ""),
     }
 
@@ -1074,7 +1150,7 @@ def get_leaderboard(
             "emoji": profile["emoji"],
             "xp": xp,
             "total_xp": int(user.get("xp_total", 0)),
-            "streak": int((user.get("checkin") or {}).get("current", 0)),
+            "streak": int(user.get("checkin_streak_current", 0)),
         })
 
     rows.sort(key=lambda r: -r["xp"])
@@ -1110,6 +1186,21 @@ class FocusCompletePayload(BaseModel):
     tests_correct: int | None = Field(default=None, ge=0, le=10000)
     tests_wrong: int | None = Field(default=None, ge=0, le=10000)
     tests_unanswered: int | None = Field(default=None, ge=0, le=10000)
+
+    @model_validator(mode="after")
+    def validate_test_counts(self) -> "FocusCompletePayload":
+        counts = (self.tests_correct, self.tests_wrong, self.tests_unanswered)
+        if self.tests_total is None:
+            if any(value is not None for value in counts):
+                raise ValueError("test counts require tests_total")
+            return self
+        answered = (self.tests_correct or 0) + (self.tests_wrong or 0)
+        unanswered = self.tests_unanswered
+        if answered > self.tests_total:
+            raise ValueError("correct and wrong answers cannot exceed tests_total")
+        if unanswered is not None and answered + unanswered != self.tests_total:
+            raise ValueError("test counts must add up to tests_total")
+        return self
 
 
 @app.post("/api/focus/complete")
@@ -2213,6 +2304,9 @@ def get_habits(user_id: Optional[int] = Query(default=None), authorization: Opti
         "schedule_label": describe_schedule(schedule_of(habit)),
         "icon": habit.get("icon", ""),
         "color": habit.get("color", ""),
+        "description": habit.get("description", ""),
+        "goal": habit.get("goal", ""),
+        "reminder": habit.get("reminder", ""),
     }
         try:
             row["period"] = period_progress(habit, user.get("days", {}), today)
@@ -2238,6 +2332,9 @@ def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=N
         user_id, name, schedule,
         icon=payload.icon.strip()[:64] or None,
         color=payload.color.strip()[:16] or None,
+        description=payload.description.strip()[:120] or None,
+        goal=payload.goal.strip()[:80] or None,
+        reminder=payload.reminder.strip()[:5] or None,
     )
 
 
@@ -2258,13 +2355,19 @@ def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[in
         schedule=schedule,
         icon=payload.icon.strip()[:64] if payload.icon is not None else None,
         color=payload.color.strip()[:16] if payload.color is not None else None,
+        description=payload.description.strip()[:120] if payload.description is not None else None,
+        goal=payload.goal.strip()[:80] if payload.goal is not None else None,
+        reminder=payload.reminder.strip()[:5] if payload.reminder is not None else None,
     )
     if updated is None:
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
     return {"ok": True, "habit": {"id": str(updated["id"]), "name": updated["name"],
                                   "schedule": updated.get("schedule"),
                                   "icon": updated.get("icon", ""),
-                                  "color": updated.get("color", "")}}
+                                  "color": updated.get("color", ""),
+                                  "description": updated.get("description", ""),
+                                  "goal": updated.get("goal", ""),
+                                  "reminder": updated.get("reminder", "")}}
 
 
 @app.post("/api/habits/{habit_id}/archive")
@@ -2480,7 +2583,9 @@ async def finalize_day_endpoint(
             now = datetime.fromisoformat(payload.now_iso)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid now_iso timestamp.")
-    outcome = habitflow.finalize_user_day(user_id, action=payload.action, now=now)
+    outcome = await asyncio.to_thread(
+        habitflow.finalize_user_day, user_id, action=payload.action, now=now
+    )
 
     # --------------------------------------------------------
     # BUILD + DELIVER REPORT TO TELEGRAM (mirrors bot submit_report)

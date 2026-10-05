@@ -83,12 +83,12 @@ def test_full_personal_journey(client, authed):
     notes_list = api.get(f"/api/notes?year={today.year}&month={today.month}")
     assert notes_list.status_code == 200
 
-    # Focus sessions track minutes; they do not award XP (by design).
+    # Focus sessions award XP from completed focus minutes.
     focus = api.post("/api/focus/complete", json={
         "minutes": 25, "session_id": "sess-1", "label": "deep work"})
     assert focus.status_code == 200
-    assert focus.json()["xp_awarded"] is False
-    assert focus.json()["session"]["xp"] == 0
+    assert focus.json()["xp_awarded"] is True
+    assert focus.json()["session"]["xp"] == 25
     assert focus.json()["duplicate"] is False
     duplicate = api.post("/api/focus/complete", json={
         "minutes": 25, "session_id": "sess-1", "label": "deep work"})

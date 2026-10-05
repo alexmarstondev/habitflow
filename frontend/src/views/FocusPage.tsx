@@ -546,6 +546,9 @@ export default function FocusPage() {
       window.localStorage.setItem('zentra-study-draft-v1', JSON.stringify({ sessionName, subject, objective, difficulty }))
     }
     activeMinutesRef.current = mins
+    deadlineRef.current = Date.now() + mins * 60_000
+    phaseRef.current = 'running'
+    setPhase('running')
     startFocusTimer(mins, label)
   }
 
@@ -572,17 +575,17 @@ export default function FocusPage() {
   tickRef.current = tick
 
   function pause() {
-    if (phase !== 'running') return
+    if (shared.status !== 'running') return
     clearInterval(intervalRef.current!)
-    pausedRemainingRef.current = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
+    pausedRemainingRef.current = shared.remainingSec
     phaseRef.current = 'paused'
     setPhase('paused')
     pauseFocusTimer()
   }
 
   function resume() {
-    if (phase !== 'paused') return
-    const remainingSec = pausedRemainingRef.current
+    if (shared.status !== 'paused') return
+    const remainingSec = shared.remainingSec
     if (remainingSec <= 0) { void finish(); return }
     deadlineRef.current = Date.now() + remainingSec * 1000
     phaseRef.current = 'running'
@@ -634,10 +637,15 @@ export default function FocusPage() {
   }
 
   async function saveSession(input: FinishedFocusSession & { sessionId: string; sessionLabel: string }) {
-    if (advanced && (partType === 'test' || partType === 'study_test') && testsTotal !== '' &&
-      Number(testsCorrect || 0) + Number(testsWrong || 0) > testsTotal) {
-      setToast('مجموع درست و غلط نمی‌تواند از تعداد کل بیشتر باشد.')
-      return
+    if (advanced && (partType === 'test' || partType === 'study_test')) {
+      if (testsTotal === '' || testsTotal < 1) {
+        setToast('تعداد کل تست را وارد کن.')
+        return
+      }
+      if (Number(testsCorrect || 0) + Number(testsWrong || 0) > testsTotal) {
+        setToast('مجموع درست و غلط نمی‌تواند از تعداد کل بیشتر باشد.')
+        return
+      }
     }
     try {
       const result = await completeFocus({
@@ -751,20 +759,20 @@ export default function FocusPage() {
 
         <div className="presets">
           {PRESETS.map((m) => (
-            <button key={m} className={`preset-tab ${preset === m && phase === 'idle' ? 'active' : ''}`}
-              disabled={phase !== 'idle'} onClick={() => { setPreset(m); setCustomMinutes(m); setRemaining(m * 60) }}>
+            <button key={m} className={`preset-tab ${preset === m && displayPhase === 'idle' ? 'active' : ''}`}
+              disabled={displayPhase !== 'idle'} onClick={() => { setPreset(m); setCustomMinutes(m); setRemaining(m * 60) }}>
               {m}
             </button>
           ))}
-          {phase === 'idle' && <>
+          {displayPhase === 'idle' && <>
             <NumberStepper value={customMinutes} min={1} max={480} step={5} label="مدت دلخواه (دقیقه)"
               onChange={updateCustomMinutes} />
           </>}
         </div>
 
         {!advanced && <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
-          maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />}
-        {advanced && phase === 'idle' && <div className="study-fields study-setup">
+          maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={displayPhase !== 'idle'} />}
+        {advanced && displayPhase === 'idle' && <div className="study-fields study-setup">
           <div className="study-intro"><Target size={18} /><div><b>تنظیم پارت</b><span>قبل از شروع، مقصد این زمان را مشخص کن.</span></div></div>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="درس، مثلاً ریاضی" maxLength={120} />
           <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="موضوع / هدف پارت، مثلاً مشتق + ۳۰ تست" maxLength={500} />
@@ -851,8 +859,20 @@ export default function FocusPage() {
         {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true) }}>متوجه شدم</button>}
         {alarmAcknowledged && <><ZentraTextarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} rows={3} />
         {partType === 'test' || partType === 'study_test' ? <div className="study-numbers test-stats">
-          {([['کل تست', testsTotal, setTestsTotal, Target], ['درست', testsCorrect, setTestsCorrect, Check], ['غلط', testsWrong, setTestsWrong, X]] as const).map(([name, value, setter, Icon]) => <label className="metric-stepper" key={name}><span><Icon size={14} />{name}</span><NumberStepper value={value} min={0} label={name} onChange={setter} /></label>)}
-          <div className="test-summary"><span><b>{testsTotal === '' ? 0 : Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))}</b><small>نزده</small></span><span className="accuracy-stat"><b>{testsTotal ? Math.round(((testsCorrect || 0) * 1000) / testsTotal) / 10 : 0}%</b><small>درصد صحیح</small></span></div>
+          <label className="metric-stepper"><span><Target size={14} />کل تست</span><NumberStepper value={testsTotal} min={0} max={10000} label="کل تست" onChange={(value) => {
+            const total = typeof value === 'number' ? value : 0
+            const correct = Math.min(Number(testsCorrect || 0), total)
+            setTestsTotal(value)
+            setTestsCorrect(correct)
+            setTestsWrong(Math.min(Number(testsWrong || 0), total - correct))
+          }} /></label>
+          <label className="metric-stepper"><span><Check size={14} />درست</span><NumberStepper value={testsCorrect} min={0} max={Math.max(0, Number(testsTotal || 0) - Number(testsWrong || 0))} label="درست" onChange={setTestsCorrect} /></label>
+          <label className="metric-stepper"><span><X size={14} />غلط</span><NumberStepper value={testsWrong} min={0} max={Math.max(0, Number(testsTotal || 0) - Number(testsCorrect || 0))} label="غلط" onChange={setTestsWrong} /></label>
+          <div className="test-summary">
+            <span><b>{Number(testsCorrect || 0) + Number(testsWrong || 0)}</b><small>زده‌شده</small></span>
+            <span><b>{Math.max(0, Number(testsTotal || 0) - Number(testsCorrect || 0) - Number(testsWrong || 0))}</b><small>نزده</small></span>
+            <span className="accuracy-stat"><b>{testsTotal ? Math.round((Number(testsCorrect || 0) * 1000) / Number(testsTotal)) / 10 : 0}%</b><small>درصد صحیح</small></span>
+          </div>
         </div> : null}
         <QualityScale value={focusScore} onChange={setFocusScore} />
         <div className="modal-actions"><button className="btn primary report-submit" onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت <span aria-hidden="true">←</span></button></div></>}

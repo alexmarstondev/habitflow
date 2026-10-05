@@ -24,11 +24,19 @@ def test_focus_complete_keeps_existing_keys_and_adds_summary():
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["session"]["minutes"] == 25
-    assert body["xp_awarded"] is False
-    assert body["session"]["xp"] == 0
+    assert body["xp_awarded"] is True
+    assert body["session"]["xp"] == 25
     assert body["duplicate"] is False
     assert body["summary"]["today_minutes"] == 25
     assert client.post("/api/focus/complete", json={"minutes": 25, "session_id": "session-1"}).json()["duplicate"] is True
+
+
+def test_focus_complete_rejects_inconsistent_test_counts():
+    response = _client("focus-test-validation").post("/api/focus/complete", json={
+        "minutes": 25, "session_id": "test-counts", "part_type": "study_test",
+        "tests_total": 20, "tests_correct": 17, "tests_wrong": 4,
+    })
+    assert response.status_code == 422
 
 
 def test_focus_complete_rejects_blank_session_id():

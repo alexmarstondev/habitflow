@@ -12,6 +12,7 @@ import { HABIT_CATEGORIES } from './lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
+import { updateViewWithTransition } from './lib/viewTransition'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { THEMES, applyTheme, applyReduceMotion, getReduceMotion, getStoredTheme, type ThemeId } from './lib/theme'
@@ -245,7 +246,7 @@ function App() {
       requireAccount()
       return
     }
-    setView(nextView)
+    updateViewWithTransition(() => setView(nextView))
   }, [guestMode, isAdmin])
 
   async function changeHabit(id: string) {

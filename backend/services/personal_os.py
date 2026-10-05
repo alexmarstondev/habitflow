@@ -20,7 +20,7 @@ MAX_NOTIFICATIONS_KEPT = 100
 # ---------------------------------------------------------------------------
 
 def focus_xp_for_minutes(minutes: int) -> int:
-    return 0
+    return max(1, min(480, int(minutes)))
 
 
 def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
@@ -61,8 +61,10 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     part_type = part_type if part_type in valid_part_types else "study"
     if tests_total is not None:
         tests_total = max(0, int(tests_total))
-        tests_correct = max(0, min(int(tests_correct or 0), tests_total))
-        tests_wrong = max(0, min(int(tests_wrong or 0), tests_total))
+        tests_correct = max(0, int(tests_correct or 0))
+        tests_wrong = max(0, int(tests_wrong or 0))
+        if tests_correct + tests_wrong > tests_total:
+            raise ValueError("correct and wrong answers cannot exceed total tests")
         tests_unanswered = max(0, tests_total - tests_correct - tests_wrong)
         correct_percent = round(tests_correct * 100 / tests_total, 1) if tests_total else 0
     else:

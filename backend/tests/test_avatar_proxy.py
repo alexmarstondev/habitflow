@@ -6,6 +6,7 @@ the Bot API and serves it through an authenticated /api/avatar/{user_id} route,
 so avatars keep working and the token never reaches the browser.
 """
 import json
+import base64
 
 import pytest
 from unittest.mock import patch
@@ -150,3 +151,28 @@ def test_me_serves_proxy_avatar_url(client):
     r = client.get("/api/me", headers=_tg(client, 123))
     assert r.status_code == 200
     assert r.json()["photo_url"] == "/api/avatar/123"
+
+
+def test_profile_accepts_and_serves_custom_photo_url(client):
+    response = client.patch("/api/me", headers=_tg(client, 123), json={
+        "display_name": "New Name", "photo_url": "https://images.example/avatar.png",
+        "avatar_icon": "",
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["photo_url"] == "https://images.example/avatar.png"
+    profile = client.get("/api/me", headers=_tg(client, 123))
+    assert profile.json()["custom_avatar_url"] == "https://images.example/avatar.png"
+
+
+def test_profile_avatar_upload_persists_and_is_served(client):
+    payload = b"\x89PNG\r\n\x1a\n" + b"fake-image-data"
+    response = client.patch("/api/me", headers=_tg(client, 124), json={
+        "display_name": "Uploader", "photo_upload": base64.b64encode(payload).decode(),
+        "avatar_icon": "",
+    })
+    assert response.status_code == 200, response.text
+    image_url = response.json()["photo_url"]
+    image = client.get(image_url, headers=_tg(client, 124))
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+    assert image.content == payload

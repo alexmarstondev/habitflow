@@ -77,7 +77,10 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   const handle = profile.username || (tgUser?.username ? `@${tgUser.username}` : '') || ''
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(profile.display_name || '')
-  const [photoUrl, setPhotoUrl] = useState(profile.photo_url || '')
+  const [photoUrl, setPhotoUrl] = useState(profile.custom_avatar_url || '')
+  const [photoUpload, setPhotoUpload] = useState('')
+  const [photoPreview, setPhotoPreview] = useState(profile.photo_url || '')
+  const [avatarChanged, setAvatarChanged] = useState(false)
   const [avatarIcon, setAvatarIcon] = useState(profile.avatar_icon || '')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -86,13 +89,37 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
   async function saveProfile() {
     setSaving(true); setSaveError(''); setSaved(false)
     try {
-      await updateMe({ display_name: name, photo_url: photoUrl, avatar_icon: avatarIcon })
+      await updateMe({
+        display_name: name,
+        ...(avatarChanged ? { photo_url: photoUpload ? undefined : photoUrl, photo_upload: photoUpload || undefined } : {}),
+        avatar_icon: avatarIcon,
+      })
       setSaved(true)
       setEditing(false)
       window.setTimeout(() => window.location.reload(), 350)
     } catch (error) {
       setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره پروفایل انجام نشد.')
     } finally { setSaving(false) }
+  }
+
+  function choosePhoto(file?: File) {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 1_048_576) {
+      setSaveError('تصویر باید JPG، PNG یا WebP و کمتر از ۱ مگابایت باشد.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = String(reader.result)
+      setPhotoUpload(dataUrl.split(',')[1] || '')
+      setPhotoPreview(dataUrl)
+      setPhotoUrl('')
+      setAvatarIcon('')
+      setAvatarChanged(true)
+      setSaveError('')
+    }
+    reader.onerror = () => setSaveError('خواندن فایل تصویر انجام نشد.')
+    reader.readAsDataURL(file)
   }
 
   return <div className="profile-view">
@@ -111,12 +138,16 @@ function AccountPanel({ profile, analytics }: { profile: ProfileData; analytics:
     {editing && <section className="account-card profile-edit-card">
       <span className="section-label">EDIT PROFILE</span>
       <label>نام نمایشی<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="نامی که دیگران می‌بینند" /></label>
-      <label>آدرس تصویر پروفایل<input value={photoUrl} onChange={(event) => setPhotoUrl(event.target.value)} placeholder="https://..." dir="ltr" /></label>
+      <div className="profile-photo-edit">
+        <Avatar key={photoPreview} photoUrl={photoPreview} icon={avatarIcon} name={name || displayName} size={64} />
+        <label>بارگذاری عکس<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={(event) => choosePhoto(event.currentTarget.files?.[0])} /></label>
+      </div>
+      <label>یا آدرس تصویر (HTTPS)<input value={photoUrl} onChange={(event) => { setPhotoUrl(event.target.value); setPhotoUpload(''); setPhotoPreview(event.target.value); setAvatarIcon(''); setAvatarChanged(true) }} placeholder="https://..." dir="ltr" /></label>
       <div className="avatar-picker" aria-label="انتخاب آیکون پروفایل">
         <span>یا یک آیکون انتخاب کن</span>
         <div className="avatar-picker-options">
           {['🌱', '⭐', '🔥', '🌙', '🦊', '🐼', '🪴', '🎯', '🧠', '💎'].map((icon) => (
-            <button type="button" key={icon} className={avatarIcon === icon ? 'selected' : ''} onClick={() => { setAvatarIcon(icon); setPhotoUrl('') }} aria-label={`انتخاب ${icon}`}>{icon}</button>
+            <button type="button" key={icon} className={avatarIcon === icon ? 'selected' : ''} onClick={() => { setAvatarIcon(icon); setPhotoUrl(''); setPhotoUpload(''); setPhotoPreview(''); setAvatarChanged(true) }} aria-label={`انتخاب ${icon}`}>{icon}</button>
           ))}
         </div>
       </div>

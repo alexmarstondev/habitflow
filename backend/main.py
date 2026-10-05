@@ -1158,7 +1158,7 @@ def add_habit(user_id: int, name: str, schedule: Optional[dict] = None, **extra)
     if schedule is not None:
         habit["schedule"] = schedule
 
-    for key in ("icon", "color"):
+    for key in ("icon", "color", "description", "goal", "reminder"):
         val = extra.pop(key, None)
         if val is not None:
             habit[key] = val
@@ -1191,6 +1191,7 @@ def find_habit(
 
 
 @synchronized
+@synchronized
 def update_habit(
     user_id: int,
     habit_id: str,
@@ -1198,6 +1199,9 @@ def update_habit(
     schedule: Optional[dict] = None,
     icon: Optional[str] = None,
     color: Optional[str] = None,
+    description: Optional[str] = None,
+    goal: Optional[str] = None,
+    reminder: Optional[str] = None,
 ) -> Optional[dict]:
     habit = find_habit(user_id, habit_id)
     if habit is None:
@@ -1211,6 +1215,12 @@ def update_habit(
         habit["icon"] = icon
     if color is not None:
         habit["color"] = color
+    if description is not None:
+        habit["description"] = description
+    if goal is not None:
+        habit["goal"] = goal
+    if reminder is not None:
+        habit["reminder"] = reminder
 
     save_data(data)
     return habit
@@ -1488,6 +1498,7 @@ def archive_today_checklist(user_id: int, day_key: Optional[str] = None) -> Opti
     return entry
 
 
+@synchronized
 @synchronized
 def finalize_user_day(
     user_id: int,

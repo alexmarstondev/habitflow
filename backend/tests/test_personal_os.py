@@ -96,7 +96,7 @@ def test_summary_stats_from_real_rows():
 # focus sessions
 # ---------------------------------------------------------------------------
 
-def test_focus_sessions_track_minutes_without_awarding_xp():
+def test_focus_sessions_award_xp_once_and_preserve_existing_economy():
     data, user = make_user()
     user["xp_total"] = 75
     user["xp_events"] = [{"amount": 75, "reason": "historical reward"}]
@@ -108,17 +108,19 @@ def test_focus_sessions_track_minutes_without_awarding_xp():
     for sid in ("s1", "s2"):
         result = pos.complete_focus_session(data, "1", minutes=50,
                                            session_id=sid, today_key="2026-03-10")
-        assert result["xp_awarded"] is False
-        assert result["session"]["xp"] == 0
+        assert result["xp_awarded"] is True
+        assert result["session"]["xp"] == 50
         assert result["duplicate"] is False
     duplicate = pos.complete_focus_session(data, "1", minutes=50,
                                            session_id="s1", today_key="2026-03-10")
     assert duplicate["duplicate"] is True
     assert duplicate["xp_awarded"] is False
+    assert user["xp_total"] == 175
+    assert user["xp_by_date"]["2026-03-10"] == 100
     assert len(user["focus_sessions"]) == 2
     assert pos.focus_summary(user, date(2026, 3, 10))["today_minutes"] == 100
     for key, value in before.items():
-        if key != "focus_sessions":
+        if key not in {"focus_sessions", "xp_total", "xp_events", "xp_by_date", "xp_keys", "stats"}:
             assert user[key] == value
 
 
@@ -126,10 +128,30 @@ def test_focus_minimum_and_maximum_clamp():
     data, _user = make_user()
     low = pos.complete_focus_session(data, "1", minutes=2, session_id="a", today_key="d")
     high = pos.complete_focus_session(data, "1", minutes=500, session_id="b", today_key="d")
-    assert low["session"]["xp"] == 0
-    assert high["session"]["xp"] == 0
+    assert low["session"]["xp"] == 2
+    assert high["session"]["xp"] == 480
     assert low["session"]["minutes"] == 2
     assert high["session"]["minutes"] == 480
+
+
+def test_focus_test_counts_are_consistent_and_percentage_is_computed():
+    data, _user = make_user()
+    result = pos.complete_focus_session(
+        data, "1", minutes=25, session_id="test-stats", today_key="2026-03-10",
+        tests_total=20, tests_correct=13, tests_wrong=4,
+    )
+    session = result["session"]
+    assert session["tests_unanswered"] == 3
+    assert session["tests_correct_percent"] == 65
+    try:
+        pos.complete_focus_session(
+            data, "1", minutes=25, session_id="invalid-stats", today_key="2026-03-10",
+            tests_total=20, tests_correct=17, tests_wrong=4,
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("inconsistent test counts must be rejected")
 
 
 def test_focus_summary_buckets():

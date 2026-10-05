@@ -8,7 +8,7 @@
   color:var(--ink);
   background:var(--surface-2);
   border:1px solid var(--line);
-  border-radius:10px;
+  border-radius:var(--radius-sm);
   transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard);
 }
 .number-stepper:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
@@ -21,9 +21,9 @@
   color:var(--muted);
   background:transparent;
   border:1px solid transparent;
-  border-radius:7px;
+  border-radius:var(--radius-sm);
   cursor:pointer;
-  transition:color .14s ease,background-color .14s ease,transform .14s ease;
+  transition:color var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard),transform var(--motion-fast) var(--ease-standard);
 }
 .number-stepper-button:hover:not(:disabled){color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .number-stepper-button:active:not(:disabled){transform:scale(.9);background:color-mix(in srgb,var(--accent) 20%,transparent)}

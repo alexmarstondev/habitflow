@@ -12,7 +12,7 @@
 .report-modal .report-destination button{padding:7px 11px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;font-size:11px;cursor:pointer}
 .report-modal .report-destination button.active{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
 .report-modal textarea{width:100%;padding:12px 14px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:12px;font:500 13px var(--font-sans);resize:vertical;line-height:1.8}
-.report-modal .btn3d{margin-top:14px;width:100%}
+.report-modal .btn{margin-top:14px;width:100%}
 .report-result{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:14px;margin-top:10px;animation:logo-rise .35s var(--ease-standard) both}
 .report-result.ok{background:color-mix(in srgb,var(--success) 14%,transparent);border:1px solid color-mix(in srgb,var(--success) 40%,transparent)}
 .report-result.err{background:color-mix(in srgb,var(--danger) 14%,transparent);border:1px solid color-mix(in srgb,var(--danger) 40%,transparent)}
@@ -163,7 +163,7 @@
 .btn.ghost.icon:hover:not(:disabled){transform:translateY(-1px);color:var(--ink);border-color:var(--accent)}
 .btn.ghost.icon:disabled{opacity:.5;cursor:progress}
 @keyframes pulse-dot{0%,100%{box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 20%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--success) 4%,transparent)}}
-.bot-live .settings-card{display:grid;gap:10px;padding:18px;background:var(--surface);border:1px solid var(--line-soft);border-radius:18px}
+.bot-live .settings-card{display:grid;gap:10px;padding:18px}
 .bot-live .settings-card>b{font-size:13.5px}
 .bot-live .admin-stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .bot-live .stat-chip{position:relative;display:flex;align-items:center;padding:14px 15px;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:14px;overflow:hidden}

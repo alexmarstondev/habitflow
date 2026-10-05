@@ -379,6 +379,7 @@ export type ProfileResponse = {
   first_name?: string
   last_name?: string
   photo_url?: string | null
+  custom_avatar_url?: string | null
   avatar_icon?: string | null
   level: LevelInfo
   checkin_streak: { current: number; best: number; total: number }
@@ -402,7 +403,7 @@ export type ProfileResponse = {
 }
 
 export const getMe = () => request<ProfileResponse>('/api/me')
-export const updateMe = (payload: { display_name: string; photo_url?: string; avatar_icon?: string }) =>
+export const updateMe = (payload: { display_name: string; photo_url?: string; photo_upload?: string; avatar_icon?: string }) =>
   request<{ ok: boolean; display_name: string; photo_url?: string; avatar_icon?: string }>('/api/me', {
     method: 'PATCH',
     body: JSON.stringify(payload),

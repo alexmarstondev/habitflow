@@ -1,8 +1,8 @@
-import { useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useRef, type MouseEvent } from 'react'
 import { useMediaQuery } from '../lib/useMediaQuery'
+import { Button, type ButtonProps } from './Button'
 
-type MagneticButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  children: ReactNode
+type MagneticButtonProps = ButtonProps & {
   strength?: number
 }
 
@@ -12,11 +12,11 @@ type MagneticButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
  * reduced-motion enabled. The transform is layered on top of the .btn
  * press/hover system defined in motion.css.
  */
-export function MagneticButton({ children, className = '',   strength = 0.18, ...props }: MagneticButtonProps) {
+export function MagneticButton({ strength = 0.18, onMouseMove, onMouseLeave, ...props }: MagneticButtonProps) {
   const ref = useRef<HTMLButtonElement>(null)
   const finePointer = useMediaQuery('(pointer: fine)')
 
-  function onMove(event: React.MouseEvent<HTMLButtonElement>) {
+  function onMove(event: MouseEvent<HTMLButtonElement>) {
     if (!ref.current || !finePointer) return
     if (document.documentElement.dataset.motion === 'reduced') return
     const rect = ref.current.getBoundingClientRect()
@@ -30,14 +30,19 @@ export function MagneticButton({ children, className = '',   strength = 0.18, ..
   }
 
   return (
-    <button
+    <Button
       ref={ref}
-      className={className}
-      onMouseMove={onMove}
-      onMouseLeave={onLeave}
+      onMouseMove={(event) => {
+        onMouseMove?.(event)
+        onMove(event)
+      }}
+      onMouseLeave={(event) => {
+        onMouseLeave?.(event)
+        onLeave()
+      }}
       {...props}
     >
-      {children}
-    </button>
+      {props.children}
+    </Button>
   )
 }

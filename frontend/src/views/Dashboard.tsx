@@ -8,6 +8,8 @@ import {
 } from '../api'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/Avatar'
+import { Button } from '../components/Button'
+import { Card } from '../components/Card'
 import './Dashboard.css'
 
 type Props = {
@@ -130,11 +132,11 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             <button aria-label="روز قبل" onClick={() => onDateChange?.(shiftDate(board.selected_date, -1))}><ChevronLeftIcon /></button>
           </div>
 
-          <div className="dash-level card hover-lift">
+          <Card className="dash-level hover-lift">
             <div className="dl-badge">
               <span className="dl-mark"><CircleDot size={22} /></span>
               <div><small>سطح</small><b className="font-num">{level.level}</b></div>
-            </div>
+            </Card>
             <div className="dl-xp">
               <div className="dl-xp-top">
                 <span>{level.title}</span>
@@ -175,7 +177,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           </button>
         )}
 
-        <section className="dash-today card hover-lift">
+        <Card as="section" className="dash-today hover-lift">
           <div className="dt-ring">
             <ProgressRing pct={pending} done={submitted} />
           </div>
@@ -202,7 +204,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
               <span className="dt-next-copy"><small>گام بعدی</small><b>{nextHabit.name}</b></span>
             </button>
           )}
-        </section>
+        </Card>
 
         <section className="dash-quick" aria-label="دسترسی سریع">
           <QuickCard icon={Flame} label="عادت‌ها" hint="روزتو بساز" onClick={() => onNavigate('habits')} />
@@ -212,20 +214,20 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
         </section>
 
         <section className="dash-lower-grid">
-          <div className="dash-momentum card">
+          <Card className="dash-momentum">
             <div className="dw-head"><div><span className="section-label">MOMENTUM</span><h2>ریتم تو</h2></div><Flame size={19} className="dash-accent-icon" /></div>
             <div className="momentum-stats"><div><b className="font-num">{streak}</b><span>روز پیوسته</span></div><div><b className="font-num">{profile.checkin_streak.best}</b><span>بهترین رکورد</span></div></div>
             <div className="momentum-dots">{week.map((row) => <span key={row.date} className={row.score > 0 ? 'is-active' : ''} title={row.date} />)}</div>
-          </div>
-          <div className="dash-habits card">
+          </Card>
+          <Card className="dash-habits">
             <div className="dw-head"><div><span className="section-label">HABIT SNAPSHOT</span><h2>عادت‌های امروز</h2></div><button className="dash-link" onClick={() => onNavigate('habits')}>مشاهده همه</button></div>
             <div className="habit-progress-line"><i style={{ width: `${stats.total_habits ? (stats.completed_habits / stats.total_habits) * 100 : 0}%` }} /></div>
             <b className="habit-count">{stats.completed_habits} / {stats.total_habits} انجام شده</b>
             <div className="habit-mini-list">{board.habits.slice(0, 3).map((habit) => <span key={habit.id} className={habit.completed ? 'done' : ''}><i aria-hidden="true">{habit.completed ? <Check size={13} /> : <CircleDot size={13} />}</i><b>{habit.name}</b></span>)}</div>
-          </div>
+          </Card>
         </section>
 
-        {activity && <section className="dash-activity card">
+        {activity && <Card as="section" className="dash-activity">
           <div className="dw-head">
             <div><span className="section-label">MY ACTIVITY · 30 DAYS</span><h2>فعالیت من</h2></div>
             <div className="dash-head-actions">
@@ -244,7 +246,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
             <span>{activity.summary.total_xp.toLocaleString('fa-IR')} XP</span>
             <span>{activity.summary.total_focus_minutes} دقیقه تمرکز</span>
           </div>
-        </section>}
+        </Card>}
       </div>
       {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
     </div>
@@ -274,7 +276,7 @@ function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; o
       <h2>گزارش روز</h2>
       <pre className="daily-report-preview">{report.text}</pre>
       <div className="report-actions">
-        <button className="btn3d" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
+        <Button variant="primary" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</Button>
         <button className="btn" onClick={download}>دانلود فایل txt</button>
       </div>
     </div>

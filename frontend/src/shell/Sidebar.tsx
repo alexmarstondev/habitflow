@@ -21,11 +21,11 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, levelEm
       <BrandMark size={collapsed ? 30 : 34} />
       {!collapsed && (
         <div className="brand-copy">
-          <b>🐺 ZENTRA</b>
+          <b>ZENTRA</b>
           <small>PERSONAL GROWTH OS</small>
         </div>
       )}
-      {!collapsed && <span className="theme-graffiti" aria-hidden="true" />}
+      {!collapsed && <span className="theme-graffiti" aria-hidden="true"><BrandMark size={16} /></span>}
       <button className="collapse-btn" onClick={onToggleCollapse}
         aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Tab + B">
         <ChevronLeft size={15} />
