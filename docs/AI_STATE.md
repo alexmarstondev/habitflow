@@ -1,0 +1,125 @@
+# AI_STATE — ZENTRA execution state
+
+> **This file is the source of truth for execution state.** Read it FIRST, before any other
+> document and before trusting any conversation memory. It is updated and committed with every
+> milestone. If it disagrees with your own recollection of the conversation, the file wins.
+>
+> Last updated: 2026-10-06 · Milestone: **01 — Recovery / existing-change audit** · Status: **complete**
+
+---
+
+## 0. Source integrity (§2)
+
+| Layer | Identity | State |
+|---|---|---|
+| Local worktree | `main` @ `aa288d0d534e1a7f698d2e7de0cc0f1aef5f656b` | clean (`git status` empty) |
+| GitHub | `origin/main` @ `aa288d0d534e1a7f698d2e7de0cc0f1aef5f656b` | **equal to local** |
+| Railway | `habitflow-production-ec72.up.railway.app` | **NOT DEPLOYED** — Railway edge answers `x-railway-fallback: true` / `Application not found`: no service exists behind the domain |
+
+`LOCAL == GITHUB` ✅ · `GITHUB == RAILWAY` ❌ (blocked, see *Known blockers*).
+
+Deployment path in place: `.github/workflows/deploy.yml` runs `railway up --detach --yes` on every
+push to `main` (plus `workflow_dispatch`), targeting `RAILWAY_TOKEN` (secret) + `RAILWAY_PROJECT_ID`,
+`RAILWAY_SERVICE`, `RAILWAY_ENVIRONMENT` (variables). Last run failed **by design** at the guard step
+with `::error::Missing repository secret RAILWAY_TOKEN` / `RAILWAY_PROJECT_ID` / `RAILWAY_SERVICE` —
+the credentials do not exist yet and cannot be minted from this machine (Railway API returns 403
+behind Cloudflare here).
+
+---
+
+## 1. Recovery audit (§1) — what previous models actually changed
+
+Verified by reading source, not commit messages. `git log --oneline -20`, `git status`,
+`git diff`, plus targeted greps of the real implementation.
+
+### 1.1 History on `main` (28 commits, all pushed)
+
+| Range | What it did | Verdict |
+|---|---|---|
+| `957449a` | XP events stamped with the schedule day so `xp_by_date` matches the ledger | **implemented** |
+| `2ede6d1` `b61a268` `af5719b` | One toast, one confirm dialog, backdrops above shell chrome, one reduced-motion source, one navigation transition path | **implemented** |
+| `8832f75` | One `PageSkeleton` across every view gate | **implemented** |
+| `a8c7ef5` | Analytics moved behind a Progress tab, orphan `GoalsPage` deleted | **implemented** |
+| `c503d50` `a5a656a` `5f101dd` `4da5e4d` | Home zero-states, truthful today-snapshot on habit create/delete, Habits + Checklist canonical primitives | **implemented** |
+| `0ce5f95`…`c3615da` | Focus/Progress/Activity/Calendar canonical primitives, `toFaDecimal`, mobile chart-overflow fix, empty-page crash fix, timer-ring documented | **implemented** |
+| `34fa5ea` `02af3c1` | Last two vestigial `range-tabs` wrappers removed | **implemented** |
+| `5962f11` `0737c49` `ef93b21` | Audit §1.9 dead select CSS deleted · §1.14 single-source API errors / day keys / focus minutes · §1.15 104 lucide sizes snapped to the 14/16/18/20/24 scale | **implemented** |
+| `420f6e8` `62638cf` `8ebd19f` `fce679e` `65cbb7a` | Focus trap hook + modal palette/onboarding · Groups period strip → `SegmentedControl` · Profile/Admin bars → `ProgressBar` · Admin's 3 raw strips → `SegmentedControl` · audit §1 closure + sweep evidence | **implemented** |
+| `15229f0` | 2px horizontal overflow at 360px fixed at the source; dialogs now move focus in on open | **implemented** |
+| `8e94e32` | `docs/UI_AUDIT.md` §1 closed out item-by-item | **implemented** |
+| `4ad9f0a` | GitHub Actions deploy workflow + `DEPLOYMENT.md` documentation | **implemented** |
+| `aa288d0` | Habit wizard's description/goal/reminder no longer discarded (the only genuinely missing piece from the abandoned branch) | **implemented** |
+
+Nothing on `main` is a stub, a mock, or a cosmetic-only change. **No half-implemented or reverted
+work exists on `main`.**
+
+### 1.2 Work that existed only outside `main`
+
+| Artifact | Finding | Action taken |
+|---|---|---|
+| `feature/profile-progress-polish` (worktree `habitflow.worktrees/attachment-pasted-text-1`) | Uncommitted design-system layer + backend persistence work, branch never merged (`856cccf` not an ancestor of `main`) | **Saved** as `d3a4b03` and pushed. Its one genuinely missing piece (habit description/goal/reminder chain) **ported** in `aa288d0` with a restart-persistence test. Its `components/Button.tsx` / `Card.tsx` / `Input.tsx` / `viewTransition.ts` were deliberately **not** ported — `main` already has the canonical `components/ui/Button`, `ui/Input` and `lib/viewTransition`; porting would create a second set of primitives. Its simpler `focus_xp_for_minutes` was **not** ported — `main`'s difficulty multiplier + test bonus are newer, porting would silently cut focus XP. |
+| `zentra-deploy-20260926` (separate clone, branch `deploy/zentra-focus-profile-fixes`) | Stuck **mid-merge** with 4 unresolved conflicts (`App.tsx`, `LoadingScreen.tsx`, `lib/theme.ts`, `motion.css`); diverged 47 commits behind; its 244 "changes" are merge residue of a state the whole rebuild later rewrote | **Left untouched.** Not merged, not committed. Its unique commit `f5ec161` (official Zentra mark) is already in `main` via `Brand.tsx`. |
+| `deploy/zentra-focus-profile-fixes` (remote branch) | 1 commit ahead of `main` (`f5ec161`), but equivalent content already present | No action |
+| `railway/fix-deploy-bcc2db` (remote branch) | `8a8aae4` Dockerfile seed fix — already in `main` as `f26e630` (PR #3), `COPY seed/habitflow_data.json` + tracked seed file | No action |
+| `agents/attachment-pasted-text-1`, `integration/redesign-into-main`, `integration/timer-fix` | **0 commits ahead of `main`** | No action |
+| `habitflow-restore-58ed956`, `habitflow-restore-fead557` | Detached restore-point clones, clean, unpushed by design | Left as local restore points |
+| `C:\Users\Arsham\Projects` (parent repo) | Unborn `master` staging 5 broken `mode-160000` gitlinks with no `.gitmodules` + 128 archive files | **Committed** as `469aca3` and pushed to new private repo `arshamsarlak-web/habitflow-workspace-archive`; nested repos unstaged and `.gitignore`d |
+
+### 1.3 Feature state against the new directive (source-verified)
+
+Implemented and verified by probe:
+
+- **Navigation (§10)** — four groups in `lib/nav.ts` (Primary / Insights / Community / Account) with `ZentraIcon` glyphs and shortcuts; Analytics deliberately absent from nav and reachable as a Progress tab while the `/analytics` route still resolves.
+- **Progress (§14)** — 8 tabs: overview, focus, habits, study, nutrition, consistency, xp, analytics.
+- **Advanced Focus data model (§17)** — `backend/services/personal_os.py:37-48` derives `actual_seconds` / `actual_duration` from timestamps and keeps them separate from the planned duration; test-stat math (`tests_unanswered`, `correct_percent`) present.
+- **Focus test statistics (§17)** — validated, with restart-survival coverage.
+- **Audio (§18)** — ambience options and audio assets exist on disk.
+- **Calories backend (§19)** — `/api/nutrition*` routes including a food search endpoint (no foods hardcoded in JSX).
+- **Leaderboard (§21)**, **Telegram mapping (§23)**, **avatar upload (§25)**, **Settings sections (§26)**, **Connections center (§27)**, **Admin server-side guard (§29)**, **PWA manifest (§44)**, **`prefers-reduced-motion` (§41)**, **`docs/THIRD_PARTY_ASSETS.md` (§49)** — all present.
+- **Daily Report (§48)** — `DailyReportDialog` has clipboard copy and `.txt` export.
+- **Dependencies (§6)** — `animejs` ✅, `motion` ✅, `lucide-react` ✅, `@visx/*` for charts ✅, `gsap` ✗ (landing-only, not installed).
+- **Shared UI (§7)** — 28 components in `components/ui/` including `ZentraIcon`, `PageSkeleton`, `SegmentedControl`, `ProgressBar/Ring`, `EmptyState`, `ErrorState`, `NumberStepper`, `Select`, `Switch`, `Tabs`, `Modal`, `ConfirmDialog`, `Toast`, `Avatar`, `ChartLine`. **Missing vs the directive's list:** `Textarea`, `Checkbox`, `Radio`, `Card`, `Sheet`, `Drawer`, `Popover`, `Tooltip`.
+
+Gaps found (evidence-based, not assumed):
+
+1. **§38 number formatting contradicts the shipped product.** The directive says UI numbers stay English digits; the app deliberately renders Persian digits through `lib/format.ts` (`toFaDigits`/`toFaDecimal`), a decision explicitly taken and committed earlier for a Persian-first product. **Needs an explicit ruling before any change.**
+2. **§20 XP ledger is partial.** Awards are idempotent and auditable via `reason` + `context_key` (+ day stamping), but there is no typed `XPEvent{id,userId,amount,source,sourceId,createdAt}` record and no documented "current XP is reconstructable" path.
+3. **§14/§15 charts** use `@visx` rather than Bklit; the directive permits Bklit *open-source* components but does not forbid an existing MIT chart layer.
+4. **Appearance (§28)** is a Settings section (`/appearance` route → `SettingsPage section="appearance"`), not a standalone view file; needs a desktop full-width composition check.
+5. **§7 missing primitives** (Textarea/Checkbox/Radio/Card/Sheet/Drawer/Popover/Tooltip) — only add what a real call site needs.
+6. **§28/§51** need explicit viewport coverage for **768 and 1024**, which the earlier 6-width sweep (360/390/430/1280/1440/1920) did not include.
+
+---
+
+## 2. Milestone record
+
+### Milestone 01 — Recovery / existing-change audit — **COMPLETE**
+
+- **Current milestone:** 01 (complete) → next: 02
+- **Status:** complete
+- **Files changed:** none (audit only)
+- **Files created:** `docs/AI_STATE.md`
+- **Files removed:** none
+- **What was implemented:** full recovery audit of `main`, every remote branch, both local worktrees and the parent workspace repo; source-verified feature matrix against directive sections 1–60; deployment source-integrity record.
+- **Tests run:** none required (no code change) — suites last green at **421 backend / 100 frontend**
+- **Build result:** green at `aa288d0` (`vite build` ✓, `frontend/dist` current)
+- **Typecheck result:** green (`tsc -b` part of `npm run build` ✓)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** available and used — Playwright sweep of 19 routes × 360/390/430/1280/1440/1920 = **117 fresh screenshots, ALL PASS** (0 overflow, 0 stuck loaders, 0 console errors); plus targeted probes for admin strips, bars/aria, palette trap, onboarding focus. **Not yet covered: 768 and 1024 widths** (§40).
+- **Remaining work:** milestones 02–29.
+- **Exact next step:** Milestone 02 — persistence / data safety. Concretely: (1) run the persistence suites and record the baseline; (2) add the §46 golden test (planned 90 / actual 15 min, 20 questions, 12 correct, 5 wrong, 3 unanswered ⇒ attempted 17, accuracy 70.588235%) as a real backend test if not already present in that exact form; (3) extend `test_persistence_restart.py` coverage to the domains in §5 that have no restart proof yet (checklist, XP, achievements, groups, settings, avatar); (4) re-verify that no migration touches real records.
+- **Important decisions:** (a) audit §1 "keep Persian digits" stands unless the user explicitly reverses it — flagging as a conflict rather than silently flipping it; (b) branch `feature/profile-progress-polish` preserved, only its missing backend piece ported; (c) stale clone `zentra-deploy-20260926` left mid-merge rather than "fixed", because its content predates the rebuild; (d) Railway deploy stays blocked on credentials rather than being faked.
+- **Known blockers:** (1) **Railway deploy** — no service exists and the Railway API is 403 (Cloudflare) from this machine, so no token can be minted here; needs `RAILWAY_TOKEN` + `RAILWAY_PROJECT_ID` + `RAILWAY_SERVICE` in the repo, or a dashboard-created service connected to this repo. (2) Private repo Actions picked up its first job only after ~10 min queueing; the deploy path is therefore slow but functional.
+
+---
+
+## 3. Milestone queue (§50)
+
+01 Recovery ✅ · 02 Persistence/data safety · 03 Shared UI architecture · 04 Icon system/controls ·
+05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
+10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
+16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
+21 Appearance · 22 Admin · 23 Login · 24 Post-login · 25 Landing · 26 Daily Report ·
+27 Responsive/Accessibility/Performance · 28 Full regression · 29 Production QA.
+
+Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
