@@ -652,7 +652,7 @@
 @media (max-width:680px){
   .sidebar{display:none}
   .os-topbar{padding: var(--sp-10) var(--sp-16)}
-  .search-trigger{width:auto;flex:1}
+  .search-trigger{width:auto;flex:1;min-width:0}
   .search-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .os-content{padding: var(--sp-20) var(--sp-16) var(--sp-88)}
   .mobile-more-menu{display:grid!important}

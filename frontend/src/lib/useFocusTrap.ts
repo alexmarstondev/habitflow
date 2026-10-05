@@ -20,6 +20,18 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
     if (!active) return
     const restore = document.activeElement as HTMLElement | null
 
+    // Move focus in on open. A modal that leaves focus on <body> strands
+    // keyboard and screen-reader users outside the dialog, so Tab would only
+    // reach it after a full document sweep.
+    const opened = ref.current
+    if (opened) {
+      const firstVisible = [...opened.querySelectorAll<HTMLElement>(FOCUSABLE)].find((el) => {
+        const style = getComputedStyle(el)
+        return style.display !== 'none' && style.visibility !== 'hidden'
+      })
+      ;(firstVisible ?? opened).focus()
+    }
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         escapeRef.current()

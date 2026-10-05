@@ -17,6 +17,21 @@ function Harness({ onEscape }: { onEscape: () => void }) {
 }
 
 describe('useFocusTrap', () => {
+  it('moves focus into the dialog when it opens', () => {
+    render(<Harness onEscape={() => {}} />)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'first' }))
+  })
+
+  it('falls back to the dialog itself when it has no focusable children', () => {
+    function Empty() {
+      const ref = useRef<HTMLDivElement>(null)
+      useFocusTrap(ref, true, () => {})
+      return <div ref={ref} tabIndex={-1} data-testid="dialog">hi</div>
+    }
+    render(<Empty />)
+    expect(document.activeElement).toBe(screen.getByTestId('dialog'))
+  })
+
   it('wraps Tab from the last focusable back to the first', async () => {
     const user = userEvent.setup()
     render(<Harness onEscape={() => {}} />)
