@@ -11,9 +11,10 @@ import { useToast } from '../components/ui/useToast'
 import { useConfirm } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { ProgressBar } from '../components/ui/ProgressBar'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
-import { percentOf } from '../lib/format'
+import { percentOf, toFaDigits as toFa } from '../lib/format'
 import { animateNumber, animateSuccess, useCountThrough } from '../lib/motion/anime'
 import { HABIT_CATEGORIES } from '../lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/HabitWizard'
@@ -138,11 +139,6 @@ export function ScheduleEditor({ value, onChange }: {
   </div>
 }
 
-const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
-function toFa(value: number | string): string {
-  return String(value).replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)] ?? d)
-}
-
 type ScheduleInfo = { label: string; days?: number[] }
 
 function getScheduleInfo(schedule: HabitSchedule): ScheduleInfo {
@@ -212,12 +208,12 @@ export default function HabitsToday() {
     if (justDone) animateSuccess('.habit-card.flash .habit-check svg')
   }, [justDone])
 
-  // Today's count ticks through the "n / m" label beside the bar; the bar's
-  // width stays CSS-owned.
+  // Today's count ticks through the ProgressBar label while the fill width
+  // stays CSS-owned.
   const totalHabits = dashboard?.stats.total_habits ?? 0
   const doneHabits = dashboard ? dashboard.stats.completed_habits : null
-  useCountThrough(totalHabits > 0 ? doneHabits : null, '.today-progress-line span',
-    (v) => `${toFa(Math.round(v))}/${toFa(totalHabits)}`)
+  useCountThrough(totalHabits > 0 ? doneHabits : null, '.today-progress .progressbar-head span',
+    (v) => `پیشرفت امروز: ${toFa(Math.round(v))} از ${toFa(totalHabits)}`)
 
   // The flashed habit's streak counts through when the post-toggle refetch
   // lands (the sync render captures the pre-toggle value first).
@@ -397,12 +393,12 @@ export default function HabitsToday() {
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">DAILY COMMANDS</span><h1>عادت‌های <em>امروز</em></h1></div>
-      <button className="btn primary" onClick={openAddModal}><Plus size={15} /> عادت جدید</button>
+      <button className="btn primary" onClick={openAddModal}><Plus size={16} /> عادت جدید</button>
     </header>
 
     {dashboard && habits.length > 0 && (
       <div className="habit-filters" role="group" aria-label="فیلتر دسته">
-        <button className={`${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
+        <button className={`${filter === 'all' ? 'active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
           همه {toFa(habits.length)}
         </button>
         {HABIT_CATEGORIES.map((c) => {
@@ -411,22 +407,25 @@ export default function HabitsToday() {
           return (
             <button key={c.value}
               className={`${filter === c.value ? 'active' : ''}`}
+              aria-pressed={filter === c.value}
               style={{ '--cat-color': c.color } as CSSProperties}
               onClick={() => setFilter(c.value)}>
-              <c.icon size={13} /> {c.label} {toFa(count)}
+              <c.icon size={14} /> {c.label} {toFa(count)}
             </button>
           )
         })}
       </div>
     )}
 
-    {stats && <div className="today-progress-line">
-      {/* Same numerator/denominator as the label beside it: `stats.progress`
-          was the items-based figure while the text counts habits, so the bar
-          and the "3 / 5" label disagreed. */}
-      <i style={{ width: `${percentOf(stats.completed_habits, stats.total_habits)}%` }} />
-      <span className="font-num">{toFa(stats.completed_habits)}/{toFa(stats.total_habits)}</span>
-    </div>}
+    {/* completed_habits, not stats.progress: the bar and the text must agree.
+        Hidden at ۰/۰ — an empty page explains itself better than a 0% bar. */}
+    {stats && stats.total_habits > 0 && <ProgressBar
+      className="today-progress"
+      value={percentOf(stats.completed_habits, stats.total_habits)}
+      label={`پیشرفت امروز: ${toFa(stats.completed_habits)} از ${toFa(stats.total_habits)}`}
+      showValue
+      size="sm"
+    />}
 
     {!dashboard && <PageSkeleton />}
     {dashboard && habits.length === 0 && <EmptyState
@@ -434,7 +433,7 @@ export default function HabitsToday() {
       icon={<Illustration kind="growth" />}
       title="هنوز عادتی نساخته‌ای"
       description="اولین عادتت را بساز و به آن دسته‌بندی بده؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی."
-      action={<Button variant="primary" icon={<Plus size={15} />} onClick={openAddModal}>ساخت اولین عادت</Button>}
+      action={<Button variant="primary" icon={<Plus size={16} />} onClick={openAddModal}>ساخت اولین عادت</Button>}
     />}
     {dashboard && habits.length > 0 && visibleHabits.length === 0 && (
       <EmptyState variant="inline" title="عادتی در این دسته نیست — با «عادت جدید» یکی بساز یا دسته را عوض کن." />
@@ -495,11 +494,11 @@ export default function HabitsToday() {
               </div>
               <div className="habit-meta">
                 {cat && <span className="habit-cat" style={{ '--cat-color': cat.color } as CSSProperties}>
-                  <cat.icon size={11} /> {cat.label}
+                  <cat.icon size={14} /> {cat.label}
                 </span>}
                 <span className="habit-sched">{info.label}</span>
                 {streak && streak.current > 0
-                  ? <span className="habit-streak"><Flame size={13} /> <span className="num">{toFa(streak.current)}</span> روز</span>
+                  ? <span className="habit-streak"><Flame size={14} /> <span className="num">{toFa(streak.current)}</span> روز</span>
                   : <span className="habit-streak muted">بدون رشته</span>}
                 {periodLabel && <span className="habit-period">{periodLabel}</span>}
                 {habit.period && <span className="habit-activity-mini" title="فعالیت این عادت در دوره">
@@ -600,7 +599,7 @@ export function CategoryPicker({ value, onChange }: {
             className={`category-chip ${value === c.value ? 'active' : ''}`}
             style={categoryStyle(c.color)}
             onClick={() => onChange(c.value)}>
-            <c.icon size={13} /> {c.label}
+            <c.icon size={14} /> {c.label}
           </button>
         ))}
       </div>
