@@ -5,7 +5,10 @@
    Those rules matched no markup any more, and `.chart-line` here overrode the
    shared primitive's measured dash length with a guessed 1400 — so the line drew
    differently on this page than everywhere else. */
-.progress-page { display: grid; gap: var(--sp-18); }
+/* minmax(0,1fr) keeps the track pinned to the container: the trend chart's
+   aspect-ratio (2:1 @ height 200) would otherwise push a 400px min-content
+   into the auto track and scroll the page sideways on mobile. */
+.progress-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-18); }
 .progress-page .page-header { align-items: flex-end; }
 .progress-page .page-header h1 em { color: var(--accent-bright); font-style: normal; }
 
@@ -14,6 +17,7 @@
 .progress-overview { display: grid; gap: var(--sp-12); }
 .progress-domain-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-16);
   padding: var(--sp-20);
   background: var(--surface);

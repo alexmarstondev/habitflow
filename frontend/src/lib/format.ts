@@ -29,6 +29,11 @@ export function formatNumber(value: number, locale = FA): string {
   return value.toLocaleString(locale)
 }
 
+/** Metric readout rounded to one decimal, in Persian digits: 4.57 -> ۴٫۶, 4 -> ۴. */
+export function toFaDecimal(value: number, digits = 1): string {
+  return toFaDigits(Number(value.toFixed(digits)))
+}
+
 /**
  * Percentage from a ratio, clamped to 0–100.
  * Use this for every "x of y done" figure so no screen can exceed 100%.

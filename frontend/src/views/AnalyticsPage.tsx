@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, CircleHelp, Leaf, Target, Timer, TrendingUp } from 'lucide-react'
+import { CircleHelp, TrendingUp } from 'lucide-react'
 import {
   getActivity, getAnalytics, getFocusHistoryRange, getNutritionSummary, getWeeklyReview,
   type ActivityRow, type AnalyticsResponse, type FocusSession, type NutritionRangeSummary, type WeeklyReviewResponse,
@@ -15,20 +15,18 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
-import { toFaDigits } from '../lib/format'
+import { toFaDecimal as fa, toFaDigits } from '../lib/format'
 
 const RANGES = [7, 30, 90, 365] as const
 const WEEKDAYS_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه']
 type Domain = 'focus' | 'study' | 'habits' | 'nutrition' | 'consistency'
-const DOMAINS: { key: Domain; label: string; icon: typeof Timer }[] = [
-  { key: 'focus', label: 'فوکوس', icon: Timer },
-  { key: 'study', label: 'مطالعه', icon: BookOpen },
-  { key: 'habits', label: 'عادت‌ها', icon: Target },
-  { key: 'nutrition', label: 'تغذیه', icon: Leaf },
-  { key: 'consistency', label: 'استمرار', icon: TrendingUp },
+const DOMAINS: { key: Domain; label: string }[] = [
+  { key: 'focus', label: 'فوکوس' },
+  { key: 'study', label: 'مطالعه' },
+  { key: 'habits', label: 'عادت‌ها' },
+  { key: 'nutrition', label: 'تغذیه' },
+  { key: 'consistency', label: 'استمرار' },
 ]
-
-function fa(value: number): string { return toFaDigits(Number(value.toFixed(1))) }
 
 /** Local YYYY-MM-DD key (offset by whole days) for range-scoped fetches. */
 function dayKey(offsetDays = 0): string {
@@ -211,7 +209,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
       </section>}
 
       {!days && !error && <Skeleton height="220px" />}
-      {error && <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={25} />}
+      {error && <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={24} />}
         action={<Button variant="primary" onClick={() => { setError(''); setNonce((value) => value + 1) }}>تلاش دوباره</Button>} />}
       {days && !error && <section className="analytics-domain-panel">
         <SectionHeader kicker="DOMAIN DIAGNOSTICS" title={DOMAINS.find((item) => item.key === domain)?.label ?? ''}

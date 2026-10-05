@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Activity, BarChart3, BookOpen, CircleHelp, Focus, Leaf, PieChart, Target, TrendingUp, Trophy } from 'lucide-react'
+import { CircleHelp, TrendingUp } from 'lucide-react'
 import { getActivity, getAnalytics, getAchievements, getFocusHistory, getNutritionDay, getXPHistory, type ActivityRow, type AnalyticsResponse, type FocusSession, type NutritionDay, type XPEvent } from '../api'
 import { Tabs } from '../components/ui/Tabs'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
@@ -15,7 +15,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
-import { formatNumber, percentOf, toFaDigits } from '../lib/format'
+import { formatNumber, percentOf, toFaDecimal as fa } from '../lib/format'
 import type { View } from '../lib/nav'
 import './Progress.css'
 
@@ -27,18 +27,17 @@ type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'nutrition' | 'consist
 type OverviewMetric = 'consistency' | 'focus' | 'habits' | 'study'
 type Point = { date: string; label: string; value: number }
 
-const DOMAINS: { key: Domain; label: string; icon: typeof Activity }[] = [
-  { key: 'overview', label: 'نمای کلی', icon: BarChart3 },
-  { key: 'focus', label: 'فوکوس', icon: Focus },
-  { key: 'habits', label: 'عادت‌ها', icon: Target },
-  { key: 'study', label: 'مطالعه', icon: BookOpen },
-  { key: 'nutrition', label: 'تغذیه', icon: Leaf },
-  { key: 'consistency', label: 'استمرار', icon: Activity },
-  { key: 'xp', label: 'XP و سطوح', icon: Trophy },
-  { key: 'analytics', label: 'تحلیل', icon: PieChart },
+const DOMAINS: { key: Domain; label: string }[] = [
+  { key: 'overview', label: 'نمای کلی' },
+  { key: 'focus', label: 'فوکوس' },
+  { key: 'habits', label: 'عادت‌ها' },
+  { key: 'study', label: 'مطالعه' },
+  { key: 'nutrition', label: 'تغذیه' },
+  { key: 'consistency', label: 'استمرار' },
+  { key: 'xp', label: 'XP و سطوح' },
+  { key: 'analytics', label: 'تحلیل' },
 ]
 
-function fa(value: number): string { return toFaDigits(Number(value.toFixed(1))) }
 function dateLabel(value: string): string {
   return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(`${value}T00:00:00`))
 }
@@ -261,7 +260,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
   }, [active, focusSessions, xp, nutrition, days])
 
   if (loading) return <div className="progress-page"><PageSkeleton title cards={3} /></div>
-  if (error) return <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={25} />}
+  if (error) return <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={24} />}
     action={<Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button>} />
 
   const domainLabel = DOMAINS.find((item) => item.key === domain)?.label ?? ''
