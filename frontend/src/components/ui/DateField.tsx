@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { toFaDigits } from '../../lib/format'
+import { parseDay, toFaDigits } from '../../lib/format'
 import './ui.css'
 
 const persianParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric' })
@@ -19,10 +19,6 @@ function parts(date: Date) {
 function isoKey(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function parseIso(value: string): Date {
-  return new Date(`${value}T12:00:00`)
 }
 
 /** First day of the Persian month that contains `date`, optionally shifted by `offset` months. */
@@ -57,7 +53,7 @@ export function DateField({ value, onChange, label, min, max, className = '', pl
   const [open, setOpen] = useState(false)
   const [monthOffset, setMonthOffset] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
-  const selectedDate = useMemo(() => parseIso(value || isoKey(new Date())), [value])
+  const selectedDate = useMemo(() => parseDay(value || isoKey(new Date())), [value])
 
   useEffect(() => {
     if (!open) return

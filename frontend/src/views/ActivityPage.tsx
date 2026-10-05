@@ -12,7 +12,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { StatBlock } from '../components/ui/StatBlock'
 import { Skeleton } from '../components/ui/Skeleton'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { percentOf, toFaDecimal, toFaDigits } from '../lib/format'
+import { parseDay, percentOf, toFaDecimal, toFaDigits } from '../lib/format'
 import { formatNumber } from '../lib/format'
 
 const RANGES = [
@@ -181,7 +181,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
     if (dateKey === localKey(today)) return 'امروز'
     if (dateKey === localKey(yesterday)) return 'دیروز'
     return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-      .format(new Date(`${dateKey}T12:00:00`))
+      .format(parseDay(dateKey))
   }
 
   function localKey(date: Date): string {
@@ -191,7 +191,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
 
   /** Jalali short date — keeps every visible date in one calendar (Section 18). */
   function faShortDate(value: string): string {
-    const date = new Date(`${value.slice(0, 10)}T12:00:00`)
+    const date = parseDay(value.slice(0, 10))
     if (Number.isNaN(date.getTime())) return value
     return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'long', day: 'numeric' }).format(date)
   }

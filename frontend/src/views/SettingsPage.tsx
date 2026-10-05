@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, User } from 'lucide-react'
 import {
+  apiErrorMessage,
   attachEmail, getLinkStatus,
   type LinkStatus,
 } from '../api'
@@ -66,7 +67,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       setEmailInput(''); setPasswordInput('')
       getLinkStatus().then(setLinkStatus).catch(() => undefined)
     } catch (e) {
-      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'اتصال ناموفق بود.')
+      flash('err', apiErrorMessage(e, 'اتصال ناموفق بود.'))
     }
   }
 

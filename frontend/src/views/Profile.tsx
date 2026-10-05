@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, Flame, GraduationCap, Star, Target, Timer, Trash2 } from 'lucide-react'
-import { getActivity, getFocusHistory, getGoals, getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type ActivityEvent, type AnalyticsResponse, type FocusSession, type Goal, type LevelInfo } from '../api'
+import { apiErrorMessage, getActivity, getFocusHistory, getGoals, getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type ActivityEvent, type AnalyticsResponse, type FocusSession, type Goal, type LevelInfo } from '../api'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -8,7 +8,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ActivityEventRow } from '../components/activity/ActivityEventRow'
 import { getTelegramWebApp } from '../lib/telegram'
-import { clampPercent, formatNumber, percentOf, toFaDigits } from '../lib/format'
+import { clampPercent, formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 import type { View } from '../lib/nav'
 import './Profile.css'
@@ -18,7 +18,7 @@ type ProfileData = Awaited<ReturnType<typeof getMe>>
 
 const faDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric' })
 function formatFaDate(value: string) {
-  return faDate.format(new Date(value.length <= 10 ? `${value}T12:00:00` : value))
+  return faDate.format(value.length <= 10 ? parseDay(value) : new Date(value))
 }
 const GOAL_UNITS: Record<string, string> = {
   km: 'کیلومتر', m: 'متر', cm: 'سانتی‌متر', book: 'کتاب', books: 'کتاب', pages: 'صفحه',
@@ -117,9 +117,9 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   const focusWeek = (() => {
     const todayIso = profile.today.date
     return Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(`${todayIso}T12:00:00`)
+      const date = parseDay(todayIso)
       date.setDate(date.getDate() - (6 - index))
-      const iso = date.toISOString().slice(0, 10)
+      const iso = isoDay(date)
       const minutes = (focus?.sessions ?? [])
         .filter((session) => String(session.date ?? '').slice(0, 10) === iso && session.status !== 'active' && session.status !== 'paused')
         .reduce((sum, session) => sum + (Number(session.minutes) || 0), 0)
@@ -219,7 +219,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       // reload after a successful upload (same pattern as saveProfile).
       window.setTimeout(() => window.location.reload(), 350)
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره تصویر انجام نشد.')
+      setSaveError(apiErrorMessage(error, 'ذخیره تصویر انجام نشد.'))
     } finally { setAvatarBusy(false) }
   }
 
@@ -239,7 +239,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       setEditing(false)
       window.setTimeout(() => window.location.reload(), 350)
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ذخیره پروفایل انجام نشد.')
+      setSaveError(apiErrorMessage(error, 'ذخیره پروفایل انجام نشد.'))
     } finally { setSaving(false) }
   }
 

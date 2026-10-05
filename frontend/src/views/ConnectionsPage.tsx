@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Check, Link2, Loader2, Plane, RefreshCw, ShieldCheck, Trash2, Users } from 'lucide-react'
 import {
+  apiErrorMessage,
   checkTelegramGroupMembership, connectProvider, disconnectProvider, getConnections, getTelegramConnection,
   startTelegramLink, syncProvider, unlinkTelegram,
   type ProviderInfo, type TelegramConnection,
@@ -45,7 +46,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
       flash('ok', `${info.title} متصل شد`)
       refresh()
     } catch (e) {
-      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'اتصال ناموفق بود.')
+      flash('err', apiErrorMessage(e, 'اتصال ناموفق بود.'))
     } finally { setBusy(null) }
   }
 
@@ -56,7 +57,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
       flash('ok', `همگام‌سازی شد (${r.merged_days ?? 0} روز به‌روزرسانی شد)`)
       refresh()
     } catch (e) {
-      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'همگام‌سازی ناموفق بود.')
+      flash('err', apiErrorMessage(e, 'همگام‌سازی ناموفق بود.'))
       refresh()
     } finally { setBusy(null) }
   }
@@ -78,7 +79,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
       if (started.deep_link) window.open(started.deep_link, '_blank', 'noopener')
       flash('ok', 'تلگرام باز شد — روی Start بزن تا اتصال کامل شود.')
     } catch (e) {
-      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'شروع اتصال ناموفق بود.')
+      flash('err', apiErrorMessage(e, 'شروع اتصال ناموفق بود.'))
     } finally { setBusy(null) }
   }
 
@@ -89,7 +90,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
       setGroupJoined(result.joined)
       flash(result.joined ? 'ok' : 'err', result.joined ? 'عضویتت در گروه تأیید شد.' : 'هنوز عضویتت در گروه تأیید نشده است.')
     } catch (e) {
-      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'بررسی عضویت ناموفق بود.')
+      flash('err', apiErrorMessage(e, 'بررسی عضویت ناموفق بود.'))
     } finally { setBusy(null) }
   }
 

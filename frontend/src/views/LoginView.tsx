@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeftRight, Check, ExternalLink, Lock, Mail, Moon, Sun } from 'lucide-react'
 import {
+  apiErrorMessage,
   getAuthModes, getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
   registerEmail, startTelegramLogin,
   type ApiError, type TelegramLinkStart,
@@ -80,7 +81,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
     } catch (e) {
       telegramWindow?.close()
       setLinkState('error')
-      setError(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'شروع اتصال ناموفق بود.')
+      setError(apiErrorMessage(e, 'شروع اتصال ناموفق بود.'))
     }
   }
 
@@ -92,7 +93,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       onDone()
     } catch (e) {
       const apiError = e as ApiError
-      setError(apiError.message.replace(/^API error \d+:\s*/, '') || 'ورود مهمان ناموفق بود.')
+      setError(apiErrorMessage(apiError, 'ورود مهمان ناموفق بود.'))
     } finally {
       setBusy(false)
     }
@@ -126,7 +127,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       onDone()
     } catch (e) {
       const apiError = e as ApiError
-      setError(apiError.message.replace(/^API error \d+:\s*/, '') || 'ورود ناموفق بود.')
+      setError(apiErrorMessage(apiError, 'ورود ناموفق بود.'))
     } finally {
       setBusy(false)
     }

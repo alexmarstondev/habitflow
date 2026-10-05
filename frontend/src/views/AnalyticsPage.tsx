@@ -15,7 +15,7 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
-import { toFaDecimal as fa, toFaDigits } from '../lib/format'
+import { focusMinutes, parseDay, shortDate, toFaDecimal as fa, toFaDigits } from '../lib/format'
 
 const RANGES = [7, 30, 90, 365] as const
 const WEEKDAYS_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه']
@@ -37,17 +37,8 @@ function dayKey(offsetDays = 0): string {
   return `${day.getFullYear()}-${month}-${date}`
 }
 
-function shortDate(value: string): string {
-  return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(`${value}T00:00:00`))
-}
 function persianDate(value: string): string {
-  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'long', day: 'numeric' }).format(new Date(`${value}T12:00:00`))
-}
-
-function sessionMinutes(session: FocusSession): number {
-  if (session.actual_seconds != null) return session.actual_seconds / 60
-  if (session.focus_seconds != null) return session.focus_seconds / 60
-  return session.minutes
+  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'long', day: 'numeric' }).format(parseDay(value))
 }
 
 function comparisonValue(current: number, previous: number): number | null {
@@ -105,7 +96,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
   const studySessions = useMemo(() => finished.filter((session) => session.mode === 'study'), [finished])
 
   const focusStats = useMemo(() => {
-    const total = finished.reduce((sum, session) => sum + sessionMinutes(session), 0)
+    const total = finished.reduce((sum, session) => sum + focusMinutes(session), 0)
     const count = finished.length
     const byWeekday = new Map<number, number>()
     const byHour = new Map<number, number>()
@@ -115,11 +106,11 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
       const started = session.started_at ? new Date(session.started_at) : null
       if (started && !Number.isNaN(started.getTime())) {
         const weekday = (started.getDay() + 1) % 7   // Saturday-first, matching the Persian week
-        byWeekday.set(weekday, (byWeekday.get(weekday) ?? 0) + sessionMinutes(session))
-        byHour.set(started.getHours(), (byHour.get(started.getHours()) ?? 0) + sessionMinutes(session))
+        byWeekday.set(weekday, (byWeekday.get(weekday) ?? 0) + focusMinutes(session))
+        byHour.set(started.getHours(), (byHour.get(started.getHours()) ?? 0) + focusMinutes(session))
       }
       planned += session.planned_duration ?? session.target_minutes ?? session.minutes
-      actual += sessionMinutes(session)
+      actual += focusMinutes(session)
     }
     const top = (map: Map<number, number>) => {
       let best: { key: number; value: number } | null = null
@@ -245,7 +236,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
                 <StatBlock label="غلط" value={fa(testTotals.wrong)} />
                 <StatBlock label="نزده" value={fa(testTotals.unanswered)} />
                 <StatBlock label="دقت" value={attempted ? `${fa(testTotals.correct / attempted * 100)}٪` : '—'} />
-                <StatBlock label="حجم تمرکز" value={`${fa(studySessions.reduce((sum, session) => sum + sessionMinutes(session), 0))} دقیقه`} />
+                <StatBlock label="حجم تمرکز" value={`${fa(studySessions.reduce((sum, session) => sum + focusMinutes(session), 0))} دقیقه`} />
               </div>
               {accuracyTrend.length > 0 && <><h3 className="analytics-subhead">روند دقت تست</h3>
                 <ChartLine data={accuracyTrend} unit="٪" height={170} /></>}

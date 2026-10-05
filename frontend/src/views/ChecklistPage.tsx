@@ -15,13 +15,13 @@ import {
   finalizeDay, reorderChecklist, type DailyChecklistItem,
 } from '../api'
 import './ChecklistPage.css'
-import { percentOf, toFaDigits } from '../lib/format'
+import { isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 
 function addDays(date: string | undefined, amount: number): string {
-  const value = new Date(`${date ?? new Date().toISOString().slice(0, 10)}T12:00:00`)
+  const value = parseDay(date ?? isoDay(new Date()))
   value.setDate(value.getDate() + amount)
-  return value.toISOString().slice(0, 10)
+  return isoDay(value)
 }
 
 function localIsoDate(): string {
@@ -34,12 +34,12 @@ function displayDate(date: string | undefined): { title: string; detail: string 
   const today = localIsoDate()
   const yesterday = addDays(today, -1)
   const tomorrow = addDays(today, 1)
-  if (date === today) return { title: 'امروز', detail: new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00`)) }
+  if (date === today) return { title: 'امروز', detail: new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)) }
   if (date === yesterday) return { title: 'دیروز', detail: '' }
   if (date === tomorrow) return { title: 'فردا', detail: '' }
   return {
-    title: new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(`${date}T12:00:00`)),
-    detail: new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00`)),
+    title: new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(parseDay(date)),
+    detail: new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)),
   }
 }
 

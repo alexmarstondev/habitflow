@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from
 import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X, Zap } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
 import {
+  apiErrorMessage,
   createHabit, getAdminSession, getDashboard, getMe, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
@@ -368,7 +369,7 @@ function App() {
       await load()
     } catch (addError) {
       const apiError = addError as ApiError
-      setError(apiError.message.replace(/^API error \d+:\s*/, '') || 'ساخت عادت ناموفق بود.')
+      setError(apiErrorMessage(apiError, 'ساخت عادت ناموفق بود.'))
       throw addError
     }
   }

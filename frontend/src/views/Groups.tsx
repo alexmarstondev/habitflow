@@ -9,7 +9,8 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Input } from '../components/ui/Input'
-import { formatNumber, toFaDigits } from '../lib/format'
+import { ProgressBar } from '../components/ui/ProgressBar'
+import { formatNumber, percentOf, toFaDigits } from '../lib/format'
 
 type GroupTab = 'overview' | 'members' | 'activity' | 'leaderboard' | 'challenges' | 'settings'
 
@@ -206,7 +207,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
       <div className="leaderboard">{rows.length === 0 && <EmptyState title="هنوز امتیازی ثبت نشده." />}{rows.map((row) => <div key={row.rank} className={'lb-row r' + row.rank}><span className="lb-rank">{row.rank <= 3 ? '#' + toFaDigits(row.rank) : toFaDigits(row.rank)}</span><span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span><span className="lb-xp"><Zap size={12} /> {formatNumber(row.xp_gained)}</span><span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {toFaDigits(row.streak)}</>}</span></div>)}</div>
     </>}
 
-    {tab === 'challenges' && <section className="challenge-card"><div className="challenge-head"><span className="section-label">GROUP CHALLENGE</span><ListChecks size={14} /></div>{detail?.challenges.map((challenge) => <div key={challenge.id}><h3>{challenge.title}</h3><p>{challenge.description}</p><div className="goal-progress-line"><i style={{ width: `${Math.min(100, challenge.progress_value / Math.max(1, challenge.goal_value) * 100)}%` }} /></div><small>{toFaDigits(challenge.progress_value)}/{toFaDigits(challenge.goal_value)} · {toFaDigits(challenge.participant_count)} عضو</small></div>)}</section>}
+    {tab === 'challenges' && <section className="challenge-card"><div className="challenge-head"><span className="section-label">GROUP CHALLENGE</span><ListChecks size={14} /></div>{detail?.challenges.map((challenge) => <div key={challenge.id}><h3>{challenge.title}</h3><p>{challenge.description}</p><ProgressBar value={percentOf(challenge.progress_value, challenge.goal_value)} /><small>{toFaDigits(challenge.progress_value)}/{toFaDigits(challenge.goal_value)} · {toFaDigits(challenge.participant_count)} عضو</small></div>)}</section>}
 
     {tab === 'settings' && <section className="settings-card">
       <b><Clock size={14} /> تنظیمات گروه</b>

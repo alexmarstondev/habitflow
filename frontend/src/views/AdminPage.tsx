@@ -14,6 +14,7 @@ import {
   Megaphone, RefreshCw, ScrollText, Send, ShieldCheck, Terminal, Users,
 } from 'lucide-react'
 import {
+  apiErrorMessage,
   getAdminAnalytics, getAdminAnnouncements, getAdminBot, getAdminGroupDetail,
   getAdminGroups, getAdminHealth, getAdminOverview, getAdminReports,
   getAdminSession, getAdminSettings, getAdminUsers, getAuditLog, queueTestWelcome,
@@ -80,7 +81,7 @@ export default function AdminPage() {
     getAdminSession().then(setSession).catch((e) => setError(e.message))
   }, [])
 
-  if (error) return <ErrorState message={error.replace(/^API error \d+:\s*/, '')} />
+  if (error) return <ErrorState message={apiErrorMessage(error, '')} />
   if (!session) return <PageSkeleton title cards={1} />
 
   return <div className="page-view">
@@ -296,7 +297,7 @@ function SchedulePane({ group, onSaved }: { group: AdminGroup; onSaved: () => vo
       showToast('زمان‌بندی ذخیره شد', 2200)
       onSaved()
     } catch (e) {
-      showToast(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
+      showToast(apiErrorMessage(e, 'خطا'))
     } finally { setBusy(false) }
   }
 
@@ -728,7 +729,7 @@ function PermissionsPane({ group, detail, onSaved }: { group: AdminGroup; detail
       flash('ok', 'تنظیمات دسترسی ذخیره شد')
       onSaved()
     } catch (e) {
-      flash('err', e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
+      flash('err', apiErrorMessage(e, 'خطا'))
     } finally { setBusy(false) }
   }
 
@@ -799,7 +800,7 @@ function TagEveryoneModal({ chatId, estimated, cooldownSeconds, onClose, onDone 
       const r = await tagEveryone(chatId, message)
       setResult(r); onDone()
     } catch (e) {
-      setErr(e instanceof Error ? e.message.replace(/^API error \d+:\s*/, '') : 'خطا')
+      setErr(apiErrorMessage(e, 'خطا'))
     } finally { setBusy(false) }
   }
 

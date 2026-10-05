@@ -22,7 +22,7 @@ import { LineChart } from '../components/ui/charts/line-chart'
 import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
 import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
-import { percentOf, toFaDigits } from '../lib/format'
+import { isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import './Dashboard.css'
 
 type Props = {
@@ -38,9 +38,9 @@ type Props = {
 }
 
 function shiftDate(date: string, amount: number): string {
-  const value = new Date(`${date}T12:00:00`)
+  const value = parseDay(date)
   value.setDate(value.getDate() + amount)
-  return value.toISOString().slice(0, 10)
+  return isoDay(value)
 }
 
 const EVENT_ICON: Record<ActivityEvent['type'], ZentraName> = {
@@ -120,7 +120,7 @@ function eventTime(iso: string): string {
 function dayLabel(dateKey: string, today: string): string {
   if (dateKey === today) return 'امروز'
   if (dateKey === shiftDate(today, -1)) return 'دیروز'
-  const value = new Date(`${dateKey}T12:00:00`)
+  const value = parseDay(dateKey)
   if (Number.isNaN(value.getTime())) return dateKey
   return value.toLocaleDateString('fa-IR', { month: 'long', day: 'numeric' })
 }
@@ -533,7 +533,7 @@ function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
   const rows = [...week]
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((row) => {
-      const day = new Date(`${row.date}T12:00:00`).getDay()
+      const day = parseDay(row.date).getDay()
       return { date: row.date, label: labelByDay.get(day) ?? row.date.slice(8), value: row.score }
     })
   return (

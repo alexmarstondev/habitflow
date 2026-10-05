@@ -18,7 +18,7 @@ import { NutritionOnboarding } from '../components/calories/NutritionOnboarding'
 import { RingChart } from '../components/ui/charts/ring-chart'
 import { Ring } from '../components/ui/charts/ring'
 import './CaloriesPage.css'
-import { parseFaDigits, percentOf, toFaDigits } from '../lib/format'
+import { parseDay, parseFaDigits, percentOf, toFaDigits } from '../lib/format'
 import { useCountThrough } from '../lib/motion/anime'
 
 const meals: { key: NutritionEntry['meal']; label: string; icon: typeof Coffee }[] = [
@@ -225,7 +225,7 @@ export default function CaloriesPage() {
 
   async function navigateDay(offset: number) {
     if (!day) return
-    const date = new Date(`${day.date}T12:00:00`)
+    const date = parseDay(day.date)
     date.setDate(date.getDate() + offset)
     const nextDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
     if (nextDate > localDateKey()) return

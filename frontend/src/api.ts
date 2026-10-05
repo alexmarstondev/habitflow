@@ -155,6 +155,16 @@ export type NotesResponse = {
 
 export type ApiError = Error & { status?: number; code?: 'auth' | 'network' | 'server' | 'client' }
 
+/**
+ * User-facing message for a failed request: strips the `API error <status>: `
+ * prefix that `request()` prepends and falls back when nothing displayable
+ * remains. One place decides this rule, so no screen hand-rolls the regex.
+ */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  const message = typeof error === 'string' ? error : error instanceof Error ? error.message : ''
+  return message.replace(/^API error \d+:\s*/, '') || fallback
+}
+
 export type ReportKind = 'feedback' | 'bug' | 'abuse' | 'other'
 
 export type ReportResponse = {

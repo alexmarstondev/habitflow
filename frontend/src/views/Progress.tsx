@@ -15,7 +15,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
-import { formatNumber, percentOf, toFaDecimal as fa } from '../lib/format'
+import { focusMinutes, formatNumber, isoDay, percentOf, shortDate, toFaDecimal as fa } from '../lib/format'
 import type { View } from '../lib/nav'
 import './Progress.css'
 
@@ -38,10 +38,6 @@ const DOMAINS: { key: Domain; label: string }[] = [
   { key: 'analytics', label: 'تحلیل' },
 ]
 
-function dateLabel(value: string): string {
-  return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(`${value}T00:00:00`))
-}
-
 function metricValue(domain: Domain, row: ActivityRow): number {
   if (domain === 'focus') return row.focus_minutes
   if (domain === 'habits') return percentOf(row.completed, row.total_habits)
@@ -57,13 +53,7 @@ function metricUnit(domain: Domain): string {
 }
 
 function buildActivityPoints(domain: Domain, days: ActivityRow[]): Point[] {
-  return days.map((row) => ({ date: row.date, label: dateLabel(row.date), value: metricValue(domain, row) }))
-}
-
-function focusMinutes(session: FocusSession): number {
-  if (session.actual_seconds != null) return session.actual_seconds / 60
-  if (session.focus_seconds != null) return session.focus_seconds / 60
-  return session.minutes
+  return days.map((row) => ({ date: row.date, label: shortDate(row.date), value: metricValue(domain, row) }))
 }
 
 function buildFocusPoints(sessions: FocusSession[]): Point[] {
@@ -72,13 +62,13 @@ function buildFocusPoints(sessions: FocusSession[]): Point[] {
     if (session.mode !== 'study') continue
     grouped.set(session.date, (grouped.get(session.date) ?? 0) + focusMinutes(session))
   }
-  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, label: dateLabel(date), value }))
+  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, label: shortDate(date), value }))
 }
 
 function buildXpPoints(events: XPEvent[]): Point[] {
   const grouped = new Map<string, number>()
   for (const event of events) grouped.set(event.at.slice(0, 10), (grouped.get(event.at.slice(0, 10)) ?? 0) + event.amount)
-  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, label: dateLabel(date), value }))
+  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, label: shortDate(date), value }))
 }
 
 /** Sum of the last 7 rows minus the 7 before them — a real period comparison. */
@@ -153,8 +143,8 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
   const [error, setError] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
   // Stable day keys so period deltas stay pure during render.
-  const [weekAgoKey] = useState(() => new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10))
-  const [twoWeeksAgoKey] = useState(() => new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10))
+  const [weekAgoKey] = useState(() => isoDay(new Date(Date.now() - 7 * 86400000)))
+  const [twoWeeksAgoKey] = useState(() => isoDay(new Date(Date.now() - 14 * 86400000)))
   // Current → Trend → Change → History must all describe ONE metric (Section
   // 9.3). On Overview that metric is whatever the switcher picks, so the panel
   // never shows a "current value" from a different series than its chart.
@@ -178,7 +168,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     if (active === 'xp') return xp ? buildXpPoints(xp.events) : []
     if (active === 'nutrition') {
       if (!nutrition) return []
-      return nutrition.totals.calories > 0 ? [{ date: nutrition.date, label: dateLabel(nutrition.date), value: nutrition.totals.calories }] : []
+      return nutrition.totals.calories > 0 ? [{ date: nutrition.date, label: shortDate(nutrition.date), value: nutrition.totals.calories }] : []
     }
     if (active === 'study') return buildFocusPoints(focusSessions)
     return days ? buildActivityPoints(active, days) : []
@@ -231,7 +221,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
           .map((session) => ({
             id: session.id,
             title: session.session_name || session.label || 'جلسه فوکوس',
-            subtitle: `${dateLabel(session.date)} · ${session.subject || 'بدون موضوع'}`,
+            subtitle: `${shortDate(session.date)} · ${session.subject || 'بدون موضوع'}`,
             meta: `${fa(focusMinutes(session))} دقیقه`,
           }))
       }
@@ -252,7 +242,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
       default:
         return (days ?? []).filter((row) => row.score > 0).slice(-20).reverse().map((row) => ({
           id: row.date,
-          title: dateLabel(row.date),
+          title: shortDate(row.date),
           subtitle: `${fa(row.completed)} / ${fa(row.total_habits)} عادت · ${fa(row.focus_minutes)} دقیقه فوکوس`,
           meta: `${fa(row.score)}٪`,
         }))

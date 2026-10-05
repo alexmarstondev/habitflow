@@ -7,7 +7,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ActivityEventRow } from '../components/activity/ActivityEventRow'
-import { percentOf, toFaDigits } from '../lib/format'
+import { isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import './CalendarPage.css'
 
 const weekdays = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه']
@@ -19,8 +19,8 @@ const toFa = toFaDigits
 type View = 'month' | 'week' | 'year'
 type Range = 'month' | 'quarter' | 'year'
 
-function dateValue(value: string) { return new Date(`${value}T12:00:00`) }
-function key(value: Date) { return value.toISOString().slice(0, 10) }
+function dateValue(value: string) { return parseDay(value) }
+function key(value: Date) { return isoDay(value) }
 function shiftDate(base: Date, days: number) { return new Date(base.getFullYear(), base.getMonth(), base.getDate() + days, 12, 0, 0) }
 function addDays(value: string, amount: number) { return key(shiftDate(dateValue(value), amount)) }
 function parts(value: string) {

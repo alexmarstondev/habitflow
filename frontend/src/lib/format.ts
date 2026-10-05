@@ -77,3 +77,29 @@ export function formatClock(totalSeconds: number): string {
   const body = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
   return body.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])
 }
+
+/** Parse a `YYYY-MM-DD` day key at local noon — immune to timezone day-shifts. */
+export function parseDay(day: string): Date {
+  return new Date(`${day}T12:00:00`)
+}
+
+/** Fa-IR short date (`۱۵ مهر`) for a `YYYY-MM-DD` key, for chart axes. */
+export function shortDate(value: string): string {
+  return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(`${value}T00:00:00`))
+}
+
+/** `YYYY-MM-DD` day key for a date, as stored across the app. */
+export function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10)
+}
+
+/** Minutes a focus session ran: measured seconds win over the stored estimate. */
+export function focusMinutes(session: {
+  actual_seconds?: number | null
+  focus_seconds?: number | null
+  minutes: number
+}): number {
+  if (session.actual_seconds != null) return session.actual_seconds / 60
+  if (session.focus_seconds != null) return session.focus_seconds / 60
+  return session.minutes
+}

@@ -202,8 +202,6 @@
 .goal-top button{color:var(--muted);background:none;border:0;cursor:pointer}
 .goal-top button:hover{color:var(--accent-bright)}
 .goal-card p{margin: 0 0 var(--sp-8);color:var(--muted);font-size: var(--font-size-caption);line-height:1.8}
-.goal-progress-line{position:relative;height:8px;margin-bottom: var(--sp-8);background:var(--line-soft);border-radius:99px;overflow:hidden}
-.goal-progress-line i{position:absolute;inset-block:0;inset-inline-start:0;background:linear-gradient(90deg,var(--accent-soft),var(--accent-bright));border-radius:99px;transition:width .4s ease}
 .goal-meta{display:flex;justify-content:space-between;color:var(--muted);font-size: var(--font-size-micro-10)}
 .goal-actions{display:flex;gap: var(--sp-8);margin-top: var(--sp-10)}
 .goal-actions button{padding: var(--sp-4) var(--sp-12);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;font-size: var(--font-size-caption);cursor:pointer}
@@ -212,8 +210,6 @@
 
 .goal-top{justify-content:flex-start}
 .goal-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line-soft)}
-.goal-progress-line i{background:linear-gradient(90deg,var(--accent-soft),var(--accent-bright))}
-.goal-progress-line.complete i{background:linear-gradient(90deg,var(--success),var(--success));animation:goal-fill .6s var(--ease-out-quint)}
 .goal-done-badge{position:absolute;inset-block:0;inset-inline-end:6px;display:inline-flex;align-items:center;gap: var(--sp-4);color:var(--success);font-size: var(--font-size-micro-10);font-weight:700;padding-inline-start:6px;background:linear-gradient(90deg,transparent,var(--surface) 30%);animation:goal-pop .5s var(--ease-out-back)}
 .goal-checklist{display:grid;gap: var(--sp-4);margin: var(--sp-8) 0 var(--sp-6);padding: 0;list-style:none}
 .goal-ci{display:flex;align-items:center;gap: var(--sp-8);padding: var(--sp-4) var(--sp-8);border-radius:9px;transition:background .2s}
@@ -230,7 +226,6 @@
 .checklist-input-row{display:flex;align-items:center;gap: var(--sp-8)}
 .checklist-input-row input{flex:1}
 .add-step{margin-top: var(--sp-6)}
-@keyframes goal-fill{0%{width:0}}
 @keyframes goal-pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
 @keyframes habit-pop{0%{transform:scale(.6);box-shadow:0 0 0 0 var(--accent-glow)}60%{transform:scale(1.22)}100%{transform:scale(1);box-shadow:0 0 0 5px transparent}}
 @keyframes habit-draw{to{stroke-dashoffset:0}}
@@ -247,7 +242,6 @@
 .goal-delete{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;border:none;background:transparent;color:var(--muted);cursor:pointer;transition:all var(--motion-fast) var(--ease-standard)}
 .goal-delete:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);transform:translateY(-1px)}
 .goal-list{display:grid;gap: var(--sp-12)}
-.goal-list .goal-card .goal-progress-line{height:7px}
 .goal-summary{display:flex;gap: var(--sp-10);flex-wrap:wrap;margin: 0 0 var(--sp-18)}
 .gs-card{flex:1;min-width:110px;display:flex;flex-direction:column;gap: var(--sp-4);padding: var(--sp-12) var(--sp-16);background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-card)}
 .gs-card small{color:var(--muted);font-size: var(--font-size-micro-10)}

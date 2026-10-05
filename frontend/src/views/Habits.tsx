@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Archive, Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
+  apiErrorMessage,
   archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
@@ -14,7 +15,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
-import { percentOf, toFaDigits as toFa } from '../lib/format'
+import { isoDay, parseDay, percentOf, toFaDigits as toFa } from '../lib/format'
 import { animateNumber, animateSuccess, useCountThrough } from '../lib/motion/anime'
 import { HABIT_CATEGORIES } from '../lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/HabitWizard'
@@ -301,7 +302,7 @@ export default function HabitsToday() {
       }
       setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setCategory('custom'); setAddOpen(false); load()
     } catch (error) {
-      setAddError(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ساخت عادت ناموفق بود.')
+      setAddError(apiErrorMessage(error, 'ساخت عادت ناموفق بود.'))
     } finally {
       setBusy(null)
     }
@@ -339,7 +340,7 @@ export default function HabitsToday() {
       setEditingId(null)
       load()
     } catch (error) {
-      showToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'ویرایش عادت ناموفق بود.', 3000)
+      showToast(apiErrorMessage(error, 'ویرایش عادت ناموفق بود.'), 3000)
     } finally { setBusy(null) }
   }
 
@@ -374,7 +375,7 @@ export default function HabitsToday() {
       setCategories(nextCategories)
       load()
     } catch (error) {
-      showToast(error instanceof Error ? error.message.replace(/^API error \d+:\s*/, '') : 'حذف عادت انجام نشد.')
+      showToast(apiErrorMessage(error, 'حذف عادت انجام نشد.'))
     } finally { setBusy(null) }
   }
 
@@ -546,11 +547,11 @@ function RefreshSpinner() {
 
 function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['month']>['habits'][number]; today: string }) {
   const completedDates = habit.days ?? {}
-  const end = new Date(`${today}T12:00:00`)
+  const end = parseDay(today)
   const cells = Array.from({ length: 30 }, (_, index) => {
     const date = new Date(end)
     date.setDate(end.getDate() - (29 - index))
-    const key = date.toISOString().slice(0, 10)
+    const key = isoDay(date)
     const completed = completedDates[key] === true
     const isFuture = key > today
     return { key, completed, isFuture }
