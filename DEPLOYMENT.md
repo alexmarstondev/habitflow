@@ -13,6 +13,27 @@ The single Railway service uses the repository `Dockerfile`:
 - Docker build: Node 22 builds `frontend/dist`; Python 3.12 runs the final image.
 - Start: `python -m backend.production`
 
+### Automated deploys (GitHub Actions)
+
+`.github/workflows/deploy.yml` deploys every push to `main` (and on demand via
+*Run workflow*) with the Railway CLI, using the repository's `Dockerfile`. GitHub runners are not
+subject to local network blocks, so this path works even when a developer machine cannot reach
+`api.railway.app`.
+
+Repository configuration (Settings > Secrets and variables > Actions):
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `RAILWAY_TOKEN` | Account Settings > Tokens > create a token |
+| Variable | `RAILWAY_PROJECT_ID` | Project id (dashboard URL or `railway status`) |
+| Variable | `RAILWAY_SERVICE` | Service that runs the web app |
+| Variable | `RAILWAY_ENVIRONMENT` | `production` |
+
+The workflow fails fast with a `::error::` annotation when any of them is missing, and uses
+`railway up --detach --yes` so it never blocks on a prompt. One replica only. Service variables
+(`BOT_TOKEN`, `WEBAPP_URL`, admin ids, `HABITFLOW_DATA_DIR`, …) stay in Railway; the Volume at
+`/data` must stay attached — neither is managed by CI.
+
 Railway supplies `PORT` automatically. The production server binds to `0.0.0.0`, serves `frontend/dist`, and runs the existing bot polling application exactly once.
 
 Set these Railway variables:
