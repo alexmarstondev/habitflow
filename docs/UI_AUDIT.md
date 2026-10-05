@@ -72,7 +72,46 @@ I have not renamed anything.
 
 ## 1. Problems found
 
-### 1.1 Loading skeletons that render nothing (corrected — highest severity) **[still open]**
+> **§1 closed in M22–M23** (`5962f11`, `0737c49`, `ef93b21`, `420f6e8`, `65cbb7a`,
+> `15229f0`), then re-verified by a full-viewport sweep — 19 routes × 360/390/430/1280/1440/
+> 1920 = 117 fresh screenshots, zero overflow, zero stuck loaders, zero console errors.
+> Item status:
+>
+> - **1.1** No bare `.skel` markup remains; every loading state renders `Skeleton`/`PageSkeleton`.
+> - **1.2** Every dialog renders the canonical `Modal`. `lib/useFocusTrap.ts` gives the command
+>   palette, onboarding and future modals Tab cycling, Escape, focus-in on open and focus restore.
+>   NotificationCenter deliberately stays a non-modal popover (no `aria-modal`, no trap).
+> - **1.3** One toast implementation (`useToast` + `Toast`); the `motion.css` copy is deleted.
+> - **1.4** `role="progressbar"` now exists only inside `ProgressBar`.
+> - **1.5** Achievements/Dashboard/Focus use `ProgressRing`; the Calories conic hack is long gone.
+>   `Profile`'s `XPRing` stays bespoke and is documented in place — its centre shows level identity
+>   (emoji + سطح + title), not a percentage, and it carries the Profile theme's ring strokes.
+> - **1.6** `CompletionCheck` has an importer (`ChecklistPage`); the audit's "0 importers" was stale.
+> - **1.7** Zero raw tab strips: Admin (section nav, group settings, leaderboard period) and the
+>   Groups period strip now render `SegmentedControl`; `role="tablist"` appears only in
+>   `SegmentedControl`/`Tabs`; dead `.period-tabs`/`.lb-tabs` CSS deleted. `ActivityPage`'s
+>   `range-tabs` wrapper is a layout strip around an existing control, kept as designed.
+> - **1.8** All block-level empty states render `EmptyState`; the few remaining caption-style
+>   micro-copies (palette/notif/meal/viz/momentum/week) are deliberate, not duplicate components.
+> - **1.9** The last dead `select` rules are gone from `design-system.css`, `index.css`, `ui.css`,
+>   `FocusPage.css` and `CaloriesPage.css`. The unreachable `[data-theme='cyberpunk-2077'] select`
+>   block stays: per-theme blocks are frozen by M11 and never render.
+> - **1.10** `type="range"` exists only in `Slider`; the `input[type=time]` rows are intentional
+>   admin/HabitWizard inputs.
+> - **1.11** Range focus indicator, the suppressed `:focus-visible` and the Admin dialog role were
+>   fixed earlier; the focus traps landed in M23.
+> - **1.12** Page-level loaders are `PageSkeleton`; `Habits`' refresh spinner is a contextual row
+>   spinner; `LoadingScreen` survives only as the App bridge loader (master 9.16).
+> - **1.13** Token layer literal-free.
+> - **1.14** One source each for API-error messages, day keys, focus minutes, percent and date labels.
+> - **1.15** Lucide sizes snapped to the 14/16/18/20/24 scale; every remaining off-scale `size=`
+>   prop belongs to a custom component (Avatar, ZentraIcon, BrandMark, CompletionCheck).
+>
+> The sweep itself found two defects outside this section, both fixed in `15229f0`: a 2px
+> horizontal scroll on every shell page at exactly 360px (the topbar's fixed icon row plus the
+> search button's automatic minimum size), and dialogs opening without focus moving inside them.
+
+### 1.1 Loading skeletons that render nothing (corrected — highest severity) **[RESOLVED in M23]**
 Eight files still render the legacy `className="skel …"` markup, but a precise search finds
 **zero CSS rules for `.skel`** (the 21 apparent matches were all `.skeleton`, my new primitive).
 The class was retired; the markup was not. `c50c070` added a *new* shaped-skeleton system
