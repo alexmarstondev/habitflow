@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { LifeBuoy, Send, Check, AlertTriangle } from 'lucide-react'
 import { Modal } from './ui/Modal'
+import { IconButton } from './ui/IconButton'
 import { submitReport, type ReportKind } from '../api'
 
 const KINDS: { value: ReportKind; label: string }[] = [
@@ -97,9 +98,8 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
 
 export function ReportButton({ onClick }: { onClick: () => void }) {
   return (
-    <button className="icon-btn" aria-label="گزارش به مدیران" title="گزارش / پشتیبانی"
-      onClick={onClick}>
+    <IconButton label="گزارش به مدیران" title="گزارش / پشتیبانی" onClick={onClick}>
       <LifeBuoy size={16} />
-    </button>
+    </IconButton>
   )
 }

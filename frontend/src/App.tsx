@@ -9,6 +9,7 @@ import {
 import { Sidebar } from './shell/Sidebar'
 import { MOBILE_NAV, NAV_ITEMS, ADMIN_NAV_ITEM, type View } from './lib/nav'
 import { ZentraIcon } from './components/ui/ZentraIcon'
+import { IconButton } from './components/ui/IconButton'
 import { Avatar } from './components/ui/Avatar'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
@@ -483,20 +484,18 @@ function App() {
       <header className="topbar os-topbar">
         {/* Rightmost slot in RTL now belongs to ME — the profile avatar,
             not the brand mark (Section 9.14: identity leads the top bar). */}
-        <button className="icon-btn top-profile" aria-label="پروفایل" title="پروفایل"
-          onClick={() => navigate('profile')}>
+        <IconButton label="پروفایل" className="top-profile" onClick={() => navigate('profile')}>
           <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
             name={identity?.name || 'کاربر'} size={26} ring />
-        </button>
+        </IconButton>
         <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
           <Search size={16} /> <span>جستجوی سریع…</span> <kbd>Ctrl K</kbd>
         </button>
         <div className="top-actions">
           <div className="theme-menu-wrap">
-            <button className="icon-btn" aria-label="ظاهر و تم" title="ظاهر و تم"
-              onClick={() => setThemeMenuOpen((open) => !open)}>
+            <IconButton label="ظاهر و تم" onClick={() => setThemeMenuOpen((open) => !open)}>
               <Palette size={16} />
-            </button>
+            </IconButton>
             {themeMenuOpen && <>
               <button className="menu-backdrop" aria-label="بستن" onClick={() => setThemeMenuOpen(false)} />
               <div className="quick-theme-menu" role="menu">
@@ -531,10 +530,10 @@ function App() {
               </div>
             </>}
           </div>
-          <button className="icon-btn" aria-label="اعلان‌ها" onClick={() => { setNotifOpen((o) => !o); refreshUnread() }}>
+          <IconButton label="اعلان‌ها" onClick={() => { setNotifOpen((o) => !o); refreshUnread() }}>
             <Bell size={16} />
             {unread > 0 && <i className="badge-dot">{unread}</i>}
-          </button>
+          </IconButton>
           <ReportButton onClick={() => setReportOpen(true)} />
           <button className="add-btn" aria-label="افزودن عادت" title="افزودن عادت"
             onClick={() => guestMode ? requireAccount() : setAddOpen(true)}>

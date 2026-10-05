@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+
+/**
+ * Shared-UI invariants (directive section 7).
+ *
+ * The previous cleanup passes fixed these classes of defect by hand, one
+ * file at a time, and nothing stopped them from returning. These rules fail
+ * the moment a view reintroduces a browser-default control, a hand-rolled
+ * duplicate of a primitive, or a primitive that quietly becomes dead code.
+ *
+ * Sources are read through Vite's own glob API rather than fs, so the test
+ * needs no Node types and the app's browser type environment stays intact.
+ */
+
+const RAW = import.meta.glob('/src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+
+const isUiPrimitive = (path: string) => path.includes('/components/ui/')
+// The scan must skip test files: this file contains the very patterns it hunts for.
+const isTestFile = (path: string) => path.includes('/src/test/')
+
+const entries = Object.entries(RAW).filter(([path]) => !isTestFile(path))
+const productSources = entries.filter(([path]) => !isUiPrimitive(path))
+const uiSources = entries.filter(([path]) => isUiPrimitive(path))
+
+/** `file:line` for each non-comment line matching `pattern`. */
+function matches(pattern: RegExp, sources: [string, string][]): string[] {
+  const hits: string[] = []
+  for (const [path, content] of sources) {
+    content.split(/\r?\n/).forEach((line, index) => {
+      const trimmed = line.trim()
+      if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return
+      if (pattern.test(line)) hits.push(`${path}:${index + 1}`)
+    })
+  }
+  return hits
+}
+
+describe('shared UI invariants', () => {
+  it('uses no native select: the custom Select listbox is the only one', () => {
+    expect(matches(/<select[\s>]/, entries)).toEqual([])
+  })
+
+  it('uses no native checkbox or radio inputs', () => {
+    expect(matches(/type="(checkbox|radio)"/, entries)).toEqual([])
+  })
+
+  it('declares role="progressbar" only inside the ProgressBar primitive', () => {
+    const hits = matches(/role="progressbar"/, productSources)
+      .filter((hit) => !hit.includes('/components/ui/ProgressBar'))
+    expect(hits).toEqual([])
+  })
+
+  it('declares role="tablist" only inside SegmentedControl or Tabs', () => {
+    const hits = matches(/role="tablist"/, productSources)
+      .filter((hit) => !hit.includes('/components/ui/SegmentedControl') && !hit.includes('/components/ui/Tabs'))
+    expect(hits).toEqual([])
+  })
+
+  it('never falls back to browser confirm/alert/prompt dialogs', () => {
+    expect(matches(/window\.(confirm|alert|prompt)\(/, entries)).toEqual([])
+  })
+
+  it('has no unused primitive in components/ui (dead-code guard)', () => {
+    // Only exported components count as primitives; the directory also holds
+    // lowercase internal helpers (chart parts, motion utils) that are imported
+    // under a different name and would only produce false positives here.
+    const primitives = uiSources
+      .map(([path]) => path.split('/').pop()!.replace(/\.tsx?$/, ''))
+      .filter((name) => /^[A-Z]/.test(name))
+    const consumers = entries.map(([, content]) => content).join('\n')
+    const unused = primitives.filter((name) => !new RegExp(`\\b${name}\\b`).test(consumers))
+    expect(unused).toEqual([])
+  })
+})

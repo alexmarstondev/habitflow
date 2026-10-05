@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **02 — Persistence / data safety** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **03 — Shared UI architecture** · Status: **complete**
 
 ---
 
@@ -137,11 +137,33 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) the §38 Persian-vs-English digit conflict is still **unresolved and deliberately not acted on** — flipping digit rendering would silently change every number in the product, so it needs an explicit ruling; (b) XP ledger completeness deferred to milestone 14 rather than being patched here, because the existing ledger is already correct and idempotent; (c) golden accuracy asserted as an exact ratio plus the stored 4dp rounding instead of changing production precision for a test.
 - **Known blockers:** unchanged — Railway deploy still needs `RAILWAY_TOKEN` + `RAILWAY_PROJECT_ID` + `RAILWAY_SERVICE` (or a dashboard-created service). Known flake: `focus.test.tsx` failed once on run 1 of the frontend suite and passed on re-run (timing-based, pre-existing).
 
+### Milestone 03 — Shared UI architecture — **COMPLETE**
+
+- **Current milestone:** 03 (complete) → next: 04
+- **Status:** complete
+- **Files changed:** `frontend/src/App.tsx`, `frontend/src/components/ReportModal.tsx`, `docs/AI_STATE.md`
+- **Files created:** `frontend/src/test/uiInvariants.test.ts`
+- **Files removed:** none
+- **What was implemented:**
+  - **§7 compliance verified by scan, not assumed.** Across all 188 source files: zero native `<select>`, zero `type="checkbox"`/`type="radio"`, zero `<dialog>`, zero `<audio>` elements, zero `window.confirm/alert/prompt` in live code, zero `div[role=button]` and zero dead `href="#"`. The eight raw `<textarea>` elements were **checked rather than "fixed"**: each is styled by parent-scoped CSS (`.report-modal textarea`, `.study-report-modal …`, `.pr-notes textarea`, `.wizard-field input/textarea`), so migrating them would have been churn, not a fix.
+  - **One real duplicate removed.** `IconButton` existed but had **zero call sites** while the product hand-rolled `<button className="icon-btn" aria-label=…>` in 4 places (`App.tsx` profile / theme / notifications, `ReportModal`). All four now use the canonical primitive, whose mandatory `label` prop makes an unlabelled icon button impossible and which derives `title` from the label. The primitive is no longer dead code.
+  - **The invariants are now enforced, not just true once.** `uiInvariants.test.ts` (6 tests) fails the build if a view reintroduces a browser-default control, re-declares `role="progressbar"` outside `ProgressBar`, re-declares `role="tablist"` outside `SegmentedControl`/`Tabs`, reintroduces `window.confirm`, or leaves a `components/ui` primitive unused. Sources are read through Vite's `import.meta.glob(..., '?raw')` so no Node types leak into the browser type environment (an earlier `node:fs` version forced a `tsconfig.test.json`, which then broke `useToast`'s timer typing — reverted rather than worked around).
+  - **Deliberately not built:** `Sheet`, `Drawer`, `Popover`, `Tooltip` have no consumer anywhere; `Card`/`Stat`/`Chart` are already covered by `StatBlock`, CSS card classes and `ChartLine`; `Checkbox`/`Radio` are intentionally replaced by `Switch` and `role="radiogroup"` button groups. Creating empty primitives to satisfy a checklist would add surface area with nothing to serve it.
+- **Tests run:** frontend **106 passed** (was 100; +6 invariant tests). Backend untouched by this milestone — 431 still green from milestone 02, and re-running it on a frontend-only change would prove nothing.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓ — tsconfig restored to its original shape after the experiment)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** Playwright probe of the top bar at 1280 and 390: exactly 4 icon buttons, every one with a non-empty `aria-label`, titles intact (`پروفایل`, `ظاهر و تم`, `اعلان‌ها`, `گزارش / پشتیبانی`), zero horizontal overflow at both widths; screenshots `shots/m03/topbar-{1280x800,390x844}` inspected — identical to before the refactor, with the notifications button gaining a title it previously lacked. Console output contained only the sandbox's blocked external CDNs.
+- **Remaining work:** milestones 04–29.
+- **Exact next step:** Milestone 04 — icon system / controls. Concretely: (1) verify `ZentraIcon`'s name map covers every icon meaning used in nav, Home and empty states, and that one glyph means one destination across sidebar / mobile bar / Home (the `lib/nav.ts` comment claims this — make it true or record the exceptions); (2) confirm zero emoji-as-icon and no hardcoded red/white icon colors outside theme tokens; (3) audit remaining ad-hoc icon wrappers (`add-btn`, `menu-backdrop`, `logout-button`) and convert only where a primitive genuinely fits; (4) run the invariant suite + visual probe, update this file, commit.
+- **Important decisions:** (a) verified-then-left-alone beats refactor-by-default: three suspected §7 violations turned out to be correctly styled; (b) the invariant test is the durable artifact — earlier passes fixed these classes of defect by hand and nothing prevented regressions; (c) the self-matching hazard in a source-scanning test (its own regex literal counts as a hit) is handled by excluding test files from the scan, and lowercase internal helpers under `components/ui/` are excluded from the dead-primitive rule.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. Known flake: `focus.test.tsx` (timing).
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ⏳ · 04 Icon system/controls ⏳ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ⏳ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
