@@ -29,6 +29,9 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
 import { useConfirm } from '../components/ui/ConfirmDialog'
+import { Modal } from '../components/ui/Modal'
+import { SegmentedControl } from '../components/ui/SegmentedControl'
+import { DailyReportDialog } from '../components/DailyReportDialog'
 import './FocusPage.css'
 import { Slider } from '../components/ui/Slider'
 
@@ -1078,10 +1081,10 @@ const storageRestoreDone = useRef(false)
       <div><span className="section-label">DEEP WORK</span><h1>تمرکز <em>عمیق</em></h1></div>
       <div className="focus-today">امروز: <b>{toFaDigits(todayMinutes)}</b> دقیقه</div>
     </header>
-    <div className="focus-mode-switch" role="tablist" aria-label="حالت تمرکز">
-      <button className={!advanced ? 'active' : ''} onClick={() => changeMode(false)}>Focus ساده</button>
-      <button className={advanced ? 'active' : ''} onClick={() => changeMode(true)}>Study Focus پیشرفته</button>
-    </div>
+    <SegmentedControl className="focus-mode-switch" label="حالت تمرکز"
+      value={advanced ? 'study' : 'simple'}
+      onChange={(next) => changeMode(next === 'study')}
+      options={[{ value: 'simple', label: 'Focus ساده' }, { value: 'study', label: 'Study Focus پیشرفته' }]} />
     <div className="focus-actions-bar">
       <div className={`focus-mode-card ${advanced ? 'active' : ''}`}>
         <b>{advanced ? 'Study Focus پیشرفته فعال است' : 'Focus ساده فعال است'}</b>
@@ -1139,7 +1142,7 @@ const storageRestoreDone = useRef(false)
           {displayPhase === 'idle' && <button className="focus-cta" onClick={() => start()}><Play size={18} /> <span>شروع پارت</span><small>{toFaDigits(preset)} دقیقه{advanced && subject ? ` · ${subject}` : ''}</small></button>}
           {displayPhase === 'running' && <button className="btn primary" onClick={pause}><Pause size={16} /> توقف موقت</button>}
           {displayPhase === 'paused' && <button className="btn primary" onClick={resume}><Play size={16} /> ادامه مطالعه</button>}
-          {displayPhase !== 'idle' && <button className="btn danger-action" onClick={() => void confirmFinish()}><Square size={15} /> پایان پارت</button>}
+          {displayPhase !== 'idle' && <button className="btn danger-action" onClick={() => void confirmFinish()}><Square size={16} /> پایان پارت</button>}
           {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
         <p className="focus-note">پایان جلسه خودکار ثبت می‌شود؛ گزارش Study Focus بعد از پایان باز می‌شود.</p>
@@ -1160,12 +1163,12 @@ const storageRestoreDone = useRef(false)
                   <button type="button" className={`fs-fav${isFav ? ' on' : ''}`} aria-pressed={isFav}
                     aria-label={`علاقه‌مندی ${s.name}`} title="علاقه‌مندی"
                     onClick={() => toggleFavorite(s.id)}>
-                    <Star size={11} fill={isFav ? 'currentColor' : 'none'} />
+                    <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
                   </button>
                   <button type="button" className={`fs-loop${loopOn ? ' on' : ''}`} aria-pressed={loopOn}
                     aria-label={`تکرار ${s.name}`} title="تکرار پخش"
                     onClick={() => toggleLoop(s.id)}>
-                    <Repeat size={11} />
+                    <Repeat size={14} />
                   </button>
                 </div>
                 <button type="button" className="fs-tile-main" onClick={() => void toggleSound(s.id)}>
@@ -1219,7 +1222,7 @@ const storageRestoreDone = useRef(false)
               <button type="button" className="alarm-ctl" aria-label="قطع زنگ" title="قطع"
                 disabled={alarmPlayback === 'idle'}
                 onClick={() => { stopFocusAlarm(); syncAlarm() }}>
-                <Square size={13} />
+                <Square size={14} />
               </button>
               <span className="alarm-ctl-state" aria-live="polite">
                 {alarmPlayback === 'ringing' ? 'در حال پخش' : alarmPlayback === 'paused' ? 'متوقف شده' : 'آماده'}
@@ -1265,10 +1268,9 @@ const storageRestoreDone = useRef(false)
         </button>
       ))}
     </div>
-    {reportOpen && pendingStudy && <div className="modal-backdrop">
-      <div className="modal study-report-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-        <button className="report-close" aria-label="بستن فرم ثبت" onClick={() => setReportOpen(false)}><X size={18} /></button>
-        <span className="section-label">PART COMPLETE</span><h2>{alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}</h2>
+    {reportOpen && pendingStudy && <Modal open onClose={() => setReportOpen(false)}
+      className="wide study-report-modal" title={alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}>
+        <span className="section-label">PART COMPLETE</span>
         <div className="completion-summary"><b>{subject || 'پارت تمرکز'}</b><span>{reportStart} → {reportEnd}</span><div><strong>{toFaDigits(reportActual)} دقیقه</strong><small>مطالعه واقعی از {toFaDigits(reportPlanned)} دقیقه برنامه</small></div></div>
         {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true); syncAlarm() }}>متوجه شدم</button>}
 
@@ -1325,15 +1327,12 @@ const storageRestoreDone = useRef(false)
             <StudyDistribution sessions={history} />
           </aside>
         </div>}
-
-      </div>
-    </div>}
-    {selectedSession && <div className="modal-backdrop" onClick={() => setSelectedSession(null)}>
-      <div className="modal study-detail-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+    </Modal>}
+    {selectedSession && <Modal open onClose={() => setSelectedSession(null)}
+      className="study-detail-modal" title={selectedSession.session_name || selectedSession.label || 'Focus session'}>
         <div className="detail-top"><span className="section-label">FOCUS SESSION</span><button className="btn ghost" onClick={() => setEditingSession(!editingSession)}>{editingSession ? 'لغو ویرایش' : 'ویرایش'}</button></div>
-        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><h2>{selectedSession.session_name || selectedSession.label}</h2><p className="modal-subtitle">{selectedSession.subject} · {toFaDigits(selectedSession.minutes)} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{toFaDigits(selectedSession.exercises ?? '—')} / {toFaDigits(selectedSession.pages ?? '—')}</span><b>پیشرفت</b><span>{toFaDigits(selectedSession.progress ?? '—')}٪ · کیفیت {toFaDigits(selectedSession.focus_score ?? '—')}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
-      </div>
-    </div>}
+        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><p className="modal-subtitle">{selectedSession.subject} · {toFaDigits(selectedSession.minutes)} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{toFaDigits(selectedSession.exercises ?? '—')} / {toFaDigits(selectedSession.pages ?? '—')}</span><b>پیشرفت</b><span>{toFaDigits(selectedSession.progress ?? '—')}٪ · کیفیت {toFaDigits(selectedSession.focus_score ?? '—')}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
+    </Modal>}
     {dailyReportOpen && dailyReport && <DailyReportDialog report={dailyReport} onClose={() => setDailyReportOpen(false)} />}
   </div>
 }
@@ -1458,34 +1457,3 @@ function StudyDistribution({ sessions }: { sessions: FocusSession[] }) {
   )
 }
 
-function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
-  const [copied, setCopied] = useState(false)
-  // The backend report text is built for Telegram (Latin digits, ASCII %);
-  // on screen it must read like the rest of the app.
-  const text = toFaDigits(report.text).replace(/%/g, '٪')
-  async function copy() {
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
-  function download() {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `zentra-daily-report-${report.date}.txt`
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
-  return <div className="modal-backdrop" onClick={onClose}>
-    <div className="modal wide report-modal" role="dialog" aria-modal="true" aria-label="گزارش روز" onClick={(event) => event.stopPropagation()}>
-      <button className="modal-close" onClick={onClose} aria-label="بستن">×</button>
-      <span className="section-label">DAILY REPORT</span>
-      <h2>گزارش کامل روز</h2>
-      <pre className="daily-report-preview">{text}</pre>
-      <div className="report-actions">
-        <button className="btn primary" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</button>
-        <button className="btn" onClick={download}>دانلود فایل txt</button>
-      </div>
-    </div>
-  </div>
-}

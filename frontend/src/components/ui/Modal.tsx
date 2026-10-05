@@ -49,11 +49,17 @@ export function Modal({ open, onClose, title, children, footer, className = '' }
     }
   }
 
+  // The open/close choreography keys on `open` alone. Callers pass inline
+  // onClose arrows, and re-running this effect per parent render would steal
+  // focus from inputs on every keystroke of a controlled form.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose })
+
   useEffect(() => {
     if (!open) return
     restoreRef.current = document.activeElement as HTMLElement | null
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', onKeyDown)
     const overflow = document.body.style.overflow
@@ -64,7 +70,7 @@ export function Modal({ open, onClose, title, children, footer, className = '' }
       document.body.style.overflow = overflow
       restoreRef.current?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 

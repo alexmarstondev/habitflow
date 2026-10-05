@@ -9,7 +9,7 @@ import { qk, useApiQuery, useRefresh } from '../queries'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/ui/Avatar'
 import { ProgressRing } from '../components/ui/ProgressRing'
-import { Modal } from '../components/ui/Modal'
+import { DailyReportDialog } from '../components/DailyReportDialog'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { StatBlock } from '../components/ui/StatBlock'
 import { ProgressBar } from '../components/ui/ProgressBar'
@@ -599,31 +599,6 @@ function RecentActivity({ groups, today, onNavigate }: {
         ))}
     </section>
   )
-}
-
-function DailyReportDialog({ report, onClose }: { report: DailyReportResponse; onClose: () => void }) {
-  const [copied, setCopied] = useState(false)
-  async function copy() {
-    await navigator.clipboard.writeText(report.text)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
-  function download() {
-    const blob = new Blob([report.text], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `zentra-daily-report-${report.date}.txt`
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
-  return <Modal open onClose={onClose} title="گزارش روز" className="wide report-modal">
-    <pre className="daily-report-preview">{report.text}</pre>
-    <div className="report-actions">
-      <Button variant="primary" onClick={() => void copy()}>{copied ? 'کپی شد ✓' : 'کپی در کلیپ‌بورد'}</Button>
-      <Button variant="ghost" onClick={download}>دانلود فایل txt</Button>
-    </div>
-  </Modal>
 }
 
 function SkeletonBlock({ children, className = '' }: { children: ReactNode; className?: string }) {
