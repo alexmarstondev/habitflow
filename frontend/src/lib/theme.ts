@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from './viewTransition'
+
 export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
@@ -102,7 +104,7 @@ function transitionToTheme(theme: ThemeId): void {
   // flash — background, text, border and shadow ease over while everything else
   // holds still. The class is committed before the swap so the transition has a
   // previous computed style to animate from.
-  if (!themeSeen || root.dataset.motion === 'reduced') {
+  if (!themeSeen || prefersReducedMotion()) {
     themeSeen = true
     apply()
     return

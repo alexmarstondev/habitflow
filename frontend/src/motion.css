@@ -453,16 +453,6 @@ input[type="checkbox"], input[type="radio"] {
   }
 }
 
-/* ----------------------------- View Transition API (navigation) ----------- */
-::view-transition-old(root) {
-  animation: view-transition-fade-out var(--motion-normal) var(--ease-in-out-soft);
-}
-::view-transition-new(root) {
-  animation: view-transition-fade-in var(--motion-normal) var(--ease-out-quint);
-}
-@keyframes view-transition-fade-out {
-  to { opacity: 0; }
-}
-@keyframes view-transition-fade-in {
-  from { opacity: 0; }
-}
+/* The `::view-transition-*` rules for navigation live in design-system.css
+   next to the named `page-content` group they pair with — a second copy here
+   lost the cascade and never ran. */

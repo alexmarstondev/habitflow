@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X, Zap } from 'lucide-react'
+import { MotionConfig } from 'motion/react'
 import {
   createHabit, getAdminSession, getDashboard, getMe, getSession, logout,
   toggleHabit, type ApiError, type DashboardResponse,
@@ -126,6 +127,7 @@ function App() {
   const [reportOpen, setReportOpen] = useState(false)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
   const [appearanceMode, setAppearanceMode] = useState<AppearanceMode>(() => getStoredAppearanceMode())
+  const [reducedMotion, setReducedMotion] = useState(() => getReduceMotion())
   const [unread, setUnread] = useState(0)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
@@ -317,24 +319,26 @@ function App() {
     setError('برای استفاده از این بخش، ابتدا با ایمیل، گوگل یا تلگرام وارد حساب شو.')
   }
 
+  // The one navigation path. Every view change runs through the View
+  // Transitions adapter, so the shell cannot end up with two entry points —
+  // one that animates (sidebar, bottom nav) and one that does not (Home,
+  // Progress, keyboard chords). The state update is flushed synchronously
+  // inside the transition so the browser snapshots the NEW view.
   const navigate = useCallback((nextView: View) => {
     if (nextView === 'admin' && !isAdmin) {
       requireAccount()
       return
     }
+    // Re-selecting the current view changes nothing, so it must not flash.
+    if (nextView === view) return
     const path = pathForView(nextView)
-    if (window.location.pathname !== path) {
-      window.history.pushState(null, '', path + window.location.search + window.location.hash)
-    }
-    setView(nextView)
-  }, [isAdmin])
-
-  // View-transition navigation. Declared with the other hooks (never after the
-  // early returns below) and the state update is flushed synchronously so the
-  // browser snapshots the NEW view rather than the old one.
-  const handleNavigateWithTransition = useCallback((nextView: View) => {
-    updateWithViewTransition(() => navigate(nextView))
-  }, [navigate])
+    updateWithViewTransition(() => {
+      if (window.location.pathname !== path) {
+        window.history.pushState(null, '', path + window.location.search + window.location.hash)
+      }
+      setView(nextView)
+    })
+  }, [isAdmin, view])
 
   // ---- global shortcuts ----
   // The sidebar advertises "G D"-style chords; make every hint real.
@@ -461,9 +465,9 @@ function App() {
       case 'progress': return <ProgressView onNavigate={navigate} />
       case 'landing': return <LandingPage />
       case 'calories': return <CaloriesSoon />
-      case 'profile': return <ProfileView onNavigate={handleNavigateWithTransition} />
-      case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={handleNavigateWithTransition} />
-      case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={handleNavigateWithTransition} />
+      case 'profile': return <ProfileView onNavigate={navigate} />
+      case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
+      case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
       case 'admin': return <AdminPage />
     }
 
@@ -485,8 +489,11 @@ function App() {
     }
   }
 
-  return <div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
-    <Sidebar view={view} onNavigate={handleNavigateWithTransition} collapsed={sidebarCollapsed}
+  // Motion for React drives the chart layer only; this root config makes it
+  // honour the same reduce-motion choice as the CSS rules and the View
+  // Transitions adapter, so there is one switch that actually switches.
+  return <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}><div className={`os-shell ${sidebarCollapsed ? 'side-collapsed' : ''}`} dir="rtl">
+    <Sidebar view={view} onNavigate={navigate} collapsed={sidebarCollapsed}
       onToggleCollapse={toggleSidebar} isAdmin={isAdmin}
       name={identity?.name} photoUrl={identity?.photoUrl} avatarIcon={identity?.avatarIcon}
       levelEmoji={identity?.emoji} levelNumber={identity?.level} />
@@ -496,7 +503,7 @@ function App() {
         {/* Rightmost slot in RTL now belongs to ME — the profile avatar,
             not the brand mark (Section 9.14: identity leads the top bar). */}
         <button className="icon-btn top-profile" aria-label="پروفایل" title="پروفایل"
-          onClick={() => handleNavigateWithTransition('profile')}>
+          onClick={() => navigate('profile')}>
           <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
             name={identity?.name || 'کاربر'} size={26} ring />
         </button>
@@ -534,11 +541,11 @@ function App() {
                      </button>
                    ))}
                  </div>
-                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); handleNavigateWithTransition('settings') }}>
+                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('settings') }}>
                   تم‌های بیشتر <span>←</span>
                 </button>
                 <div className="reduce-motion-row">
-                  <Switch label="کاهش انیمیشن‌ها" checked={getReduceMotion()} onChange={applyReduceMotion} />
+                  <Switch label="کاهش انیمیشن‌ها" checked={reducedMotion} onChange={(on) => { applyReduceMotion(on); setReducedMotion(on) }} />
                 </div>
               </div>
             </>}
@@ -565,14 +572,14 @@ function App() {
           <Suspense fallback={<ViewSkeleton />}>{currentView()}</Suspense>
         </div>
       </main>
-      <FocusWidget onNavigate={handleNavigateWithTransition} />
+      <FocusWidget onNavigate={navigate} />
     </div>
 
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
       {MOBILE_NAV.slice(0, 5).map(({ view: key, icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => handleNavigateWithTransition(key)}>
+        <button key={key} className={view === key ? 'active' : ''} onClick={() => navigate(key)}>
           <ZentraIcon name={icon} size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}
@@ -582,7 +589,7 @@ function App() {
     </nav>
     {mobileMoreOpen && <div className="mobile-more-menu mobile-only">
       {[...MOBILE_NAV.slice(5), ...(isAdmin ? [ADMIN_NAV_ITEM] : [])].map(({ view: key, icon, label }) => (
-        <button key={key} onClick={() => { handleNavigateWithTransition(key); setMobileMoreOpen(false) }}><ZentraIcon name={icon} size={17} />{label}</button>
+        <button key={key} onClick={() => { navigate(key); setMobileMoreOpen(false) }}><ZentraIcon name={icon} size={17} />{label}</button>
       ))}
     </div>}
 
@@ -597,7 +604,7 @@ function App() {
 
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}
     {reportOpen && <ReportModal onClose={() => setReportOpen(false)} />}
-  </div>
+  </div></MotionConfig>
 }
 
 const WelcomePage = lazy(() => import('./views/WelcomePage'))

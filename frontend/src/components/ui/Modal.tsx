@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { IconButton } from './IconButton'
 import { dragOffset, shouldDismiss } from '../../lib/sheetGesture'
+import { prefersReducedMotion } from '../../lib/viewTransition'
 import './ui.css'
 
 type ModalProps = {
@@ -76,7 +77,7 @@ export function Modal({ open, onClose, title, children, footer, className = '' }
       settled = true
       onClose()
     }
-    if (el && !prefersReduced()) {
+    if (el && !prefersReducedMotion()) {
       const onEnd = (event: AnimationEvent) => {
         if (event.target !== el) return
         el.removeEventListener('animationend', onEnd)
@@ -158,9 +159,4 @@ export function Modal({ open, onClose, title, children, footer, className = '' }
       {footer && <footer className="modal-foot">{footer}</footer>}
     </div>
   </div>
-}
-
-function prefersReduced(): boolean {
-  return typeof window !== 'undefined'
-    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
