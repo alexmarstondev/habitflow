@@ -31,33 +31,8 @@
 }
 
 /* ---- progress ---- */
-.checklist-progress-wrap {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-12);
+.checklist-progress {
   margin-bottom: var(--sp-18);
-}
-
-.checklist-progress-bar {
-  flex: 1;
-  height: 6px;
-  background: var(--line-soft);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.checklist-progress-fill {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-bright));
-  border-radius: 999px;
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.checklist-progress-text {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  white-space: nowrap;
 }
 
 /* ---- items ---- */
@@ -65,32 +40,6 @@
   display: grid;
   gap: var(--sp-6);
   margin-bottom: var(--sp-16);
-}
-
-.checklist-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--sp-8);
-  padding: var(--sp-48) var(--sp-24);
-  text-align: center;
-  color: var(--muted);
-}
-
-.checklist-empty svg {
-  color: var(--accent);
-  opacity: 0.5;
-}
-
-.checklist-empty b {
-  color: var(--ink);
-  font-size: var(--font-size-body-plus);
-}
-
-.checklist-empty p {
-  max-width: 320px;
-  margin: 0;
-  font-size: var(--font-size-secondary);
-  line-height: 1.8;
 }
 
 .checklist-item {
@@ -126,50 +75,6 @@
 .checklist-item.dragging {
   opacity: 0.5;
   transform: scale(0.98);
-}
-
-/* ---- checkbox ---- */
-.checklist-checkbox {
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  border: 1.6px solid var(--line);
-  background: var(--surface-2);
-  color: transparent;
-  cursor: pointer;
-  transition:
-    all 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.4);
-  box-shadow: 0 0 0 0 var(--accent-glow);
-}
-
-.checklist-checkbox:hover {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-}
-
-.checklist-checkbox.checked {
-  background: linear-gradient(135deg, var(--accent), var(--accent-bright));
-  border-color: var(--accent);
-  color: var(--on-accent);
-  animation: cl-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.4);
-}
-
-.checklist-checkbox.checked path {
-  stroke-dasharray: 20;
-  stroke-dashoffset: 20;
-  animation: cl-draw 0.3s 0.05s linear forwards;
-}
-
-@keyframes cl-pop {
-  0% { transform: scale(0.6); box-shadow: 0 0 0 0 var(--accent-glow); }
-  60% { transform: scale(1.2); }
-  100% { transform: scale(1); box-shadow: 0 0 0 6px transparent; }
-}
-
-@keyframes cl-draw {
-  to { stroke-dashoffset: 0; }
 }
 
 /* ---- text ---- */
@@ -283,19 +188,18 @@
   font-size: var(--font-size-body);
 }
 
-/* ---- confirmation modal ---- */
+/* ---- confirmation modal (canonical Modal content) ---- */
 .finalize-modal {
-  padding: var(--sp-30);
   text-align: center;
+}
+
+.finalize-modal .modal-mark {
+  margin-inline: auto;
 }
 
 .finalize-modal .modal-mark.warning {
   background: color-mix(in srgb, var(--warning) 16%, transparent);
   color: var(--warning);
-}
-
-.finalize-modal h2 {
-  font-size: var(--font-size-h1);
 }
 
 .finalize-warning-text {
@@ -393,8 +297,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .checklist-item,
-  .checklist-checkbox,
-  .checklist-progress-fill,
   .finalize-option {
     animation: none !important;
     transition: none !important;

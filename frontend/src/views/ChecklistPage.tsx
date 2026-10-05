@@ -4,6 +4,9 @@ import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { CompletionCheck } from '../components/ui/CompletionCheck'
+import { EmptyState } from '../components/ui/EmptyState'
+import { ProgressBar } from '../components/ui/ProgressBar'
 import {
   Check, ChevronLeft, ChevronRight, ClipboardCheck, GripVertical, Pencil, Plus, Trash2, CalendarClock, Archive,
 } from 'lucide-react'
@@ -13,7 +16,7 @@ import {
 } from '../api'
 import './ChecklistPage.css'
 import { percentOf, toFaDigits } from '../lib/format'
-import { animateNumber, animateSuccess } from '../lib/motion/anime'
+import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 
 function addDays(date: string | undefined, amount: number): string {
   const value = new Date(`${date ?? new Date().toISOString().slice(0, 10)}T12:00:00`)
@@ -77,23 +80,10 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
   const total = items.length
   const progress = percentOf(done, total)
 
-  // Micro-motion (Anime.js): count the «n/m (٪)» text through the change
-  // instead of teleporting it; the bar fill itself stays CSS-transitioned.
-  const prevDone = useRef<number | null>(null)
-  useEffect(() => {
-    const element = document.querySelector<HTMLElement>('.checklist-progress-text')
-    const from = prevDone.current
-    prevDone.current = done
-    if (element && from !== null && from !== done) {
-      animateNumber(from, done, element, {
-        duration: 420,
-        format: (value) => {
-          const current = Math.round(value)
-          return `${toFaDigits(current)}/${toFaDigits(total)} (${toFaDigits(percentOf(current, total))}٪)`
-        },
-      })
-    }
-  }, [done, total])
+  // Micro-motion (Anime.js): count the label through the change instead of
+  // teleporting it; the bar fill itself stays CSS-transitioned.
+  useCountThrough(total > 0 ? done : null, '.checklist-progress .progressbar-head span',
+    (v) => `پیشرفت امروز: ${toFaDigits(Math.round(v))} از ${toFaDigits(total)}`)
 
   async function addItem() {
     if (!newText.trim() || busy) return
@@ -228,27 +218,23 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
 
       {/* Progress bar */}
       {total > 0 && (
-        <div className="checklist-progress-wrap">
-          <div className="checklist-progress-bar">
-            <i
-              className="checklist-progress-fill"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <span className="checklist-progress-text font-num">
-            {toFaDigits(done)}/{toFaDigits(total)} ({toFaDigits(progress)}٪)
-          </span>
-        </div>
+        <ProgressBar
+          className="checklist-progress"
+          value={progress}
+          label={`پیشرفت امروز: ${toFaDigits(done)} از ${toFaDigits(total)}`}
+          showValue
+          size="sm"
+        />
       )}
 
       {/* Items */}
       <div className="checklist-items" ref={listRef}>
         {items.length === 0 && !busy && (
-          <div className="checklist-empty">
-            <ClipboardCheck size={40} strokeWidth={1.2} />
-            <b>چک‌لیست خالی است</b>
-            <p>امروز چه کارهایی داری؟ وظایفت را اضافه کن.</p>
-          </div>
+          <EmptyState
+            icon={<ClipboardCheck size={26} />}
+            title="چک‌لیست خالی است"
+            description="امروز چه کارهایی داری؟ وظایفت را اضافه کن."
+          />
         )}
 
         {items.map((item, index) => (
@@ -275,21 +261,15 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
               setDragId(null)
             }}
           >
-            <button
-              className={`checklist-checkbox ${item.done ? 'checked' : ''}`}
-              onClick={(event) => {
+            <CompletionCheck
+              checked={item.done}
+              size={26}
+              label={item.text}
+              onToggle={(event) => {
                 toggleItem(item)
                 if (!item.done) animateSuccess(event.currentTarget)
               }}
-              aria-label={item.done ? 'انجام‌نشده' : 'انجام‌شده'}
-            >
-              {item.done && (
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
-                  <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.6"
-                    strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
-            </button>
+            />
 
             {editingId === item.id ? (
               <input
@@ -312,13 +292,13 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
 
             <div className="checklist-item-actions">
               <button className="cl-action" onClick={() => handleReorder(item.id, 'up')} disabled={index === 0} title="بالا">
-                <GripVertical size={13} />
+                <GripVertical size={14} />
               </button>
               <button className="cl-action" onClick={() => startEdit(item)} title="ویرایش">
-                <Pencil size={13} />
+                <Pencil size={14} />
               </button>
               <button className="cl-action danger" onClick={() => removeItem(item.id)} title="حذف">
-                <Trash2 size={13} />
+                <Trash2 size={14} />
               </button>
             </div>
           </div>
@@ -342,7 +322,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
           onClick={() => addItem()}
           disabled={!newText.trim() || busy || submitted}
         >
-          {busy ? '…' : <><Plus size={15} /> افزودن</>}
+          {busy ? '…' : <><Plus size={16} /> افزودن</>}
         </button>
       </div>
 
@@ -369,55 +349,56 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
 
       {/* Confirmation Modal */}
       {confirmOpen && (
-        <div className="modal-backdrop" onClick={() => setConfirmOpen(false)}>
-          <div className="modal finalize-modal" onClick={(e) => e.stopPropagation()}>
-            {confirmStep === 'initial' ? (
-              <>
-                <div className="modal-mark"><CalendarClock size={18} /></div>
-                <span className="section-label">FINALIZE DAY</span>
-                <h2>آیا مطمئنی؟</h2>
-                <p>می‌خوای روزت رو نهایی کنی؟</p>
-                <div className="finalize-actions">
-                  <button className="btn primary" onClick={() => {
-                    if (isAfter7PM) setConfirmStep('warning')
-                    else handleFinalize('keep')
-                  }}>
-                    <Check size={15} /> بله، ثبت کن
-                  </button>
-                  <button className="btn" onClick={() => setConfirmOpen(false)}>انصراف</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="modal-mark warning"><Archive size={18} /></div>
-                <span className="section-label">CHECKLIST OPTIONS</span>
-                <h2>چک‌لیست چه بشه؟</h2>
-                <p className="finalize-warning-text">
-                  چک‌لیست امروز بعد از ثبت پاک می‌شه.
-                </p>
-                <div className="finalize-options">
-                  <button className="finalize-option" onClick={() => handleFinalize('archive')}>
-                    <Archive size={18} />
-                    <div>
-                      <b>پاکسازی و فردا</b>
-                      <span>چک‌لیست امروز حذف بشه و فردا شروع کنی</span>
-                    </div>
-                  </button>
-                  <button className="finalize-option secondary" onClick={() => handleFinalize('keep')}>
-                    <ClipboardCheck size={18} />
-                    <div>
-                      <b>نگه‌داشتن</b>
-                      <span>چک‌لیست حذف نشه تا خودت پاکش کنی</span>
-                    </div>
-                  </button>
-                </div>
-                <button className="btn ghost" onClick={() => setConfirmStep('initial')} style={{ marginTop: 8 }}>
-                  بازگشت
+        <Modal
+          open
+          onClose={() => setConfirmOpen(false)}
+          title={confirmStep === 'initial' ? 'آیا مطمئنی؟' : 'چک‌لیست چه بشه؟'}
+          className="finalize-modal"
+        >
+          {confirmStep === 'initial' ? (
+            <>
+              <div className="modal-mark"><CalendarClock size={18} /></div>
+              <span className="section-label">FINALIZE DAY</span>
+              <p>می‌خوای روزت رو نهایی کنی؟</p>
+              <div className="finalize-actions">
+                <button className="btn primary" onClick={() => {
+                  if (isAfter7PM) setConfirmStep('warning')
+                  else handleFinalize('keep')
+                }}>
+                  <Check size={16} /> بله، ثبت کن
                 </button>
-              </>
-            )}
-          </div>
-        </div>
+                <button className="btn" onClick={() => setConfirmOpen(false)}>انصراف</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="modal-mark warning"><Archive size={18} /></div>
+              <span className="section-label">CHECKLIST OPTIONS</span>
+              <p className="finalize-warning-text">
+                چک‌لیست امروز بعد از ثبت پاک می‌شه.
+              </p>
+              <div className="finalize-options">
+                <button className="finalize-option" onClick={() => handleFinalize('archive')}>
+                  <Archive size={18} />
+                  <div>
+                    <b>پاکسازی و فردا</b>
+                    <span>چک‌لیست امروز حذف بشه و فردا شروع کنی</span>
+                  </div>
+                </button>
+                <button className="finalize-option secondary" onClick={() => handleFinalize('keep')}>
+                  <ClipboardCheck size={18} />
+                  <div>
+                    <b>نگه‌داشتن</b>
+                    <span>چک‌لیست حذف نشه تا خودت پاکش کنی</span>
+                  </div>
+                </button>
+              </div>
+              <button className="btn ghost" onClick={() => setConfirmStep('initial')} style={{ marginTop: 8 }}>
+                بازگشت
+              </button>
+            </>
+          )}
+        </Modal>
       )}
 
       {toast && <Toast message={toast} onDismiss={dismiss} />}

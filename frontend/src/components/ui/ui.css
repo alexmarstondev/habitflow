@@ -109,10 +109,12 @@
 @keyframes chart-draw{to{stroke-dashoffset:0}}
 
 /* Completion check ------------------------------------------------------- */
-.completion-check{display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:var(--radius-pill);background:transparent;transition:border-color .15s var(--ease-standard),background-color .15s var(--ease-standard)}
+.completion-check{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:var(--radius-pill);background:transparent;transition:border-color .15s var(--ease-standard),background-color .15s var(--ease-standard)}
 .completion-check svg{width:60%;height:60%;stroke:var(--bg);stroke-dasharray:32;stroke-dashoffset:32}
 .completion-check.is-checked{border-color:var(--accent);background:var(--accent)}
 .completion-check.is-checked svg{animation:ui-check .25s var(--ease-out-quint) forwards}
+.completion-check[tabindex]{cursor:pointer}
+.completion-check[tabindex]:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 @keyframes ui-check{to{stroke-dashoffset:0}}
 
 /* Streak strip ----------------------------------------------------------- */

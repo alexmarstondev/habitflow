@@ -310,28 +310,14 @@ input[type="checkbox"], input[type="radio"] {
     width var(--motion-slow) var(--ease-standard);
 }
 
-/* ----------------------------- Modal --------------------------------------- */
-.modal-backdrop {
-  position: fixed; inset: 0; z-index: 80;
-  display: grid; place-items: center;
-  padding: var(--sp-20);
-  background: color-mix(in srgb, var(--bg) 64%, var(--ink) 30%);
-  backdrop-filter: blur(4px);
-  animation: fade-in var(--motion-fast) var(--ease-standard);
-}
-.modal {
-  width: min(100%, 460px);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3);
-  animation: modal-pop var(--motion-normal) var(--ease-spring);
-}
+/* ----------------------------- Modal ---------------------------------------
+   The dialog itself is owned by components/ui (ui.css): `.modal-backdrop`
+   and `.modal-panel` live there. Keyframes below are shared. */
+
 @keyframes modal-pop {
   from { transform: translateY(12px) scale(0.97); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ----------------------------- Celebrations ------------------------------- */
 .celebrate { animation: pop 0.5s var(--ease-spring); }

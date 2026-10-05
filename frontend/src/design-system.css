@@ -330,8 +330,6 @@ input[type="number"]::-webkit-outer-spin-button {
 .skeleton-stat { border-radius: var(--radius-card) !important; }
 .skeleton-list { display: grid; gap: var(--sp-8); }
 
-.modal { color: var(--ink); }
-
 .empty-state,
 .error-state {
   background: var(--surface-base);
