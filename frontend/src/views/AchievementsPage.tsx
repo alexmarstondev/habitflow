@@ -56,7 +56,7 @@ export default function AchievementsPage() {
   }, [data, filter])
 
   if (!data && !failed) return <PageSkeleton stats />
-  if (failed) return <ErrorState title="دستاوردها در دسترس نیستند" message="بارگذاری دستاوردها انجام نشد." icon={<Trophy size={26} />}
+  if (failed) return <ErrorState title="دستاوردها در دسترس نیستند" message="بارگذاری دستاوردها انجام نشد." icon={<Trophy size={24} />}
     action={<Button variant="secondary" onClick={() => void refetch()}>تلاش دوباره</Button>} />
   if (!data) return null
 
@@ -75,7 +75,7 @@ export default function AchievementsPage() {
       <ProgressRing value={pct} size={84} className="ach-summary-ring" />
       <div>
         <b><span className="num">{toFaDigits(unlockedCount)}</span> از {toFaDigits(total)} دستاورد باز شده</b>
-        <p><Zap size={12} /> مجموع پاداش قابل کسب: {formatNumber(data.total_xp_available)} امتیاز — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
+        <p><Zap size={14} /> مجموع پاداش قابل کسب: {formatNumber(data.total_xp_available)} امتیاز — هر دستاورد فقط یک‌بار پاداش می‌دهد.</p>
       </div>
     </section>
 
@@ -89,7 +89,7 @@ export default function AchievementsPage() {
     </div>
 
     {items.length === 0 && (
-      <EmptyState icon={<Trophy size={26} />} title="در این دسته هنوز دستاوردی نیست" />
+      <EmptyState icon={<Trophy size={24} />} title="در این دسته هنوز دستاوردی نیست" />
     )}
 
     {toast && <Toast tone="ok" className="inline-toast" message={toast} onDismiss={dismiss} />}
@@ -133,7 +133,7 @@ function AchievementCard({ a, index, revealing = false }: { a: AchievementView; 
     )}
 
     <div className="ach-foot">
-      <span className="ach-xp-chip"><Zap size={12} /> +{toFaDigits(a.xp ?? 25)} امتیاز</span>
+      <span className="ach-xp-chip"><Zap size={14} /> +{toFaDigits(a.xp ?? 25)} امتیاز</span>
       {state === 'unlocked'
         ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString('fa-IR') : ''}</time>
         : <Badge tone={state === 'in-progress' ? 'accent' : 'neutral'}>{STATE_LABELS[state]}</Badge>}

@@ -231,7 +231,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
       </div>
       {events.length === 0 ? <EmptyState
         variant="compact"
-        icon={<CheckCircle2 size={22} />}
+        icon={<CheckCircle2 size={20} />}
         title="رویدادی در این بازه نیست"
         description="وقتی فعالیت واقعی ثبت شود، اینجا به ترتیب زمان نمایش داده می‌شود."
         action={<Button variant="primary" onClick={() => onStartFocus?.()}>شروع یک جلسه Focus</Button>}

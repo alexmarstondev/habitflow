@@ -53,7 +53,7 @@ export default function ChallengesPage() {
   }, [data])
 
   if (!data && !failed) return <PageSkeleton />
-  if (failed) return <ErrorState title="چالش‌ها در دسترس نیستند" message="بارگذاری چالش‌ها انجام نشد." icon={<Swords size={26} />}
+  if (failed) return <ErrorState title="چالش‌ها در دسترس نیستند" message="بارگذاری چالش‌ها انجام نشد." icon={<Swords size={24} />}
     action={<Button variant="secondary" onClick={() => void refetch()}>تلاش دوباره</Button>} />
   if (!data) return null
 
@@ -79,7 +79,7 @@ export default function ChallengesPage() {
 
     {!featured && restOfficial.length === 0 && activeGroups.length === 0 && (
       <EmptyState
-        icon={<Swords size={26} />}
+        icon={<Swords size={24} />}
         title="چالش فعالی وجود ندارد"
         description="چالش هفته به‌صورت خودکار هر شنبه شروع می‌شود؛ یا ربات را به یک گروه اضافه کن تا چالش گروهی بسازی."
       />
@@ -116,9 +116,9 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
   const hasTarget = (c.target ?? 0) > 0
   return <section data-challenge={c.id} className={`challenge-card big ${featured ? 'featured glass' : ''} ${c.status === 'completed' ? 'done' : ''}`}>
     <div className="challenge-head">
-      <span className="challenge-source">{c.source === 'official' ? <><Swords size={12} /> رسمی</> : <><Users size={12} /> گروهی</>}</span>
+      <span className="challenge-source">{c.source === 'official' ? <><Swords size={14} /> رسمی</> : <><Users size={14} /> گروهی</>}</span>
       {c.category && CATEGORY_LABELS[c.category] && <i className="challenge-cat">{CATEGORY_LABELS[c.category]}</i>}
-      {c.status === 'completed' && <i className="challenge-done"><Award size={12} /> تکمیل شد</i>}
+      {c.status === 'completed' && <i className="challenge-done"><Award size={14} /> تکمیل شد</i>}
       {c.status === 'ended' && <i className="chip-off">پایان‌یافته</i>}
       {featured && c.status !== 'completed' && <i className="chip-on">چالش این هفته</i>}
     </div>
@@ -137,19 +137,19 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
 
     <div className="challenge-meta">
       {c.duration_days != null && (
-        <span><CalendarDays size={12} /> {toFaDigits(String(c.duration_days))} روزه</span>
+        <span><CalendarDays size={14} /> {toFaDigits(String(c.duration_days))} روزه</span>
       )}
       {(c.start_date || c.end_date) && (
         <span>{toFaDigits(c.start_date ?? '')}{c.end_date ? ` → ${toFaDigits(c.end_date)}` : ''}</span>
       )}
-      {c.deadline && <span><Clock size={12} /> ددلاین {toFaDigits(c.deadline)}</span>}
-      {c.member_count != null && <span><Users size={12} /> {toFaDigits(String(c.member_count))} عضو</span>}
-      {c.participant_count != null && c.member_count == null && <span><Users size={12} /> {toFaDigits(String(c.participant_count))} شرکت‌کننده</span>}
+      {c.deadline && <span><Clock size={14} /> ددلاین {toFaDigits(c.deadline)}</span>}
+      {c.member_count != null && <span><Users size={14} /> {toFaDigits(String(c.member_count))} عضو</span>}
+      {c.participant_count != null && c.member_count == null && <span><Users size={14} /> {toFaDigits(String(c.participant_count))} شرکت‌کننده</span>}
       {c.my_submitted != null && (c.my_submitted
         ? <span className="ok">✓ امروز تحویل دادی</span>
         : <span>امروز هنوز تحویل نشده است</span>)}
-      {!!c.xp_reward && <span className="reward">پاداش: <Star size={12} /> +{toFaDigits(String(c.xp_reward))} امتیاز</span>}
-      {c.rank != null && <span><Crown size={12} /> رتبه #{toFaDigits(String(c.rank))}</span>}
+      {!!c.xp_reward && <span className="reward">پاداش: <Star size={14} /> +{toFaDigits(String(c.xp_reward))} امتیاز</span>}
+      {c.rank != null && <span><Crown size={14} /> رتبه #{toFaDigits(String(c.rank))}</span>}
     </div>
 
     {!!c.participant_avatars?.length && (
@@ -173,7 +173,7 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
     )}
 
     {c.source === 'official' && !featured && c.id.startsWith('season:') && (
-      <small className="season-note"><Trophy size={11} /> پایان فصل فقط رتبه‌بندی را ریست می‌کند؛ امتیاز رشد اصلی و نشان‌ها می‌مانند.</small>
+      <small className="season-note"><Trophy size={14} /> پایان فصل فقط رتبه‌بندی را ریست می‌کند؛ امتیاز رشد اصلی و نشان‌ها می‌مانند.</small>
     )}
   </section>
 }

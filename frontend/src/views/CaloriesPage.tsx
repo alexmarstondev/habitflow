@@ -287,7 +287,7 @@ export default function CaloriesPage() {
   return <div className="page-view nutrition-page">
      <header className="page-header nutrition-header">
         <div><span className="section-label">NUTRITION BETA</span><h1>سفرهٔ <em>{day.date === localDateKey() ? 'امروز' : toFaDigits(day.date)}</em></h1><p className="page-sub">ثبت سریع غذای ایرانی، بدون محاسبه‌های پیچیده.</p></div>
-        <div className="nutrition-header-actions"><div className="nutrition-date-nav"><button onClick={() => void navigateDay(-1)} aria-label="روز قبل"><ChevronRight size={15} /></button><DateField className="nutrition-date-field" value={day.date} max={localDateKey()} onChange={(value) => void chooseDate(value)} /><button onClick={() => void navigateDay(1)} disabled={day.date >= localDateKey()} aria-label="روز بعد"><ChevronRight size={15} /></button></div><button className="btn secondary" onClick={() => setTargetsOpen((open) => !open)}><Sparkles size={15} /> هدف‌های امروز</button></div>
+        <div className="nutrition-header-actions"><div className="nutrition-date-nav"><button onClick={() => void navigateDay(-1)} aria-label="روز قبل"><ChevronRight size={16} /></button><DateField className="nutrition-date-field" value={day.date} max={localDateKey()} onChange={(value) => void chooseDate(value)} /><button onClick={() => void navigateDay(1)} disabled={day.date >= localDateKey()} aria-label="روز بعد"><ChevronRight size={16} /></button></div><button className="btn secondary" onClick={() => setTargetsOpen((open) => !open)}><Sparkles size={16} /> هدف‌های امروز</button></div>
      </header>
 
     {error && <Toast tone="error" className="inline-toast" message={error} />}
@@ -317,7 +317,7 @@ export default function CaloriesPage() {
            <button type="button" className="food-favorite" aria-label={food.favorite ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'} onClick={() => void toggleFavorite(food)}><Star size={16} fill={food.favorite ? 'currentColor' : 'none'} /></button>
          </div>)}
       </div>
-      {selectedEntry && <div className="food-quantity"><div><span className="section-label">QUANTITY</span><b>{selectedEntry.name}</b></div><div className="quantity-control"><button onClick={() => setQuantity(String(Math.max(0.1, Number(quantity) - 1)))} aria-label="کمتر">−</button><input inputMode="decimal" value={toFaDigits(quantity)} onChange={(event) => setQuantity(parseFaDigits(event.target.value).replace(/[^0-9.,]/g, ''))} aria-label="مقدار" /><button onClick={() => setQuantity(String(Number(quantity) + 1))} aria-label="بیشتر">+</button></div><div className="unit-select"><Select aria-label="واحد" value={unit} onChange={setUnit} options={selectedEntry.portions.map((portion) => ({ value: portion.unit, label: portion.label }))} /></div><button className="btn primary" disabled={busy} onClick={() => void addFood()}>{busy ? '...' : <><Plus size={15} /> ثبت</>}</button></div>}
+      {selectedEntry && <div className="food-quantity"><div><span className="section-label">QUANTITY</span><b>{selectedEntry.name}</b></div><div className="quantity-control"><button onClick={() => setQuantity(String(Math.max(0.1, Number(quantity) - 1)))} aria-label="کمتر">−</button><input inputMode="decimal" value={toFaDigits(quantity)} onChange={(event) => setQuantity(parseFaDigits(event.target.value).replace(/[^0-9.,]/g, ''))} aria-label="مقدار" /><button onClick={() => setQuantity(String(Number(quantity) + 1))} aria-label="بیشتر">+</button></div><div className="unit-select"><Select aria-label="واحد" value={unit} onChange={setUnit} options={selectedEntry.portions.map((portion) => ({ value: portion.unit, label: portion.label }))} /></div><button className="btn primary" disabled={busy} onClick={() => void addFood()}>{busy ? '...' : <><Plus size={16} /> ثبت</>}</button></div>}
     </section>
 
      <section className="nutrition-meals">
@@ -331,7 +331,7 @@ export default function CaloriesPage() {
                <button type="button" className="meal-toggle" aria-expanded={open}
                  onClick={() => setOpenMeals((state) => ({ ...state, [key]: !state[key] }))}>
                  <Icon size={16} /><b>{label}</b><span>{faNumber(data.calories)} کالری</span>
-                 <ChevronDown size={13} className={open ? '' : 'is-flipped'} />
+                 <ChevronDown size={14} className={open ? '' : 'is-flipped'} />
                </button>
              </header>
              {!open ? null : <>
@@ -341,15 +341,15 @@ export default function CaloriesPage() {
                    ? <li className="meal-entry editing" key={entry.id}>
                        <input inputMode="decimal" value={toFaDigits(editing.quantity)} onChange={(event) => setEditing({ ...editing, quantity: Number(parseFaDigits(event.target.value).replace(',', '.')) || 0 })} />
                        <Select aria-label="واحد" value={editing.unit} onChange={(unit) => setEditing({ ...editing, unit })} options={Object.keys(unitLabels).map((unitKey) => ({ value: unitKey, label: unitLabels[unitKey] }))} />
-                       <button className="icon-action" onClick={() => void saveEdit()} aria-label="ذخیره"><Pencil size={13} /></button>
-                       <button className="icon-action" onClick={() => setEditing(null)} aria-label="انصراف"><X size={13} /></button>
+                       <button className="icon-action" onClick={() => void saveEdit()} aria-label="ذخیره"><Pencil size={14} /></button>
+                       <button className="icon-action" onClick={() => setEditing(null)} aria-label="انصراف"><X size={14} /></button>
                      </li>
                    : <li className="meal-entry" key={entry.id}>
                        <span><b>{entry.food_name}</b><small>{faNumber(entry.quantity)} × {unitLabels[entry.unit] ?? entry.unit} · {faNumber(entry.grams)} گرم</small></span>
                        <span className="meal-entry-actions">
                          <span className="meal-entry-calories">{faNumber(entry.calories)} کالری</span>
-                         <button className="icon-action" onClick={() => setEditing({ ...entry })} aria-label="ویرایش"><Pencil size={13} /></button>
-                         <button className="icon-action danger" onClick={() => void removeEntry(entry)} aria-label="حذف"><Trash2 size={13} /></button>
+                         <button className="icon-action" onClick={() => setEditing({ ...entry })} aria-label="ویرایش"><Pencil size={14} /></button>
+                         <button className="icon-action danger" onClick={() => void removeEntry(entry)} aria-label="حذف"><Trash2 size={14} /></button>
                        </span>
                      </li>)}</ul>}
                <button type="button" className="meal-add" onClick={() => addForMeal(key)}><Plus size={14} /> افزودن غذا</button>

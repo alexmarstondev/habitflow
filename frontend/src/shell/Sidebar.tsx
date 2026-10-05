@@ -35,7 +35,7 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, name, p
       {!collapsed && <span className="theme-graffiti" aria-hidden="true"><BrandMark size={17} /></span>}
       <button className="collapse-btn" onClick={onToggleCollapse}
         aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Ctrl+B">
-        <ChevronLeft size={15} />
+        <ChevronLeft size={16} />
       </button>
     </div>
 

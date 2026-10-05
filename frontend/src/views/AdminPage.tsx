@@ -571,7 +571,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
     <header className="reports-head">
       <b>گزارش‌های مدیریتی <small>({configured} مقصد)</small></b>
       {role === 'super_admin' && (
-        <button className="btn secondary" onClick={() => void sendTest()}><Send size={13} /> ارسال گزارش تست</button>
+        <button className="btn secondary" onClick={() => void sendTest()}><Send size={14} /> ارسال گزارش تست</button>
       )}
     </header>
       {toast && <Toast tone="ok" className="inline-toast" message={toast} onDismiss={dismiss} />}
@@ -597,7 +597,7 @@ function ReportsTab({ role }: { role: AdminSession['role'] }) {
               <td>
                 {report.resend_allowed && (
                   <button className="btn ghost retry-btn" onClick={() => void resend(report.id)}>
-                    <RefreshCw size={12} /> ارسال مجدد
+                    <RefreshCw size={14} /> ارسال مجدد
                   </button>
                 )}
               </td>

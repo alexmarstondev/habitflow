@@ -13,7 +13,7 @@ export function ActivityEventRow({ event, nowMs, onClick }: {
 }) {
   const Icon = EVENT_ICONS[event.type] ?? Target
   return <ListRow
-    icon={<Icon size={15} />}
+    icon={<Icon size={16} />}
     title={event.title}
     subtitle={event.subtitle}
     meta={event.durationMinutes != null ? `${toFaDigits(Math.round(event.durationMinutes))} دقیقه` : undefined}

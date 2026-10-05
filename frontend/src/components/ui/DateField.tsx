@@ -101,14 +101,14 @@ export function DateField({ value, onChange, label, min, max, className = '', pl
       aria-labelledby={label ? `${id}-label ${id}` : undefined}
       onClick={() => { setMonthOffset(0); setOpen((current) => !current) }}
     >
-      <CalendarDays size={15} aria-hidden="true" />
+      <CalendarDays size={16} aria-hidden="true" />
       <span className={value ? '' : 'placeholder'}>{value ? toFaDigits(persianParts.format(selectedDate)) : placeholder}</span>
     </button>
     {open && <div className="datefield-pop" role="dialog" aria-label={typeof label === 'string' ? label : 'انتخاب تاریخ'}>
       <header>
-        <button type="button" aria-label="ماه قبل" onClick={() => setMonthOffset((offset) => offset - 1)}><ChevronRight size={15} className="flip" /></button>
+        <button type="button" aria-label="ماه قبل" onClick={() => setMonthOffset((offset) => offset - 1)}><ChevronRight size={16} className="flip" /></button>
         <b>{toFaDigits(persianMonthLabel.format(start))}</b>
-        <button type="button" aria-label="ماه بعد" onClick={() => setMonthOffset((offset) => offset + 1)}><ChevronRight size={15} /></button>
+        <button type="button" aria-label="ماه بعد" onClick={() => setMonthOffset((offset) => offset + 1)}><ChevronRight size={16} /></button>
       </header>
       <div className="datefield-weekdays">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
       <div className="datefield-grid">

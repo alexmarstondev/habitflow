@@ -126,7 +126,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
     <div className="habit-wizard-backdrop" onClick={onClose}>
       <form className="habit-wizard" onSubmit={(event) => { event.preventDefault(); if (step === 4 && canContinue()) onSubmit(value) }} onClick={(event) => event.stopPropagation()} aria-label="ساخت عادت جدید">
         <header className="habit-wizard-header">
-          <div className="habit-wizard-brand"><span><Sparkles size={15} /></span><div><b>ساخت عادت</b><small>یک قدم کوچک، یک سیستم ماندگار</small></div></div>
+          <div className="habit-wizard-brand"><span><Sparkles size={16} /></span><div><b>ساخت عادت</b><small>یک قدم کوچک، یک سیستم ماندگار</small></div></div>
           <button type="button" className="habit-wizard-close" onClick={onClose} aria-label="بستن"><X size={18} /></button>
         </header>
 
@@ -146,7 +146,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
               <label className="wizard-field"><span>نام عادت <em>{value.name.length}/۸۰</em></span><input name="habit-name" autoFocus maxLength={80} value={value.name} onChange={(event) => update({ name: event.target.value })} placeholder="مثلاً ۲۰ دقیقه مطالعه…" /></label>
               <label className="wizard-field"><span>توضیح کوتاه <em>اختیاری</em></span><textarea name="habit-description" maxLength={120} value={value.description} onChange={(event) => update({ description: event.target.value })} placeholder="چرا این عادت برایت مهم است؟…" rows={3} /></label>
               <div className="wizard-panel"><div><b>آیکون و رنگ</b><small>از نشانه‌ای استفاده کن که در یک نگاه شناخته شود.</small></div><div className="wizard-visual-controls"><IconPicker value={value.icon} onPick={(icon) => update({ icon })} /><ColorPicker value={value.color} onPick={(color) => update({ color })} /></div></div>
-              <div className="wizard-field"><span>دسته‌بندی</span><div className="wizard-category-grid" role="radiogroup" aria-label="دسته‌بندی عادت">{categories.map((category) => <button key={category.value} type="button" className={value.category === category.value ? 'active' : ''} onClick={() => update({ category: category.value })} style={{ '--wizard-category': category.color } as CSSProperties}><category.icon size={15} /><span>{category.label}</span></button>)}</div></div>
+              <div className="wizard-field"><span>دسته‌بندی</span><div className="wizard-category-grid" role="radiogroup" aria-label="دسته‌بندی عادت">{categories.map((category) => <button key={category.value} type="button" className={value.category === category.value ? 'active' : ''} onClick={() => update({ category: category.value })} style={{ '--wizard-category': category.color } as CSSProperties}><category.icon size={16} /><span>{category.label}</span></button>)}</div></div>
               {value.category === 'custom' && <label className="wizard-field compact"><span>نام دستهٔ شخصی</span><input name="custom-category" value={value.customCategory} onChange={(event) => update({ customCategory: event.target.value })} placeholder="مثلاً سلامت روان…" /></label>}
             </section>}
 
@@ -156,7 +156,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
               {value.schedule.type === 'weekdays' && <div className="wizard-weekdays" role="group" aria-label="روزهای هفته">{WEEKDAYS.map((day) => <button type="button" key={day.value} className={selectedDays.has(day.value) ? 'selected' : ''} style={{ '--day-color': day.color } as CSSProperties} onClick={() => toggleDay(day.value)} aria-pressed={selectedDays.has(day.value)}><b>{day.short}</b><span>{day.label}</span></button>)}</div>}
               {value.schedule.type === 'times_per_week' && <label className="wizard-inline-number"><span>تعداد دفعات در هفته</span><NumberStepper value={value.schedule.target_count ?? 3} min={1} max={7} label="تعداد دفعات در هفته" onChange={(next) => update({ schedule: { ...value.schedule, target_count: typeof next === 'number' ? next : 1 } })} /></label>}
               {value.schedule.type === 'interval' && <label className="wizard-inline-number"><span>هر چند روز یک‌بار؟</span><NumberStepper value={value.schedule.interval_days ?? 2} min={2} max={30} label="فاصلهٔ عادت" onChange={(next) => update({ schedule: { ...value.schedule, interval_days: typeof next === 'number' ? next : 2 } })} /></label>}
-              <div className="wizard-schedule-insights"><div><Check size={15} /><span>{value.schedule.type === 'weekdays' && selectedDays.size === 0 ? 'هنوز روزی انتخاب نشده' : 'این عادت برای امروز برنامه دارد'}</span></div><div><Target size={15} /><span>نوبت بعدی: {nextWeekday}</span></div><div><Flame size={15} /><span>{scheduleSummary(value.schedule)}</span></div></div>
+              <div className="wizard-schedule-insights"><div><Check size={16} /><span>{value.schedule.type === 'weekdays' && selectedDays.size === 0 ? 'هنوز روزی انتخاب نشده' : 'این عادت برای امروز برنامه دارد'}</span></div><div><Target size={16} /><span>نوبت بعدی: {nextWeekday}</span></div><div><Flame size={16} /><span>{scheduleSummary(value.schedule)}</span></div></div>
             </section>}
 
             {step === 3 && <section className="wizard-step">
@@ -168,26 +168,26 @@ export default function HabitWizard({ categories, initial, busy = false, error =
 
             {step === 4 && <section className="wizard-step">
               <div className="wizard-step-heading"><span>۴</span><div><h2>تنظیمات پیشرفته</h2><p>این بخش اختیاری است؛ برای شروع لازم نیست چیزی تغییر بدهی.</p></div></div>
-              <button type="button" className="wizard-advanced-toggle" onClick={() => update({ advancedOpen: !value.advancedOpen })}><span><Palette size={15} /> تنظیمات بیشتر</span><ChevronDown className={value.advancedOpen ? 'rotated' : ''} size={16} /></button>
+              <button type="button" className="wizard-advanced-toggle" onClick={() => update({ advancedOpen: !value.advancedOpen })}><span><Palette size={16} /> تنظیمات بیشتر</span><ChevronDown className={value.advancedOpen ? 'rotated' : ''} size={16} /></button>
               {value.advancedOpen && <div className="wizard-advanced-list">
                 <Switch label="محافظت از زنجیره" checked={value.streakProtection} onChange={(streakProtection) => update({ streakProtection })} />
                 <Slider label="امتیاز رشد" value={value.xpReward} min={0} max={50} showValue onChange={(xpReward) => update({ xpReward })} />
                 <Switch label="گزارش خصوصی" checked={value.privateHabit} onChange={(privateHabit) => update({ privateHabit })} />
                 <Switch label="همراه accountability" checked={value.accountability} onChange={(accountability) => update({ accountability })} />
               </div>}
-              <div className="wizard-final-note"><Check size={17} /><div><strong>همه‌چیز آماده است</strong><span>بعد از ساخت، این عادت در چک‌لیست امروز و تقویم تو دیده می‌شود.</span></div></div>
+              <div className="wizard-final-note"><Check size={16} /><div><strong>همه‌چیز آماده است</strong><span>بعد از ساخت، این عادت در چک‌لیست امروز و تقویم تو دیده می‌شود.</span></div></div>
             </section>}
           </main>
 
           <aside className="habit-wizard-preview">
             <div className="preview-label">پیش‌نمایش زنده</div>
-            <div className="preview-card" style={{ '--wizard-preview': value.color } as CSSProperties}><div className="preview-icon">{renderHabitIcon(value.icon, 24)}</div><div className="preview-card-copy"><strong>{value.name.trim() || 'نام عادت'}</strong><span>{value.description.trim() || 'توضیح کوتاه عادت'}</span></div><div className="preview-rule" /><div className="preview-detail"><span>برنامه</span><b>{scheduleSummary(value.schedule)}</b></div><div className="preview-detail"><span>دسته</span><b>{value.category === 'custom' && value.customCategory.trim() ? value.customCategory : selectedCategory?.label ?? 'سایر'}</b></div><div className="preview-check"><span className="preview-check-box"><Check size={13} /></span><span>برای امروز آماده است</span></div></div>
+            <div className="preview-card" style={{ '--wizard-preview': value.color } as CSSProperties}><div className="preview-icon">{renderHabitIcon(value.icon, 24)}</div><div className="preview-card-copy"><strong>{value.name.trim() || 'نام عادت'}</strong><span>{value.description.trim() || 'توضیح کوتاه عادت'}</span></div><div className="preview-rule" /><div className="preview-detail"><span>برنامه</span><b>{scheduleSummary(value.schedule)}</b></div><div className="preview-detail"><span>دسته</span><b>{value.category === 'custom' && value.customCategory.trim() ? value.customCategory : selectedCategory?.label ?? 'سایر'}</b></div><div className="preview-check"><span className="preview-check-box"><Check size={14} /></span><span>برای امروز آماده است</span></div></div>
             <div className="preview-tip"><Sparkles size={14} /><span>عادت‌های کوچک، نتیجه‌های قابل دیدن.</span></div>
           </aside>
         </div>
 
         {error && <div className="habit-wizard-error" role="alert" aria-live="polite">{error}</div>}
-        <footer className="habit-wizard-footer"><button type="button" className="wizard-secondary" onClick={() => step === 1 ? onClose() : setStep((current) => current - 1)}>{step === 1 ? 'انصراف' : <><ArrowRight size={15} /> قبلی</>}</button><span className="wizard-progress">{step} از ۴</span>{step < 4 ? <button type="button" className="wizard-primary" onClick={() => canContinue() && setStep((current) => current + 1)} disabled={!canContinue()}>بعدی <ArrowLeft size={15} /></button> : <button type="submit" className="wizard-primary" disabled={busy || !canContinue()}>{busy ? 'در حال ساخت…' : <><Plus size={15} /> ساخت عادت</>}</button>}</footer>
+        <footer className="habit-wizard-footer"><button type="button" className="wizard-secondary" onClick={() => step === 1 ? onClose() : setStep((current) => current - 1)}>{step === 1 ? 'انصراف' : <><ArrowRight size={16} /> قبلی</>}</button><span className="wizard-progress">{step} از ۴</span>{step < 4 ? <button type="button" className="wizard-primary" onClick={() => canContinue() && setStep((current) => current + 1)} disabled={!canContinue()}>بعدی <ArrowLeft size={15} /></button> : <button type="submit" className="wizard-primary" disabled={busy || !canContinue()}>{busy ? 'در حال ساخت…' : <><Plus size={16} /> ساخت عادت</>}</button>}</footer>
       </form>
     </div>
   )

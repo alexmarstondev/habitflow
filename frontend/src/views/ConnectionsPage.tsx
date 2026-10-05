@@ -106,7 +106,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
         <a href="https://t.me/Streak_counteralbot" target="_blank" rel="noreferrer">باز کردن ربات</a>
         <a href="https://t.me/+s4Xs2WY21cEwNTE0" target="_blank" rel="noreferrer">پیوستن به گروه</a>
         <button type="button" onClick={() => void checkGroup()} disabled={busy === 'telegram:group'}>
-          <Users size={13} /> {busy === 'telegram:group' ? 'در حال بررسی…' : groupJoined ? 'عضویت تأیید شد' : 'بررسی عضویت'}
+          <Users size={14} /> {busy === 'telegram:group' ? 'در حال بررسی…' : groupJoined ? 'عضویت تأیید شد' : 'بررسی عضویت'}
         </button>
       </div>
     </aside>
@@ -121,7 +121,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
           <span className="conn-emoji"><Plane size={18} /></span>
           <b>Telegram</b>
           {telegram?.connected
-            ? <i className="chip-on"><Check size={11} /> متصل ({telegram.mode === 'native' ? 'حساب اصلی' : 'linked'})</i>
+            ? <i className="chip-on"><Check size={14} /> متصل ({telegram.mode === 'native' ? 'حساب اصلی' : 'linked'})</i>
             : <i className="chip-off">اتصال تلگرام قطع است</i>}
         </div>
         <p>
@@ -132,7 +132,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
         <div className="conn-actions">
           {telegram?.connected && telegram.mode !== 'native' && (
             <button onClick={() => void doTelegramUnlink()} disabled={busy === 'telegram:unlink'}>
-              <Trash2 size={13} /> قطع اتصال
+              <Trash2 size={14} /> قطع اتصال
             </button>
           )}
           {telegram?.connected && telegram.mode === 'native' && (
@@ -140,12 +140,12 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
           )}
           {!telegram?.connected && (
             <button className="primary" onClick={() => void doTelegramLink()} disabled={busy === 'telegram:link'}>
-              <Link2 size={13} /> {telegram ? 'Reconnect Telegram' : 'Connect Telegram'}
+              <Link2 size={14} /> {telegram ? 'Reconnect Telegram' : 'Connect Telegram'}
             </button>
           )}
         </div>
         <small className="conn-note">
-          <ShieldCheck size={11} /> اتصال با کد امن ۱۰ دقیقه‌ای انجام می‌شود؛ بدون اشتراک‌گذاری شناسهٔ تلگرام از مرورگر.
+          <ShieldCheck size={14} /> اتصال با کد امن ۱۰ دقیقه‌ای انجام می‌شود؛ بدون اشتراک‌گذاری شناسهٔ تلگرام از مرورگر.
         </small>
       </section>
 
@@ -171,14 +171,14 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
                 onChange={(e) => setUsernameInput((m) => ({ ...m, [info.provider]: e.target.value }))}
                 placeholder={`نام کاربری ${info.title}`} maxLength={80} />
               <button disabled={busy === `${info.provider}:connect`} onClick={() => void doConnect(info)}>
-                {busy === `${info.provider}:connect` ? <Loader2 size={13} className="spin" /> : <Link2 size={14} />} اتصال
+                {busy === `${info.provider}:connect` ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />} اتصال
               </button>
             </div>
           )}
 
           {!upcoming && connected && <>
             {info.connection?.sync_status === 'error' && (
-              <p className="sync-error"><AlertTriangle size={12} /> {info.connection.sync_error}</p>
+              <p className="sync-error"><AlertTriangle size={14} /> {info.connection.sync_error}</p>
             )}
             <div className="conn-snapshot">
               {info.connection?.snapshot?.week_events != null && (
@@ -191,10 +191,10 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
             </div>
             <div className="conn-actions">
               <button onClick={() => void doSync(info)} disabled={syncing}>
-                {syncing ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />} Sync now
+                {syncing ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />} Sync now
               </button>
               <button className="danger" onClick={() => void doDisconnect(info)} disabled={busy === `${info.provider}:disconnect`}>
-                <Trash2 size={13} /> قطع اتصال
+                <Trash2 size={14} /> قطع اتصال
               </button>
             </div>
           </>}

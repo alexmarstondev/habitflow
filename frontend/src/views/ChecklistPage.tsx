@@ -231,7 +231,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
       <div className="checklist-items" ref={listRef}>
         {items.length === 0 && !busy && (
           <EmptyState
-            icon={<ClipboardCheck size={26} />}
+            icon={<ClipboardCheck size={24} />}
             title="چک‌لیست خالی است"
             description="امروز چه کارهایی داری؟ وظایفت را اضافه کن."
           />

@@ -294,11 +294,11 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
     )}
 
     <div className="stat-tiles">
-      <div className="stat-tile"><Flame size={17} /><b>{toFaDigits(checkin_streak.current)}</b><small>استریک چک‌این</small><span>رکورد: {toFaDigits(checkin_streak.best)} · یخ: {toFaDigits(profile.streak_freezes ?? 0)}</span></div>
-      <div className="stat-tile"><Star size={17} /><b>{toFaDigits(perfect_days.total)}</b><small>روز کامل</small><span>رکورد: {toFaDigits(perfect_days.best)}</span></div>
-      <div className="stat-tile"><Timer size={17} /><b>{focus ? formatNumber(focus.summary.total_minutes) : '—'}</b><small>دقیقه تمرکز</small><span>این هفته: {focus ? toFaDigits(focus.summary.week_minutes) : '—'}</span></div>
-      <div className="stat-tile"><Target size={17} /><b>{habitCompletion != null ? `${toFaDigits(habitCompletion)}٪` : '—'}</b><small>تکمیل عادت‌ها</small><span>در {toFaDigits(analytics?.days.length ?? 0)} روز اخیر</span></div>
-      <div className="stat-tile"><GraduationCap size={17} /><b>{studyAccuracy != null ? `${toFaDigits(studyAccuracy)}٪` : '—'}</b><small>دقت مطالعه</small><span>{testsTotal > 0 ? `${toFaDigits(testsTotal)} تست` : 'داده‌ای ثبت نشده'}</span></div>
+      <div className="stat-tile"><Flame size={16} /><b>{toFaDigits(checkin_streak.current)}</b><small>استریک چک‌این</small><span>رکورد: {toFaDigits(checkin_streak.best)} · یخ: {toFaDigits(profile.streak_freezes ?? 0)}</span></div>
+      <div className="stat-tile"><Star size={16} /><b>{toFaDigits(perfect_days.total)}</b><small>روز کامل</small><span>رکورد: {toFaDigits(perfect_days.best)}</span></div>
+      <div className="stat-tile"><Timer size={16} /><b>{focus ? formatNumber(focus.summary.total_minutes) : '—'}</b><small>دقیقه تمرکز</small><span>این هفته: {focus ? toFaDigits(focus.summary.week_minutes) : '—'}</span></div>
+      <div className="stat-tile"><Target size={16} /><b>{habitCompletion != null ? `${toFaDigits(habitCompletion)}٪` : '—'}</b><small>تکمیل عادت‌ها</small><span>در {toFaDigits(analytics?.days.length ?? 0)} روز اخیر</span></div>
+      <div className="stat-tile"><GraduationCap size={16} /><b>{studyAccuracy != null ? `${toFaDigits(studyAccuracy)}٪` : '—'}</b><small>دقت مطالعه</small><span>{testsTotal > 0 ? `${toFaDigits(testsTotal)} تست` : 'داده‌ای ثبت نشده'}</span></div>
     </div>
 
     {focus && <section className="account-card profile-focus-week">

@@ -40,7 +40,7 @@ export default function WelcomePage({ theme, onContinue }: WelcomePageProps) {
       <h2 id="welcome-features-title">از تصمیم تا انجام، کنارت هستیم.</h2>
       <div className="welcome-feature-grid">
         {features.map(({ icon: Icon, title, description }) => <article key={title}>
-          <Icon size={28} aria-hidden="true" />
+          <Icon size={24} aria-hidden="true" />
           <h3>{title}</h3>
           <p>{description}</p>
         </article>)}

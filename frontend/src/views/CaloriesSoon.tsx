@@ -16,7 +16,7 @@ export default function CaloriesSoon() {
       <i className="chip-soon">در دست ساخت</i>
     </header>
     <EmptyState
-      icon={<Apple size={26} />}
+      icon={<Apple size={24} />}
       title="شمارش کالری هنوز آماده نیست"
       description="ثبت غذا، ماکروها و گزارش تغذیه در حال ساخته شدن است؛ تا آن زمان همه‌چیز از همین‌جا دنبال می‌شود."
     />

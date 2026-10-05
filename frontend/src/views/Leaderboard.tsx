@@ -42,8 +42,8 @@ function Row({ row, me }: { row: LeaderboardRow; me: boolean }) {
         <b>{row.name} {me && <Badge tone="accent">شما</Badge>}</b>
         {row.username && <small>@{row.username}</small>}
       </div>
-      <span className="lb-badge" title={`سطح ${toFaDigits(String(row.level))}`}><Sparkles size={12} /> {toFaDigits(String(row.level))}</span>
-      <span className="lb-streak" title="استریک"><Flame size={13} /> {toFaDigits(String(row.streak))}</span>
+      <span className="lb-badge" title={`سطح ${toFaDigits(String(row.level))}`}><Sparkles size={14} /> {toFaDigits(String(row.level))}</span>
+      <span className="lb-streak" title="استریک"><Flame size={14} /> {toFaDigits(String(row.streak))}</span>
       <b className="lb-xp">{xp(row.xp)} امتیاز</b>
     </div>
   )
@@ -107,10 +107,10 @@ export function LeaderboardPage() {
         </div>
       </header>
 
-      {scope !== 'global' && <p className="lb-scope-note"><Users size={13} /> این جدول فقط اعضای گروه‌هایی را نشان می‌دهد که در آن‌ها عضو فعال هستی.</p>}
+      {scope !== 'global' && <p className="lb-scope-note"><Users size={14} /> این جدول فقط اعضای گروه‌هایی را نشان می‌دهد که در آن‌ها عضو فعال هستی.</p>}
 
       {error && (
-        <ErrorState message={error} icon={<Trophy size={34} />}
+        <ErrorState message={error} icon={<Trophy size={24} />}
           action={<Button variant="ghost" onClick={() => void refetch()}>تلاش دوباره</Button>} />
       )}
 

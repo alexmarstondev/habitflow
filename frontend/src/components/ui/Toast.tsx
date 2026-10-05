@@ -18,7 +18,7 @@ const ICONS = { ok: Check, error: AlertTriangle, info: Info }
 export function Toast({ message, tone = 'info', onDismiss, action, className = '' }: ToastProps) {
   const Icon = ICONS[tone]
   return <div className={`toast toast-${tone}${className ? ` ${className}` : ''}`} role={tone === 'error' ? 'alert' : 'status'}>
-    <Icon size={15} aria-hidden="true" />
+    <Icon size={16} aria-hidden="true" />
     <span>{message}</span>
     {action}
     {onDismiss && <IconButton label="بستن پیام" onClick={onDismiss}><X size={14} /></IconButton>}

@@ -48,7 +48,7 @@ export function EmptyState({
   const cls = VARIANT_CLASS[variant]
   const inline = variant === 'inline'
   return <div className={cls} role="status">
-    {icon ?? (inline ? null : <Inbox size={19} aria-hidden="true" />)}
+    {icon ?? (inline ? null : <Inbox size={20} aria-hidden="true" />)}
     {title && (inline ? <span>{title}</span> : <b>{title}</b>)}
     {description && <p>{description}</p>}
     {action}

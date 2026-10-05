@@ -413,7 +413,7 @@ function App() {
     // authenticated session falls through to the full OS shell
   }
   if (error && telegramStatus === 'inside' && !dashboard) return <main className="auth-screen" dir="rtl">
-    <div className="auth-orbit"><RefreshCw size={26} /></div>
+    <div className="auth-orbit"><RefreshCw size={24} /></div>
     <span className="section-label">CONNECTION FAILED</span>
     <h1>اتصال برقرار نشد</h1>
     <p>{error}</p>
@@ -489,13 +489,13 @@ function App() {
             name={identity?.name || 'کاربر'} size={26} ring />
         </button>
         <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
-          <Search size={15} /> <span>جستجوی سریع…</span> <kbd>Ctrl K</kbd>
+          <Search size={16} /> <span>جستجوی سریع…</span> <kbd>Ctrl K</kbd>
         </button>
         <div className="top-actions">
           <div className="theme-menu-wrap">
             <button className="icon-btn" aria-label="ظاهر و تم" title="ظاهر و تم"
               onClick={() => setThemeMenuOpen((open) => !open)}>
-              <Palette size={17} />
+              <Palette size={16} />
             </button>
             {themeMenuOpen && <>
               <button className="menu-backdrop" aria-label="بستن" onClick={() => setThemeMenuOpen(false)} />
@@ -532,7 +532,7 @@ function App() {
             </>}
           </div>
           <button className="icon-btn" aria-label="اعلان‌ها" onClick={() => { setNotifOpen((o) => !o); refreshUnread() }}>
-            <Bell size={17} />
+            <Bell size={16} />
             {unread > 0 && <i className="badge-dot">{unread}</i>}
           </button>
           <ReportButton onClick={() => setReportOpen(true)} />
@@ -545,7 +545,7 @@ function App() {
         <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} />
       </header>
 
-      {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={15} /></button>}
+      {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={16} /></button>}
 
       {guestMode && <div className="guest-banner"><span>حالت آزمایشی فعال است؛ Focus آزاد است و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
       <main className={`os-content ${guestMode ? 'guest-mode' : ''}`}>
@@ -594,7 +594,7 @@ const LandingPage = lazy(() => import('./pages/Landing/LandingPage'))
 
 function LazyLogin({ onDone }: { onDone: () => void }) {
   return <Suspense fallback={
-    <main className="loading-screen"><div className="loading-seal"><Zap size={22} /></div><span>Zentra…</span><div className="loading-bar" /></main>
+    <main className="loading-screen"><div className="loading-seal"><Zap size={20} /></div><span>Zentra…</span><div className="loading-bar" /></main>
   }>
     <LoginView onDone={onDone} />
   </Suspense>
@@ -610,7 +610,7 @@ function DevLogin({ onDone }: { onDone: () => void }) {
     try { await testLogin(identifier.trim()); onDone() } finally { setBusy(false) }
   }
   return <main className="auth-screen" dir="rtl">
-    <div className="auth-orbit"><Command size={28} /></div>
+    <div className="auth-orbit"><Command size={24} /></div>
     <span className="section-label">DEV LOGIN</span>
     <h1>ورود آزمایشی</h1>
     <form className="test-login-form" onSubmit={submit}>

@@ -106,7 +106,7 @@ export function Select({
       onKeyDown={onKeyDown}
     >
       <span className={selected ? 'select-value' : 'select-value placeholder'}>{selected?.label ?? placeholder}</span>
-      <ChevronDown size={15} aria-hidden="true" />
+      <ChevronDown size={16} aria-hidden="true" />
     </button>
     {open && <ul className="select-list" role="listbox" ref={listRef} aria-labelledby={label ? `${selectId}-label` : undefined}>
       {options.map((option, index) => <li key={option.value}>

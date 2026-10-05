@@ -192,7 +192,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
           </ol>
           {!link.deep_link && <code className="tg-code">{link.code}</code>}
           <a className="btn small" href={link.deep_link ?? '#'} target="_blank" rel="noreferrer">
-            باز کردن دوبارهٔ تلگرام <ExternalLink size={13} />
+            باز کردن دوبارهٔ تلگرام <ExternalLink size={14} />
           </a>
           <small>کد ۱۰ دقیقه اعتبار دارد و فقط یک‌بار قابل استفاده است.</small>
         </div>
@@ -226,13 +226,13 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
           </label>
         )}
         <label className="field">
-          <span><Mail size={13} /> ایمیل</span>
+          <span><Mail size={14} /> ایمیل</span>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com" autoComplete="email" maxLength={254} dir="ltr"
             autoFocus={mode === 'login'} />
         </label>
         <label className="field">
-          <span><Lock size={13} /> رمز عبور</span>
+          <span><Lock size={14} /> رمز عبور</span>
           <input type="password" required value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={mode === 'register' ? 'حداقل ۸ کاراکتر' : '••••••••'}
@@ -241,7 +241,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
         </label>
 
         <button type="submit" className="btn primary auth-submit" disabled={busy}>
-          {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={15} />
+          {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={16} />
         </button>
       </form>
 
@@ -258,7 +258,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
 
       {/* Reassurance footer (Clerk-style) — plain text, no fabricated links. */}
       <p className="auth-footnote">
-        <Lock size={12} /> نشست امن؛ هر وقت خواستی از حساب خارج می‌شوی — با ایمیل، گوگل یا تلگرام.
+        <Lock size={14} /> نشست امن؛ هر وقت خواستی از حساب خارج می‌شوی — با ایمیل، گوگل یا تلگرام.
       </p>
     </div>
   </main>

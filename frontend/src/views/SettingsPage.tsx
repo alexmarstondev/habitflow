@@ -89,9 +89,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
        <b>تم و ظاهر</b>
        <p className="settings-p">حالت روشن، تاریک یا هماهنگ با دستگاه را انتخاب کن؛ انتخاب تو ذخیره می‌شود.</p>
        <div className="appearance-mode" role="radiogroup" aria-label="حالت ظاهر">
-         <button type="button" role="radio" aria-checked={appearanceMode === 'light'} className={appearanceMode === 'light' ? 'active' : ''} onClick={() => onAppearanceModeChange('light')}><Sun size={15} /> روشن</button>
-         <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={15} /> تاریک</button>
-         <button type="button" role="radio" aria-checked={appearanceMode === 'system'} className={appearanceMode === 'system' ? 'active' : ''} onClick={() => onAppearanceModeChange('system')}><Monitor size={15} /> سیستم</button>
+         <button type="button" role="radio" aria-checked={appearanceMode === 'light'} className={appearanceMode === 'light' ? 'active' : ''} onClick={() => onAppearanceModeChange('light')}><Sun size={16} /> روشن</button>
+         <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={16} /> تاریک</button>
+         <button type="button" role="radio" aria-checked={appearanceMode === 'system'} className={appearanceMode === 'system' ? 'active' : ''} onClick={() => onAppearanceModeChange('system')}><Monitor size={16} /> سیستم</button>
        </div>
        <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
         {THEMES.map((meta) => (
@@ -221,7 +221,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
             onChange={(e) => setEmailInput(e.target.value)} maxLength={254} />
           <input type="password" placeholder="رمز عبور (۸+)" value={passwordInput} dir="ltr"
             onChange={(e) => setPasswordInput(e.target.value)} maxLength={128} />
-          <Button variant="secondary" onClick={() => void addEmail()} icon={<Link2 size={13} />}>
+          <Button variant="secondary" onClick={() => void addEmail()} icon={<Link2 size={14} />}>
             اتصال ایمیل
           </Button>
         </div>

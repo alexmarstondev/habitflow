@@ -87,7 +87,7 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
               </button>
             </div>
             <button type="submit" className="btn primary" disabled={busy || message.trim().length < 2}>
-              <Send size={15} /> {busy ? 'در حال ارسال…' : 'ارسال گزارش'}
+              <Send size={16} /> {busy ? 'در حال ارسال…' : 'ارسال گزارش'}
             </button>
           </form>
         )}
@@ -99,7 +99,7 @@ export function ReportButton({ onClick }: { onClick: () => void }) {
   return (
     <button className="icon-btn" aria-label="گزارش به مدیران" title="گزارش / پشتیبانی"
       onClick={onClick}>
-      <LifeBuoy size={17} />
+      <LifeBuoy size={16} />
     </button>
   )
 }

@@ -133,7 +133,7 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
     <div className="notif-head">
       <b>اعلان‌ها</b>
       <div>
-        <button onClick={() => void markAll()}><Check size={13} /> خواندن همه</button>
+        <button onClick={() => void markAll()}><Check size={14} /> خواندن همه</button>
         <button aria-label="بستن" onClick={onClose}><X size={14} /></button>
       </div>
     </div>
@@ -142,7 +142,7 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
     {notes?.notifications.slice(0, 12).map((note) => (
       <div key={note.id} className={`notif-row ${note.read ? '' : 'unread'}`}>
         <div><b>{note.title}</b>{note.text && <small>{note.text}</small>}<time>{new Date(note.at).toLocaleDateString('fa-IR')}</time></div>
-        <button aria-label="حذف" onClick={() => void dismiss(note.id)}><X size={13} /></button>
+        <button aria-label="حذف" onClick={() => void dismiss(note.id)}><X size={14} /></button>
       </div>
     ))}
   </div>

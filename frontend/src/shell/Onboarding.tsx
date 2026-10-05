@@ -52,13 +52,13 @@ export default function Onboarding({ onDone }: {
       </div>
 
       {step === 0 && <>
-        <div className="onboard-emoji badge-unlock"><Hand size={32} /></div>
+        <div className="onboard-emoji badge-unlock"><Hand size={24} /></div>
         <h2>خوش اومدی{name ? `، ${name.split(' ')[0]}` : ''}!</h2>
         <p className="onboard-p">
           زنترا جاییه برای ساخت عادت، دنبال کردن پیشرفت و تبدیل رشد روزانه به یک مسیر قابل مشاهده. <Flame size={16} className="inline-icon" />
         </p>
         <button className="btn primary onboard-next" onClick={() => setStep(1)}>
-          بزن بریم <ChevronLeft size={15} />
+          بزن بریم <ChevronLeft size={16} />
         </button>
       </>}
 
@@ -75,7 +75,7 @@ export default function Onboarding({ onDone }: {
           ))}
         </div>
         <button className="btn primary onboard-next" disabled={!goal} onClick={() => setStep(2)}>
-          ادامه <ChevronLeft size={15} />
+          ادامه <ChevronLeft size={16} />
         </button>
       </>}
 
@@ -94,7 +94,7 @@ export default function Onboarding({ onDone }: {
         <div className="onboard-row">
           <button className="btn ghost" onClick={() => setStep(3)}>بدون عادت ادامه بده</button>
           <button className="btn primary" disabled={!habitName.trim()} onClick={() => void finish()}>
-            <Check size={15} /> ساخت و ادامه
+            <Check size={16} /> ساخت و ادامه
           </button>
         </div>
       </>}
@@ -111,7 +111,7 @@ export default function Onboarding({ onDone }: {
           <div className="onboard-link-row soon"><span><Github size={14} className="inline-icon" /> GitHub</span><small>همین حالا در اتصال‌ها</small></div>
         </div>
         <button className="btn primary onboard-next" onClick={() => void finish()}>
-          <Sparkles size={15} /> تمام
+          <Sparkles size={16} /> تمام
         </button>
       </>}
 

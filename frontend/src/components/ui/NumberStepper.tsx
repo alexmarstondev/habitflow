@@ -40,7 +40,7 @@ export function NumberStepper({
   return <div className={`number-stepper ${className}`.trim()} data-disabled={disabled || undefined}>
     <button type="button" className="number-stepper-button" onClick={() => changeBy(-1)}
       disabled={disabled || (min !== undefined && current <= min)} aria-label={label ? `کاهش ${label}` : 'کاهش مقدار'}>
-      <Minus size={15} strokeWidth={2.5} />
+      <Minus size={16} strokeWidth={2.5} />
     </button>
     <input
       className="number-stepper-input"
@@ -58,7 +58,7 @@ export function NumberStepper({
     />
     <button type="button" className="number-stepper-button" onClick={() => changeBy(1)}
       disabled={disabled || (max !== undefined && current >= max)} aria-label={label ? `افزایش ${label}` : 'افزایش مقدار'}>
-      <Plus size={15} strokeWidth={2.5} />
+      <Plus size={16} strokeWidth={2.5} />
     </button>
   </div>
 }

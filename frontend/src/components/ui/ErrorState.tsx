@@ -21,7 +21,7 @@ type ErrorStateProps = {
  */
 export function ErrorState({ title, message, action, icon }: ErrorStateProps) {
   return <div className="error-state" role="alert">
-    {icon ?? (title ? <TriangleAlert size={25} aria-hidden="true" /> : null)}
+    {icon ?? (title ? <TriangleAlert size={24} aria-hidden="true" /> : null)}
     {title && <b>{title}</b>}
     <p>{message}</p>
     {action}

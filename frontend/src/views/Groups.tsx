@@ -104,7 +104,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   if (!groups.length) return (
     <EmptyState
       variant="groups"
-      icon={<Swords size={26} />}
+      icon={<Swords size={24} />}
       title="هنوز در هیچ چالش گروهی نیستی"
       description="ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده."
       action={<Button variant="secondary" onClick={() => void refreshGroups()}>تلاش دوباره</Button>}
@@ -204,7 +204,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
 
     {tab === 'leaderboard' && <><div className="section-head"><div><span className="section-label">LEADERBOARD / {title}</span><h2>جدول قهرمانان</h2></div></div>
       <div className="period-tabs">{periods.map(([key, label]) => <button key={key} className={period === key ? 'active' : ''} onClick={() => { setError(''); setPeriod(key) }}>{label}</button>)}</div>
-      <div className="leaderboard">{rows.length === 0 && <EmptyState title="هنوز امتیازی ثبت نشده." />}{rows.map((row) => <div key={row.rank} className={'lb-row r' + row.rank}><span className="lb-rank">{row.rank <= 3 ? '#' + toFaDigits(row.rank) : toFaDigits(row.rank)}</span><span className="lb-name">{row.rank === 1 && <Crown size={13} />} {row.name}</span><span className="lb-xp"><Zap size={12} /> {formatNumber(row.xp_gained)}</span><span className="lb-streak">{row.streak > 0 && <><Flame size={12} /> {toFaDigits(row.streak)}</>}</span></div>)}</div>
+      <div className="leaderboard">{rows.length === 0 && <EmptyState title="هنوز امتیازی ثبت نشده." />}{rows.map((row) => <div key={row.rank} className={'lb-row r' + row.rank}><span className="lb-rank">{row.rank <= 3 ? '#' + toFaDigits(row.rank) : toFaDigits(row.rank)}</span><span className="lb-name">{row.rank === 1 && <Crown size={14} />} {row.name}</span><span className="lb-xp"><Zap size={14} /> {formatNumber(row.xp_gained)}</span><span className="lb-streak">{row.streak > 0 && <><Flame size={14} /> {toFaDigits(row.streak)}</>}</span></div>)}</div>
     </>}
 
     {tab === 'challenges' && <section className="challenge-card"><div className="challenge-head"><span className="section-label">GROUP CHALLENGE</span><ListChecks size={14} /></div>{detail?.challenges.map((challenge) => <div key={challenge.id}><h3>{challenge.title}</h3><p>{challenge.description}</p><ProgressBar value={percentOf(challenge.progress_value, challenge.goal_value)} /><small>{toFaDigits(challenge.progress_value)}/{toFaDigits(challenge.goal_value)} · {toFaDigits(challenge.participant_count)} عضو</small></div>)}</section>}
