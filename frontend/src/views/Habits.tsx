@@ -283,6 +283,11 @@ export default function HabitsToday() {
     const nextColor = value?.color ?? color
     const nextCategory = value?.category ?? category
     const nextCustomCategory = value?.customCategory ?? customCategory
+    const nextExtra = {
+      ...(value?.description ? { description: value.description } : {}),
+      ...(value?.goal ? { goal: value.goal } : {}),
+      ...(value?.reminder ? { reminder: value.reminder } : {}),
+    }
     if (!trimmedName) {
       setAddError('برای ساخت عادت، یک نام کوتاه وارد کن.')
       return
@@ -294,7 +299,7 @@ export default function HabitsToday() {
     setBusy('add')
     setAddError('')
     try {
-      const created = await createHabit(trimmedName, nextSchedule, nextIcon || undefined, nextColor || undefined)
+      const created = await createHabit(trimmedName, nextSchedule, nextIcon || undefined, nextColor || undefined, nextExtra)
       if (created && created.id) {
         const nextCategories = { ...loadCategories(), [created.id]: nextCategory === 'custom' && nextCustomCategory.trim() ? `custom:${nextCustomCategory.trim()}` : nextCategory }
         persistCategories(nextCategories)

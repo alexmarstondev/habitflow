@@ -67,6 +67,9 @@ class HabitPayload(BaseModel):
     schedule: dict[str, Any] | None = None
     icon: str = Field(default="", max_length=64)
     color: str = Field(default="", max_length=16)
+    description: str = Field(default="", max_length=120)
+    goal: str = Field(default="", max_length=80)
+    reminder: str = Field(default="", max_length=5)
 
 
 class HabitUpdatePayload(BaseModel):
@@ -74,6 +77,9 @@ class HabitUpdatePayload(BaseModel):
     schedule: dict[str, Any] | None = None
     icon: str | None = Field(default=None, max_length=64)
     color: str | None = Field(default=None, max_length=16)
+    description: str | None = Field(default=None, max_length=120)
+    goal: str | None = Field(default=None, max_length=80)
+    reminder: str | None = Field(default=None, max_length=5)
 
 
 class HabitArchivePayload(BaseModel):
@@ -3038,6 +3044,9 @@ def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=N
         user_id, name, schedule,
         icon=payload.icon.strip()[:64] or None,
         color=payload.color.strip()[:16] or None,
+        description=payload.description.strip()[:120] or None,
+        goal=payload.goal.strip()[:80] or None,
+        reminder=payload.reminder.strip()[:5] or None,
     )
 
 
@@ -3058,13 +3067,19 @@ def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[in
         schedule=schedule,
         icon=payload.icon.strip()[:64] if payload.icon is not None else None,
         color=payload.color.strip()[:16] if payload.color is not None else None,
+        description=payload.description.strip()[:120] if payload.description is not None else None,
+        goal=payload.goal.strip()[:80] if payload.goal is not None else None,
+        reminder=payload.reminder.strip()[:5] if payload.reminder is not None else None,
     )
     if updated is None:
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
     return {"ok": True, "habit": {"id": str(updated["id"]), "name": updated["name"],
                                   "schedule": updated.get("schedule"),
                                   "icon": updated.get("icon", ""),
-                                  "color": updated.get("color", "")}}
+                                  "color": updated.get("color", ""),
+                                  "description": updated.get("description", ""),
+                                  "goal": updated.get("goal", ""),
+                                  "reminder": updated.get("reminder", "")}}
 
 
 @app.post("/api/habits/{habit_id}/archive")
