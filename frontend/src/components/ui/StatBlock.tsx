@@ -21,7 +21,7 @@ export function StatBlock({ label, value, delta, hint, icon, className = '' }: S
     <span className="statblock-label">{icon}{label}</span>
     <strong className="statblock-value">{value}</strong>
     {hasDelta && <span className={`statblock-delta ${up ? 'up' : 'down'}`}>
-      {up ? <TrendingUp size={14} /> : <TrendingDown size={12} />}
+      {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
       {`${up ? '+' : '−'}${formatNumber(Math.abs(delta as number))}`}
     </span>}
     {hint && <small className="statblock-hint">{hint}</small>}

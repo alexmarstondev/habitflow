@@ -31,7 +31,7 @@ body {
   font-weight: 400;
 }
 
-button, textarea, input, select { font: inherit; }
+button, textarea, input { font: inherit; }
 button { border: 0; cursor: pointer; }
 
 /* ---- typographic scale ---- */

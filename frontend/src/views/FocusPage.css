@@ -183,7 +183,7 @@
   .focus-widget{top:auto;bottom:calc(86px + env(safe-area-inset-bottom));inset-inline-end:12px}
 }
 .study-fields{display:grid;gap: var(--sp-8);padding: var(--sp-12);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2)}
-.study-fields input,.study-fields textarea,.study-fields select{width:100%;box-sizing:border-box;padding: var(--sp-10) var(--sp-12);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit}
+.study-fields input,.study-fields textarea{width:100%;box-sizing:border-box;padding: var(--sp-10) var(--sp-12);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit}
 .study-fields textarea{min-height:72px;resize:vertical}
 .study-numbers{display:grid;grid-template-columns:repeat(4,1fr);gap: var(--sp-8)}
 @media (max-width:560px){.study-numbers{grid-template-columns:repeat(2,1fr)}}

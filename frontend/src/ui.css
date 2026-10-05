@@ -279,7 +279,7 @@
   gap: var(--sp-6);
   letter-spacing: 0.02em;
 }
-.field input, .field select {
+.field input {
   padding: var(--sp-12) var(--sp-16);
   color: var(--ink);
   background: var(--surface-2);

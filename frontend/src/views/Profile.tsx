@@ -29,6 +29,11 @@ const GOAL_UNITS: Record<string, string> = {
 const unitFa = (unit: string) => GOAL_UNITS[unit] ?? unit
 
 
+// Documented exception to §1.5: the hero ring shows level identity
+// (emoji + سطح + title) in its centre, not a percentage, and carries the
+// Profile theme's xp-ring-bg/fg strokes. ProgressRing's centre is fixed to
+// percent+label, so this stays bespoke; Achievement/Dashboard/Focus rings
+// all use the canonical primitive.
 function XPRing({ level }: { level: LevelInfo }) {
   const radius = 52
   const circumference = 2 * Math.PI * radius

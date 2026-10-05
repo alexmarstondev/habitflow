@@ -187,7 +187,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
         </div>
 
         {error && <div className="habit-wizard-error" role="alert" aria-live="polite">{error}</div>}
-        <footer className="habit-wizard-footer"><button type="button" className="wizard-secondary" onClick={() => step === 1 ? onClose() : setStep((current) => current - 1)}>{step === 1 ? 'انصراف' : <><ArrowRight size={16} /> قبلی</>}</button><span className="wizard-progress">{step} از ۴</span>{step < 4 ? <button type="button" className="wizard-primary" onClick={() => canContinue() && setStep((current) => current + 1)} disabled={!canContinue()}>بعدی <ArrowLeft size={15} /></button> : <button type="submit" className="wizard-primary" disabled={busy || !canContinue()}>{busy ? 'در حال ساخت…' : <><Plus size={16} /> ساخت عادت</>}</button>}</footer>
+        <footer className="habit-wizard-footer"><button type="button" className="wizard-secondary" onClick={() => step === 1 ? onClose() : setStep((current) => current - 1)}>{step === 1 ? 'انصراف' : <><ArrowRight size={16} /> قبلی</>}</button><span className="wizard-progress">{step} از ۴</span>{step < 4 ? <button type="button" className="wizard-primary" onClick={() => canContinue() && setStep((current) => current + 1)} disabled={!canContinue()}>بعدی <ArrowLeft size={16} /></button> : <button type="submit" className="wizard-primary" disabled={busy || !canContinue()}>{busy ? 'در حال ساخت…' : <><Plus size={16} /> ساخت عادت</>}</button>}</footer>
       </form>
     </div>
   )
