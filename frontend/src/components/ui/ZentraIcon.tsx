@@ -1,6 +1,6 @@
 import {
   Activity, Apple, Award, BarChart3, CalendarDays, ClipboardCheck, Flame, GitBranch,
-  LayoutDashboard, Medal, Palette, Plus, Settings, ShieldCheck, Target, Timer, Trophy,
+  LayoutDashboard, Medal, Palette, Plus, Settings, ShieldCheck, Timer, Trophy,
   User, Users, type LucideIcon, type LucideProps,
 } from 'lucide-react'
 
@@ -27,7 +27,6 @@ const ZENTRA_ICONS = {
   settings: Settings,
   appearance: Palette,
   connections: GitBranch,
-  analytics: Target,
   admin: ShieldCheck,
   plus: Plus,
 } satisfies Record<string, LucideIcon>

@@ -13,7 +13,6 @@ import { StreakStrip } from '../components/ui/StreakStrip'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
-import { PageTransition } from '../components/ui/PageTransition'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { toFaDigits } from '../lib/format'
@@ -187,8 +186,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
         : domain === 'consistency' ? Boolean(days?.some((row) => row.submitted || row.score > 0))
           : finished.length > 0
 
-  return <PageTransition pageKey={`analytics-${domain}`}>
-    <div className="page-view">
+  return <div className="page-view">
       <header className="page-header">
         {!embedded && <div><span className="section-label">DIAGNOSTIC ANALYTICS</span><h1>چرا این‌طور <em>پیش می‌روم؟</em></h1><p className="page-sub">تحلیل‌ها از داده‌های ثبت‌شده می‌آیند؛ هیچ عدد ساختگی نمایش داده نمی‌شود.</p></div>}
         <SegmentedControl label="بازه" value={String(range)} onChange={(next) => setRange(Number(next))}
@@ -294,5 +292,4 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
           </>}
       </section>}
     </div>
-  </PageTransition>
 }

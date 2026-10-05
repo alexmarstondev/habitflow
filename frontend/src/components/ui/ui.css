@@ -121,14 +121,9 @@
 .streakstrip-cell.is-active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--surface));color:var(--accent)}
 @keyframes ui-pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 
-/* Page transition -------------------------------------------------------- */
-.pagetransition{animation:ui-enter var(--motion-fast) var(--ease-out-quint) both}
-.pagetransition.no-motion{animation:none}
-@keyframes ui-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-
 @media (prefers-reduced-motion:reduce){
   .btn-spinner,.skeleton{animation:none}
-  .modal-backdrop,.modal-panel,.toast,.progressbar-fill,.chart-bar,.completion-check.is-checked svg,.streakstrip-cell,.pagetransition{animation:none}
+  .modal-backdrop,.modal-panel,.toast,.progressbar-fill,.chart-bar,.completion-check.is-checked svg,.streakstrip-cell{animation:none}
   .chart-line{animation:none;stroke-dashoffset:0}
   .chart-dot{animation:none;opacity:1}
   .completion-check.is-checked svg{stroke-dashoffset:0}
