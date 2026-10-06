@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **06 — Loading / global motion** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **07 — Home** · Status: **complete**
 
 ---
 
@@ -227,11 +227,33 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) View Transitions stay as the page-transition mechanism rather than adding Motion's `AnimatePresence`, because two engines doing one job is exactly the duplication §42 prohibits — recorded as a deliberate, reasoned deviation from §34's letter; (b) `animejs` remains a dependency with a single wrapper rather than being removed, since §6 assigns it micro-motion and milestone 16 (achievement unlock) is its natural consumer; (c) test determinism is treated as product work: a racy test is a defect with a 50% failure rate, not a footnote.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. **The `focus.test.tsx` flake is resolved**, so the suite is now deterministic across all milestones.
 
+### Milestone 07 — Home — **COMPLETE**
+
+- **Current milestone:** 07 (complete) → next: 08
+- **Status:** complete
+- **Files changed:** `frontend/src/views/Dashboard.tsx`, `docs/AI_STATE.md`
+- **Files created:** none
+- **Files removed:** none
+- **What was implemented:**
+  - **§12 audited point by point on the live page** (typed fixtures, 1280 and 390, full-page screenshots): the header carries the real name, avatar, Jalali today, level and streak; **one** next-action CTA ("ادامه بده") derived from real pending state; habits and checklist are merged into a single ✓/○ list rather than two competing blocks; there is **no** focus-session card (no active session ⇒ nothing shown); momentum shows current streak, best streak and weekly consistency; "this week" is a real line chart fed by `week_activity`; recent activity is a **timeline** with per-type icons and times, not a card wall; `تقدیم به M 💜` sits in the sidebar footer; and there are no invented names anywhere (scanned for "Deleted"/"DA"/"Builder"/"Rookie").
+  - **Desktop is not a stretched mobile.** At 1280 Home is a deliberate two-column composition (momentum + today + next action + quick actions beside the week chart and the activity timeline); at 390 it is a single column that *reorders* — the Today block leads, momentum moves below the actions. Content is identical, hierarchy is not.
+  - **Fixed: the calorie metric was advertising a feature nobody used.** `/api/nutrition/day` answers with a default 2000 kcal day for **every** user (verified against the real backend), so Home always showed "کالری ۰ / ۲۰۰۰" for a beta destination — §12 allows calories only when enabled or available. The stat is now gated on actual usage (logged calories, meal entries, favourites or recent foods) using signals already present in the `NutritionDay` type, so no API surface was widened. Verified in both directions: hidden for a user who never tracked calories, showing "کالری ۶۵۰ / ۲۰۰۰" once meals exist.
+  - **Deliberately unchanged:** the "ثبت وعده" quick action still points at the beta page. That is discovery, not a fabricated metric, and the next-action logic already refuses to make calories the thing Home pushes toward — a comment in `Dashboard.tsx` records that.
+- **Tests run:** frontend **108 passed** (unchanged — the gate is data-dependent and is verified by probe in both directions rather than by a unit test that would need the whole api layer mocked). Backend untouched — 431 green from milestone 02.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓ — the first attempt needed an explicit `nutrition &&` guard, caught by the compiler)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** four Playwright passes with **0 console errors** and no horizontal overflow at 1280 or 390: desktop and mobile full-page captures of Home, plus both calorie-gate variants. Screenshots `shots/m07/home-{1280x800,390x844}.png` and `home-{no-usage,with-usage}-1280x800.png`, all inspected.
+- **Remaining work:** milestones 08–29.
+- **Exact next step:** Milestone 08 — Activity. Audit `ActivityPage` against §13: ranges Today / Yesterday / This Week / This Month / Custom, all seven event types (focus, habit, checklist, calories, achievement, challenge, group), a real timeline, details on click, and no invented entries; confirm the Home timeline and Activity agree (§47), then screenshot and commit.
+- **Important decisions:** (a) "the endpoint answered" is not the same as "the user is tracking calories" — availability is proven by data, not by a 200; (b) a beta destination may stay **discoverable** while its metrics stay **honest**; (c) the responsive difference on Home is reordering with identical content, which satisfies both the desktop and mobile clauses without duplicating markup.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. Suite is deterministic; no flake outstanding.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·

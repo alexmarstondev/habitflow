@@ -241,8 +241,19 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const selectedDateLabel = viewingToday ? 'امروز' : board.selected_jalali_date
   const pendingChecklist = board.checklist.filter((item) => !item.done).length
   const pendingHabits = stats.total_habits - stats.completed_habits
-  const calories = nutrition && viewingToday ? nutrition.totals.calories : null
-  const calorieTarget = nutrition?.targets.calories ?? 0
+// Calories are a beta destination, and the backend happily answers with a
+// default 2000 kcal day for anyone - so "the endpoint answered" is not the
+// same as "the user is tracking calories". Show the number only when there is
+// something real behind it; otherwise Today would advertise a metric the user
+// never set up (directive 12: calories only if enabled/available).
+const caloriesInUse = Boolean(nutrition && (
+  nutrition.totals.calories > 0
+  || nutrition.favorites.length > 0
+  || nutrition.recent.length > 0
+  || Object.values(nutrition.meals ?? {}).some((meal) => (meal.entries?.length ?? 0) > 0)
+))
+const calories = nutrition && caloriesInUse && viewingToday ? nutrition.totals.calories : null
+const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 0
 
   const action = nextActionFor({
     viewingToday,
