@@ -60,6 +60,20 @@ describe('shared UI invariants', () => {
     expect(matches(/window\.(confirm|alert|prompt)\(/, entries)).toEqual([])
   })
 
+  it('defines no @keyframes name twice in the same file', () => {
+    // A repeated name inside one file means one of the two bodies is dead: CSS
+    // keeps only the last, so the earlier copy is pure confusion. (The same
+    // name in two different files is fine - cascade order is meaningful.)
+    const cssFiles = import.meta.glob('/src/**/*.css', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+    const offenders: string[] = []
+    for (const [path, css] of Object.entries(cssFiles)) {
+      const names = [...css.matchAll(/@keyframes\s+([A-Za-z0-9_-]+)/g)].map((match) => match[1])
+      const repeated = [...new Set(names.filter((name, index) => names.indexOf(name) !== index))]
+      if (repeated.length) offenders.push(`${path}: ${repeated.join(', ')}`)
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('uses no emoji as UI icons', () => {
     // Only true pictographic emoji count. Typographic marks (check, star, heart)
     // are part of the product's text voice and stay allowed.

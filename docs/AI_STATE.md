@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **05 — App shell / navigation** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **06 — Loading / global motion** · Status: **complete**
 
 ---
 
@@ -203,11 +203,35 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) the profile menu is a *shortcut* to three destinations that remain in the sidebar — §11 asks for the menu, §11 also forbids duplicated settings, and a menu over an existing nav is not duplication; (b) popovers stay non-modal with Escape-only dismissal; (c) menu anchoring uses logical properties and must be verified visually, since over-constrained RTL abspos elements resolve silently and produce no error.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. Known flake: `focus.test.tsx` timing (passed on all runs this milestone).
 
+### Milestone 06 — Loading / global motion — **COMPLETE**
+
+- **Current milestone:** 06 (complete) → next: 07
+- **Status:** complete
+- **Files changed:** `frontend/src/os.css`, `frontend/src/App.css`, `frontend/src/test/uiInvariants.test.ts`, `frontend/src/test/focus.test.tsx`, `docs/AI_STATE.md`
+- **Files created:** none
+- **Files removed:** none
+- **What was implemented:**
+  - **No artificial delays (verified).** Every one of the ~30 timers in product code was classified: chart entrance sequencing, the modal's animation fallback, notification polling, toast auto-dismiss, theme-transition cleanup, and the achievement-unlock hold. The single 900ms timer in `LoginView` is a confirmation beat after the user returns from Telegram's deep link — it is not a load delay and does not fake content, so it stays with that rationale recorded.
+  - **One transition path, deliberately.** `lib/viewTransition.ts` is the only navigation and theme transition entry (3 call sites), it honours reduced motion before touching the platform API, and it carries the fix for the `view-transition-name` stacking bug that used to cap every overlay beneath the bottom nav. **No `AnimatePresence` page wrapper was added**, even though §34 names Motion for page enter/exit: the platform View Transition already performs that transition, and §42 forbids duplicate animation engines. Motion stays in the chart layer exactly as the master directive assigned it, with `MotionConfig` at the root making the reduce-motion switch actually switch both systems.
+  - **Anime.js is centralised, not scattered.** It is reached only through `lib/motion/anime.ts`; zero direct `animejs` imports exist elsewhere. GSAP is absent, which is correct — it is landing-only and the landing currently needs nothing it cannot do.
+  - **Three duplicate `@keyframes` removed.** `habit-pop` and `habit-draw` were each defined **twice** in `os.css` (byte-identical copies), and `App.css` defined `aura-breathe` **twice with different bodies** — the earlier one could never apply, since the later definition always wins. Deletions were made brace-aware (keyframes nest braces, so a regex would have corrupted the files). Verified in a real browser: each name now loads exactly once and the animations in use still resolve.
+  - **The duplication is now impossible to reintroduce.** An eighth invariant test fails the build if any file defines the same `@keyframes` name twice — scoped to a single file, since the same name in two files is a legitimate cascade.
+  - **The recurring `focus.test.tsx` flake is fixed at its root, not documented away.** It typed digits one at a time into `NumberStepper` fields whose ceiling depends on a sibling's controlled state, so the clamp raced the assertion — roughly a coin flip per run, and it had failed in four separate milestones, undermining every "tests green" gate. The fields are now set in one shot with `fireEvent.change` and the clamp is awaited. **5/5 consecutive runs green.** The product behaviour was always correct; the test was the defect.
+- **Tests run:** frontend **108 passed** (was 107; +1 keyframes invariant). Backend untouched — 431 green from milestone 02.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** Playwright confirms 48 keyframes load, `habit-pop`/`habit-draw`/`aura-breathe` exactly once each, Home animating with `pageEnter`/`shellFade`/`ui-grow`, no horizontal overflow, and only the expected unmocked-session 401s in the probe environment (the full sweep reports zero console errors). Screenshot `shots/m06/habits-1280x800`.
+- **Remaining work:** milestones 07–29.
+- **Exact next step:** Milestone 07 — Home. Concretely: walk §12 point by point on the live page — the five questions it must answer in ~5 seconds, the header (real avatar, name, today, level, XP, streak), one coherent Today block, exactly **one** next-action CTA derived from real incomplete state, no focus-session card (only a small active-session control), one meaningful weekly-trend chart with real data, a compact momentum block, and a recent-activity **timeline** rather than a card wall; then compare the desktop composition against the mobile single column instead of assuming they are the same layout; confirm `تقدیم به M 💜` sits in the sidebar footer; screenshot both widths and update this file.
+- **Important decisions:** (a) View Transitions stay as the page-transition mechanism rather than adding Motion's `AnimatePresence`, because two engines doing one job is exactly the duplication §42 prohibits — recorded as a deliberate, reasoned deviation from §34's letter; (b) `animejs` remains a dependency with a single wrapper rather than being removed, since §6 assigns it micro-motion and milestone 16 (achievement unlock) is its natural consumer; (c) test determinism is treated as product work: a racy test is a defect with a 50% failure rate, not a footnote.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. **The `focus.test.tsx` flake is resolved**, so the suite is now deterministic across all milestones.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·

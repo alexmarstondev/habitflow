@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -225,18 +225,24 @@ describe('Focus state machine', () => {
     render(<FocusPage />)
     const step = await screen.findByTestId('test-result-step')
     const input = (name: string) => step.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement
+    // Set each field in one shot. Typing digit by digit races the stepper's own
+    // clamp (the ceiling depends on a sibling field's controlled state), which
+    // made this assertion fail intermittently without saying anything about the
+    // behaviour under test.
+    const set = (name: string, value: string) => fireEvent.change(input(name), { target: { value } })
 
-    await user.type(input('کل تست'), '20')
+    set('کل تست', '20')
+    await waitFor(() => expect(input('کل تست').value).toBe('۲۰'))
     // correct may never exceed the total
-    await user.type(input('درست'), '30')
-    expect(input('درست').value).toBe('۲۰')
-    await user.clear(input('درست'))
-    await user.type(input('درست'), '12')
+    set('درست', '30')
+    await waitFor(() => expect(input('درست').value).toBe('۲۰'))
+    set('درست', '12')
+    await waitFor(() => expect(input('درست').value).toBe('۱۲'))
     // wrong may never exceed total - correct, so correct + wrong <= total
-    await user.type(input('غلط'), '99')
-    expect(input('غلط').value).toBe('۸')
-    await user.clear(input('غلط'))
-    await user.type(input('غلط'), '5')
+    set('غلط', '99')
+    await waitFor(() => expect(input('غلط').value).toBe('۸'))
+    set('غلط', '5')
+    await waitFor(() => expect(input('غلط').value).toBe('۵'))
 
     // The relationships are visible before submitting, and the unanswered
     // count is derived rather than typed.
