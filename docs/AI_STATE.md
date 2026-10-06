@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **07 — Home** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **08 — Activity** · Status: **complete**
 
 ---
 
@@ -249,11 +249,33 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) "the endpoint answered" is not the same as "the user is tracking calories" — availability is proven by data, not by a 200; (b) a beta destination may stay **discoverable** while its metrics stay **honest**; (c) the responsive difference on Home is reordering with identical content, which satisfies both the desktop and mobile clauses without duplicating markup.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. Suite is deterministic; no flake outstanding.
 
+### Milestone 08 — Activity — **COMPLETE**
+
+- **Current milestone:** 08 (complete) → next: 09
+- **Status:** complete
+- **Files changed:** `frontend/src/views/ActivityPage.tsx`, `frontend/src/ui.css`, `docs/AI_STATE.md`
+- **Files created:** none
+- **Files removed:** none
+- **What was implemented:**
+  - **Custom range actually built (§13).** The feed offered today / yesterday / week / month / **all**, but the API has always accepted `from`/`to` — the control simply did not exist. "همه" is now **سفارشی**, and choosing it reveals two canonical `DateField`s (Jalali pickers, not browser defaults) that send explicit bounds. Verified end to end: the request goes out as `range=custom&from=2026-09-07&to=2026-10-06`, and changing a date refetches. The named ranges still resolve server-side, so every client sees the same window. Range labels were also made precise (این هفته / این ماه instead of هفته / ماه).
+  - **Range labels, dependency array and layout.** The fetch effect now lists `customFrom`/`customTo` in its dependencies (eslint had flagged it; picking a date must refetch). New `.activity-custom-range` rules stack the two pickers on narrow screens so the control cannot overflow at 390.
+  - **Verified, not assumed (§13 remainder).** All **seven** event types are present and filterable with `aria-pressed` (فوکوس، عادت، چک‌لیست، کالری، دستاورد، چالش، گروه); the feed is a real timeline grouped under Persian day headings (دیروز، ۱۴۰۵ مهر ۱۲, …) with per-type icons and times; clicking an event opens a details modal carrying the real type, status and timestamp (and a route into the focus report); the type filter reaches the API as `types=focus`. §47 consistency holds by construction — Home and Activity read the same backend event feed, Home showing the five most recent and Activity the grouped, filterable window.
+  - **Two "defects" that were not defects.** The first screenshot appeared to show `مجموع تمرین امروز: NaN ساعت` and `روزهای فعال: undefined` inside the day panel. Both were artefacts: my fixture omitted `total_focus_minutes` and the other summary keys the real backend always sends, and the label is actually **"فوکوس کل"** (focus total), which is the correct word for a window-wide sum. Re-run against a backend-shaped summary, the panel renders ۱۰.۷ ساعت / ۲۴۸۰ / ۶ / یکشنبه. Nothing in the app was changed to "fix" it — the type contract already guarantees those fields, so no defensive `?? 0` was added either.
+- **Tests run:** frontend **108 passed** (unchanged). Backend untouched — 431 green from milestone 02.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓)
+- **Lint result:** green (`eslint .` ✓ — the exhaustive-deps warning the new state introduced is fixed, not suppressed)
+- **Visual QA result:** Playwright on `/activity` with **0 console errors**: five range tabs in the expected order, seven type filters, seven events across five day groups, the custom range exposing two date controls, and the details modal opening with real content. Screenshots `shots/m08/activity-custom-1280x800.png` and `activity-detail-1280x800.png`, inspected.
+- **Remaining work:** milestones 09–29.
+- **Exact next step:** Milestone 09 — Progress + single Analysis. Audit `Progress.tsx` against §14 (it already exposes eight tabs: overview, focus, habits, study, nutrition, consistency, xp, analytics) and §15 (real, interactive, theme-aware, RTL-safe charts with smooth dataset transitions rather than replayed entrances on range change); confirm no separate Analytics navigation exists anywhere, that `/analytics` only resolves as a deep route, and that the same focus numbers appear here and on Home (§47); then screenshot and commit.
+- **Important decisions:** (a) "custom" replaces "all" rather than being added alongside it — five ranges is what the directive specifies, and an open-ended "everything" filter was the weaker option; (b) the frontend uses `from`/`to` that the backend already documented, so no API change was needed; (c) an incomplete fixture produced two alarming-looking numbers and neither was an app bug — the response was to fix the fixture and re-verify, not to patch the UI.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. Suite deterministic.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·

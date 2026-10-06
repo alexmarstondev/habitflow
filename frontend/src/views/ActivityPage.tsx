@@ -12,8 +12,15 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { StatBlock } from '../components/ui/StatBlock'
 import { Skeleton } from '../components/ui/Skeleton'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { parseDay, percentOf, toFaDecimal, toFaDigits } from '../lib/format'
+import { parseDay, percentOf, toFaDecimal, toFaDigits, isoDay } from '../lib/format'
 import { formatNumber } from '../lib/format'
+import { DateField } from '../components/ui/DateField'
+
+const shiftDay = (date: Date, days: number): string => {
+  const moved = new Date(date)
+  moved.setDate(moved.getDate() + days)
+  return isoDay(moved)
+}
 
 const RANGES = [
   [365, 'یک سال'], [180, '۶ ماه'], [90, '۳ ماه'], [30, '۳۰ روز'],
@@ -22,7 +29,7 @@ const WEEKDAYS_FA = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پ�
 const FA_MONTHS = ['ژانویه', 'فوریه', 'مارس', 'آپریل', 'می', 'ژوئن', 'جولای', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر']
 type Metric = 'total' | 'habits' | 'focus'
 type EventType = ActivityEvent['type']
-const EVENT_RANGES = [['today', 'امروز'], ['yesterday', 'دیروز'], ['week', 'هفته'], ['month', 'ماه'], ['all', 'همه']] as const
+const EVENT_RANGES = [['today', 'امروز'], ['yesterday', 'دیروز'], ['week', 'این هفته'], ['month', 'این ماه'], ['custom', 'سفارشی']] as const
 const EVENT_TYPES: [EventType, string][] = [
   ['focus', 'فوکوس'], ['habit', 'عادت'], ['checklist', 'چک‌لیست'], ['calorie', 'کالری'],
   ['achievement', 'دستاورد'], ['challenge', 'چالش'], ['group', 'گروه'],
@@ -38,6 +45,11 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
   const [eventRange, setEventRange] = useState<string>('month')
   const [eventTypes, setEventTypes] = useState<EventType[]>([])
   const [eventCursor, setEventCursor] = useState('')
+  // A custom window, defaulting to the last 30 days. The API has always
+  // accepted from/to (directive 13 asks for a custom range); the control was
+  // simply never wired up, and "all" was offered in its place.
+  const [customFrom, setCustomFrom] = useState(() => shiftDay(new Date(), -29))
+  const [customTo, setCustomTo] = useState(() => isoDay(new Date()))
   const [metric, setMetric] = useState<Metric>('total')
   const [days, setDays] = useState<ActivityRow[] | null>(null)
   const [events, setEvents] = useState<ActivityEvent[]>([])
@@ -82,7 +94,14 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
   }
 
   useEffect(() => {
-    getActivity(rangeDays, { range: eventRange, types: eventTypes, cursor: eventCursor || undefined })
+    getActivity(rangeDays, {
+      range: eventRange,
+      types: eventTypes,
+      cursor: eventCursor || undefined,
+      // Only a custom window carries explicit bounds; the named ranges are
+      // resolved server-side so every client sees the same window.
+      ...(eventRange === 'custom' ? { from: customFrom, to: customTo } : {}),
+    })
       .then((data) => {
         setDays(data.days ?? [])
         setEvents((current) => eventCursor ? [...current, ...(data.events ?? [])] : data.events ?? [])
@@ -91,7 +110,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         setSummary(data.summary ?? null)
       })
       .catch((err) => { console.error('Failed to load activity', err); setDays([]); setErrored(true) })
-  }, [rangeDays, eventRange, eventTypes, eventCursor, nonce])
+  }, [rangeDays, eventRange, eventTypes, eventCursor, nonce, customFrom, customTo])
 
   useEffect(() => {
     const now = new Date()
@@ -229,6 +248,10 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
       <div className="activity-event-filters" role="group" aria-label="فیلتر نوع فعالیت">
         {EVENT_TYPES.map(([value, label]) => <button key={value} className={eventTypes.includes(value) ? 'active' : ''} aria-pressed={eventTypes.includes(value)} onClick={() => toggleEventType(value)}>{label}</button>)}
       </div>
+      {eventRange === 'custom' && <div className="activity-custom-range">
+        <DateField label="از تاریخ" value={customFrom} max={customTo} onChange={(next) => { setCustomFrom(next); setEventCursor('') }} />
+        <DateField label="تا تاریخ" value={customTo} min={customFrom} onChange={(next) => { setCustomTo(next); setEventCursor('') }} />
+      </div>}
       {events.length === 0 ? <EmptyState
         variant="compact"
         icon={<CheckCircle2 size={20} />}
