@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **23 — Login** · Status: **complete**
+> Last updated: 2026-10-07 · Infrastructure recovery verified · latest remote commit: `e42883f`
 > (21 Appearance was completed and pushed immediately before it; both are on `main`.)
 
 ---
@@ -333,7 +333,7 @@ Gaps found (evidence-based, not assumed):
 - **Remaining work:** milestones 12–29.
 - **Exact next step:** Milestone 12 — Audio. Walk §18 against the soundscape module: multiple timer sounds (already ten alarms: زنگ شاد، ناقوس گرم، بوق دیجیتال، نسیم آرام …), the ten ambience categories with preview/play/pause/volume/loop, confirm no browser-default audio controls remain, verify volume actually reaches the gain node, and that a chosen ambience survives a reload.
 - **Important decisions:** (a) the server is the source of truth for "is there a session" — local state may inform, never decide; (b) the fix keeps the phantom session's duration instead of resetting to 25, so recovery lands where the user left off rather than somewhere new; (c) the probe plants a real failure state rather than mocking it, because the defect only appears when local and server state disagree.
-- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment — see *Known blockers* above; it cannot be filled from this machine. Suite deterministic.
+- **Known blockers:** Railway native GitHub deployment is active under ARSHAM MERCER → authentic-motivation/habitflow; no CLI token is required for the native source integration. — see *Known blockers* above; it cannot be filled from this machine. Suite deterministic.
 
 ### Milestone 21 — Appearance — **COMPLETE** (executed ahead of 12–20 on purpose)
 
@@ -372,7 +372,7 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) width was lifted on a scoped class rather than globally, because
   the same `.wide` modifier is used by admin panels and the security form; (b) the gallery's
   mobile layout is untouched — "desktop ≠ enlarged mobile" cuts both ways.
-- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
+- **Known blockers:** Railway native GitHub deployment is active under ARSHAM MERCER → authentic-motivation/habitflow; no CLI token is required for the native source integration..
 
 ### Milestone 16 — Challenges + Achievements — **COMPLETE** (two destinations merged into one)
 
@@ -420,7 +420,7 @@ Gaps found (evidence-based, not assumed):
   back button lie, so both paths resolve to one component that keeps the tab in the URL; (b) the
   merged label names the subject (`رقابت و افتخار`) instead of repeating one tab, so the single
   entry does not look like the challenges page with a missing feature.
-- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
+- **Known blockers:** Railway native GitHub deployment is active under ARSHAM MERCER → authentic-motivation/habitflow; no CLI token is required for the native source integration..
 
 ### Milestone 23 — Login — **COMPLETE** (one systemic encoding bug fixed, two mobile defects fixed)
 
@@ -476,7 +476,7 @@ Gaps found (evidence-based, not assumed):
   rather than by hand-editing 29 strings, because a hand edit reliably misses one and leaves the
   class alive; (b) the detector ships with a self-falsification test because a guard that matches
   nothing is indistinguishable from a clean bill of health.
-- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
+- **Known blockers:** Railway native GitHub deployment is active under ARSHAM MERCER → authentic-motivation/habitflow; no CLI token is required for the native source integration..
 
 ---
 
