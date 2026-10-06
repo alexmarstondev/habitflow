@@ -67,11 +67,9 @@ export default function ChallengesPage() {
   const activeGroups = groups.filter((g) => g.status === 'active')
   const endedGroups = groups.filter((g) => g.status !== 'active')
 
-  return <div className="page-view">
-    <header className="page-header">
-      <div><span className="section-label">COMPETE & WIN</span><h1>چالش‌ها <em>و رقابت</em></h1></div>
-    </header>
-    <p className="page-sub">چالش‌های رسمی زنترا و رقابت گروه‌های واقعی خودت — همه از یک منبع مشخص.</p>
+  // Panel of the merged challenges/achievements destination: no page header
+  // here, CompetitionPage owns the one header and the tab bar.
+  return <div className="page-panel">
     <SegmentedControl label="وضعیت چالش‌ها" value={status} onChange={setStatus} options={([['all', 'همه'], ['upcoming', 'آینده'], ['active', 'فعال'], ['completed', 'تکمیل‌شده']] as const).map(([value, label]) => ({ value, label }))} />
 
     {/* ---- Featured challenge ---- */}

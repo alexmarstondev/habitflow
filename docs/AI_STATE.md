@@ -4,7 +4,8 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **21 — Appearance** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **16 — Challenges + Achievements** · Status: **complete**
+> (21 Appearance was completed and pushed immediately before it; both are on `main`.)
 
 ---
 
@@ -373,15 +374,61 @@ Gaps found (evidence-based, not assumed):
   mobile layout is untouched — "desktop ≠ enlarged mobile" cuts both ways.
 - **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
 
+### Milestone 16 — Challenges + Achievements — **COMPLETE** (two destinations merged into one)
+
+- **Current milestone:** 16 (complete) → next: 23
+- **Status:** complete
+- **Files changed:** `frontend/src/views/CompetitionPage.tsx` (new),
+  `frontend/src/views/ChallengesPage.tsx`, `frontend/src/views/AchievementsPage.tsx`,
+  `frontend/src/App.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/shell/Sidebar.tsx`,
+  `frontend/src/ui.css`, `frontend/src/views/Profile.tsx`, `docs/AI_STATE.md`
+- **What was implemented — §22.** Challenges and achievements were two full pages with their
+  own headers, their own route and **two sidebar entries plus two bottom-bar entries** — four
+  ways into what is one subject. Now there is one destination, `رقابت و افتخار`, with the
+  canonical `Tabs` primitive over two tabs:
+  - both panels keep their own body, filters and summary — only the page header, the tab bar and
+    the route moved up into `CompetitionPage`, so nothing was rewritten to merge them;
+  - the sidebar and the mobile bar lost the duplicate `دستاوردها` entry (verified absent) and
+    the social group gained the space;
+  - the URL stays truthful: `/challenges` selects چالش‌ها and `/achievements` selects دستاوردها,
+    so refresh, the back button and Profile's "see all achievements" link all land on the panel
+    the user expects instead of collapsing onto the challenges tab;
+  - the one remaining nav entry lights up for both tabs through one `navOwner()` rule in
+    `lib/nav.ts` instead of three copies of `view === key` (sidebar, bottom bar, and the alias
+    mapping they all share);
+  - `G V` still reaches the achievements tab. The hint is gone from the sidebar (one entry, one
+    hint) but the chord was deliberately kept, because silently killing a working shortcut is a
+    regression nobody would notice until it was muscle memory.
+- **Tests run:** frontend **108 passed** — including `achievementsUnlock.test.tsx` and
+  `ratioSurfaces.test.tsx`, which render the two panels directly and needed no changes.
+  Backend untouched. Build, typecheck and lint green.
+- **Visual QA result:** Playwright at 390/1280/1440, **0 page errors, no overflow** at any width:
+  - `/challenges` → one header, `چالش‌ها*` selected, 5 challenge cards, 4-button status filter;
+  - tab click → path becomes `/achievements`, 16 achievement cards + summary ring, 0 challenge
+    cards, sidebar still highlights `رقابت و افتخار`;
+  - back button → `/challenges` with `چالش‌ها` selected again;
+  - Profile's "see all" link → `/achievements` with `دستاوردها` selected;
+  - screenshots in `shots/m16/` (`challenges-*`, `achievements-*`), 1440 pair inspected.
+- **Investigated and dismissed:** two cards read `???` — that is the intentional secret-achievement
+  mask (`backend/domain/achievements.py` hides locked secrets, asserted by two backend tests), not
+  corrupt data. The `❔` glyph shows as `?` only because the headless browser lacks that emoji.
+- **Remaining work:** 12–15, 17–20, 22, 24–29.
+- **Exact next step:** Milestone 23 — Login. Rebuild the auth screen as the product's front door:
+  real value framing above the fold, no fake social proof, one primary action, and a genuine
+  error/recovery path; then verify guest → login → post-login handoff.
+- **Important decisions:** (a) merging *routes* would have been less code but would have made the
+  back button lie, so both paths resolve to one component that keeps the tab in the URL; (b) the
+  merged label names the subject (`رقابت و افتخار`) instead of repeating one tab, so the single
+  entry does not look like the challenges page with a missing feature.
+- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ ·
-05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
-10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
-16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
-21 Appearance · 22 Admin · 23 Login · 24 Post-login · 25 Landing · 26 Daily Report ·
-27 Responsive/Accessibility/Performance · 28 Full regression · 29 Production QA.
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ ·
+
+Remaining, in the order they will be run:
+23 Login → 19 Profile → 12 Audio → 13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked

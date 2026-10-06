@@ -64,12 +64,9 @@ export default function AchievementsPage() {
   const total = data.achievements.length
   const pct = percentOf(unlockedCount, total)
 
-  return <div className="page-view">
-    <header className="page-header">
-      <div><span className="section-label">ACHIEVEMENT VAULT · {unlockedCount}/{total}</span><h1>دستاوردها</h1></div>
-      <Trophy className="decor" />
-    </header>
-
+  // Panel of the merged challenges/achievements destination: CompetitionPage
+  // owns the header and the tab bar, so this starts at the summary.
+  return <div className="page-panel">
     {/* summary first */}
     <section className="ach-summary glass">
       <ProgressRing value={pct} size={84} className="ach-summary-ring" />

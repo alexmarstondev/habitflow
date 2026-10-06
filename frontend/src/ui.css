@@ -610,6 +610,10 @@
 .appearance-card .theme-gallery{grid-template-columns:repeat(auto-fill,minmax(224px,1fr));gap: var(--sp-16)}
 @media(max-width:900px){.appearance-card{padding: var(--sp-18)}.appearance-card .theme-gallery{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
 @media(max-width:560px){.appearance-card .theme-gallery{grid-template-columns:1fr}}
+/* The tab body of a merged destination. `.page-view` is a plain block, so this
+   owns the rhythm the panels used to get from their own page headers: space
+   under the tab bar, then an even gap between the panel's sections. */
+.page-panel{display:grid;gap: var(--sp-16);margin-top: var(--sp-20)}
 .reports-head{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-10);margin-bottom: var(--sp-10)}
 .admin-search{width:100%;margin-bottom: var(--sp-12);padding: var(--sp-10) var(--sp-14);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:11px;font-size: var(--font-size-label)}
 .admin-table{width:100%;border-collapse:collapse;font-size: var(--font-size-label)}

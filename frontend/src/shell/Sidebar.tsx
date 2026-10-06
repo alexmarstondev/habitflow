@@ -3,7 +3,7 @@ import { BrandMark } from '../components/Brand'
 import { Avatar } from '../components/ui/Avatar'
 import { ZentraIcon } from '../components/ui/ZentraIcon'
 import { toFaDigits } from '../lib/format'
-import { NAV_SECTIONS, ADMIN_NAV_ITEM, type View } from '../lib/nav'
+import { NAV_SECTIONS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
 
 type SidebarProps = {
   view: View
@@ -19,6 +19,9 @@ type SidebarProps = {
 }
 
 export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, name, photoUrl, avatarIcon, levelEmoji, levelNumber, isAdmin }: SidebarProps) {
+  // The merged challenges/achievements page has one entry, so the entry lights
+  // up for both of its tabs.
+  const active = navOwner(view)
   const sections = isAdmin
     ? [...NAV_SECTIONS, { items: [ADMIN_NAV_ITEM] }]
     : NAV_SECTIONS
@@ -75,10 +78,10 @@ export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, name, p
           {section.items.map(({ view: key, icon, label, shortcut, soon }) => (
             <button
               key={key}
-              className={`side-item ${view === key ? 'active' : ''}`}
+              className={`side-item ${active === key ? 'active' : ''}`}
               onClick={() => onNavigate(key)}
               data-tooltip={label}
-              aria-current={view === key ? 'page' : undefined}
+              aria-current={active === key ? 'page' : undefined}
             >
               <ZentraIcon name={icon} size={17} />
               {!collapsed && <span>{label}</span>}

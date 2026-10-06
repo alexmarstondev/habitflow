@@ -96,7 +96,8 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   onNavigate?: (view: View) => void
 }) {
   const { level, checkin_streak, perfect_days, achievements } = profile
-  // Recent achievements only; the full list lives on the Achievements page.
+  // Recent achievements only; the full list is the achievements tab of the
+  // merged "رقابت و افتخار" destination.
   const recentAchievements = achievements
     .filter((a) => a.unlocked)
     .sort((a, b) => String(b.unlocked_at ?? '').localeCompare(String(a.unlocked_at ?? '')))

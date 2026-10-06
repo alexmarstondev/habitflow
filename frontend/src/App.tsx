@@ -7,7 +7,7 @@ import {
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar } from './shell/Sidebar'
-import { MOBILE_NAV, NAV_ITEMS, ADMIN_NAV_ITEM, type View } from './lib/nav'
+import { MOBILE_NAV, NAV_ITEMS, ADMIN_NAV_ITEM, navOwner, type View } from './lib/nav'
 import { ZentraIcon } from './components/ui/ZentraIcon'
 import { IconButton } from './components/ui/IconButton'
 import { Avatar } from './components/ui/Avatar'
@@ -48,12 +48,18 @@ function viewFromPath(): View {
 function pathForView(view: View): string { return view === 'dashboard' ? '/' : '/' + view }
 
 // Sidebar kbd hints ("G D", "G S", …) map through this for the g-chord handler.
-const SHORTCUT_VIEWS: Record<string, View> = Object.fromEntries(
-  [...NAV_ITEMS, ADMIN_NAV_ITEM].flatMap((item) => {
-    const key = item.shortcut?.split(' ')[1]?.toLowerCase()
-    return key ? [[key, item.view] as const] : []
-  })
-)
+const SHORTCUT_VIEWS: Record<string, View> = {
+  ...Object.fromEntries(
+    [...NAV_ITEMS, ADMIN_NAV_ITEM].flatMap((item) => {
+      const key = item.shortcut?.split(' ')[1]?.toLowerCase()
+      return key ? [[key, item.view] as const] : []
+    })
+  ),
+  // "G V" reaches the achievements tab of the merged destination. The hint is
+  // gone from the sidebar (one entry, one hint), but the chord keeps working so
+  // muscle memory is not silently broken.
+  v: 'achievements',
+}
 
 const Dashboard = lazy(() => import('./views/Dashboard'))
 const HabitsToday = lazy(() => import('./views/Habits'))
@@ -62,8 +68,7 @@ const LeaderboardPage = lazy(() => import('./views/Leaderboard').then((m) => ({ 
 const AnalyticsPage = lazy(() => import('./views/AnalyticsPage'))
 const ChecklistPage = lazy(() => import('./views/ChecklistPage'))
 const FocusPage = lazy(() => import('./views/FocusPage'))
-const ChallengesPage = lazy(() => import('./views/ChallengesPage'))
-const AchievementsPage = lazy(() => import('./views/AchievementsPage'))
+const CompetitionPage = lazy(() => import('./views/CompetitionPage'))
 const ConnectionsPage = lazy(() => import('./views/ConnectionsPage'))
 const GroupsView = lazy(() => import('./views/Groups').then((m) => ({ default: m.GroupsView })))
 const CalendarPage = lazy(() => import('./views/CalendarPage'))
@@ -90,6 +95,8 @@ function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
 
 function App() {
   const [view, setView] = useState<View>(() => viewFromPath())
+// The bottom bar shares the sidebar's owner rule (merged challenges/achievements).
+const activeNav = navOwner(view)
   const [loginRequested, setLoginRequested] = useState(() => window.location.hash === '#login')
   const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined)
 
@@ -456,8 +463,10 @@ function App() {
       case 'analytics': return <AnalyticsPage />
       case 'checklist': return <ChecklistPage selectedDate={selectedDate} onDateChange={setSelectedDate} />
       case 'focus': return <FocusPage />
-      case 'challenges': return <ChallengesPage />
-      case 'achievements': return <AchievementsPage />
+      // One destination, two tabs (Section 22): the path picks the tab so a
+      // refresh, the back button and Profile's achievements link land right.
+      case 'challenges': return <CompetitionPage tab="challenges" onTabChange={navigate} />
+      case 'achievements': return <CompetitionPage tab="achievements" onTabChange={navigate} />
       case 'connections': return <ConnectionsPage />
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
@@ -474,7 +483,7 @@ function App() {
       const labels: Partial<Record<View, string>> = {
         habits: 'عادت‌ها', activity: 'فعالیت', checklist: 'چک‌لیست', calendar: 'تقویم',
         progress: 'پیشرفت', profile: 'پروفایل', settings: 'ظاهر و تنظیمات', connections: 'اتصال‌ها',
-        groups: 'گروه‌ها', achievements: 'دستاوردها', challenges: 'چالش‌ها', analytics: 'تحلیل‌ها',
+        groups: 'گروه‌ها', achievements: 'دستاوردها', challenges: 'رقابت و افتخار', analytics: 'تحلیل‌ها',
         leaderboard: 'جدول رتبه‌بندی', calories: 'کالری‌شمار',
       }
       return <section className="guest-locked-view" aria-labelledby="guest-locked-title">
@@ -588,8 +597,8 @@ function App() {
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
     <nav className="bottom-nav mobile-only">
-      {MOBILE_NAV.slice(0, 5).map(({ view: key, icon, label }) => (
-        <button key={key} className={view === key ? 'active' : ''} onClick={() => navigate(key)}>
+{MOBILE_NAV.slice(0, 5).map(({ view: key, icon, label }) => (
+    <button key={key} className={activeNav === key ? 'active' : ''} onClick={() => navigate(key)}>
           <ZentraIcon name={icon} size={18} strokeWidth={1.6} /><span>{label}</span>
         </button>
       ))}

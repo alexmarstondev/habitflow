@@ -40,8 +40,10 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'اجتماع',
     items: [
       { view: 'leaderboard', icon: 'leaderboard', label: 'جدول امتیاز', shortcut: 'G R' },
-      { view: 'challenges', icon: 'challenge', label: 'چالش‌ها', shortcut: 'G Q' },
-      { view: 'achievements', icon: 'achievement', label: 'دستاوردها', shortcut: 'G V' },
+      // One destination for challenges and achievements (Section 22). The
+      // page keeps both tabs; a second entry would be a duplicate door to the
+      // same room, so the social group gains the space instead.
+      { view: 'challenges', icon: 'challenge', label: 'رقابت و افتخار', shortcut: 'G Q' },
       { view: 'groups', icon: 'group', label: 'گروه‌ها', shortcut: 'G U' },
     ],
   },
@@ -70,8 +72,7 @@ export const MOBILE_NAV: NavItem[] = [
   { view: 'progress', icon: 'progress', label: 'پیشرفت' },
   { view: 'activity', icon: 'activity', label: 'فعالیت' },
   { view: 'leaderboard', icon: 'leaderboard', label: 'امتیازها' },
-  { view: 'challenges', icon: 'challenge', label: 'چالش‌ها' },
-  { view: 'achievements', icon: 'achievement', label: 'دستاوردها' },
+  { view: 'challenges', icon: 'challenge', label: 'رقابت و افتخار' },
   { view: 'groups', icon: 'group', label: 'گروه‌ها' },
   { view: 'calendar', icon: 'calendar', label: 'تقویم' },
   { view: 'connections', icon: 'connections', label: 'اتصال‌ها' },
@@ -79,3 +80,15 @@ export const MOBILE_NAV: NavItem[] = [
   { view: 'settings', icon: 'settings', label: 'تنظیمات' },
   { view: 'appearance', icon: 'appearance', label: 'ظاهر' },
 ]
+
+/**
+ * Which nav item owns a view. `achievements` is a tab of the merged
+ * challenges/achievements destination, so the single nav entry must light up
+ * for it; every other view owns itself. Callers compare against the result
+ * instead of the raw view, which keeps "is this destination active?" in one
+ * place instead of three.
+ */
+const NAV_OWNER: Partial<Record<View, View>> = { achievements: 'challenges' }
+export function navOwner(view: View): View {
+  return NAV_OWNER[view] ?? view
+}
