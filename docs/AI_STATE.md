@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **11 — Advanced Focus** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **21 — Appearance** · Status: **complete**
 
 ---
 
@@ -333,6 +333,45 @@ Gaps found (evidence-based, not assumed):
 - **Exact next step:** Milestone 12 — Audio. Walk §18 against the soundscape module: multiple timer sounds (already ten alarms: زنگ شاد، ناقوس گرم، بوق دیجیتال، نسیم آرام …), the ten ambience categories with preview/play/pause/volume/loop, confirm no browser-default audio controls remain, verify volume actually reaches the gain node, and that a chosen ambience survives a reload.
 - **Important decisions:** (a) the server is the source of truth for "is there a session" — local state may inform, never decide; (b) the fix keeps the phantom session's duration instead of resetting to 25, so recovery lands where the user left off rather than somewhere new; (c) the probe plants a real failure state rather than mocking it, because the defect only appears when local and server state disagree.
 - **Known blockers:** Railway deploy still needs the new account's token/project/service/environment — see *Known blockers* above; it cannot be filled from this machine. Suite deterministic.
+
+### Milestone 21 — Appearance — **COMPLETE** (executed ahead of 12–20 on purpose)
+
+> **Queue deviation, deliberate:** the user asked for visible design work rather than
+> verification, so the design-visible milestones were pulled ahead of the audit-shaped ones.
+> Order actually run: 01–11, **21**, then 16, 23, 19, 12–15, 17–18, 20, 22, 24–29. Nothing is
+> skipped; only the sequence changed, and the queue below reflects what is still outstanding.
+
+- **Current milestone:** 21 (complete) → next: 16
+- **Status:** complete
+- **Files changed:** `frontend/src/views/SettingsPage.tsx`, `frontend/src/ui.css`, `docs/AI_STATE.md`
+- **What was implemented — the §28 violation, measured and fixed.** Appearance inherited the
+  settings *form* width: `.settings-card` is capped at **620px**, and `.wide` only spanned grid
+  columns without lifting that cap. The result was exactly what the directive forbids — a
+  **578px** gallery floating in the middle of a 1440px screen, three 185px columns of previews.
+  Now:
+  - the appearance area is full width on desktop — **905px at 1280** (cards 185→**291px**) and
+    **1062px / 4 columns at 1440** (cards 254px), measured in the browser;
+  - the gallery tracks are larger (`minmax(224px,1fr)`, stepping down at 900px and 560px) so a
+    preview is actually readable instead of a postage stamp;
+  - the page gained a real header (APPEARANCE kicker, `ظاهر و تم` title, one-line rationale)
+    instead of a bare bold label inside a form;
+  - other settings cards keep their comfortable form width — the change is scoped to
+    `.appearance-card` rather than to every `.wide` card, which admin panels also use.
+  - Mobile is unchanged and verified: one column at 390px, no overflow at any width.
+- **Tests run:** frontend **108 passed** (unchanged — layout-only change). Backend untouched.
+- **Build / typecheck / lint:** all green.
+- **Visual QA result:** Playwright at 390/1280/1440 with **0 page errors**; screenshots in
+  `shots/m21/`, the 1440 full-page capture inspected — 18 previews, the active theme ringed and
+  checked, mode switch and motion/sound/density controls all correct.
+- **Remaining work:** 12–20, 22, 24–29.
+- **Exact next step:** Milestone 16 — merge Challenges and Achievements into the single
+  destination §22 requires (two tabs: فعال / دستاوردها), removing the duplicate sidebar and
+  mobile-bar entries, with challenge statuses (upcoming/active/completed) and achievement
+  states (locked/in-progress/unlocked) rendered as specified.
+- **Important decisions:** (a) width was lifted on a scoped class rather than globally, because
+  the same `.wide` modifier is used by admin panels and the security form; (b) the gallery's
+  mobile layout is untouched — "desktop ≠ enlarged mobile" cuts both ways.
+- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
 
 ---
 

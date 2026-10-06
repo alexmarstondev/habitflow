@@ -599,6 +599,17 @@
 .admin-welcome-editor textarea{width:100%;margin-top: var(--sp-8);padding: var(--sp-12) var(--sp-12);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:11px;font:inherit;font-size: var(--font-size-label);resize:vertical}
 .admin-welcome-editor .btn{margin-top: var(--sp-8)}
 .settings-card.wide{grid-column:1/-1}
+/* Appearance is a full-width desktop area (directive 28): without this the
+   gallery inherited the 620px settings-form width and sat as a small panel in
+   the middle of a 1440px screen. Other settings cards keep their comfortable
+   form width - only this one is a gallery. */
+.appearance-card{max-width:none;gap: var(--sp-18);padding: var(--sp-24)}
+.appearance-head{display:grid;gap: var(--sp-6);margin-bottom: var(--sp-4)}
+.appearance-head h1{margin:0;font-size: var(--font-size-h1);letter-spacing:-0.01em}
+.appearance-head .settings-p{max-width:62ch;margin:0}
+.appearance-card .theme-gallery{grid-template-columns:repeat(auto-fill,minmax(224px,1fr));gap: var(--sp-16)}
+@media(max-width:900px){.appearance-card{padding: var(--sp-18)}.appearance-card .theme-gallery{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
+@media(max-width:560px){.appearance-card .theme-gallery{grid-template-columns:1fr}}
 .reports-head{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-10);margin-bottom: var(--sp-10)}
 .admin-search{width:100%;margin-bottom: var(--sp-12);padding: var(--sp-10) var(--sp-14);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:11px;font-size: var(--font-size-label)}
 .admin-table{width:100%;border-collapse:collapse;font-size: var(--font-size-label)}
