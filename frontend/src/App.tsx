@@ -106,6 +106,7 @@ function App() {
   const [notifOpen, setNotifOpen] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
   const [appearanceMode, setAppearanceMode] = useState<AppearanceMode>(() => getStoredAppearanceMode())
@@ -176,6 +177,22 @@ function App() {
 
   // ---- compact identity for the sidebar: one best-effort fetch per session ----
   const [identity, setIdentity] = useState<{ name: string; photoUrl?: string | null; avatarIcon?: string | null; level?: number; emoji?: string } | null>(null)
+  // Escape closes the anchored topbar popovers. They are not modals - no trap,
+  // no scroll lock - but a keyboard user must still be able to dismiss them
+  // without reaching for the backdrop.
+  useEffect(() => {
+    if (!themeMenuOpen && !profileMenuOpen && !notifOpen && !mobileMoreOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setThemeMenuOpen(false)
+      setProfileMenuOpen(false)
+      setNotifOpen(false)
+      setMobileMoreOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [themeMenuOpen, profileMenuOpen, notifOpen, mobileMoreOpen])
+
   useEffect(() => {
     if (identity) return
     if (browserAuth !== 'authenticated' && telegramStatus !== 'inside') return
@@ -484,10 +501,23 @@ function App() {
       <header className="topbar os-topbar">
         {/* Rightmost slot in RTL now belongs to ME — the profile avatar,
             not the brand mark (Section 9.14: identity leads the top bar). */}
-        <IconButton label="پروفایل" className="top-profile" onClick={() => navigate('profile')}>
-          <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
-            name={identity?.name || 'کاربر'} size={26} ring />
-        </IconButton>
+        <div className="profile-menu-wrap">
+          <IconButton label="پروفایل" className="top-profile" onClick={() => { setProfileMenuOpen((open) => !open); setThemeMenuOpen(false) }}>
+            <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
+              name={identity?.name || 'کاربر'} size={26} ring />
+          </IconButton>
+          {profileMenuOpen && <>
+            <button className="menu-backdrop" aria-label="بستن" onClick={() => setProfileMenuOpen(false)} />
+            <div className="profile-menu" role="menu" aria-label="حساب کاربری">
+              {([['profile', 'پروفایل'], ['settings', 'تنظیمات'], ['appearance', 'ظاهر']] as [View, string][]).map(([key, label]) => (
+                <button key={key} role="menuitem" onClick={() => { setProfileMenuOpen(false); navigate(key) }}>
+                  <ZentraIcon name={key === 'appearance' ? 'appearance' : key === 'settings' ? 'settings' : 'profile'} size={16} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </>}
+        </div>
         <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
           <Search size={16} /> <span>جستجوی سریع…</span> <kbd>Ctrl K</kbd>
         </button>

@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **04 — Icon system / controls** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **05 — App shell / navigation** · Status: **complete**
 
 ---
 
@@ -181,11 +181,33 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) theme swatch emoji, the avatar picker and the dedication heart stay — they are content or frozen theme identity, not UI chrome, and the guard encodes exactly that rather than pretending the rule has no exceptions; (b) three new icon names were added to the canonical map instead of importing lucide directly in landing code, so the "one place" property survives; (c) Telegram's brand blue gradient stays (brand-accurate), only the text colour moved to a token.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. Known flake: `focus.test.tsx > computes accuracy to two decimals…` failed once and passed on two consecutive re-runs; it is timing-based and predates this work.
 
+### Milestone 05 — App shell / navigation — **COMPLETE**
+
+- **Current milestone:** 05 (complete) → next: 06
+- **Status:** complete
+- **Files changed:** `frontend/src/App.tsx`, `frontend/src/ui.css`, `docs/AI_STATE.md`
+- **Files created:** none
+- **Files removed:** none
+- **What was implemented:**
+  - **§11 profile menu.** The avatar opened Profile directly and the only path to the account area was hunting through the sidebar. It now opens a menu with exactly Profile / Settings / Appearance, each with its canonical icon, `role="menu"` / `role="menuitem"` and a click-outside backdrop. Connections is deliberately **not** in it — it already lives once in the sidebar's account group, and duplicating it is the exact failure §11 warns about (probe confirms one occurrence app-wide).
+  - **Escape closes every anchored popover.** The theme menu, notifications and the mobile overflow menu could only be dismissed by clicking the backdrop — a keyboard trap in practice. One effect now closes all of them (and the new profile menu) on Escape. They stay non-modal: no focus trap, no scroll lock, which is correct for anchored popovers.
+  - **A real off-screen bug, caught only by looking.** The menu passed every DOM assertion (3 items, correct roles, correct colours, 190×137, opacity 1) while sitting at x=1188…1378 in a 1280px viewport — 98px past the right edge, so most of every label was clipped. Cause: the trigger is the bar's inline-end child, so `inset-inline-end:0` anchored the menu's *left* edge and it grew off-screen. Now anchored with `inset-inline-start:0` (1038…1228, flush with the trigger). This is the clearest argument in the project so far for treating screenshots as evidence rather than decoration.
+  - **§10/§40 verified, including the gap nobody had swept.** The sidebar renders four groups with the intended headings (پیگیری / بینش‌ها / اجتماع / حساب کاربری), 16 destinations, and the mobile bar matches its five primary destinations plus بیشتر, whose menu carries the remaining eleven — including ظاهر, so mobile and desktop have parity. The sweep was extended to the two widths the directive requires but no milestone had covered: **768×1024 and 1024×768**, giving 19 routes × 8 viewports = **155 fresh screenshots, ALL PASS** (0 overflow, 0 stuck loaders, 0 console errors). The `G T` chord and the menu both reach `/appearance`, and the sidebar active state follows navigation.
+- **Tests run:** frontend **107 passed** (unchanged — this milestone is shell/CSS work). Backend untouched — 431 green from milestone 02.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** Playwright across three probes — desktop shell (groups, menu contents, Escape, chord, active state), mobile shell (bar parity, more-menu, Escape), and menu geometry/settled screenshots at 1280. Full 155-shot responsive sweep green at all eight widths.
+- **Remaining work:** milestones 06–29.
+- **Exact next step:** Milestone 06 — loading / global motion. Concretely: (1) verify no artificial delay remains anywhere (bridge loader gates only, skeletons matching final layout); (2) confirm the page transition path is single-sourced (View Transition + MotionConfig already cooperate — make sure no second path exists); (3) audit `motion.css` for leftovers from earlier passes (the toast copy is already gone) and confirm `animejs` is used for micro-motion only, with no duplicated animation engine in the bundle; (4) re-run the sweep, update this file, commit.
+- **Important decisions:** (a) the profile menu is a *shortcut* to three destinations that remain in the sidebar — §11 asks for the menu, §11 also forbids duplicated settings, and a menu over an existing nav is not duplication; (b) popovers stay non-modal with Escape-only dismissal; (c) menu anchoring uses logical properties and must be verified visually, since over-constrained RTL abspos elements resolve silently and produce no error.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. Known flake: `focus.test.tsx` timing (passed on all runs this milestone).
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
