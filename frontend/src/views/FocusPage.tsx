@@ -435,7 +435,26 @@ const storageRestoreDone = useRef(false)
   useEffect(() => {
     let active = true
     void getActiveFocusSession().then(({ session }) => {
-      if (!active || !session || activeSessionIdRef.current || shared.status !== 'idle') return
+      if (!active) return
+      // The server is the source of truth. A session that is not there cannot
+      // be finished, paused or reviewed - and a snapshot left behind by a
+      // session that ended elsewhere (another tab, a crash, a completed part)
+      // would otherwise strand the user on a phantom timer with the presets
+      // locked and no way to start anything new.
+      if (!session) {
+        if (!activeSessionIdRef.current) return
+        window.localStorage.removeItem(FOCUS_STORAGE_KEY)
+        activeSessionIdRef.current = null
+        // Keep whatever length the phantom session had, so returning to idle
+        // lands on the same plan the user had picked rather than a default.
+        const staleMinutes = activeMinutesRef.current || 25
+        activeMinutesRef.current = 0
+        phaseRef.current = 'idle'
+        setPhase('idle')
+        setRemaining(staleMinutes * 60)
+        return
+      }
+      if (activeSessionIdRef.current || shared.status !== 'idle') return
       const minutes = session.target_minutes ?? session.planned_duration ?? session.minutes
       const remaining = Math.max(0, session.remaining_seconds ?? minutes * 60)
       activeSessionIdRef.current = session.id
@@ -1018,6 +1037,9 @@ const storageRestoreDone = useRef(false)
     phaseRef.current = 'idle'
     deadlineRef.current = 0
     activeSessionIdRef.current = null
+    // The snapshot drives the next mount; leaving it behind is what strands a
+    // later visit on a session that no longer exists.
+    window.localStorage.removeItem(FOCUS_STORAGE_KEY)
     setPhase('idle'); setRemaining(preset * 60)
     cancelFocusTimer()
   }

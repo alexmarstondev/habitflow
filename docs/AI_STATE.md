@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **10 — Focus** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **11 — Advanced Focus** · Status: **complete**
 
 ---
 
@@ -314,11 +314,31 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) a milestone that finds nothing broken is still a milestone — recording verified behaviour with evidence prevents the next session from re-auditing it; (b) the "no clock found" scare was my probe's leaf-text regex missing a timer split across elements, not a rendering failure — again, verify before changing anything; (c) probe-created server state is cleaned up rather than left for the user to find.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. Suite deterministic.
 
+### Milestone 11 — Advanced Focus (flagship) — **COMPLETE** (one real defect fixed)
+
+- **Current milestone:** 11 (complete) → next: 12
+- **Status:** complete
+- **Files changed:** `frontend/src/views/FocusPage.tsx`, `docs/AI_STATE.md`
+- **Files created / removed:** none
+- **What was implemented — the real bug: a phantom focus session could strand the user.** The page restores its timer from a local snapshot (`habitflow-focus-session-v1`) and used to set `phase='running'` from that snapshot's `deadlineMs` **without ever consulting the server**; the server-side restore effect then bailed out precisely because a session id was already present. So whenever a session ended somewhere else — another tab, a crash, a part completed elsewhere, or a session the backend had already closed — the next visit landed on a timer for something that no longer existed: duration presets locked, a phantom "finish part"/"cancel" row, and **no way to start anything new**. Two changes close it:
+  - The server is now consulted before any local snapshot is trusted. If the backend reports no active session while a snapshot exists, the snapshot is discarded, the id is cleared and the page returns to idle — keeping the duration the phantom session had, so the user lands back on the plan they chose rather than a default.
+  - `abort()` (cancel) now removes the snapshot key, so cancelling no longer leaves the residue that caused the strand in the first place.
+  - Verified by planting a ghost snapshot against an empty server: before the fix the page showed a locked preset row and phantom session controls; after it, `snapshotGone=true`, `presetsDisabled=[false,false,false]`, no phantom controls, and "شروع" available again — and the Advanced Focus form renders, which it could not while the phantom session held the page.
+- **Verified, not changed (§17 remainder):** there is no `type="number"` anywhere in the app — only `inputMode="numeric"` on the canonical `Input`/`NumberStepper` — so the browser's native spinners are gone as required. The pre-start form carries subject, part objective, part type (study / test / review / summary+test), duration (presets and a custom stepper) and the advanced toggle, and the milestone-02 golden invariants already pin planned-vs-actual and the test-review arithmetic, including the impossible-state refusals.
+- **Tests run:** frontend **108 passed** (unchanged — the defect is a UI state machine, verified by probe). Backend untouched — 431 green.
+- **Build result:** green · **Typecheck:** green · **Lint:** green (the exhaustive-deps warning my first version introduced was resolved by reading the duration from the existing ref rather than adding `preset` to the dependency array).
+- **Visual QA result:** Playwright on `/focus` with **0 page errors**: `shots/m11/advanced-form-1280x800.png` (all pre-start fields, alarm modes, ambience library) and `recovered-from-stale-1280x800.png` (idle state after the phantom session was discarded), both inspected.
+- **Housekeeping:** two sessions created by earlier probes were abandoned through the app's own PATCH endpoint, so the dev account has no active session (`/api/focus/sessions/active` → `session: null`). A lesson recorded for future probes: always end a focus probe by abandoning its session, and note that "active session" is scoped to the login session — a curl with a different cookie reports `null` while the browser sees one.
+- **Remaining work:** milestones 12–29.
+- **Exact next step:** Milestone 12 — Audio. Walk §18 against the soundscape module: multiple timer sounds (already ten alarms: زنگ شاد، ناقوس گرم، بوق دیجیتال، نسیم آرام …), the ten ambience categories with preview/play/pause/volume/loop, confirm no browser-default audio controls remain, verify volume actually reaches the gain node, and that a chosen ambience survives a reload.
+- **Important decisions:** (a) the server is the source of truth for "is there a session" — local state may inform, never decide; (b) the fix keeps the phantom session's duration instead of resetting to 25, so recovery lands where the user left off rather than somewhere new; (c) the probe plants a real failure state rather than mocking it, because the defect only appears when local and server state disagree.
+- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment — see *Known blockers* above; it cannot be filled from this machine. Suite deterministic.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
