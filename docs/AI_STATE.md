@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **16 — Challenges + Achievements** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **23 — Login** · Status: **complete**
 > (21 Appearance was completed and pushed immediately before it; both are on `main`.)
 
 ---
@@ -422,13 +422,69 @@ Gaps found (evidence-based, not assumed):
   entry does not look like the challenges page with a missing feature.
 - **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
 
+### Milestone 23 — Login — **COMPLETE** (one systemic encoding bug fixed, two mobile defects fixed)
+
+- **Current milestone:** 23 (complete) → next: 19
+- **Status:** complete
+- **Files changed:** `backend/api.py` (32 lines), `frontend/src/ui.css`,
+  `backend/tests/test_persian_text_integrity.py` (new), `docs/AI_STATE.md`
+- **The defect that mattered, found by using the screen instead of reading it.** A wrong password
+  returned **mojibake**: `Ø§ÛŒÙ…ÛŒÙ„ ÛŒØ§ Ø±Ù…Ø² Ø¹Ø¨ÙˆØ± Ø§Ø´ØªØ¨Ø§Ù‡ Ø§Ø³Øª.` Byte-level inspection
+  showed the damage was already in the JSON body, so this was never a browser-decode problem:
+  **29 error strings in `backend/api.py` had been saved after being decoded as cp1252.** Every one
+  is user-facing — wrong password, email already registered, invalid date, invalid Jalali month,
+  rate limited, admin-only, report/feed not found, report already sent, invalid timezone,
+  experiment-id charset, subscription limit. The whole class is now correct Persian:
+  `ایمیل یا رمز عبور اشتباه است.`, `تاریخ باید با فرمت YYYY-MM-DD باشد.`, `تلاش‌های زیاد. …`.
+  ZWNJ survived the repair intact (`تلاش‌های`, `می‌تواند`), as did the emoji in the daily-report
+  notification (`🧪`, `🕒`, `✅`), and two damaged comments in `App.css` were repaired too.
+- **The repair, and why it was safe.** Inverse at the byte level: every character in a damaged run
+  still carries its original single byte as its code point (including U+0080–U+009F, which is how a
+  ZWNJ arrives as `â` + `€` + C1), so the bytes map straight back and decode as UTF-8. Real Persian
+  is above U+00FF and cannot survive a cp1252 encode, so the transform can never touch healthy text.
+  latin-1 was tried first and rejected: it has no 0x83/0x9C/0x80, which is why `سلام` came back
+  containing `ƒ`.
+- **The guard (`test_persian_text_integrity.py`, 4 tests).** Scans backend `.py` and frontend
+  `.ts/.tsx/.css` for the same damage, asserts the real HTTP path answers a wrong password in
+  Persian, and — the part that matters — **falsifies its own detector**: it re-creates the damage
+  the way the editor did and requires the detector to catch it, including the ZWNJ case. The first
+  version of this guard looked for C1 control bytes and matched **nothing**, because this
+  particular corruption contains none; run against the pre-fix file from git, the shipped detector
+  flags exactly the 29 damaged lines and the fixed file flags zero.
+- **Mobile login, measured before and after at 390×844.** `.auth-mobile-brand` duplicated the brand
+  that `.auth-visual` already shows directly above it, so every phone-sized login opened with the
+  logo twice. And `.auth-visual` kept `min-height:330px` while its product preview is
+  `display:none` there, reserving an empty band above the form. Now one brand block, and the visual
+  hugs its content: **330 → 185px**, page **1143 → 936px**, with the submit button now inside the
+  first screen instead of below the fold. Desktop is untouched (1440 and 1280 remain exactly one
+  screen with no scroll, 900px/800px).
+- **Checked and left alone:** the welcome heading reads `یک قدم` / `به خودت نزدیک‌تر` across a
+  `<br />`, so the missing space in `textContent` is not a rendering bug; Google stays hidden
+  because the backend does not report it as available (§9.15); the Telegram single-use-code flow,
+  its four states and the guest path were already correct and are unchanged.
+- **Tests run:** backend **435 passed** (431 + 4 new). Frontend **108 passed**, build, typecheck and
+  lint green. Verified end-to-end through the production build served by `backend.production`, since
+  dev builds substitute `DevLogin` for the real screen.
+- **Environment note:** the production entrypoint's bot thread dies on
+  `telegram.error.Conflict` when another instance is polling, so the QA server was started with
+  `BOT_TOKEN` empty — `production.py` gates the bot on it, and the HTTP side is unaffected.
+- **Remaining work:** 12–15, 17–20, 22, 24–29.
+- **Exact next step:** Milestone 19 — Profile. Audit the profile page against §24 for desktop
+  composition (it currently stacks a heatmap, XP ring, achievements and stats in one column) and
+  fix the real layout defects found.
+- **Important decisions:** (a) the encoding repair was done as a verified byte-level transform
+  rather than by hand-editing 29 strings, because a hand edit reliably misses one and leaves the
+  class alive; (b) the detector ships with a self-falsification test because a guard that matches
+  nothing is indistinguishable from a clean bill of health.
+- **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ ·
 
 Remaining, in the order they will be run:
-23 Login → 19 Profile → 12 Audio → 13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+19 Profile → 12 Audio → 13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked

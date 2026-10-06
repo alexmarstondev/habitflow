@@ -136,7 +136,7 @@
 .bar-row-track .progressbar-fill{background:linear-gradient(90deg,var(--accent),var(--accent-bright))}
 .bar-row-track.alt .progressbar-fill{background:var(--chart-2)}
 
-/* ============ ADMIN Â· BOT LIVE (polished, scoped) ============ */
+/* ============ ADMIN · BOT LIVE (polished, scoped) ============ */
 .bot-live{display:grid;gap: var(--sp-14)}
 .bot-live-head{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-12);margin-bottom: var(--sp-2)}
 .bot-status-pill{display:inline-flex;align-items:center;gap: var(--sp-8);padding: var(--sp-8) var(--sp-14);border-radius:999px;font:600 12px var(--mono);letter-spacing:.4px;border:1px solid var(--line)}
@@ -172,7 +172,7 @@
 }
 
 
-/* ============ APERTURE LOADING (Section 3 â€” premium circular loader) ============ */
+/* ============ APERTURE LOADING (Section 3 — premium circular loader) ============ */
 .loading-aperture{
   position:absolute;inset:0;display:grid;place-items:center;
   animation:aperture-spin 9s linear infinite;

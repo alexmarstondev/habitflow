@@ -198,7 +198,7 @@ def _auth_limiter_guard(request: Request, bucket: str) -> None:
     if not auth_limiter.allow(key):
         raise HTTPException(
             status_code=429,
-            detail="ØªÙ„Ø§Ø´â€ŒÙ‡Ø§ÛŒ Ø²ÛŒØ§Ø¯. Ù„Ø·ÙØ§Ù‹ Ú†Ù†Ø¯ Ø¯Ù‚ÛŒÙ‚Ù‡ Ø¨Ø¹Ø¯ Ø¯ÙˆØ¨Ø§Ø±Ù‡ Ø§Ù…ØªØ­Ø§Ù† Ú©Ù†.",
+            detail="تلاش‌های زیاد. لطفاً چند دقیقه بعد دوباره امتحان کن.",
         )
 
 
@@ -301,7 +301,7 @@ def _secure_cookie_for_request(request: Request) -> bool:
 def _test_user_key(identifier: str) -> str:
     normalized = identifier.strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", normalized):
-        raise HTTPException(status_code=400, detail="Ø´Ù†Ø§Ø³Ù‡ Ø¢Ø²Ù…Ø§ÛŒØ´ÛŒ ÙÙ‚Ø· Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ø´Ø§Ù…Ù„ Ø­Ø±ÙˆÙØŒ Ø¹Ø¯Ø¯ØŒ Ù†Ù‚Ø·Ù‡ØŒ Ø®Ø· ØªÛŒØ±Ù‡ Ùˆ Ø²ÛŒØ±Ø®Ø· Ø¨Ø§Ø´Ø¯.")
+        raise HTTPException(status_code=400, detail="شناسه آزمایشی فقط می‌تواند شامل حروف، عدد، نقطه، خط تیره و زیرخط باشد.")
     return f"test:{normalized.lower()}"
 
 
@@ -460,7 +460,7 @@ def avatar_proxy(
 
 @app.post("/api/auth/diag")
 async def auth_diagnostics(request: Request) -> dict[str, Any]:
-    """Safe connectivity diagnostics â€” booleans only, never echoes secrets.
+    """Safe connectivity diagnostics — booleans only, never echoes secrets.
 
     The client posts {has_webapp, has_init_data, init_data?}. We validate the
     initData if provided and report ONLY structural flags.
@@ -528,7 +528,7 @@ def parse_date(value: str) -> date:
     except ValueError as error:
         raise HTTPException(
             status_code=400,
-            detail="ØªØ§Ø±ÛŒØ® Ø¨Ø§ÛŒØ¯ Ø¨Ø§ ÙØ±Ù…Øª YYYY-MM-DD Ø¨Ø§Ø´Ø¯.",
+            detail="تاریخ باید با فرمت YYYY-MM-DD باشد.",
         ) from error
 
 
@@ -542,7 +542,7 @@ def jalali_month_dates(year: int, month: int) -> list[date]:
     except (ValueError, TypeError) as error:
         raise HTTPException(
             status_code=400,
-            detail="Ø³Ø§Ù„ ÛŒØ§ Ù…Ø§Ù‡ Ø´Ù…Ø³ÛŒ Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.",
+            detail="سال یا ماه شمسی نامعتبر است.",
         ) from error
 
     days = []
@@ -643,7 +643,7 @@ def month_payload(user_id: int, year: int, month: int) -> dict[str, Any]:
 
 def require_user(user_id: int) -> dict:
     if user_id <= 0:
-        raise HTTPException(status_code=400, detail="Ø´Ù†Ø§Ø³Ù‡ Ú©Ø§Ø±Ø¨Ø± Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.")
+        raise HTTPException(status_code=400, detail="شناسه کاربر نامعتبر است.")
     return habitflow.get_user(user_id)
 
 
@@ -1224,7 +1224,7 @@ def _user_group_or_403(chat_id: str, user_id: Any) -> dict[str, Any]:
 
 @app.get("/api/groups")
 def get_my_groups(user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
-    """Groups the authenticated user belongs to â€” participation data only."""
+    """Groups the authenticated user belongs to — participation data only."""
     user_id = require_authenticated_user(user_id, authorization, session_token)
     uid = str(user_id)
     user = habitflow.get_user(user_id)
@@ -2158,7 +2158,7 @@ def connect_provider_endpoint(provider: str, payload: ConnectPayload, user_id: O
 
     username = payload.username.strip().lstrip("@")
     if not username.replace("-", "").replace("_", "").isalnum():
-        raise HTTPException(status_code=422, detail="Ø´Ù†Ø§Ø³Ù‡ Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.")
+        raise HTTPException(status_code=422, detail="شناسه نامعتبر است.")
 
     user = habitflow.get_user(user_id)
 
@@ -2428,7 +2428,7 @@ def test_login(payload: TestLoginPayload, request: Request, response: Response) 
     if not debug_mode:
         raise HTTPException(status_code=403, detail="Test login is disabled on this server.")
     if not isinstance(payload.identifier, str) or not 1 <= len(payload.identifier.strip()) <= 64:
-        raise HTTPException(status_code=400, detail="Ø´Ù†Ø§Ø³Ù‡ Ø¢Ø²Ù…Ø§ÛŒØ´ÛŒ Ø¨Ø§ÛŒØ¯ Ø¨ÛŒÙ† 1 ØªØ§ 64 Ú©Ø§Ø±Ø§Ú©ØªØ± Ø¨Ø§Ø´Ø¯.")
+        raise HTTPException(status_code=400, detail="شناسه آزمایشی باید بین 1 تا 64 کاراکتر باشد.")
     user_id = _test_user_key(payload.identifier)
     user = habitflow.get_user(user_id)  # type: ignore[arg-type]
     token = _create_browser_session(user_id)
@@ -2494,13 +2494,13 @@ def email_register(payload: EmailRegisterPayload, request: Request, response: Re
 
     email = payload.email.strip()
     if not acct.valid_email(email):
-        raise HTTPException(status_code=422, detail="Ø§ÛŒÙ…ÛŒÙ„ Ù…Ø¹ØªØ¨Ø± Ù†ÛŒØ³Øª.")
+        raise HTTPException(status_code=422, detail="ایمیل معتبر نیست.")
     password_error = acct.validate_password(payload.password)
     if password_error:
         raise HTTPException(status_code=422, detail=password_error)
     if acct.find_user_by_email(habitflow.data, email) is not None:
         # Safe error: never reveal which emails exist beyond this generic one.
-        raise HTTPException(status_code=409, detail="Ø§ÛŒÙ† Ø§ÛŒÙ…ÛŒÙ„ Ù‚Ø¨Ù„Ø§Ù‹ Ø«Ø¨Øª Ø´Ø¯Ù‡ Ø§Ø³Øª. ÙˆØ§Ø±Ø¯ Ø´ÙˆÛŒØ¯ ÛŒØ§ Ø§ÛŒÙ…ÛŒÙ„ Ø¯ÛŒÚ¯Ø±ÛŒ Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ù†ÛŒØ¯.")
+        raise HTTPException(status_code=409, detail="این ایمیل قبلاً ثبت شده است. وارد شوید یا ایمیل دیگری انتخاب کنید.")
 
     user = acct.create_email_account(
         habitflow.data, email, payload.password,
@@ -2522,7 +2522,7 @@ def email_login(payload: EmailLoginPayload, request: Request, response: Response
 
     user = acct.authenticate_email(habitflow.data, payload.email, payload.password)
     if user is None:
-        raise HTTPException(status_code=401, detail="Ø§ÛŒÙ…ÛŒÙ„ ÛŒØ§ Ø±Ù…Ø² Ø¹Ø¨ÙˆØ± Ø§Ø´ØªØ¨Ø§Ù‡ Ø§Ø³Øª.")
+        raise HTTPException(status_code=401, detail="ایمیل یا رمز عبور اشتباه است.")
     uid = acct.find_user_by_email(habitflow.data, payload.email)[0]
     token = _create_browser_session(uid)
     _set_session_cookie(response, request, token)
@@ -2796,7 +2796,7 @@ def link_set_email(payload: LinkEmailPayload, request: Request, user_id: Optiona
 
     email = payload.email.strip()
     if not acct.valid_email(email):
-        raise HTTPException(status_code=422, detail="Ø§ÛŒÙ…ÛŒÙ„ Ù…Ø¹ØªØ¨Ø± Ù†ÛŒØ³Øª.")
+        raise HTTPException(status_code=422, detail="ایمیل معتبر نیست.")
     password_error = acct.validate_password(payload.password)
     if password_error:
         raise HTTPException(status_code=422, detail=password_error)
@@ -2805,10 +2805,10 @@ def link_set_email(payload: LinkEmailPayload, request: Request, user_id: Optiona
     if existing is not None and str(existing[0]) == str(uid):
         pass  # re-attaching own email = password update
     elif existing is not None:
-        raise HTTPException(status_code=409, detail="Ø§ÛŒÙ† Ø§ÛŒÙ…ÛŒÙ„ Ø¨Ù‡ Ø­Ø³Ø§Ø¨ Ø¯ÛŒÚ¯Ø±ÛŒ Ù…ØªØµÙ„ Ø§Ø³Øª.")
+        raise HTTPException(status_code=409, detail="این ایمیل به حساب دیگری متصل است.")
 
     if not acct.attach_email_credentials(habitflow.data, str(uid), email, payload.password):
-        raise HTTPException(status_code=400, detail="Ø§ØªØµØ§Ù„ Ø§ÛŒÙ…ÛŒÙ„ Ù†Ø§Ù…ÙˆÙÙ‚ Ø¨ÙˆØ¯.")
+        raise HTTPException(status_code=400, detail="اتصال ایمیل ناموفق بود.")
     audit_log(habitflow.data, "account.link_email", str(uid), target=str(uid),
               summary="Email credentials attached to account")
     habitflow.save_data(habitflow.data)
@@ -2936,7 +2936,7 @@ def create_link_code_endpoint(user_id: Optional[int] = Query(default=None), auth
     """Generate a short-lived code INSIDE the authenticated MiniApp."""
     uid = require_authenticated_user(user_id, authorization, session_token)
     if str(uid).startswith(("email:", "test:")):
-        raise HTTPException(status_code=400, detail="Ø§ÛŒÙ† Ú©Ø¯ ÙÙ‚Ø· Ø§Ø² Ø¯Ø§Ø®Ù„ ØªÙ„Ú¯Ø±Ø§Ù… Ù‚Ø§Ø¨Ù„ Ø³Ø§Ø®Øª Ø§Ø³Øª.")
+        raise HTTPException(status_code=400, detail="این کد فقط از داخل تلگرام قابل ساخت است.")
     from .services.accounts import create_link_code
 
     code = create_link_code(habitflow.data, str(uid))
@@ -2955,10 +2955,10 @@ def link_merge_endpoint(payload: LinkCodePayload, user_id: Optional[int] = Query
 
     preview = acct.peek_link_code(habitflow.data, payload.code)
     if preview is None:
-        raise HTTPException(status_code=400, detail="Ú©Ø¯ Ù†Ø§Ù…Ø¹ØªØ¨Ø± ÛŒØ§ Ù…Ù†Ù‚Ø¶ÛŒ Ø§Ø³Øª.")
+        raise HTTPException(status_code=400, detail="کد نامعتبر یا منقضی است.")
     source_uid = preview["source_uid"]
     if source_uid == current_uid:
-        raise HTTPException(status_code=400, detail="Ø§ÛŒÙ† Ú©Ø¯ Ù…Ø±Ø¨ÙˆØ· Ø¨Ù‡ Ù‡Ù…ÛŒÙ† Ø­Ø³Ø§Ø¨Øª Ø§Ø³Øª.")
+        raise HTTPException(status_code=400, detail="این کد مربوط به همین حسابت است.")
     if not payload.confirm:
         return {"preview": True, **acct.merge_preview(habitflow.data, current_uid, source_uid)}
 
@@ -3035,7 +3035,7 @@ def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=N
 
     name = payload.name.strip()
     if not name:
-        raise HTTPException(status_code=422, detail="Ù†Ø§Ù… Ø¹Ø§Ø¯Øª Ù†Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ø®Ø§Ù„ÛŒ Ø¨Ø§Ø´Ø¯.")
+        raise HTTPException(status_code=422, detail="نام عادت نمی‌تواند خالی باشد.")
     schedule = normalize_schedule(payload.schedule)
     # weekday habits must select at least one day (validated server-side)
     if schedule["type"] == "weekdays" and not schedule.get("days_of_week"):
@@ -3395,7 +3395,7 @@ def get_stats(
 ) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
     if (year is None) != (month is None):
-        raise HTTPException(status_code=400, detail="Ø³Ø§Ù„ Ùˆ Ù…Ø§Ù‡ Ø¨Ø§ÛŒØ¯ Ø¨Ø§ Ù‡Ù… Ø§Ø±Ø³Ø§Ù„ Ø´ÙˆÙ†Ø¯.")
+        raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
     if year is None or month is None:
         return habitflow.get_day_statistics(user_id)
 
@@ -3423,7 +3423,7 @@ def get_notes(
     user_id = require_authenticated_user(user_id, authorization, session_token)
     user = habitflow.get_user(user_id)
     if (year is None) != (month is None):
-        raise HTTPException(status_code=400, detail="Ø³Ø§Ù„ Ùˆ Ù…Ø§Ù‡ Ø¨Ø§ÛŒØ¯ Ø¨Ø§ Ù‡Ù… Ø§Ø±Ø³Ø§Ù„ Ø´ÙˆÙ†Ø¯.")
+        raise HTTPException(status_code=400, detail="سال و ماه باید با هم ارسال شوند.")
     if year is not None and month is not None:
         dates = jalali_month_dates(year, month)
         notes = {
@@ -3439,9 +3439,9 @@ def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), ta
     user_id = require_registered_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date)
     if parsed_date.isoformat() != habitflow.today_key():
-        raise HTTPException(status_code=409, detail="Ø±Ú©ÙˆØ±Ø¯Ù‡Ø§ÛŒ Ø±ÙˆØ²Ù‡Ø§ÛŒ Ú¯Ø°Ø´ØªÙ‡ ÙÙ‚Ø· Ø®ÙˆØ§Ù†Ø¯Ù†ÛŒ Ù‡Ø³ØªÙ†Ø¯.")
+        raise HTTPException(status_code=409, detail="رکوردهای روزهای گذشته فقط خواندنی هستند.")
     if habitflow.find_habit(user_id, habit_id) is None:
-        raise HTTPException(status_code=404, detail="Ø¹Ø§Ø¯Øª Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
+        raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
     is_completed = habitflow.toggle_habit(user_id, habit_id)
     return {"habit_id": habit_id, "date": parsed_date.isoformat(), "completed": is_completed}
 
@@ -3451,7 +3451,7 @@ def save_note(payload: NotePayload, user_id: Optional[int] = Query(default=None)
     user_id = require_authenticated_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date) if target_date else date.fromisoformat(habitflow.today_key())
     if parsed_date.isoformat() != habitflow.today_key():
-        raise HTTPException(status_code=409, detail="Ø±Ú©ÙˆØ±Ø¯Ù‡Ø§ÛŒ Ø±ÙˆØ²Ù‡Ø§ÛŒ Ú¯Ø°Ø´ØªÙ‡ ÙÙ‚Ø· Ø®ÙˆØ§Ù†Ø¯Ù†ÛŒ Ù‡Ø³ØªÙ†Ø¯.")
+        raise HTTPException(status_code=409, detail="رکوردهای روزهای گذشته فقط خواندنی هستند.")
     day = habitflow.get_day(user_id, parsed_date.isoformat())
     day["note"] = payload.note.strip()
     habitflow.save_data(habitflow.data)
@@ -3484,7 +3484,7 @@ def require_admin(
         if linked:
             role = role_for(linked)
     if role is None or ROLE_RANK[role] < ROLE_RANK[minimum_role]:
-        raise HTTPException(status_code=403, detail="Ø¯Ø³ØªØ±Ø³ÛŒ Ù…Ø¯ÛŒØ±ÛŒØªÛŒ Ù„Ø§Ø²Ù… Ø±Ø§ Ù†Ø¯Ø§Ø±ÛŒØ¯.")
+        raise HTTPException(status_code=403, detail="دسترسی مدیریتی لازم را ندارید.")
     return role
 
 
@@ -3625,7 +3625,7 @@ def admin_update_group(chat_id: str, payload: GroupSettingsPatch, principal: dic
 
     group = get_group(habitflow.data, chat_id)
     if group is None:
-        raise HTTPException(status_code=404, detail="Ú¯Ø±ÙˆÙ‡ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
+        raise HTTPException(status_code=404, detail="گروه پیدا نشد.")
     ensure_group_extras(group)
 
     actor = str(principal["uid"])
@@ -3636,13 +3636,13 @@ def admin_update_group(chat_id: str, payload: GroupSettingsPatch, principal: dic
         group["deadline"] = parse_hhmm(payload.deadline, str(group.get("deadline", "23:00")))
         if old != group["deadline"]:
             audit_log(habitflow.data, "group.deadline", actor, target=chat_id,
-                      summary=f"{group.get('title')}: {old} â†’ {group['deadline']}")
+                      summary=f"{group.get('title')}: {old} → {group['deadline']}")
             changed.append("deadline")
     if payload.timezone:
         try:
             ZoneInfo(payload.timezone)
         except Exception as zone_error:
-            raise HTTPException(status_code=422, detail="Ù…Ù†Ø·Ù‚Ù‡ Ø²Ù…Ø§Ù†ÛŒ Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.") from zone_error
+            raise HTTPException(status_code=422, detail="منطقه زمانی نامعتبر است.") from zone_error
         group["timezone"] = payload.timezone
         changed.append("timezone")
     if payload.summary_hour:
@@ -4091,8 +4091,8 @@ def admin_send_test_report(principal: dict = Depends(super_admin_dep)) -> dict[s
     now_local = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     report = create_report(
         habitflow.data, "test",
-        title="ðŸ§ª Ú¯Ø²Ø§Ø±Ø´ ØªØ³Øª HabitFlow",
-        text=f"Ø§ÛŒÙ† ÛŒÚ© Ú¯Ø²Ø§Ø±Ø´ Ø¢Ø²Ù…Ø§ÛŒØ´ÛŒ Ø§Ø³Øª.\nðŸ•’ {now_local}\nâœ… Ø§Ú¯Ø± Ø§ÛŒÙ† Ù¾ÛŒØ§Ù… Ø±Ø§ Ø¯Ø± Ù‡Ù…Ù‡ Ù…Ù‚ØµØ¯Ù‡Ø§ÛŒ Ù…Ø¯ÛŒØ±ÛŒØªÛŒ Ù…ÛŒâ€ŒØ¨ÛŒÙ†ÛŒØ¯ØŒ Ù…Ø³ÛŒØ± Ú¯Ø²Ø§Ø±Ø´ Ø³Ø§Ù„Ù… Ø§Ø³Øª.",
+        title="🧪 گزارش تست HabitFlow",
+        text=f"این یک گزارش آزمایشی است.\n🕒 {now_local}\n✅ اگر این پیام را در همه مقصدهای مدیریتی می‌بینید، مسیر گزارش سالم است.",
     )
     audit_log(habitflow.data, "report.test", str(principal["uid"]), summary="Test report queued")
     habitflow.save_data(habitflow.data)
@@ -4109,10 +4109,10 @@ def admin_retry_report(report_id: str, principal: dict = Depends(admin_full)) ->
         if report.get("id") == report_id:
             requeued = reset_for_resend(report)
             if requeued == 0:
-                raise HTTPException(status_code=409, detail="Ø§ÛŒÙ† Ú¯Ø²Ø§Ø±Ø´ Ø¨Ø±Ø§ÛŒ Ø§Ø±Ø³Ø§Ù„ Ù…Ø¬Ø¯Ø¯ Ù…Ø¬Ø§Ø² Ù†ÛŒØ³Øª.")
+                raise HTTPException(status_code=409, detail="این گزارش برای ارسال مجدد مجاز نیست.")
             habitflow.save_data(habitflow.data)
             return {"ok": True, "requeued_destinations": requeued}
-    raise HTTPException(status_code=404, detail="Ú¯Ø²Ø§Ø±Ø´ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.")
+    raise HTTPException(status_code=404, detail="گزارش پیدا نشد.")
 
 
 @app.post("/api/report")
