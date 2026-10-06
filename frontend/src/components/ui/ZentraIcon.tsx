@@ -1,6 +1,6 @@
 import {
   Activity, Apple, Award, BarChart3, CalendarDays, ClipboardCheck, Flame, GitBranch,
-  LayoutDashboard, Medal, Palette, Plus, Settings, ShieldCheck, Timer, Trophy,
+  LayoutDashboard, Medal, Palette, Plus, Settings, ShieldCheck, Sun, Target, Timer, Trophy,
   User, Users, type LucideIcon, type LucideProps,
 } from 'lucide-react'
 
@@ -29,6 +29,12 @@ const ZENTRA_ICONS = {
   connections: GitBranch,
   admin: ShieldCheck,
   plus: Plus,
+  // Gamification concepts that are not navigation destinations. They live here
+  // for the same reason as the rest: a streak shown on Home, in the landing
+  // badge showcase and in Challenges must be the same glyph everywhere.
+  streak: Flame,
+  perfectDay: Sun,
+  target: Target,
 } satisfies Record<string, LucideIcon>
 
 export type ZentraName = keyof typeof ZENTRA_ICONS

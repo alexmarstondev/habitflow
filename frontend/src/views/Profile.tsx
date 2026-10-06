@@ -28,6 +28,10 @@ const GOAL_UNITS: Record<string, string> = {
 }
 const unitFa = (unit: string) => GOAL_UNITS[unit] ?? unit
 
+// Emoji here are the user's own chosen avatar, not UI chrome: the picker
+// offers content to store on the profile, so the icon system does not apply.
+const AVATAR_ICON_CHOICES = ['🌱', '⭐', '🔥', '🌙', '🦊', '🐼', '🪴', '🎯', '🧠', '💎']
+
 
 // Documented exception to §1.5: the hero ring shows level identity
 // (emoji + سطح + title) in its centre, not a percentage, and carries the
@@ -274,7 +278,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       <div className="avatar-picker" aria-label="انتخاب آیکون پروفایل">
         <span>یا یک آیکون انتخاب کن</span>
         <div className="avatar-picker-options">
-          {['🌱', '⭐', '🔥', '🌙', '🦊', '🐼', '🪴', '🎯', '🧠', '💎'].map((icon) => (
+          {AVATAR_ICON_CHOICES.map((icon) => (
             <button type="button" key={icon} className={avatarIcon === icon ? 'selected' : ''} onClick={() => { setAvatarIcon(icon); setPhotoUrl('') }} aria-label={`انتخاب ${icon}`}>{icon}</button>
           ))}
         </div>

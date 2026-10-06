@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
+import { ZentraIcon } from '../../../components/ui/ZentraIcon'
 import { THEMES } from '../../../lib/theme'
 import { LandingHead } from './Head'
 
@@ -29,16 +30,16 @@ export function Rewards({ onEnter }: { onEnter: () => void }) {
           <article className="lh-card lh-badges">
             <span className="section-label">BADGES</span>
             <div className="lh-badge-row">
-              <span title="یک هفته استمرار">🌱</span>
-              <span title="روز کامل">⭐</span>
-              <span title="هدف‌گیری">🎯</span>
-              <span title="فوکوس طولانی">💎</span>
+              <span title="یک هفته استمرار"><ZentraIcon name="streak" size={20} /></span>
+              <span title="روز کامل"><ZentraIcon name="perfectDay" size={20} /></span>
+              <span title="هدف‌گیری"><ZentraIcon name="target" size={20} /></span>
+              <span title="فوکوس طولانی"><ZentraIcon name="focus" size={20} /></span>
             </div>
             <small>نشان‌ها با تکمیل واقعی روزها باز می‌شوند.</small>
           </article>
           <article className="lh-card lh-badges">
             <span className="section-label">STREAK</span>
-            <div className="lh-streak">🔥 ۱۲</div>
+            <div className="lh-streak"><ZentraIcon name="streak" size={18} /> ۱۲</div>
             <small>روز پیاپی — با یخ شکستن می‌توانی یک روز را نجات بدهی.</small>
           </article>
         </div>

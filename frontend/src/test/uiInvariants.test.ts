@@ -60,6 +60,33 @@ describe('shared UI invariants', () => {
     expect(matches(/window\.(confirm|alert|prompt)\(/, entries)).toEqual([])
   })
 
+  it('uses no emoji as UI icons', () => {
+    // Only true pictographic emoji count. Typographic marks (check, star, heart)
+    // are part of the product's text voice and stay allowed.
+    //
+    // Three deliberate exceptions, all content rather than chrome: theme
+    // swatches (theme identity is frozen by the directive), the avatar-icon
+    // picker (the emoji ARE the user's chosen content), and the
+    // "تقدیم به M 💜" dedication the product requires verbatim.
+    const allowed: Record<string, RegExp> = {
+      '/src/lib/theme.ts': /emoji:/,
+      '/src/shell/Sidebar.tsx': /تقدیم به M/,
+      '/src/views/WelcomePage.tsx': /تقدیم به M/,
+      '/src/views/Profile.tsx': /AVATAR_ICON_CHOICES/,
+    }
+    const emoji = /[\u{1F300}-\u{1FAFF}]/u
+    const offenders: string[] = []
+    for (const [path, content] of entries) {
+      const exemption = allowed[path]
+      content.split(/\r?\n/).forEach((line, index) => {
+        if (!emoji.test(line)) return
+        if (exemption?.test(line)) return
+        offenders.push(`${path}:${index + 1}`)
+      })
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('has no unused primitive in components/ui (dead-code guard)', () => {
     // Only exported components count as primitives; the directory also holds
     // lowercase internal helpers (chart parts, motion utils) that are imported

@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **03 — Shared UI architecture** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **04 — Icon system / controls** · Status: **complete**
 
 ---
 
@@ -159,11 +159,33 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) verified-then-left-alone beats refactor-by-default: three suspected §7 violations turned out to be correctly styled; (b) the invariant test is the durable artifact — earlier passes fixed these classes of defect by hand and nothing prevented regressions; (c) the self-matching hazard in a source-scanning test (its own regex literal counts as a hit) is handled by excluding test files from the scan, and lowercase internal helpers under `components/ui/` are excluded from the dead-primitive rule.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. Known flake: `focus.test.tsx` (timing).
 
+### Milestone 04 — Icon system / controls — **COMPLETE**
+
+- **Current milestone:** 04 (complete) → next: 05
+- **Status:** complete
+- **Files changed:** `frontend/src/components/ui/ZentraIcon.tsx`, `frontend/src/pages/Landing/sections/Rewards.tsx`, `frontend/src/pages/Landing/sections/Hero.tsx`, `frontend/src/views/Profile.tsx`, `frontend/src/ui.css`, `frontend/src/test/uiInvariants.test.ts`, `docs/AI_STATE.md`
+- **Files created:** none
+- **Files removed:** none
+- **What was implemented:**
+  - **§9 "one glyph, one meaning" verified across surfaces.** `lib/nav.ts` drives both the desktop `NAV_SECTIONS` and the mobile `MOBILE_NAV`, and every shared destination resolves to the same `ZentraName` in both; Home asks for names too (`<ZentraIcon name={icon}>` for quick actions, `EVENT_ICON[type] ?? 'activity'` for the timeline). `ZentraIcon` is the only concept→glyph map: one library (lucide), one stroke (1.7), one default size. No change was needed — the claim in that file's comment is now backed by evidence rather than hope.
+  - **Emoji used as UI icons removed.** The landing gamification showcase rendered four badge emoji (🌱 ⭐ 🎯 💎) plus 🔥 in two places; all now render canonical glyphs. Three concepts had no name in the map, so `streak`, `perfectDay` and `target` were added to `ZENTRA_ICONS` rather than being imported ad hoc from lucide in the landing code.
+  - **Hardcoded on-accent white removed.** `.telegram-btn` forced `color:#fff !important` while `.btn.primary` in the same file already uses the `var(--on-accent)` token; it now uses the token too, so the Telegram button follows theme text colour like every other accent surface.
+  - **The rule is now enforced.** A seventh invariant test fails the build on any pictographic emoji outside three documented exemptions: theme swatches in `lib/theme.ts` (theme identity is frozen), the avatar-icon picker, and the `تقدیم به M 💜` dedication the product requires verbatim. Typographic marks (✓ ★ ♡) are explicitly *not* treated as emoji — they are part of the product's text voice, and 31 lines of them would otherwise have produced noise rather than signal. The avatar picker's inline array became a named `AVATAR_ICON_CHOICES` constant so the exemption targets something real instead of a line pattern.
+- **Tests run:** frontend **107 passed** (was 106; +1 emoji invariant). Backend untouched — 431 green from milestone 02.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** Playwright on `/landing` at 1280 and 390: all 4 badges contain exactly one `<svg>` each and keep their Persian `title`s, the streak block renders glyph + `۱۲` with **0 emoji**, the hero chip likewise, zero horizontal overflow, **0 console errors**; screenshots `shots/m04/landing-{1280x800,390x844}` inspected — the streak chip reads correctly inside the product mock.
+- **Remaining work:** milestones 05–29.
+- **Exact next step:** Milestone 05 — app shell / navigation. Concretely: (1) confirm the four-group sidebar (§10) renders all groups at 1280/1440/1920 and that the mobile bar matches its first five destinations plus the overflow menu; (2) check the profile menu exposes exactly Profile / Settings / Appearance (§11) with no duplicated Connections or settings entries; (3) sweep 768 and 1024 widths, which no milestone has covered yet and which the directive explicitly requires; (4) probe keyboard traversal of the sidebar (shortcuts `G D`, `G H`, …) and verify the active state is consistent; (5) update this file and commit.
+- **Important decisions:** (a) theme swatch emoji, the avatar picker and the dedication heart stay — they are content or frozen theme identity, not UI chrome, and the guard encodes exactly that rather than pretending the rule has no exceptions; (b) three new icon names were added to the canonical map instead of importing lucide directly in landing code, so the "one place" property survives; (c) Telegram's brand blue gradient stays (brand-accurate), only the text colour moved to a token.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. Known flake: `focus.test.tsx > computes accuracy to two decimals…` failed once and passed on two consecutive re-runs; it is timing-based and predates this work.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ⏳ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·

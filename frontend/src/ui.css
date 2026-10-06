@@ -317,7 +317,7 @@
   justify-content: center;
   gap: var(--sp-10);
   background: linear-gradient(135deg, #2aa9e4, #229ED9) !important;
-  color: #fff !important;
+  color: var(--on-accent) !important;
   box-shadow: 0 2px 8px rgba(34, 158, 217, 0.3), 0 8px 24px -8px rgba(34, 158, 217, 0.4) !important;
   border-radius: var(--radius, 12px);
   border: 0;

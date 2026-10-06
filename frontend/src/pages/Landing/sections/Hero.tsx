@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
+import { ZentraIcon } from '../../../components/ui/ZentraIcon'
 
 export function Hero({ onEnter }: { onEnter: () => void }) {
   return (
@@ -29,7 +30,7 @@ export function Hero({ onEnter }: { onEnter: () => void }) {
         <div className="lh-mock">
           <div className="lh-mock__head">
             <div><b>صبح بخیر</b><small>امروز · روز چهاردهم</small></div>
-            <span className="lh-chip is-streak">🔥 ۱۲ روز استمرار</span>
+            <span className="lh-chip is-streak"><ZentraIcon name="streak" size={13} /> ۱۲ روز استمرار</span>
           </div>
           <div className="lh-mock__hero">
             <div className="lh-ring">
