@@ -64,7 +64,11 @@ type NextAction = {
   view?: View
 }
 
-
+/**
+ * One prioritised suggestion (Section 4). Fixed precedence — Focus > Habits >
+ * Checklist — and never more than one primary action. Calories is a coming
+ * soon destination, so it never becomes the thing Home pushes you toward.
+ */
 function nextActionFor(input: {
   viewingToday: boolean
   submitted: boolean
@@ -82,12 +86,7 @@ function nextActionFor(input: {
     return { key: 'focus', message: 'قبل از هر چیز، یک جلسه تمرکز شروع کن.', cta: 'شروع تمرکز', view: 'focus' }
   }
   if (input.pendingHabits > 0) {
-    return {
-      key: 'habits',
-      message: input.pendingHabits + ' عادت برای تکمیل باقی مانده.',
-      cta: 'تکمیل عادت‌ها',
-      view: 'habits',
-    }
+    return { key: 'habits', message: input.pendingHabits + ' عادت برای تکمیل باقی مانده.', cta: 'تکمیل عادت‌ها', view: 'habits' }
   }
   if (input.pendingChecklist > 0) {
     return { key: 'checklist', message: 'چک‌لیست امروز هنوز کامل نشده.', cta: 'ادامه چک‌لیست', view: 'checklist' }
@@ -125,10 +124,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
 
   const recent = (activity?.events ?? []).slice(0, 6)
 
-  const boardPercent = board && board.stats.total_items > 0
-    ? percentOf(board.stats.completed_items, board.stats.total_items)
-    : null
-
   const nextHabit = board?.habits.find((h) => !h.completed) ?? null
 
   if (error) return <ErrorState message={error} />
@@ -137,6 +132,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const { profile, week_activity: week, focus } = overview
   const level: LevelInfo = profile.level
   const stats = board.stats
+  const firstName = profile.display_name.trim().split(/\s+/)[0] || ''
   const weeklyAverage = week.length ? Math.round(week.reduce((sum, row) => sum + row.score, 0) / week.length) : 0
   const submitted = profile.today.submitted
   const streak = profile.checkin_streak.current
@@ -168,19 +164,69 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
   const todayPercent = percentOf(stats.completed_items, stats.total_items)
   const selectedIsToday = viewingToday
 
+
   return (
+    <div className="home-view">
+      {actionError && <p className="dash-inline-error" role="alert">{actionError}</p>}
+
+      <HomeHeader
+        profile={profile}
+        firstName={firstName}
+        jalali={jalali}
+        statusLine={statusLine}
+        level={level}
+        streak={streak}
+        unread={unread}
+        board={board}
+        selectedDateLabel={selectedDateLabel}
+        onNavigate={onNavigate}
+        onOpenNotifications={onOpenNotifications}
+        onDateChange={onDateChange}
+      />
+
+      <div className="home-grid">
+        <div className="home-primary">
+          <TodayHero
+            stats={stats}
+            focusMinutes={focus.today_minutes}
+            submitted={submitted}
+            calories={calories}
+            calorieTarget={calorieTarget}
+            items={heroItems}
+            onContinue={() => runAction(action)}
+            busy={completing || reportBusy}
+            celebrate={celebrate}
+          />
+
+          <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
+
+          <QuickActions onNavigate={onNavigate} />
+        </div>
+
+        <div className="home-rail">
+          <MomentumCard
+            streak={streak}
+            best={profile.checkin_streak.best}
+            weekly={weeklyAverage}
+            hasWeekData={week.length > 0}
+          />
+
+          <WeeklyRhythm week={week} />
+
+          <RecentActivity groups={groups} today={board.today} onNavigate={onNavigate} />
+        </div>
+      </div>
+
+      {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
+    </div>
+  )
+}  return (
     <main className="home-view">
       {actionError && <p className="dash-inline-error" role="alert">{actionError}</p>}
 
       <section className="home-topbar">
         <button className="home-profile" type="button" onClick={() => onNavigate('profile')} aria-label="پروفایل">
-          <Avatar
-            photoUrl={profile.photo_url}
-            icon={profile.avatar_icon}
-            name={profile.display_name}
-            size={58}
-            ring
-          />
+          <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={58} ring />
           <span className="home-profile-copy">
             <span className="home-kicker">ZENTRA · TODAY</span>
             <strong>{profile.display_name || 'کاربر'}</strong>
@@ -196,23 +242,14 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
 
           {onDateChange && (
             <div className="home-date-nav" aria-label="انتخاب روز">
-              <button
-                type="button"
-                onClick={() => onDateChange(shiftDate(board.selected_date, -1))}
-                aria-label="روز قبل"
-              >
+              <button type="button" onClick={() => onDateChange(shiftDate(board.selected_date, -1))} aria-label="روز قبل">
                 <ChevronRight size={17} />
               </button>
               <div>
                 <span>{selectedIsToday ? 'امروز' : 'روز انتخاب‌شده'}</span>
                 <b>{board.selected_jalali_date}</b>
               </div>
-              <button
-                type="button"
-                disabled={selectedIsToday}
-                onClick={() => onDateChange(shiftDate(board.selected_date, 1))}
-                aria-label="روز بعد"
-              >
+              <button type="button" disabled={selectedIsToday} onClick={() => onDateChange(shiftDate(board.selected_date, 1))} aria-label="روز بعد">
                 <ChevronLeft size={17} />
               </button>
             </div>
@@ -223,31 +260,14 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
       <section className="home-command">
         <div className="home-command-copy">
           <span className="home-kicker">امروز</span>
-          <h1>
-            {profile.display_name
-              ? 'خوش آمدی، ' + profile.display_name.split(/\s+/)[0]
-              : 'خوش آمدی'}
-          </h1>
-          <p>
-            {selectedIsToday
-              ? 'یک قدم مهم بردار؛ ZENTRA مسیر امروزت را یکجا نگه می‌دارد.'
-              : 'در حال مرور سابقه و فعالیت‌های ثبت‌شده هستی.'}
-          </p>
+          <h1>{profile.display_name ? 'خوش آمدی، ' + profile.display_name.split(/\s+/)[0] : 'خوش آمدی'}</h1>
+          <p>{selectedIsToday ? 'یک قدم مهم بردار؛ ZENTRA مسیر امروزت را یکجا نگه می‌دارد.' : 'در حال مرور سابقه و فعالیت‌های ثبت‌شده هستی.'}</p>
         </div>
 
         <div className="home-command-stats">
-          <div>
-            <span>پیشرفت</span>
-            <b className="num">{todayPercent}%</b>
-          </div>
-          <div>
-            <span>تمرکز</span>
-            <b className="num">{focus.today_minutes}m</b>
-          </div>
-          <div>
-            <span>سطح</span>
-            <b className="num">{level.level}</b>
-          </div>
+          <div><span>پیشرفت</span><b className="num">{todayPercent}%</b></div>
+          <div><span>تمرکز</span><b className="num">{focus.today_minutes}m</b></div>
+          <div><span>سطح</span><b className="num">{level.level}</b></div>
         </div>
       </section>
 
@@ -271,22 +291,12 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
             </p>
 
             <div className="home-now-actions">
-              <Button
-                variant="primary"
-                onClick={runNextAction}
-                disabled={completing || reportBusy}
-              >
-                <span className="home-button-icon">
-                  <Play size={15} fill="currentColor" />
-                </span>
+              <Button variant="primary" onClick={() => runNextAction(action)} disabled={completing || reportBusy}>
+                <span className="home-button-icon"><Play size={15} fill="currentColor" /></span>
                 {action.cta}
               </Button>
 
-              <button
-                type="button"
-                className="home-secondary-action"
-                onClick={() => onNavigate('focus')}
-              >
+              <button type="button" className="home-secondary-action" onClick={() => onNavigate('focus')}>
                 <Clock3 size={16} />
                 <span>تمرکز</span>
               </button>
@@ -301,28 +311,19 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         <aside className="home-stats-stack">
           <div className="home-mini-stat">
             <span className="home-stat-icon"><Flame size={17} /></span>
-            <div>
-              <span>استمرار فعلی</span>
-              <strong className="num">{streak}</strong>
-            </div>
+            <div><span>استمرار فعلی</span><strong className="num">{streak}</strong></div>
             <small>روز</small>
           </div>
 
           <div className="home-mini-stat">
             <span className="home-stat-icon"><Check size={17} /></span>
-            <div>
-              <span>عادت‌ها</span>
-              <strong className="num">{stats.completed_habits}/{stats.total_habits}</strong>
-            </div>
+            <div><span>عادت‌ها</span><strong className="num">{stats.completed_habits}/{stats.total_habits}</strong></div>
             <small>امروز</small>
           </div>
 
           <div className="home-mini-stat">
             <span className="home-stat-icon"><CalendarDays size={17} /></span>
-            <div>
-              <span>چک‌لیست</span>
-              <strong className="num">{stats.completed_checklist}/{stats.total_checklist}</strong>
-            </div>
+            <div><span>چک‌لیست</span><strong className="num">{stats.completed_checklist}/{stats.total_checklist}</strong></div>
             <small>امروز</small>
           </div>
         </aside>
@@ -343,23 +344,14 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         <article className="home-surface home-week-panel">
           <SectionHeader
             title="ریتم این هفته"
-            action={
-              <button className="dash-link" type="button" onClick={() => onNavigate('progress')}>
-                مشاهده پیشرفت
-              </button>
-            }
+            action={<button className="dash-link" type="button" onClick={() => onNavigate('progress')}>مشاهده پیشرفت</button>}
           />
-
           {week.length > 0 ? (
             <div className="home-week-chart">
               <LineChart
-                data={[...week]
-                  .sort((a, b) => a.date.localeCompare(b.date))
-                  .map((row) => ({ date: row.date, value: row.score }))}
+                data={[...week].sort((a, b) => a.date.localeCompare(b.date)).map((row) => ({ date: row.date, value: row.score }))}
                 xDataKey="date"
-                dateLabels={[...week]
-                  .sort((a, b) => a.date.localeCompare(b.date))
-                  .map((row) => row.date.slice(-2))}
+                dateLabels={[...week].sort((a, b) => a.date.localeCompare(b.date)).map((row) => row.date.slice(-2))}
                 aspectRatio="2.65 / 1"
                 animationDuration={720}
                 margin={{ top: 12, right: 8, bottom: 22, left: 8 }}
@@ -369,12 +361,8 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
               </LineChart>
             </div>
           ) : (
-            <EmptyState
-              title="هنوز داده‌ای برای این هفته نیست"
-              description="با اولین فعالیت، مسیرت روی این نمودار شکل می‌گیرد."
-            />
+            <EmptyState title="هنوز داده‌ای برای این هفته نیست" description="با اولین فعالیت، مسیرت روی این نمودار شکل می‌گیرد." />
           )}
-
           <div className="home-week-footer">
             <span>میانگین هفته</span>
             <strong className="num">{weeklyAverage}%</strong>
@@ -383,86 +371,41 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
 
         <article className="home-surface home-momentum-panel">
           <SectionHeader title="Momentum" />
-
           <div className="momentum-score">
             <strong className="num">{weeklyAverage}</strong>
             <span>نظم این هفته</span>
           </div>
-
           <div className="momentum-breakdown">
-            <div>
-              <span>عادت‌ها</span>
-              <ProgressBar
-                label="عادت‌ها"
-                value={stats.total_habits ? (stats.completed_habits / stats.total_habits) * 100 : 0}
-                showValue={false}
-                size="sm"
-              />
-            </div>
-
-            <div>
-              <span>تمرکز</span>
-              <ProgressBar
-                label="تمرکز"
-                value={Math.min(100, focus.today_minutes)}
-                showValue={false}
-                size="sm"
-              />
-            </div>
-
-            <div>
-              <span>چک‌لیست</span>
-              <ProgressBar
-                label="چک‌لیست"
-                value={stats.total_checklist ? (stats.completed_checklist / stats.total_checklist) * 100 : 0}
-                showValue={false}
-                size="sm"
-              />
-            </div>
+            <div><span>عادت‌ها</span><ProgressBar label="عادت‌ها" value={stats.total_habits ? (stats.completed_habits / stats.total_habits) * 100 : 0} showValue={false} size="sm" /></div>
+            <div><span>تمرکز</span><ProgressBar label="تمرکز" value={Math.min(100, focus.today_minutes)} showValue={false} size="sm" /></div>
+            <div><span>چک‌لیست</span><ProgressBar label="چک‌لیست" value={stats.total_checklist ? (stats.completed_checklist / stats.total_checklist) * 100 : 0} showValue={false} size="sm" /></div>
           </div>
         </article>
       </section>
 
       {calories !== null && (
         <section className="home-surface home-calorie-strip">
-          <div>
-            <span className="home-kicker">NUTRITION</span>
-            <strong>{calories} / {calorieTarget || '—'} kcal</strong>
-          </div>
-          <button type="button" onClick={() => onNavigate('calories')}>
-            ثبت وعده <span aria-hidden="true">←</span>
-          </button>
+          <div><span className="home-kicker">NUTRITION</span><strong>{calories} / {calorieTarget || '—'} kcal</strong></div>
+          <button type="button" onClick={() => onNavigate('calories')}>ثبت وعده <span aria-hidden="true">←</span></button>
         </section>
       )}
 
       <section className="home-surface home-activity">
         <SectionHeader
           title="فعالیت‌های اخیر"
-          action={
-            <button className="dash-link" type="button" onClick={() => onNavigate('activity')}>
-              همه فعالیت‌ها
-            </button>
-          }
+          action={<button className="dash-link" type="button" onClick={() => onNavigate('activity')}>همه فعالیت‌ها</button>}
         />
-
-        {(activity?.events ?? []).length === 0 ? (
-          <EmptyState
-            title="هنوز فعالیتی ثبت نشده"
-            description="اولین قدم امروزت را بردار."
-          />
+        {recent.length === 0 ? (
+          <EmptyState title="هنوز فعالیتی ثبت نشده" description="اولین قدم امروزت را بردار." />
         ) : (
           <ol className="activity-timeline">
-            {(activity?.events ?? []).slice(0, 6).map((event) => (
+            {recent.map((event) => (
               <li className="activity-event" key={event.id}>
                 <span className="ae-time">{eventTime(event.occurredAt)}</span>
                 <span className="ae-mark" aria-hidden="true">
                   <ZentraIcon name={EVENT_ICON[event.type] ?? 'activity'} size={14} />
                 </span>
-                <button
-                  type="button"
-                  className="ae-body"
-                  onClick={() => onNavigate('activity')}
-                >
+                <button type="button" className="ae-body" onClick={() => onNavigate('activity')}>
                   <strong>{event.title}</strong>
                   <small>
                     {EVENT_LABELS[event.type]}
@@ -472,7 +415,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
                 <span className="ae-meta">
                   {event.durationMinutes
                     ? event.durationMinutes + 'm'
-                    : (EVENT_STATUS[event.status] ?? '')}
+                    : (event.status ? EVENT_STATUS[event.status] : '')}
                 </span>
               </li>
             ))}
@@ -482,9 +425,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
 
       <p className="home-footer-note">تقدیم به M 💜</p>
 
-      {reportOpen && report && (
-        <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />
-      )}
+      {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
     </main>
   )
 }
@@ -492,12 +433,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
 
 function HomeSkeleton() {
   return (
-    <div
-      className="home-view home-skeleton"
-      role="status"
-      aria-busy="true"
-      aria-label="در حال بارگذاری خانه"
-    >
+    <div className="home-view home-skeleton" role="status" aria-busy="true" aria-label="در حال بارگذاری خانه">
       <header className="home-topbar">
         <div className="home-skeleton-profile">
           <Skeleton width="58px" height="58px" radius="50%" />
@@ -509,13 +445,11 @@ function HomeSkeleton() {
         </div>
         <Skeleton width="220px" height="44px" radius="999px" />
       </header>
-
       <section className="home-skeleton-command">
         <Skeleton width="90px" height="11px" />
         <Skeleton width="290px" height="32px" />
         <Skeleton width="360px" height="14px" />
       </section>
-
       <section className="home-skeleton-now">
         <div>
           <Skeleton width="90px" height="11px" />
@@ -525,15 +459,12 @@ function HomeSkeleton() {
         </div>
         <Skeleton width="154px" height="154px" radius="50%" />
       </section>
-
       <div className="home-skeleton-row">
         <Skeleton height="128px" />
         <Skeleton height="128px" />
         <Skeleton height="128px" />
       </div>
-
       <Skeleton height="12px" radius="999px" />
-
       <div className="home-skeleton-row home-skeleton-row-wide">
         <Skeleton height="260px" />
         <Skeleton height="260px" />
