@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **09 — Progress + single Analysis** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **10 — Focus** · Status: **complete**
 
 ---
 
@@ -293,11 +293,32 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) a two-value comparison is not a chart, and duplicating the numbers immediately above it in slab form is the kind of visual noise §58 calls out; (b) "one analysis system" is satisfied by one component with two entry points rather than two implementations, and the deep route stays for links while navigation keeps pointing at Progress.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. Suite deterministic.
 
+### Milestone 10 — Focus — **COMPLETE** (verification milestone, no product code changed)
+
+- **Current milestone:** 10 (complete) → next: 11
+- **Status:** complete
+- **Files changed:** `docs/AI_STATE.md`
+- **Files created / removed:** none
+- **What was implemented:** nothing to change — every clause of §16 was verified and holds:
+  - **The timer is genuinely timestamp-based.** `lib/focusTimer.ts` derives remaining time from `deadlineMs - Date.now()` (never from a tick counter), tracks `startedAtMs`/`pausedSeconds`, persists to `zentra-focus-shared-v1`, and refreshes the document title once a second.
+  - **Refresh survival proven end-to-end, not assumed.** With a server-side active session (25 minutes planned), a full page reload restored it: the ring showed **۱۸:۳۰ remaining**, "در حال اجرا", and the arc at roughly three quarters. 25:00 minus the ~6.5 minutes the session had genuinely been running matches the backend's own `actual_seconds`, so the two clocks agree.
+  - **Controls work through a real click sequence:** pause (توقف موقت) turns into ادامه مطالعه and back, finish-early (پایان پارت) and cancel (لغو) are present, and the duration presets are correctly disabled while a session runs.
+  - **Dismiss stops the sound immediately (§16's strict clause).** `acknowledgeFocusAlarm()` calls `stopFocusAlarm()`, which silences the ringing and closes the AudioContext and clears the repeat interval — source-verified, alongside one-shot / repeat / continuous alarm modes and an end-of-session sound stepper.
+  - **Audio settings are real controls:** nine ambience tracks with favourites and library tabs plus a volume slider, exercised properly in milestone 12.
+- **Tests run:** unchanged — **108 frontend / 431 backend** (no product code touched this milestone; both suites were green earlier in this session).
+- **Build / typecheck / lint:** unchanged and green — nothing was modified to build.
+- **Visual QA result:** Playwright on `/focus` at 1280 with **0 page errors**, screenshots `shots/m10/focus-restored-1280x800.png` and `focus-controls-1280x800.png`, both inspected: the restored timer, the ambience library, the alarm-mode switch, the dark-timer toggle and today's empty session state all render correctly.
+- **Housekeeping:** an early probe started a real session against the dev backend; the session is no longer active (`/api/focus/sessions/active` → `session: null`), so no test residue remains in the user's dev account.
+- **Remaining work:** milestones 11–29.
+- **Exact next step:** Milestone 11 — Advanced Focus, the directive's flagship. Verify the pre-start fields (subject, topic, goal, duration, difficulty, has-tests) and the study part flow; confirm the planned-vs-actual split is what reaches storage (milestone 02 proved the arithmetic and restart survival in the backend, so this is the UI half); check the Test Review screen renders Total/Attempted/Correct/Wrong/Unanswered/Accuracy with the impossible-state refusals visible in the UI; confirm the study-distribution visualisation and the canonical `NumberStepper` replace any browser-native controls; verify the desktop two-column versus stacked mobile composition; then screenshot and commit.
+- **Important decisions:** (a) a milestone that finds nothing broken is still a milestone — recording verified behaviour with evidence prevents the next session from re-auditing it; (b) the "no clock found" scare was my probe's leaf-text regex missing a timer split across elements, not a rendering failure — again, verify before changing anything; (c) probe-created server state is cleaned up rather than left for the user to find.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. Suite deterministic.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
