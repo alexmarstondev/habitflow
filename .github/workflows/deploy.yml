@@ -1,7 +1,9 @@
-name: deploy
+name: ci
 
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -9,66 +11,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: Deploy to Railway
+  verify:
+    name: Verify build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-      - name: Check deployment configuration
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_ENVIRONMENT: ${{ vars.RAILWAY_ENVIRONMENT }}
-          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-        run: |
-          missing=0
-          [ -n "$RAILWAY_TOKEN" ] || { echo "::error::Missing repository secret RAILWAY_TOKEN (Settings > Secrets and variables > Actions)"; missing=1; }
-          [ -n "$RAILWAY_PROJECT_ID" ] || { echo "::error::Missing repository variable RAILWAY_PROJECT_ID"; missing=1; }
-          [ -n "$RAILWAY_SERVICE" ] || { echo "::error::Missing repository variable RAILWAY_SERVICE"; missing=1; }
-          # The environment is validated too: left empty, the CLI silently falls
-          # back to whatever it considers default, which is how a deploy ends up
-          # in the wrong environment without a single warning.
-          [ -n "$RAILWAY_ENVIRONMENT" ] || { echo "::error::Missing repository variable RAILWAY_ENVIRONMENT"; missing=1; }
-          if [ "$missing" -ne 0 ]; then
-            echo "Target: project=$RAILWAY_PROJECT_ID environment=$RAILWAY_ENVIRONMENT service=$RAILWAY_SERVICE"
-            exit "$missing"
-          fi
-          echo "Target: project=$RAILWAY_PROJECT_ID environment=$RAILWAY_ENVIRONMENT service=$RAILWAY_SERVICE"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
 
-      - run: npm install -g @railway/cli
+      - name: Typecheck + build
+        working-directory: frontend
+        run: npm run build
 
-      - name: Deploy
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_ENVIRONMENT: ${{ vars.RAILWAY_ENVIRONMENT }}
-          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-        # Every target is passed as an explicit flag rather than left to the
-        # CLI's implicit project/environment resolution, so the run cannot
-        # deploy to a neighbouring project or environment by accident.
-        run: |
-          railway up \
-            --detach \
-            --yes \
-            --project "$RAILWAY_PROJECT_ID" \
-            --environment "$RAILWAY_ENVIRONMENT" \
-            --service "$RAILWAY_SERVICE"
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
 
-      - name: Report deployment status
-        if: always()
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_ENVIRONMENT: ${{ vars.RAILWAY_ENVIRONMENT }}
-          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-        run: railway status || echo "railway status unavailable"
+      - name: Report commit
+        run: echo "Verified commit ${GITHUB_SHA}. Railway deployment is handled by the connected Railway GitHub source."
