@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Circle } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, Play, Sparkles } from 'lucide-react'
 import {
   getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, toggleHabit,
-  type ActivityEvent, type ActivityRow, type DailyReportResponse,
+  type ActivityEvent, type DailyReportResponse,
   type DashboardResponse, type LevelInfo,
 } from '../api'
 import { qk, useApiQuery, useRefresh } from '../queries'
@@ -11,7 +11,6 @@ import { Avatar } from '../components/ui/Avatar'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { DailyReportDialog } from '../components/DailyReportDialog'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { StatBlock } from '../components/ui/StatBlock'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -21,8 +20,8 @@ import { ZentraIcon, type ZentraName } from '../components/ui/ZentraIcon'
 import { LineChart } from '../components/ui/charts/line-chart'
 import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
-import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
-import { isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import { animatePageEnter } from '../lib/motion/anime'
+import { isoDay, parseDay, percentOf } from '../lib/format'
 import './Dashboard.css'
 
 type Props = {
@@ -58,17 +57,6 @@ const EVENT_STATUS: Record<string, string> = {
   completed: 'تکمیل شد', submitted: 'ثبت شد', abandoned: 'رها شد',
 }
 
-/** شنبه → جمعه, the Persian week order; `day` is JS `Date.getDay()` (0=Sunday). */
-const WEEK_RHYTHM: { day: number; label: string; name: string }[] = [
-  { day: 6, label: 'ش', name: 'شنبه' },
-  { day: 0, label: 'ی', name: 'یکشنبه' },
-  { day: 1, label: 'د', name: 'دوشنبه' },
-  { day: 2, label: 'س', name: 'سه‌شنبه' },
-  { day: 3, label: 'چ', name: 'چهارشنبه' },
-  { day: 4, label: 'پ', name: 'پنجشنبه' },
-  { day: 5, label: 'ج', name: 'جمعه' },
-]
-
 type NextAction = {
   key: 'today' | 'focus' | 'habits' | 'checklist' | 'calories' | 'report'
   message: string
@@ -76,11 +64,7 @@ type NextAction = {
   view?: View
 }
 
-/**
- * One prioritised suggestion (Section 4). Fixed precedence — Focus > Habits >
- * Checklist — and never more than one primary action. Calories is a coming
- * soon destination, so it never becomes the thing Home pushes you toward.
- */
+
 function nextActionFor(input: {
   viewingToday: boolean
   submitted: boolean
@@ -89,26 +73,26 @@ function nextActionFor(input: {
   pendingChecklist: number
 }): NextAction {
   if (!input.viewingToday) {
-    return { key: 'today', message: 'در حال مرور روز دیگری هستی؛ اقدام بعدی فقط برای امروز است.', cta: 'بازگشت به امروز' }
+    return { key: 'today', message: 'روز دیگری را مرور می‌کنی؛ برای ادامه مسیر به امروز برگرد.', cta: 'بازگشت به امروز' }
   }
   if (input.submitted) {
-    return { key: 'report', message: 'امروزت ثبت شد.', cta: 'گزارش روز' }
+    return { key: 'report', message: 'گزارش امروزت آماده است.', cta: 'دیدن گزارش روز' }
   }
   if (input.focusMinutes === 0) {
-    return { key: 'focus', message: 'یک جلسه تمرکز امروز شروع کن', cta: 'شروع تمرکز', view: 'focus' }
+    return { key: 'focus', message: 'قبل از هر چیز، یک جلسه تمرکز شروع کن.', cta: 'شروع تمرکز', view: 'focus' }
   }
   if (input.pendingHabits > 0) {
     return {
       key: 'habits',
-      message: `${toFaDigits(String(input.pendingHabits))} عادت برای تکمیل باقی مانده`,
-      cta: 'ادامه بده',
+      message: input.pendingHabits + ' عادت برای تکمیل باقی مانده.',
+      cta: 'تکمیل عادت‌ها',
       view: 'habits',
     }
   }
   if (input.pendingChecklist > 0) {
-    return { key: 'checklist', message: 'چک‌لیست امروز ناقص است', cta: 'ادامه بده', view: 'checklist' }
+    return { key: 'checklist', message: 'چک‌لیست امروز هنوز کامل نشده.', cta: 'ادامه چک‌لیست', view: 'checklist' }
   }
-  return { key: 'report', message: 'همه‌چیز امروز ثبت شد.', cta: 'گزارش روز' }
+  return { key: 'report', message: 'امروزت کامل و ثبت‌شده است.', cta: 'دیدن گزارش روز' }
 }
 
 function eventTime(iso: string): string {
@@ -129,7 +113,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [actionError, setActionError] = useState('')
   const [completing, setCompleting] = useState(false)
-  const [celebrate, setCelebrate] = useState(false)
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportBusy, setReportBusy] = useState(false)
@@ -140,91 +123,13 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const refreshOverview = useRefresh(qk.overview)
   const error = overviewFailed && !overview ? 'بارگذاری داشبورد ناموفق بود.' : ''
 
-  // The last 3–5, not a second full Activity page.
-  const recent = (activity?.events ?? []).slice(0, 5)
+  const recent = (activity?.events ?? []).slice(0, 6)
 
-  // Micro-motion (Anime.js): Home's activity feed is the one list without a
-  // CSS stagger — reveal it once, when data actually lands. No-op when empty
-  // or under reduced motion (handled inside the helper).
-  useEffect(() => {
-    animatePageEnter('.home-activity .activity-event', { delayStep: 45, duration: 340 })
-  }, [recent.length])
-
-  // Percent counts through on change (check-off, date switch) — never on load.
-  // Both targets live past the loading gates below; a null board just skips.
   const boardPercent = board && board.stats.total_items > 0
     ? percentOf(board.stats.completed_items, board.stats.total_items)
     : null
-  useCountThrough(boardPercent, '.home-status-pct', (v) => toFaDigits(String(Math.round(v))))
-  // …and the hero ring's centre number ticks alongside it (the arc itself is
-  // CSS-transitioned in motion.css).
-  useCountThrough(boardPercent, '.home-hero .ring strong', (v) => `${toFaDigits(String(Math.round(v)))}%`)
-
-  const [lastSynced, setLastSynced] = useState(data)
-  if (data && data !== lastSynced) {
-    setLastSynced(data)
-    setBoard(data)
-  }
 
   const nextHabit = board?.habits.find((h) => !h.completed) ?? null
-
-  async function completeNext() {
-    if (!nextHabit || completing || !board) return
-    setActionError('')
-    setCompleting(true)
-    const prevBoard = board
-    setBoard({
-      ...board,
-      habits: board.habits.map((h) => h.id === nextHabit.id ? { ...h, completed: true } : h),
-      stats: {
-        ...board.stats,
-        completed_habits: board.stats.completed_habits + 1,
-        completed_items: board.stats.completed_items + 1,
-        progress: board.stats.total_items > 0
-          ? Math.round(((board.stats.completed_items + 1) / board.stats.total_items) * 100)
-          : board.stats.progress,
-      },
-    })
-    try {
-      await toggleHabit(nextHabit.id, board.today)
-      if (document.documentElement.dataset.motion !== 'reduced') {
-        setCelebrate(true)
-        window.setTimeout(() => setCelebrate(false), 950)
-      }
-
-      const fresh = await getDashboard()
-      setBoard(fresh)
-      onDashboardChanged?.(fresh)
-      // Re-read the overview so the ring and focus counts follow the toggle. If
-      // that refetch fails the query keeps the data it already holds, so a
-      // completed habit can never knock the page over to an error state.
-      void refreshOverview()
-    } catch {
-      setBoard(prevBoard)
-      setActionError('ثبت عادت انجام نشد؛ وضعیت قبلی حفظ شد.')
-    } finally { setCompleting(false) }
-  }
-
-  async function openDailyReport() {
-    if (reportBusy) return
-    setActionError('')
-    setReportBusy(true)
-    try {
-      setReport(await getDailyReport(board?.selected_date))
-      setReportOpen(true)
-    } catch {
-      setActionError('گزارش روز بارگذاری نشد.')
-    } finally {
-      setReportBusy(false)
-    }
-  }
-
-  function runAction(action: NextAction) {
-    if (action.key === 'report') { void openDailyReport(); return }
-    if (action.key === 'today') { onDateChange?.(board?.today ?? ''); return }
-    if (action.key === 'habits') { void completeNext(); return }
-    if (action.view) onNavigate(action.view)
-  }
 
   if (error) return <ErrorState message={error} />
   if (loading || !overview || !board) return <HomeSkeleton />
@@ -232,13 +137,10 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const { profile, week_activity: week, focus } = overview
   const level: LevelInfo = profile.level
   const stats = board.stats
-  const firstName = profile.display_name.trim().split(/\s+/)[0] || ''
   const weeklyAverage = week.length ? Math.round(week.reduce((sum, row) => sum + row.score, 0) / week.length) : 0
   const submitted = profile.today.submitted
   const streak = profile.checkin_streak.current
-  const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
   const viewingToday = board.selected_date === board.today
-  const selectedDateLabel = viewingToday ? 'امروز' : board.selected_jalali_date
   const pendingChecklist = board.checklist.filter((item) => !item.done).length
   const pendingHabits = stats.total_habits - stats.completed_habits
 // Calories are a beta destination, and the backend happily answers with a
@@ -264,23 +166,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
   })
 
   const todayPercent = percentOf(stats.completed_items, stats.total_items)
-  const statusLine: ReactNode = stats.total_items > 0
-    ? <span>امروز <b className="home-status-pct">{toFaDigits(String(todayPercent))}</b>٪ پیش رفتی</span>
-    : 'امروزت رو شروع کن'
-
-  // Today's real items — habits first, then checklist — as one ✓/○ list.
-  const heroItems: { key: string; text: string; done: boolean }[] = [
-    ...board.habits.slice(0, 3).map((habit) => ({ key: `h-${habit.id}`, text: habit.name, done: habit.completed ?? false })),
-    ...board.checklist.slice(0, 3).map((item) => ({ key: `c-${item.id}`, text: item.text, done: item.done ?? false })),
-  ].slice(0, 5)
-
-  const groups: { date: string; events: ActivityEvent[] }[] = []
-  for (const event of recent) {
-    const date = event.occurredAt.slice(0, 10)
-    const last = groups[groups.length - 1]
-    if (last && last.date === date) last.events.push(event)
-    else groups.push({ date, events: [event] })
-  }
+  const selectedIsToday = viewingToday
 
   return (
     <main className="home-view">
