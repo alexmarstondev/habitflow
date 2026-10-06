@@ -128,6 +128,10 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
     }
   }, [finished])
 
+  // Planned vs actual is a ratio. With no plan there is nothing to be at
+  // proportion of, so it reads 0 rather than NaN or Infinity.
+  const plannedActualPercent = focusStats.planned > 0 ? (focusStats.actual / focusStats.planned) * 100 : 0
+
   const testTotals = useMemo(() => studySessions.reduce((totals, session) => ({
     total: totals.total + (session.tests_total ?? 0),
     correct: totals.correct + (session.tests_correct ?? 0),
@@ -222,10 +226,14 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
                 <StatBlock label="برنامه‌ریزی‌شده" value={`${fa(Math.round(focusStats.planned))} دقیقه`} />
                 <StatBlock label="واقعی" value={`${fa(Math.round(focusStats.actual))} دقیقه`} />
               </div>
-              <ChartLine variant="bar" data={[
-                { label: 'برنامه', value: Math.round(focusStats.planned) },
-                { label: 'واقعی', value: Math.round(focusStats.actual) },
-              ]} unit=" دقیقه" height={160} />
+              {/* Two bars is not a chart: each one claimed half the width and read
+                  as a solid block, repeating the numbers printed just above.
+                  The comparison is a ratio, so it is drawn as the ratio it is -
+                  two canonical progress bars against the planned time. */}
+              <div className="analytics-planned-actual">
+                <ProgressBar label="برنامه‌ریزی‌شده" value={100} showValue />
+                <ProgressBar label="واقعی" value={plannedActualPercent} showValue />
+              </div>
             </>}
 
             {domain === 'study' && <>

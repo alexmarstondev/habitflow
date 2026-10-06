@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **08 — Activity** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **09 — Progress + single Analysis** · Status: **complete**
 
 ---
 
@@ -271,11 +271,33 @@ Gaps found (evidence-based, not assumed):
 - **Important decisions:** (a) "custom" replaces "all" rather than being added alongside it — five ranges is what the directive specifies, and an open-ended "everything" filter was the weaker option; (b) the frontend uses `from`/`to` that the backend already documented, so no API change was needed; (c) an incomplete fixture produced two alarming-looking numbers and neither was an app bug — the response was to fix the fixture and re-verify, not to patch the UI.
 - **Known blockers:** unchanged — Railway deploy credentials still absent. Suite deterministic.
 
+### Milestone 09 — Progress + single Analysis — **COMPLETE**
+
+- **Current milestone:** 09 (complete) → next: 10
+- **Status:** complete
+- **Files changed:** `frontend/src/views/AnalyticsPage.tsx`, `frontend/src/ui.css`, `docs/AI_STATE.md`
+- **Files created:** none
+- **Files removed:** none
+- **What was implemented:**
+  - **§14 verified in full.** Progress exposes the eight required domains — نمای کلی، فوکوس، عادت‌ها، مطالعه، تغذیه، استمرار، XP و سطوح، تحلیل — each following the Current → Trend → Change template with a real delta and its window label (مقدار فعلی ۸۱٪، ‎+۳٫۱، امروز).
+  - **One analysis system, proven rather than asserted.** `AnalyticsPage` accepts an `embedded` prop and Progress renders it **inside its own header and tab bar**; switching to تحلیل keeps the URL at `/progress` and reveals the analysis's own range tabs (۷ روز / ۳۰ روز / ۹۰ روز / یک سال) rather than navigating away. The `/analytics` deep route still resolves standalone, as the master directive requires, and **no nav item points at it** — analytics is reachable only through Progress.
+  - **§15 confirmed in the chart engine.** `use-animated-series-path.ts` retains the currently displayed points and interpolates from the old path to the new one whenever the data signature changes, so a range or domain change is a smooth dataset transition rather than a replayed entrance animation; the clip-path reveal is a separate, mount-driven effect.
+  - **Fixed: planned-vs-actual was two solid red slabs.** It was a `ChartLine variant="bar"` fed exactly two data points (برنامه / واقعی), so each bar claimed half the panel width, and it duplicated the two StatBlocks printed directly above it. The comparison is a ratio, so it is now drawn as the ratio it is — two canonical `ProgressBar`s measured against the planned time (۱۰۰٪ against ۹۳٪ in the fixture) — with an explicit guard so a zero plan reads 0 instead of NaN or Infinity.
+- **Tests run:** frontend **108 passed** (unchanged). Backend untouched — 431 green from milestone 02.
+- **Build result:** green (`vite build` ✓)
+- **Typecheck result:** green (`tsc -b` ✓)
+- **Lint result:** green (`eslint .` ✓)
+- **Visual QA result:** Playwright at 1280 and 390 with **0 console errors**: eight domain tabs in order, the metric head with its delta, and the analytics tab embedding in place with six charts. Screenshots `shots/m09/progress-{overview,analytics}-{1280x800,390x844}.png`, inspected before and after the change — the two red blocks are gone.
+- **Remaining work:** milestones 10–29.
+- **Exact next step:** Milestone 10 — Focus. Audit the timer against §16: real, accurate, timestamp-based; start / pause / resume / finish / finish-early; an alarm with sound, volume, dismiss (dismiss must stop the sound immediately) and snooze where supported; and functional audio settings. Confirm an active session survives a refresh (milestone 02 added backend proof for persistence — the UI half still needs verifying), then screenshot and commit.
+- **Important decisions:** (a) a two-value comparison is not a chart, and duplicating the numbers immediately above it in slab form is the kind of visual noise §58 calls out; (b) "one analysis system" is satisfied by one component with two entry points rather than two implementations, and the deep route stays for links while navigation keeps pointing at Progress.
+- **Known blockers:** unchanged — Railway deploy credentials still absent. Suite deterministic.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ ·
 05 App shell/navigation · 06 Loading/global motion · 07 Home · 08 Activity · 09 Progress+Analysis ·
 10 Focus · 11 Advanced Focus · 12 Audio · 13 Calories Beta · 14 XP/Levels · 15 Leaderboard ·
 16 Challenges+Achievements · 17 Groups+Telegram · 18 Calendar · 19 Profile · 20 Settings+Connections ·
