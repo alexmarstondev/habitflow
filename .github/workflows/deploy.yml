@@ -35,7 +35,15 @@ jobs:
           [ -n "$RAILWAY_TOKEN" ] || { echo "::error::Missing repository secret RAILWAY_TOKEN (Settings > Secrets and variables > Actions)"; missing=1; }
           [ -n "$RAILWAY_PROJECT_ID" ] || { echo "::error::Missing repository variable RAILWAY_PROJECT_ID"; missing=1; }
           [ -n "$RAILWAY_SERVICE" ] || { echo "::error::Missing repository variable RAILWAY_SERVICE"; missing=1; }
-          exit $missing
+          # The environment is validated too: left empty, the CLI silently falls
+          # back to whatever it considers default, which is how a deploy ends up
+          # in the wrong environment without a single warning.
+          [ -n "$RAILWAY_ENVIRONMENT" ] || { echo "::error::Missing repository variable RAILWAY_ENVIRONMENT"; missing=1; }
+          if [ "$missing" -ne 0 ]; then
+            echo "Target: project=$RAILWAY_PROJECT_ID environment=$RAILWAY_ENVIRONMENT service=$RAILWAY_SERVICE"
+            exit "$missing"
+          fi
+          echo "Target: project=$RAILWAY_PROJECT_ID environment=$RAILWAY_ENVIRONMENT service=$RAILWAY_SERVICE"
 
       - run: npm install -g @railway/cli
 
@@ -45,4 +53,22 @@ jobs:
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
           RAILWAY_ENVIRONMENT: ${{ vars.RAILWAY_ENVIRONMENT }}
           RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-        run: railway up --detach --yes
+        # Every target is passed as an explicit flag rather than left to the
+        # CLI's implicit project/environment resolution, so the run cannot
+        # deploy to a neighbouring project or environment by accident.
+        run: |
+          railway up \
+            --detach \
+            --yes \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT" \
+            --service "$RAILWAY_SERVICE"
+
+      - name: Report deployment status
+        if: always()
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT: ${{ vars.RAILWAY_ENVIRONMENT }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+        run: railway status || echo "railway status unavailable"
