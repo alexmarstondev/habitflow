@@ -732,13 +732,48 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestone 17 — Groups + Telegram — **COMPLETE by verification** (no code change warranted)
+
+- **Current milestone:** 17 (complete) → next: 18
+- **Status:** complete · **Files changed:** `docs/AI_STATE.md` only
+- **§17 / §9.12 role enforcement is genuinely server-side.** All three mutating
+  group endpoints funnel through `_group_role_or_403`, which resolves the group and
+  the caller's role **on the server** and raises 403 otherwise. Nothing trusts a
+  client-supplied role or member id:
+  | Endpoint | Gate | Extra rule enforced |
+  |---|---|---|
+  | `PATCH /api/groups/{chat_id}` | `admin` | rename/description/timezone/deadline/active |
+  | `POST /api/groups/{chat_id}/members/{target}/role` | `owner` | self-promotion rejected; any role that is not `admin` is normalised down to `member` |
+  | `DELETE /api/groups/{chat_id}/members/{target}` | `admin` | self-removal rejected; the owner can never be removed (no ownership-transfer flow exists) |
+
+  Every one of them also calls `require_authenticated_user(...)` first, so the role
+  check is never reached without a real identity.
+- **§9.12 Telegram mapping is a real link, never an assumed "connected".**
+  Membership resolves through the explicit linking table — `email_auth.telegram_linked_id`
+  (documented at `api.py:1375` and `services/groups.py:144`), never a client flag.
+  The states the UI reads are both derived from stored facts rather than optimism:
+  - group detail exposes `"telegram_linked": bool(group.get("telegram_chat_id"))`,
+    so it is true only when a chat id was actually stored;
+  - the user's own connection state requires **both** the linked flag **and** a
+    non-empty `telegram_linked_id` (`api.py:2883`), not the flag alone.
+- **Why no code change:** the directive reserves code changes for things named
+  broken, and §22 says findings outside a stage get logged rather than silently
+  "fixed". Rewriting correct authorization to generate a diff would be exactly the
+  risk this project is trying to remove.
+- **Exact next step:** Milestone 18 — Calendar. Verify month navigation reaches
+  arbitrarily far back, that historical days never disappear when navigating away
+  and back, and that the day cell indicators read real stored data.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ ·
 
 Remaining, in the order they will be run:
-17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
