@@ -903,13 +903,54 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestone 28 — Full regression — **COMPLETE** (one gap remains, documented not hidden)
+
+- **Current milestone:** 28 (complete) → next: 29
+- **Status:** complete · **Files changed:** `docs/AI_STATE.md` only
+- **Both suites green end to end:** backend **439 passed** (148s), frontend **108
+  passed** across 13 files, `npm run build` and `npm run lint` clean.
+- **The directive's explicit critical Focus check is locked in tests and passing.**
+  `test_focus_golden_invariants.py` asserts the exact case: `planned_duration == 90`
+  preserved on the session, **after completion** and **after a reload from disk**
+  (never overwritten to match the 15 actually spent), and 20 total / 12 correct /
+  5 wrong / 3 unanswered → **attempted 17, accuracy 70.588235%**.
+- **§0.4's three Stage-0 regression tests are present and passing**
+  (`test_focus_stage0_persistence.py`): completion persists **exactly one** session
+  row and **exactly one** XP event *read back off disk*, a failed save never becomes
+  a false 200, and an invalid TestResult leaves the session uncompleted.
+- **§6 restart coverage** is real, not simulated in memory: `test_persistence_restart.py`
+  points the store at a scratch directory, writes through the production write paths,
+  then re-reads as a fresh process would — covering habits, daily activity, checklist,
+  the XP ledger (including replay idempotency), achievement unlock timestamps and
+  identity/avatar.
+- **Browser regression:** the 102-combination sweep from milestone 27 (17 routes × 6
+  breakpoints) is clean — no horizontal overflow, no page errors — and every fix made
+  this session was re-verified in it.
+- **Known gap, stated plainly: the Calendar restart proof is still missing.** I
+  attempted it twice this session and reverted both times. The obstacle is
+  `backend.main.data` being a **module-level global that is re-bootstrapped from the
+  real data file when the test client boots**, which invalidates an injected session
+  cookie and returns an error payload instead of history. The isolated-store fixture
+  pattern from `test_persistence_restart.py` isolates the *paths* but not the
+  already-imported module reference. Fixing this properly means giving the store a
+  genuine injection seam, which is a refactor of shared test infrastructure and was
+  not something to land silently inside a regression milestone. **Until then,
+  "Calendar history survives a backend restart" is asserted only by the two existing
+  endpoint tests, not by a restart test.**
+- **Exact next step:** Milestone 29 — production QA. Confirm what is deployed matches
+  what is verified in source, with live proof rather than assumption. This is
+  currently **blocked on infrastructure**, not on code.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job at all after
+  the concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ · 24 Post-login ✅ · 25 Landing ✅ · 26 Daily Report ✅ · 27 Responsive/A11y/Perf ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ · 24 Post-login ✅ · 25 Landing ✅ · 26 Daily Report ✅ · 27 Responsive/A11y/Perf ✅ · 28 Full regression ✅ ·
 
 Remaining, in the order they will be run:
-28 Full regression → 29 Production QA.
+29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
