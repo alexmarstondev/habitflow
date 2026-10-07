@@ -18,12 +18,16 @@
   --ink: #ffffff;
   --muted: #8b8b95;
 
-  /* --- accent --- */
-  --accent: #ff3347;
-  --accent-bright: #ff5a6d;
-  --accent-soft: rgba(255,51,71,.15);
-  --accent-glow: rgba(255,51,71,.25);
-  --on-accent: #fff;
+  /* --- accent ---
+     Emerald is the Zentra identity. The previous accent was crimson, which made
+     "brand", "active", "danger" and "live" the same colour on screen: the active
+     nav row, the primary CTA and the focus ring all read as errors. Red is now
+     reserved for --danger only, so a red pixel always means something is wrong. */
+  --accent: #10b981;
+  --accent-bright: #34d399;
+  --accent-soft: rgba(16,185,129,.15);
+  --accent-glow: rgba(16,185,129,.28);
+  --on-accent: #04140e;
 
   /* --- status --- */
   --success: #36c08a;
@@ -40,9 +44,9 @@
   --heat-perfect: #ffd166;
 
   /* --- charts --- */
-  --chart-1: #c1494c;
-  --chart-2: #4aa8ff;
-  --chart-3: #e6a23c;
+  --chart-1: #10b981;
+  --chart-2: #38bdf8;
+  --chart-3: #fbbf24;
 
   /* --- depth / shape ---
      One elevation ladder, one name each. `1 < card < 2 < 3` reads low to
@@ -1626,11 +1630,11 @@
   --line-soft: rgba(196, 214, 239, .08);
   --ink: #f3f6fb;
   --muted: #9aa8bc;
-  --accent: #c1494c;
-  --accent-bright: #e06a6d;
-  --accent-soft: rgba(193, 73, 76, .18);
-  --accent-glow: rgba(193, 73, 76, .3);
-  --theme-wallpaper: radial-gradient(ellipse at 82% -10%, rgba(193, 73, 76, .2), transparent 36%), linear-gradient(145deg, #080b12, #111a27);
+  --accent: #10b981;
+  --accent-bright: #34d399;
+  --accent-soft: rgba(16, 185, 129, .18);
+  --accent-glow: rgba(16, 185, 129, .3);
+  --theme-wallpaper: radial-gradient(ellipse at 82% -10%, rgba(16, 185, 129, .18), transparent 36%), linear-gradient(145deg, #080b12, #111a27);
   --theme-pattern: radial-gradient(circle, rgba(220, 235, 255, .08) 0 1px, transparent 1.5px);
   --theme-card-sheen: linear-gradient(145deg, rgba(255, 255, 255, .035), transparent 48%);
   --radius: 14px;
