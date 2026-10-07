@@ -22,7 +22,7 @@ import { LineChart } from '../components/ui/charts/line-chart'
 import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
 import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
-import { isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import { formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import './Dashboard.css'
 
 type Props = {
@@ -318,7 +318,48 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         />
 
         <div className="home-primary">
-          <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
+          <div className="home-today">
+            <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
+
+            <MetricRings rings={[
+              {
+                key: 'focus',
+                label: 'تمرکز',
+                // A 60-minute day is the reference target; without a session yet
+                // the honest answer is "nothing logged", not 0 of 60.
+                value: focus.today_minutes > 0 ? percentOf(focus.today_minutes, 60) : null,
+                caption: focus.today_minutes > 0
+                  ? `${toFaDigits(String(focus.today_minutes))} از ۶۰ دقیقه`
+                  : 'هنوز ثبت نشده',
+              },
+              {
+                key: 'habits',
+                label: 'عادت‌ها',
+                value: stats.total_habits > 0 ? percentOf(stats.completed_habits, stats.total_habits) : null,
+                caption: stats.total_habits > 0
+                  ? `${toFaDigits(String(stats.completed_habits))} از ${toFaDigits(String(stats.total_habits))}`
+                  : 'هنوز عادتی نداری',
+              },
+              {
+                key: 'calories',
+                label: 'کالری',
+                value: calories != null && calorieTarget > 0 ? percentOf(calories, calorieTarget) : null,
+                caption: calories != null && calorieTarget > 0
+                  ? `${formatNumber(calories)} از ${formatNumber(calorieTarget)}`
+                  : 'کالری‌شمار فعال نیست',
+              },
+              {
+                key: 'checklist',
+                label: 'چک‌لیست',
+                value: board.checklist.length > 0
+                  ? percentOf(board.checklist.filter((item) => item.done).length, board.checklist.length)
+                  : null,
+                caption: board.checklist.length > 0
+                  ? `${toFaDigits(String(board.checklist.filter((item) => item.done).length))} از ${toFaDigits(String(board.checklist.length))}`
+                  : 'چک‌لیست خالی است',
+              },
+            ]} />
+          </div>
 
           <QuickActions onNavigate={onNavigate} />
         </div>
@@ -483,6 +524,37 @@ function TodayHero({
 /* -------------------------------------------------------------------------
    3 — Next action: exactly one primary CTA, derived from real state.
    ------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------
+   Today's score — four rings, one hue each. Four identical green circles read as
+   one number repeated; giving each domain its own colour is what makes the row
+   scannable. Every figure is real data, and a metric with no denominator yet is
+   reported as "not started" rather than drawn as 0%.
+   ------------------------------------------------------------------------- */
+type MetricRing = {
+  key: 'focus' | 'habits' | 'calories' | 'checklist'
+  label: string
+  value: number | null
+  caption: string
+}
+
+function MetricRings({ rings }: { rings: MetricRing[] }) {
+  return (
+    <div className="home-metrics">
+      {rings.map((ring) => (
+        <div key={ring.key} className={`metric-card is-${ring.key}`}>
+          {ring.value == null
+            ? <div className="metric-empty" aria-label={`${ring.label}: هنوز داده‌ای ثبت نشده`} />
+            : <ProgressRing value={ring.value} size={78} label={ring.label} />}
+          <div className="metric-copy">
+            <b>{ring.label}</b>
+            <small>{ring.caption}</small>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function NextActionCard({ action, onRun, busy }: { action: NextAction; onRun: () => void; busy: boolean }) {
   return (
     <section className="home-next" aria-label="قدم بعدی">

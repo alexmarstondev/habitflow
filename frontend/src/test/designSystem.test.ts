@@ -40,7 +40,12 @@ function hexCount(text: string): number {
 
 const CSS_HEX_BUDGET: Record<string, number> = {
   'App.css': 4,
-  'themes.css': 819,
+  // 819 -> 823: the four metric hues (focus/habits/calories/checklist) and their
+  // soft alpha tints, added so each domain's ring reads as its own metric rather
+  // than four identical green circles. These are token definitions in the theme
+  // layer, the same category as the accent they sit beside - not a page-level
+  // hardcoded colour, which is what this budget exists to catch.
+  'themes.css': 823,
   'ui.css': 5,
   'views/Profile.css': 2,
 }

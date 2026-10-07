@@ -33,6 +33,19 @@
   --accent-glow: rgba(16,185,129,.28);
   --on-accent: #04140e;
 
+  /* --- metric hues ---
+     Each domain gets one hue so four rings read as four different things at a
+     glance instead of four identical green circles. The accent stays ZENTRA's
+     green; these are scoped to their metric, never used for navigation. */
+  --metric-focus: #10b981;
+  --metric-habits: #a78bfa;
+  --metric-calories: #fb923c;
+  --metric-checklist: #38bdf8;
+  --metric-focus-soft: rgba(16, 185, 129, .16);
+  --metric-habits-soft: rgba(167, 139, 250, .16);
+  --metric-calories-soft: rgba(251, 146, 60, .16);
+  --metric-checklist-soft: rgba(56, 189, 248, .16);
+
   /* --- status --- */
   --success: #36c08a;
   --warning: #e6a23c;

@@ -1,4 +1,4 @@
-/* ================================================================
+﻿/* ================================================================
    ZENTRA HOME — PRODUCTIVE, APP-LIKE COMPOSITION
    - Real data/DOM preserved.
    - No new theme system.
@@ -223,6 +223,73 @@
   gap: var(--home-gap);
   align-content: start;
   min-width: 0;
+}
+
+/* ---------- Today's score: mission + four metric rings ---------- */
+
+/* The mission and its four rings share one row, as in the reference: the single
+   next action stays dominant, the metrics read as a scannable scoreboard. */
+.home-today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--home-gap);
+}
+
+.home-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-10);
+}
+
+.metric-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-16) var(--sp-12);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  transition: transform var(--motion-fast) var(--ease-out-quint), border-color var(--motion-fast) linear;
+}
+
+.metric-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line);
+}
+
+.metric-card.is-focus .ring .ring-value { stroke: var(--metric-focus); }
+.metric-card.is-habits .ring .ring-value { stroke: var(--metric-habits); }
+.metric-card.is-calories .ring .ring-value { stroke: var(--metric-calories); }
+.metric-card.is-checklist .ring .ring-value { stroke: var(--metric-checklist); }
+.metric-card.is-focus { box-shadow: inset 0 0 0 1px var(--metric-focus-soft); }
+.metric-card.is-habits { box-shadow: inset 0 0 0 1px var(--metric-habits-soft); }
+.metric-card.is-calories { box-shadow: inset 0 0 0 1px var(--metric-calories-soft); }
+.metric-card.is-checklist { box-shadow: inset 0 0 0 1px var(--metric-checklist-soft); }
+
+.metric-copy {
+  display: grid;
+  gap: var(--sp-4);
+}
+.metric-copy b { font-size: var(--font-size-secondary); font-weight: var(--font-weight-semibold); }
+.metric-copy small { color: var(--muted); font-size: var(--font-size-micro-10); }
+
+/* No denominator yet: an honest dashed placeholder, never a fake 0% ring. */
+.metric-empty {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 1px dashed var(--line);
+  background: var(--surface-2);
+}
+
+@media (max-width: 1080px) {
+  .home-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .home-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-8); }
+  .metric-card { padding: var(--sp-12) var(--sp-8); }
 }
 
 /* ---------- Today: main stage ---------- */
