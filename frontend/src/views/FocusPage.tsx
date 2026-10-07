@@ -75,6 +75,21 @@ const SOUNDS: (Omit<SoundTrack, 'isFavorite'> & { id: SoundKey; icon: LucideIcon
   { id: 'fire', name: 'آتش', category: 'fireplace', url: '/audio/fire.mp3', icon: Flame },
 ]
 
+/** Phase 19 ambience groups. `SoundCategory` stays the internal contract; these
+ *  are the four choices a listener actually makes between. */
+type SoundFilter = 'all' | 'nature' | 'indoor' | 'noise'
+const SOUND_FILTERS: { value: SoundFilter; label: string }[] = [
+  { value: 'all', label: 'همه' },
+  { value: 'nature', label: 'طبیعت' },
+  { value: 'indoor', label: 'فضای داخلی' },
+  { value: 'noise', label: 'نویز' },
+]
+const SOUND_GROUPS: Record<Exclude<SoundFilter, 'all'>, SoundKey[]> = {
+  nature: ['rain', 'forest', 'ocean'],
+  indoor: ['cafe', 'fire', 'library', 'keyboard'],
+  noise: ['brown', 'white'],
+}
+
 /* ---- Web Audio soundscape (generated, no asset files) ---- */
 function makeNoiseBuffer(ctx: AudioContext, kind: 'white' | 'brown') {
   const len = ctx.sampleRate * 2
@@ -309,6 +324,10 @@ export default function FocusPage() {
   const [dailyReportOpen, setDailyReportOpen] = useState(false)
 
   const [sound, setSound] = useState<SoundKey | null>(null)
+  const [soundFilter, setSoundFilter] = useState<SoundFilter>('all')
+  const visibleSounds = soundFilter === 'all'
+    ? SOUNDS
+    : SOUND_GROUPS[soundFilter].map((key) => SOUNDS.find((s) => s.id === key)!).filter(Boolean)
   const [trackVolumes, setTrackVolumes] = useState<Record<string, number>>(() => loadTrackVolumes())
   const [favorites, setFavorites] = useState<string[]>(() => loadFavorites())
   const [loops, setLoops] = useState<Record<string, boolean>>(() => loadLoops())
@@ -1178,8 +1197,18 @@ const storageRestoreDone = useRef(false)
       <aside className="focus-soundscape glass">
         <div className="fs-head"><Waves size={16} /> <b>محیط صوتی</b></div>
         <p className="fs-sub">هر محیط صوتی با لایه‌های جدا و کنترل صدای مستقل ساخته می‌شود؛ برای شروع روی یک گزینه بزن.</p>
+        {/* Phase 19 asks for a category-filterable ambience grid. Nine tracks in
+            one flat list is a wall to scan, so they are grouped by what a listener
+            is actually choosing between rather than by the internal enum. */}
+        <SegmentedControl
+          className="fs-filter"
+          label="دستهٔ صدا"
+          value={soundFilter}
+          onChange={setSoundFilter}
+          options={SOUND_FILTERS}
+        />
         <div className="fs-grid">
-          {SOUNDS.map((s) => {
+          {visibleSounds.map((s) => {
             const Icon = s.icon
             const isFav = favorites.includes(s.id)
             const loopOn = loops[s.id] !== false

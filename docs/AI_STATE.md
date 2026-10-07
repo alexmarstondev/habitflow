@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-07 · Milestone: **19 — Profile** · Status: **complete**
+> Last updated: 2026-10-07 · Milestone: **12 — Audio** · Status: **complete**
 > Milestones 21 Appearance, 16 Challenges+Achievements, 23 Login and 19 Profile are all
 > committed on `main`. A concurrent session pushed three Dashboard commits
 > (`8516ddd`, `250fe76`, `d7141b7`) plus a CI-only `.github/workflows/deploy.yml`
@@ -564,13 +564,50 @@ Gaps found (evidence-based, not assumed):
 - **Known blockers:** Railway deploy still needs the new account's
   token/project/service/environment.
 
+### Milestone 12 — Audio — **COMPLETE** (three risks verified clean, one real gap closed)
+
+- **Current milestone:** 12 (complete) → next: 13
+- **Status:** complete
+- **Files changed:** `frontend/src/views/FocusPage.tsx`, `docs/AI_STATE.md`
+- **The three risks the directive names, verified in source rather than assumed:**
+  - **No browser-default audio controls anywhere.** A repo-wide scan for `<audio`,
+    `controls`, `new Audio`, `AudioContext` found **no** `<audio controls>` element, no
+    `<select>`, and no checkbox — including on the Focus screen itself. Playback is Web Audio
+    plus programmatic `HTMLAudioElement` (`.element.volume`), driven by the project's own tiles.
+  - **Volume really reaches the gain node.** Synthesised ambience sets
+    `master.gain.value = muted ? 0 : volumeFor(key)`; file-backed tracks set
+    `asset.volume = muted ? 0 : volumeFor(key)`; changing the slider re-applies live to
+    whichever node is playing, and mute zeroes it. The end-of-timer alarm scales its gain peak
+    from `getFocusAlarmSettings().volume`.
+  - **A chosen ambience survives a reload.** Per-track volumes, favourites, loop flags and alarm
+    settings are all persisted through `lib/soundscape.ts` and rehydrated on mount
+    (`loadTrackVolumes()` seeds state).
+- **The real gap, now closed: no category filter.** Phase 19 asks for a "category-filterable
+  grid" of ambience, and the panel showed all nine tracks in one flat two-column list — a wall to
+  scan. It now has the canonical `SegmentedControl` over four groups chosen by what a listener is
+  actually deciding between (طبیعت / فضای داخلی / نویز), not by the internal `SoundCategory`
+  enum. `SoundCategory` is untouched; the groups are a presentation mapping.
+- **Tests run:** frontend **108 passed**, build, typecheck and lint clean.
+- **Visual QA:** `/focus` at 1440 and 390 with **0 page errors and no overflow**. Tile counts
+  measured through the real UI: **9 → 3 / 4 / 2** across the groups, screenshot in `shots/m12/`.
+- **Left alone deliberately:** the alarm row is four fixed options, not a picker, and the alarm
+  preview button shares the ambience preview affordance. Both are specified and working; adding a
+  picker would be scope creep.
+- **Exact next step:** Milestone 13 — Calorie Tracker beta. Per the final directive this is a
+  **restyle/polish target, not a rebuild**: the onboarding gate, ring, Persian food search with
+  favourites/recent, custom-food creation and per-meal editing already exist. Confirm no
+  hardcoded food list, real Iranian portion units, and no fake numbers.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `.github/workflows/deploy.yml` no longer contains a
+  deploy job after the concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ ·
 
 Remaining, in the order they will be run:
-12 Audio → 13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
