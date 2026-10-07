@@ -75,7 +75,7 @@ const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
 const ProgressView = lazy(() => import('./views/Progress'))
-const CaloriesSoon = lazy(() => import('./views/CaloriesSoon'))
+const CaloriesPage = lazy(() => import('./views/CaloriesPage'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
 
 function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
@@ -472,7 +472,11 @@ const activeNav = navOwner(view)
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
       case 'landing': return <LandingPage />
-      case 'calories': return <CaloriesSoon />
+      // The real calorie tracker - onboarding gate, ring, food search with
+      // favourites/recent, custom foods, per-meal editing. It was fully built and
+      // fully backed by /api/nutrition/*, but the route pointed at a "coming soon"
+      // placeholder instead, so the whole feature was unreachable.
+      case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView onNavigate={navigate} />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
       case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />

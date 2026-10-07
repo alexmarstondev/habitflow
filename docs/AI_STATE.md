@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-07 · Milestone: **12 — Audio** · Status: **complete**
+> Last updated: 2026-10-07 · Milestone: **13 — Calorie Tracker (beta)** · Status: **complete**
 > Milestones 21 Appearance, 16 Challenges+Achievements, 23 Login and 19 Profile are all
 > committed on `main`. A concurrent session pushed three Dashboard commits
 > (`8516ddd`, `250fe76`, `d7141b7`) plus a CI-only `.github/workflows/deploy.yml`
@@ -601,13 +601,58 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `.github/workflows/deploy.yml` no longer contains a
   deploy job after the concurrent-session merge — see §0.5.
 
+### Milestone 13 — Calorie Tracker (beta) — **COMPLETE** (a whole built feature was unreachable)
+
+- **Current milestone:** 13 (complete) → next: 14
+- **Status:** complete
+- **Files changed:** `frontend/src/App.tsx`, `frontend/src/lib/nav.ts`,
+  `frontend/src/ui.css`, `docs/AI_STATE.md`
+- **The find: `/calories` served a "coming soon" placeholder while the real
+  feature sat behind it, fully built.** `App.tsx` imported `views/CaloriesSoon.tsx`
+  (23 lines) and routed `/calories` to it, while `views/CaloriesPage.tsx` — the
+  onboarding gate, ring chart, Persian food search with favourites/recent, custom
+  food creation and per-meal editing — was **never routed at all**. The nav item
+  also carried a `soon: true` badge. The whole feature was dead code that no
+  route could reach.
+- **Verified it was safe to expose before exposing it**, rather than swapping a
+  placeholder for a crash: all eleven `/api/nutrition/*` endpoints exist, and
+  read-only calls for the test account return **200** with real seeded Persian
+  foods (`آب`, 250 g glass, 0 kcal) and honest zeros for an empty day.
+  `/api/nutrition/profile` returns `profile: null`, which is exactly the
+  condition §9.7.2 requires to gate the whole screen behind the wizard — so the
+  gate the user now sees is real missing-data handling, not an error state.
+- **What changed:** the route now renders the real `CaloriesPage`, and the nav
+  item lost its `soon` badge. `CaloriesSoon.tsx` is left on disk but unreferenced
+  rather than deleted, per §5 rule 7 — flagged here for a human call.
+- **Second defect found by looking at it: the wizard had no CSS at all.**
+  `.nutrition-onboarding` matched **no rule in the entire codebase**, so the
+  first-run screen was a two-field form stretched full-bleed into a 1440px
+  viewport with roughly 800px of dead space beneath it — the "giant empty area"
+  the directive rules out by name. It is now a bounded, centred card
+  (`min(100% - 32px, 560px)`) with a real step indicator, field stack, summary
+  block and a spaced action row, tightening further under 640px. Side-by-side
+  screenshots in `shots/m13/` show the difference at 1440 and 390.
+- **Not verified, deliberately:** completing the wizard to the main calorie
+  screen would write a nutrition profile into the dev store, so it is left to the
+  persistence-flow milestone (28), which walks Calories explicitly. Read-only
+  endpoint health is recorded above.
+- **Tests run:** frontend **108 passed**, build, typecheck and lint clean. Backend
+  untouched. Visual QA at 1440 and 390, **0 page errors, no overflow**.
+- **Exact next step:** Milestone 14 — XP/Levels. The directive ties this to the
+  live 1368 anomaly: confirm every displayed XP total is reconstructable by
+  summing that user's `xp_events`, and report which failure mode produces an
+  inflated total rather than adjusting the number.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ ·
 
 Remaining, in the order they will be run:
-13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked

@@ -26,7 +26,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { view: 'habits', icon: 'habit', label: 'عادت‌ها', shortcut: 'G H' },
       { view: 'checklist', icon: 'checklist', label: 'چک‌لیست', shortcut: 'G C' },
       { view: 'focus', icon: 'focus', label: 'تمرکز', shortcut: 'G F' },
-      { view: 'calories', icon: 'calories', label: 'کالری‌شمار', shortcut: 'G L', soon: true },
+      { view: 'calories', icon: 'calories', label: 'کالری‌شمار', shortcut: 'G L' },
     ],
   },
   {

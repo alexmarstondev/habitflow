@@ -619,6 +619,34 @@
    owns the rhythm the panels used to get from their own page headers: space
    under the tab bar, then an even gap between the panel's sections. */
 .page-panel{display:grid;gap: var(--sp-16);margin-top: var(--sp-20)}
+
+/* Nutrition setup (the feature's empty state, shown in place of the main
+   screen). It had no rule anywhere, so on a 1440px screen a two-field form sat
+   full-bleed in the top corner with ~800px of dead space under it. A bounded,
+   centred card reads as a deliberate step instead of a stranded form. */
+.nutrition-onboarding{
+  width:min(100% - 32px, 560px);
+  margin: var(--sp-40) auto;
+  padding: var(--sp-24);
+  display:grid;
+  gap: var(--sp-14);
+  background:var(--surface);
+  border:1px solid var(--line-soft);
+  border-radius:var(--radius-lg);
+}
+.nutrition-onboarding h1{margin:0;font-size: var(--font-size-h1);letter-spacing:-0.01em}
+.nutrition-onboarding-steps{display:flex;gap: var(--sp-4);margin-bottom: var(--sp-4)}
+.nutrition-onboarding-steps span{
+  height:4px;border-radius:var(--radius-pill);background:var(--line);
+  transition:flex var(--motion-fast) var(--ease-out-quint), background var(--motion-fast) linear;
+}
+.nutrition-onboarding-steps span.is-active{background:var(--accent)}
+.nutrition-onboarding-fields{display:grid;gap: var(--sp-12)}
+.nutrition-onboarding-summary{display:grid;gap: var(--sp-8);padding: var(--sp-14);background:var(--surface-2);border-radius:var(--radius-md)}
+.nutrition-onboarding-actions{display:flex;gap: var(--sp-10);justify-content:space-between;margin-top: var(--sp-6)}
+@media (max-width:640px){
+  .nutrition-onboarding{width:min(100% - 24px, 560px);margin: var(--sp-16) auto;padding: var(--sp-18)}
+}
 .reports-head{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-10);margin-bottom: var(--sp-10)}
 .admin-search{width:100%;margin-bottom: var(--sp-12);padding: var(--sp-10) var(--sp-14);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:11px;font-size: var(--font-size-label)}
 .admin-table{width:100%;border-collapse:collapse;font-size: var(--font-size-label)}
