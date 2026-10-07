@@ -823,13 +823,55 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestone 22 — Admin — **COMPLETE by verification** (guard confirmed; two tiers flagged)
+
+- **Current milestone:** 22 (complete) → next: 24
+- **Status:** complete · **Files changed:** `docs/AI_STATE.md` only
+- **The one point the final directive says to verify rather than assume — is it
+  confirmed: role is enforced server-side on every admin endpoint, not just used to
+  gate which tab renders client-side.** All **18** `/api/admin/*` endpoints take a
+  FastAPI dependency in their signature, which runs before the handler body:
+
+  | Tier (minimum role) | Count | Endpoints |
+  |---|---|---|
+  | `admin_any` (moderator) | 12 | session, overview, groups list, group detail, bot, analytics, settings **GET**, users, reports, announcements, audit-log, health |
+  | `admin_full` (admin) | 5 | group **PATCH**, test-welcome, tag-everyone, settings **PATCH**, report retry |
+  | `super_admin_dep` | 1 | reports/test |
+
+  `admin_dep(minimum_role)` authenticates first via `require_authenticated_user`
+  and then calls `require_admin(minimum_role, uid)`, which resolves the role
+  through `services.admin_auth.role_for` and raises **403** when the rank is
+  insufficient — and deliberately also resolves a linked web account's Telegram id,
+  so linking Telegram to an email login cannot silently drop admin access. The
+  read/write split on settings (GET moderator, PATCH admin) is coherent.
+- **A false alarm worth recording.** My first pass grepped each handler *body* for
+  `require_admin` and reported 17 of 18 endpoints unguarded. That was wrong: the
+  check is a `Depends(...)` in the signature, so the body never mentions it. The
+  corrected audit is the table above. Recorded because "17 unguarded admin
+  endpoints" would have been a serious false vulnerability report.
+- **Two tier questions flagged, not changed** — neither is named broken anywhere, so
+  per §5 rule 7 they are for a human decision, not mine to make unilaterally:
+  1. **`GET /api/admin/audit-log` is readable at moderator tier.** Audit logs
+     usually sit above moderator.
+  2. **`tag-everyone` is a mass broadcast to every group member but sits at `admin`,
+     below the `super_admin` tier used by `reports/test`.**
+- **Not touched, per the directive:** AdminPage.tsx keeps its existing eleven tabs
+  and super_admin tier. It was not rebuilt, simplified, or restyled.
+- **Exact next step:** Milestone 24 — Post-login transition. Verify it is a loading
+  bridge rather than a splash: brand ≤600ms, no separate visible profile screen when
+  data is already available, and the brand step skipped entirely when auth resolves
+  fast.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ ·
 
 Remaining, in the order they will be run:
-22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
