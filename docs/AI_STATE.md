@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-07 · Milestone: **14 — XP / Levels** · Status: **complete**
+> Last updated: 2026-10-07 · Milestone: **15 — Leaderboard** · Status: **complete (verified)
 > Milestones 21 Appearance, 16 Challenges+Achievements, 23 Login and 19 Profile are all
 > committed on `main`. A concurrent session pushed three Dashboard commits
 > (`8516ddd`, `250fe76`, `d7141b7`) plus a CI-only `.github/workflows/deploy.yml`
@@ -688,13 +688,57 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestone 15 — Leaderboard — **COMPLETE by verification** (no code change warranted)
+
+- **Current milestone:** 15 (complete) → next: 17
+- **Status:** complete · **Files changed:** `docs/AI_STATE.md` only
+- **Both bugs this milestone exists to check are already fixed, with the
+  directive's own regression tests present and passing in the 439-test suite.**
+  Nothing was changed, because nothing was broken:
+- **§0.8 windowing (backend).** `/api/leaderboard` pins the scored top 3 and then
+  adds `ranked[max(0, current_index - window) : current_index + window + 1]`
+  around the viewer, de-duplicated through a dict and re-sorted by rank. The exact
+  test the directive asks for already exists:
+  `test_leaderboard_windows_around_a_mid_table_viewer_rank_15_of_26`
+  (`test_achievements_api.py:156`), plus
+  `test_leaderboard_returns_top_three_and_bounded_current_window` asserting the
+  full table is never serialised. `Leaderboard.tsx` was not touched, per §0.8.
+- **§0.6 display names and deleted accounts.** The endpoint filters
+  `habitflow.is_deleted_account(user)` **before scoring**, so a tombstoned account
+  can never occupy a ranked seat at all — not merely be relabelled. Already
+  covered by `test_deleted_and_merged_accounts_are_excluded_from_every_leaderboard_query`
+  (every period), `test_deleted_account_is_excluded_from_the_group_scope_too`
+  (friends scope), and `test_no_surface_renders_the_raw_account_state_as_a_name`,
+  which asserts the raw state string appears in no leaderboard row. The Settings
+  empty-field half of §0.6 is covered too, by
+  `test_settings_identity_is_synced_from_the_telegram_login_payload`.
+- **Live check, 1440 and 390, 0 page errors and no overflow:** the board renders
+  its **empty state** rather than a podium of zeroes — correct, because the local
+  store's two users both have `xp_total = 0`, so the scored set is genuinely empty.
+  No `Deleted` label appears anywhere on the page, which was the reported symptom.
+  The window itself cannot be exercised visually until the board has ranked rows;
+  the API-level tests above are the evidence for it, and they cover the seeded
+  rank-15-of-26 case directly.
+- **Why no code change:** the directive is explicit that design judgment is mine
+  but "destructive surprises on unflagged working features are not", and §22 says
+  out-of-scope findings get logged rather than silently "fixed". Editing a correct
+  endpoint to produce a diff would be the opposite of the coherence pass this
+  project is for.
+- **Exact next step:** Milestone 17 — Groups + Telegram. Verify that every
+  role-gated mutating endpoint re-checks the role server-side (never trusting a
+  client flag), and that a "connected" Telegram state reflects a real verified link
+  rather than an assumed one.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ ·
 
 Remaining, in the order they will be run:
-15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
