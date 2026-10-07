@@ -798,13 +798,38 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestone 20 — Settings + Connections — **COMPLETE by verification** (no code change warranted)
+
+- **Current milestone:** 20 (complete) → next: 22
+- **Status:** complete · **Files changed:** `docs/AI_STATE.md` only
+- **§9.19's "no setting may appear in both areas" is structurally enforced, not
+  just intended.** `SettingsPage` derives two mutually exclusive flags —
+  `appearanceOnly = section === 'appearance'` and `settingsOnly = section !== 'appearance'`
+  — and every card is gated by one of them: theme/motion/sound/density render only
+  under `appearanceOnly`, while account, security, notifications, privacy and data
+  render only under `settingsOnly`. Because the two are exact complements, no card
+  can reach both views, and the invariant cannot rot as cards are added.
+- **The split the directive asks for is the real one.** Appearance is its own
+  top-level nav destination rendering the theme gallery; Settings renders the five
+  system sections. This is the same page component with a section prop, which is why
+  the guarantee holds.
+- **Connections** is already a separate nav destination rather than a settings
+  section, so nothing is duplicated between Settings and Connections either.
+- **Exact next step:** Milestone 22 — Admin. The one access-control point the final
+  directive says is worth re-verifying rather than assuming: that `session.role` /
+  `super_admin` is enforced **server-side on every admin endpoint**, not only used to
+  gate which tab renders.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ ·
 
 Remaining, in the order they will be run:
-20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
