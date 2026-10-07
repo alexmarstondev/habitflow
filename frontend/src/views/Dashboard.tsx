@@ -334,7 +334,8 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         </div>
       </div>
 
-      <p className="home-footer-note">تقدیم به M 💜</p>
+      {/* The personal dedication already lives in the sidebar footer
+          (shell/Sidebar.tsx) and must not be repeated in page content. */}
 
       {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
     </div>
