@@ -61,7 +61,7 @@ async function whenLoaded() {
 afterEach(() => vi.clearAllMocks())
 
 describe('Home structure — rebuilt hierarchy', () => {
-  it('splits into primary column (header→hero→next→quick) and rail (momentum→rhythm→activity)', async () => {
+  it('spans the hero full width, then splits detail into primary (next→quick) and rail (momentum→rhythm→activity)', async () => {
     mockEmptyHome()
     renderHome()
     await whenLoaded()
@@ -79,10 +79,13 @@ describe('Home structure — rebuilt hierarchy', () => {
     expect(primary).not.toBeNull()
     expect(rail).not.toBeNull()
 
-    // Primary: today hero → next action → quick actions.
-    expect(primary!.querySelector('.home-hero')).not.toBeNull()
-    expect(primary!.querySelector('.home-next')).not.toBeNull()
-    expect(primary!.querySelector('.home-quick')).not.toBeNull()
+// The hero is the one dominant surface, so it spans the whole grid rather than
+// sitting inside a column - that is what removed the dead quadrant.
+expect(grid!.querySelector(':scope > .home-hero')).not.toBeNull()
+
+// Primary: next action → quick actions.
+expect(primary!.querySelector('.home-next')).not.toBeNull()
+expect(primary!.querySelector('.home-quick')).not.toBeNull()
 
     // Rail: momentum → weekly rhythm → recent activity.
     expect(rail!.querySelector('.home-momentum')).not.toBeNull()

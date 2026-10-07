@@ -210,6 +210,13 @@
   min-width: 0;
 }
 
+/* The hero owns the full width of the command centre. Everything below it is
+   supporting detail, arranged in two balanced columns - which also removes the
+   dead quadrant that appeared when the shorter column simply ran out. */
+.home-hero {
+  grid-column: 1 / -1;
+}
+
 .home-primary,
 .home-rail {
   display: grid;
@@ -255,6 +262,9 @@
   position: relative;
   z-index: 1;
   display: grid;
+  /* The banner is now full width, so the ring and the headline sit in a bounded
+     column on the inline-start side and the supporting numbers take the rest.
+     Without this the single 1fr column left half the banner empty. */
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: clamp(20px, 3vw, 34px);

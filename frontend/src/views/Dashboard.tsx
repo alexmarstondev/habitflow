@@ -302,19 +302,22 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
       />
 
       <div className="home-grid">
-        <div className="home-primary">
-          <TodayHero
-            stats={stats}
-            focusMinutes={focus.today_minutes}
-            submitted={submitted}
-            calories={calories}
-            calorieTarget={calorieTarget}
-            items={heroItems}
-            onContinue={() => runAction(action)}
-            busy={completing || reportBusy}
-            celebrate={celebrate}
-          />
+        {/* The hero is the screen's one dominant surface, so it spans the full
+            width instead of being boxed into a column. Everything else reads as
+            supporting detail beneath it. */}
+        <TodayHero
+          stats={stats}
+          focusMinutes={focus.today_minutes}
+          submitted={submitted}
+          calories={calories}
+          calorieTarget={calorieTarget}
+          items={heroItems}
+          onContinue={() => runAction(action)}
+          busy={completing || reportBusy}
+          celebrate={celebrate}
+        />
 
+        <div className="home-primary">
           <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
 
           <QuickActions onNavigate={onNavigate} />
