@@ -944,11 +944,54 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job at all after
   the concurrent-session merge — see §0.5.
 
+### Milestone 29 — Production QA — **BLOCKED on infrastructure** (nothing deployed; two independent blockers)
+
+- **Current milestone:** 29 · **Status:** ⛔ blocked · **Files changed:** `docs/AI_STATE.md` only
+- **"Confirm what is deployed matches what is verified in source, with live proof"
+  — answered honestly: there is nothing deployed, so nothing can be confirmed.**
+  Live evidence, not inference:
+  - `https://habitflow-production-ec72.up.railway.app/` → **404**
+  - `/api/health` → **HTTP/1.1 404 Not Found**, `Server: railway-hikari`,
+    `x-railway-fallback: true` — the Railway edge answering because no service is
+    bound to the domain.
+  - `gh secret list` and `gh variable list` on `arshamsarlak-web/habitflow` both
+    return **empty**: no `RAILWAY_TOKEN` secret, and no `RAILWAY_PROJECT_ID`,
+    `RAILWAY_SERVICE` or `RAILWAY_ENVIRONMENT` variables.
+- **Blocker 1 — there is no deploy job in the pipeline any more.** After the
+  concurrent-session merge, `.github/workflows/deploy.yml` is a CI-only workflow:
+  `name: ci`, a single `verify` job on push and pull_request with npm caching. It
+  contains **no `railway up` step and no `RAILWAY_TOKEN` guard** — the hardened
+  deploy job from `930372f` is gone. So even with valid credentials, pushing to
+  `main` would build and verify but **would not deploy**.
+- **Blocker 2 — the new account's coordinates are unknown and unmintable here.**
+  The account is **ARSHAM MERCER**; the old `calm-vibrancy` project must not be
+  reused. Railway's API and dashboard answer **403 behind Cloudflare from this
+  machine**, so the project id, service name and environment cannot be read from
+  here, and the token must never be pasted into chat.
+- **A decision that is not mine to make.** Whether CI should stay verify-only or
+  get a deploy job restored is a genuine fork: the session that removed it was
+  working under a directive whose Section 26 forbids deploying without sign-off,
+  so the removal may well have been deliberate. Restoring auto-deploy would undo
+  another session's intentional change. **This needs an explicit human answer
+  before any deploy job is written back.**
+- **What is verified and ready to ship.** Everything this session produced is on
+  `main` at `58536ec`, green: backend 439, frontend 108, build and lint clean, and a
+  102-combination responsive/page-error sweep with zero findings. The code is not
+  the blocker.
+- **To unblock, in order:**
+  1. Answer the deploy-job question above.
+  2. Create a Railway token in the **ARSHAM MERCER** account and add it as the
+     repository secret `RAILWAY_TOKEN` (`gh secret set RAILWAY_TOKEN --repo
+     arshamsarlak-web/habitflow`), plus the three variables with the real project
+     id, service and environment.
+  3. Push `main` and confirm the deployed SHA equals `58536ec`, then verify
+     `/api/health` on the new domain.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ · 24 Post-login ✅ · 25 Landing ✅ · 26 Daily Report ✅ · 27 Responsive/A11y/Perf ✅ · 28 Full regression ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ · 24 Post-login ✅ · 25 Landing ✅ · 26 Daily Report ✅ · 27 Responsive/A11y/Perf ✅ · 28 Full regression ✅ · 29 Production QA ⛔ blocked
 
 Remaining, in the order they will be run:
 29 Production QA.
