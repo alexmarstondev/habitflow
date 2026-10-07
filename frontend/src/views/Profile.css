@@ -269,7 +269,9 @@
 .pfw-total { color: var(--muted); font-size: var(--font-size-caption); }
 .pfw-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-8); align-items: end; min-height: 120px; margin-top: var(--sp-6); }
 .pfw-day { display: grid; grid-template-rows: 1fr auto auto; justify-items: center; gap: var(--sp-4); align-items: end; min-height: 110px; }
-.pfw-day i { width: 60%; min-height: 6px; border-radius: var(--radius-pill); background: var(--line); }
+.pfw-day i { width: 60%; min-height: 6px; border-radius: var(--radius-xs); background: var(--line); }
+/* A full-height day was rendering as a 60%x110px lozenge that dwarfed the other
+   six bars — a bar chart where one value looks like a different object. */
 .pfw-day i.on { background: linear-gradient(180deg, var(--accent-bright), var(--accent)); }
 .pfw-day b { color: var(--muted); font-size: var(--font-size-micro-10); font-weight: 600; }
 .pfw-day small { color: var(--muted); font-size: var(--font-size-caption); }

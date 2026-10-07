@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Camera, Flame, GraduationCap, Star, Target, Timer, Trash2 } from 'lucide-react'
+import { Camera, Flame, GraduationCap, Star, Target, Timer, Trash2, Trophy } from 'lucide-react'
 import { apiErrorMessage, getActivity, getFocusHistory, getGoals, getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type ActivityEvent, type AnalyticsResponse, type FocusSession, type Goal, type LevelInfo } from '../api'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
@@ -382,6 +382,16 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
         </div>
       ))}
     </div>
+    {/* No unlocked achievements used to leave two section headers and their
+        "see all" buttons facing an empty grid. */}
+    {recentAchievements.length === 0 && (
+      <EmptyState
+        icon={<Trophy size={22} />}
+        title="هنوز دستاوردی باز نشده"
+        description="با ادامه‌دادن عادت‌ها و تمرکز، اولین نشان‌هایت باز می‌شوند."
+        action={<Button variant="secondary" onClick={() => onNavigate?.('achievements')}>دیدن همهٔ دستاوردها</Button>}
+      />
+    )}
     <div className="section-head"><div><span className="section-label">RECENT ACTIVITY</span><h2>فعالیت اخیر</h2></div><button type="button" className="dash-link" onClick={() => onNavigate?.('activity')}>همهٔ فعالیت‌ها ←</button></div>
     {events.length ? <ul className="activity-event-list">{events.map((event) => <li key={event.id}><ActivityEventRow event={event} nowMs={nowMs} /></li>)}</ul>
       : <p className="profile-empty-note">هنوز فعالیتی برای نمایش ثبت نشده است.</p>}

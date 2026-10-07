@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-06 · Milestone: **23 — Login** · Status: **complete**
+> Last updated: 2026-10-06 · Milestone: **19 — Profile** · Status: **complete**
 > (21 Appearance was completed and pushed immediately before it; both are on `main`.)
 
 ---
@@ -478,13 +478,66 @@ Gaps found (evidence-based, not assumed):
   nothing is indistinguishable from a clean bill of health.
 - **Known blockers:** Railway deploy still needs the new account's token/project/service/environment.
 
+### Milestone 19 — Profile — **COMPLETE** (five real defects fixed, one systemic)
+
+- **Current milestone:** 19 (complete) → next: 12
+- **Status:** complete
+- **Files changed:** `frontend/src/App.css`, `frontend/src/views/Profile.css`,
+  `frontend/src/views/Profile.tsx`, `frontend/src/os.css`, `docs/AI_STATE.md`
+- **1. The stat row had a guaranteed ragged hole.** `.stat-tiles` was
+  `repeat(3, 1fr)` holding **five** tiles, so every desktop render left an empty
+  sixth cell — and the empty cell was visibly framed, because each tile carried
+  its own surface and `border-right: 2px solid var(--red-soft)`. Five bordered
+  cards became **one surface with internal dividers**: 5 across on desktop,
+  folding to 3 (≤900px) then 2 (≤520px) with the divider rules moving with the
+  grid so no cell is left doubled or stranded. Two stale media rules that also
+  declared `.stat-tiles` column counts were corrected rather than left to fight
+  the base rule.
+- **2. The weekly-focus chart drew one value as a different object.**
+  `.pfw-day i` used `border-radius: var(--radius-pill)`, so the tallest day
+  rendered as a 60%×110px lozenge that dwarfed the other six hairlines — a bar
+  chart where one bar looked like a pill. Radius is now `--radius-xs`.
+- **3. The 180-day heatmap did not fit a phone.** `.heatmap` is `width:max-content`;
+  at the canonical `--heat-cell-size: 13px` plus 4px gaps, 26 columns measure
+  **454px**, so on a 390px viewport the grid started at **x = −87** — the year was
+  only reachable by scrolling the card sideways. Below 560px the cells drop to
+  10px with 2px gaps: the same 26 columns now measure **322px and sit fully
+  on-screen**.
+- **4. The heatmap card was half empty on desktop.** The grid is content-sized
+  while `.heatmap-scroll` stretched to the full 1112px column, leaving ~600px of
+  dead space beside it. The wrapper now hugs its content (`width:max-content;
+  max-width:100%`), so the border frames the data instead of framing emptiness.
+- **5. Achievements had no empty state.** With zero unlocked achievements the
+  page rendered two section headers and their "see all" buttons facing an empty
+  grid. It now renders the canonical `EmptyState` — trophy, copy, and a real CTA
+  into the merged achievements tab.
+- **6. Systemic, and it affected every page: the FAB was on desktop.** `.btn` sets
+  `display`, so `.mobile-only{display:none}` tied on specificity and **import
+  order** decided the winner — the mobile FAB stayed visible at 1440px, floating
+  over the account card. This is the same class of bug already documented for
+  `.heat-cell`. The utility now also names the button case
+  (`.btn.mobile-only`), raising specificity so it wins regardless of order.
+- **Tests run:** frontend **108 passed**, build, typecheck and lint clean. Backend
+  untouched. Visual QA at 390/768/1280/1440 with **0 page errors and no overflow**.
+- **Deliberately left alone (not named as broken, and §5 rule 7 applies):** the
+  Season card renders with only a title and one line when `season.top` is empty;
+  the hero sub-line repeats "امتیاز رشد" next to the XP ring. Both are flagged
+  below rather than silently redesigned.
+- **Exact next step:** Milestone 12 — Audio. Walk §18/Phase 19 against the
+  soundscape module: ten alarm sounds, the ambience categories with
+  preview/play/pause/volume/loop, confirm no browser-default audio controls
+  remain, that volume reaches the gain node, and that a chosen ambience survives
+  a reload.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ ·
 
 Remaining, in the order they will be run:
-19 Profile → 12 Audio → 13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+12 Audio → 13 Calories Beta → 14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked

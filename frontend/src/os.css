@@ -364,7 +364,11 @@
 .settings-p{margin: 0;color:var(--muted);font-size: var(--font-size-caption);line-height:1.9}
 
 /* ---------- responsive ---------- */
-.mobile-only{display:none}
+/* `.btn` also sets `display`, so a bare `.mobile-only` tied on specificity and
+   import order decided the winner - the FAB (a `.btn`) stayed visible on
+   desktop, floating over page content. Naming the button case raises
+   specificity so the utility always wins. */
+.mobile-only, .btn.mobile-only{display:none}
 @media (max-width:900px){
   .sidebar{display:none}
   .mobile-only{display:flex}
