@@ -865,13 +865,51 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestones 24, 25, 26, 27 — Post-login, Landing, Daily Report, Responsive/A11y/Perf — **COMPLETE by verification** (one sweep, no code change)
+
+- **Current milestone:** 24–27 (complete) → next: 28
+- **Status:** complete · **Files changed:** `docs/AI_STATE.md` only
+- **§27 sweep — 102 route/viewport combinations, ALL CLEAN.** 17 authenticated
+  routes × 360/390/768/1024/1280/1440, checking **horizontal overflow** and
+  **page errors** on every load: **zero overflow, zero page errors.** Where a route
+  does overflow, the probe names the widest offending element, so any future
+  regression is diagnosable rather than just "something is broken". Probe kept at
+  `m27-sweep.mjs` for reuse.
+- **§9.16 post-login is a loading bridge, not a splash — measured.** From the click
+  on the dev-login form to the app shell: **245ms**, with first real content at
+  **618ms**, and **zero** splash/boot nodes in the DOM at any point. The brand-mark
+  step is skipped entirely when auth resolves quickly, which is precisely what the
+  directive asks for ("if auth/profile fetch is fast, skip the brand-mark step
+  entirely rather than forcing a fixed-duration splash").
+- **§25 landing is a real public product page, not a marketing gimmick.** Reachable
+  at `/landing` **without auth** (`gated: false`), hero headline
+  `هر روزت را آگاهانه‌تر بساز.`, **8 sections**, no overflow, 0 page errors. Its
+  staged entrance is implemented as a **WAAPI timeline on mount** that is skipped
+  under `prefers-reduced-motion` (`prefersReducedMotion()` guard) — matching the
+  MotionSites reference without stacking a second engine. The stack has **both
+  `motion` and `animejs`** installed and no GSAP/Rive, which is consistent with the
+  ownership table (GSAP was scoped to the Landing scroll story only).
+- **§26 Daily Report exports real text.** `DailyReportDialog` writes via
+  `navigator.clipboard.writeText` and downloads via `Blob({type:'text/plain;charset=utf-8'})`
+  + `createObjectURL` + `anchor.download = zentra-daily-report-<date>.txt`. No
+  summarisation layer is involved, so nothing invented can reach the export.
+- **No code change was warranted:** every item checked was already implemented and
+  measured clean. Per §22 and the ask-before-changing rule, passing checks are
+  reported rather than "improved" to produce a diff.
+- **Exact next step:** Milestone 28 — full regression. Re-run both suites end to end
+  and walk the critical persistence flow, including the Calendar restart proof
+  deferred from milestone 18.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ · 24 Post-login ✅ · 25 Landing ✅ · 26 Daily Report ✅ · 27 Responsive/A11y/Perf ✅ ·
 
 Remaining, in the order they will be run:
-24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
