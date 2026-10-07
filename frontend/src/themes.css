@@ -6,13 +6,17 @@
 
 :root,
 [data-theme] {
-  /* --- surfaces --- */
-  --bg: #070708;
-  --surface: #101014;
-  --surface-2: #15151b;
-  --elevated: #1a1a22;
-  --line: rgba(255,255,255,.08);
-  --line-soft: rgba(255,255,255,.05);
+  /* --- surfaces ---
+     The brief's palette: a near-black with a green cast rather than a blue-black,
+     so the whole product reads as one ZENTRA surface instead of a generic dark
+     dashboard. Steps are small and even - separation is done by the hairline
+     border, not by big jumps in lightness. */
+  --bg: #0b0f0d;
+  --surface: #111613;
+  --surface-2: #161d19;
+  --elevated: #1c251f;
+  --line: rgba(255,255,255,.09);
+  --line-soft: rgba(255,255,255,.055);
 
   /* --- text --- */
   --ink: #ffffff;
@@ -54,11 +58,20 @@
      part of a theme's identity. There used to be a second set of aliases
      (xs/sm/md/floating) pointing at these — removed, since having two names
      for one value is what made the system hard to read. */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-card: 0 16px 36px -28px rgba(0, 0, 0, 0.68), 0 2px 8px -4px rgba(0, 0, 0, 0.28);
-  --shadow-2: 0 16px 34px -18px rgba(0, 0, 0, 0.5);
-  --shadow-3: 0 32px 70px -32px rgba(0, 0, 0, 0.6);
-  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  /* --- elevation ---
+     One ladder, deliberately shallow. The previous card shadow dropped 28px of
+     blur with a heavy ambient term, which is what made every panel look lifted
+     off a stage. Premium dark surfaces read as premium because the shadow is
+     almost invisible and the border does the separating. */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 8px 24px -20px rgba(0, 0, 0, 0.7);
+  --shadow-2: 0 12px 28px -22px rgba(0, 0, 0, 0.62);
+  --shadow-3: 0 28px 60px -34px rgba(0, 0, 0, 0.66);
+  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  /* --- radius ---
+     Larger and more generous than before: controls stay compact so they still
+     read as controls, while cards and dialogs get the soft, expensive corners
+     the brief asks for. */
   --radius-xs: var(--radius-sm);
   --radius-control: var(--radius-sm);
   --radius-card: var(--radius);
@@ -1622,19 +1635,21 @@
 [data-theme='academia'] { --color-scheme: light; }
 
 [data-theme='midnight'] {
-  --bg: #080b12;
-  --surface: #0f1520;
-  --surface-2: #151d2a;
-  --elevated: #1b2635;
-  --line: rgba(196, 214, 239, .14);
-  --line-soft: rgba(196, 214, 239, .08);
-  --ink: #f3f6fb;
-  --muted: #9aa8bc;
+  /* Midnight is the default ZENTRA surface, so it follows the brief's palette
+     exactly: near-black with a green cast, even steps, hairline borders. */
+  --bg: #0b0f0d;
+  --surface: #111613;
+  --surface-2: #161d19;
+  --elevated: #1c251f;
+  --line: rgba(255, 255, 255, .09);
+  --line-soft: rgba(255, 255, 255, .055);
+  --ink: #f2f6f3;
+  --muted: #93a09a;
   --accent: #10b981;
   --accent-bright: #34d399;
   --accent-soft: rgba(16, 185, 129, .18);
   --accent-glow: rgba(16, 185, 129, .3);
-  --theme-wallpaper: radial-gradient(ellipse at 82% -10%, rgba(16, 185, 129, .18), transparent 36%), linear-gradient(145deg, #080b12, #111a27);
+  --theme-wallpaper: radial-gradient(ellipse at 82% -10%, rgba(16, 185, 129, .14), transparent 36%), linear-gradient(145deg, #0b0f0d, #131a16);
   --theme-pattern: radial-gradient(circle, rgba(220, 235, 255, .08) 0 1px, transparent 1.5px);
   --theme-card-sheen: linear-gradient(145deg, rgba(255, 255, 255, .035), transparent 48%);
   --radius: 14px;
