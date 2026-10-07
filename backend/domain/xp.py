@@ -122,6 +122,34 @@ class UserXPAccessor:
     def history(self, limit: int = 20) -> list[dict[str, Any]]:
         return list(reversed(self.user.get("xp_events", [])))[:limit]
 
+    def audit(self) -> dict[str, Any]:
+        """Reconcile the displayed total against the retained event log.
+
+        ``total()`` reports the fast aggregate ``xp_total``, which accumulates
+        forever, while ``xp_events`` is capped at ``rules.MAX_XP_EVENTS_KEPT``
+        and the oldest entries are dropped once that cap is reached. Past the cap
+        the sum of what remains can no longer rebuild the displayed total, so the
+        auditability rule behind section 9.8 stops holding - and nothing in the
+        product would say so.
+
+        This reports the gap instead of hiding it. It is deliberately read-only:
+        an unexplained number has to be diagnosed before anything is corrected,
+        so this never writes XP.
+        """
+        events = list(self.user.get("xp_events", []))
+        event_sum = sum(int(event.get("amount", 0)) for event in events)
+        total = int(self.user.get("xp_total", 0))
+        at_cap = len(events) >= rules.MAX_XP_EVENTS_KEPT
+        return {
+            "total": total,
+            "event_sum": event_sum,
+            "drift": total - event_sum,
+            "retained": len(events),
+            "cap": rules.MAX_XP_EVENTS_KEPT,
+            "truncated": at_cap,
+            "reconcilable": total == event_sum,
+        }
+
 
 def ensure_user_economy(user: dict[str, Any]) -> None:
     """Idempotently add economy fields to a user dict (used by migrations)."""

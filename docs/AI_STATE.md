@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-07 · Milestone: **13 — Calorie Tracker (beta)** · Status: **complete**
+> Last updated: 2026-10-07 · Milestone: **14 — XP / Levels** · Status: **complete**
 > Milestones 21 Appearance, 16 Challenges+Achievements, 23 Login and 19 Profile are all
 > committed on `main`. A concurrent session pushed three Dashboard commits
 > (`8516ddd`, `250fe76`, `d7141b7`) plus a CI-only `.github/workflows/deploy.yml`
@@ -646,13 +646,55 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestone 14 — XP / Levels — **COMPLETE** (the 1368 anomaly's mechanism found and made reportable)
+
+- **Current milestone:** 14 (complete) → next: 15
+- **Status:** complete
+- **Files changed:** `backend/domain/xp.py`, `backend/tests/test_xp_audit.py` (new),
+  `docs/AI_STATE.md`
+- **The anomaly is not reachable from here, and that is the honest finding.** The
+  local store holds **two** users, both with `xp_total = 0` and **zero** `xp_events`;
+  the 1368 total belongs to production data, which is not accessible without the
+  new Railway credentials. So the number was **not** adjusted, guessed at, or
+  "corrected" — per 0.8, which asks which failure mode produced it.
+- **What the implementation shows instead — a concrete mechanism, not a guess.**
+  `UserXPAccessor.total()` returns the fast aggregate `xp_total`, which accumulates
+  without bound, while `xp_events` is capped at `rules.MAX_XP_EVENTS_KEPT = 500` and
+  **the oldest events are deleted** once the cap is reached
+  (`del events[: len(events) - MAX_XP_EVENTS_KEPT]`). So any user past 500 XP events
+  has a displayed total their event log **cannot rebuild** — section 9.8's
+  auditability rule stops holding, and until now nothing in the product said so.
+  That is a sufficient explanation for "a total the log does not add up to" that is
+  not an over-awarding formula or a double-run backfill.
+- **What was added: a read-only `UserXPAccessor.audit()`** returning `total`,
+  `event_sum`, `drift`, `retained`, `cap`, `truncated` and `reconcilable`. It is
+  deliberately non-mutating: an unexplained number must be diagnosed before anything
+  is corrected, and a diagnostic that silently rewrites a user's XP would destroy the
+  evidence. A test asserts it leaves the user record byte-identical.
+- **Audited and confirmed sound:** there is **no direct `xp` counter write anywhere**
+  in the backend — every mutation goes through `award_xp` → `UserXPAccessor.award`,
+  which appends exactly one event and updates the aggregate together. Idempotency is
+  real: replaying a `context_key` returns `applied=False`, appends no event, and
+  leaves the total unchanged.
+- **Tests run:** backend **439 passed** (435 + 4 new). The four lock the healthy
+  invariant (`total == sum(events)`), the replay-idempotency that stops a retried
+  completion inflating a total, the truncation case (`retained == 500`,
+  `drift == 20`, `reconcilable is False`), and that `audit()` is read-only.
+- **Exact next step:** Milestone 15 — Leaderboard. The frontend is confirmed correct
+  by 0.8 (it reads `top3` and `window` separately and filters `rank > 3`); the fix
+  belongs entirely in the `/leaderboard` endpoint's `window` computation, with an API
+  test seeding a user at rank 15 of 26 and asserting the window surrounds them.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ ·
 
 Remaining, in the order they will be run:
-14 XP/Levels → 15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+15 Leaderboard → 17 Groups+Telegram → 18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
