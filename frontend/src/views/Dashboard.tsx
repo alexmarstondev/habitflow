@@ -334,6 +334,8 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         </div>
       </div>
 
+      <p className="home-footer-note">تقدیم به M 💜</p>
+
       {reportOpen && report && <DailyReportDialog report={report} onClose={() => setReportOpen(false)} />}
     </div>
   )
