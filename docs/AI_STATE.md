@@ -767,13 +767,44 @@ Gaps found (evidence-based, not assumed):
   token/project/service/environment, and `deploy.yml` has no deploy job after the
   concurrent-session merge — see §0.5.
 
+### Milestone 18 — Calendar — **COMPLETE by verification** (no code change warranted)
+
+- **Current milestone:** 18 (complete) → next: 20
+- **Status:** complete · **Files changed:** `docs/AI_STATE.md` only
+- **§9.13 history depth is real, not a fixed recent window.** `/api/calendar/history`
+  takes `days` from **30 to 3650** (default 400), so navigation reaches roughly ten
+  years back rather than stopping at a month — the reported "only part of a month was
+  visible/navigable" bug is not present.
+- **§9.13's "history is a read, never derived current state" holds in the
+  implementation.** Rows are built from stored records only: `days[key].habit_snapshot`
+  and `completed_habits`, `focus_sessions` **excluding** any session still `active` or
+  `paused`, and `nutrition.entries` — and the docstring states that rule explicitly.
+- **Existing coverage:** `test_calendar_history.py` already asserts the day rows carry
+  focus/checklist/calorie indicators (including that an *active* session is never
+  counted) and that the history payload is additive for existing consumers.
+- **Attempted and deliberately not shipped.** I wrote a restart-survival test that
+  clears `habitflow.data` and reloads from the store to prove a past day survives a
+  restart. It failed, because `habitflow.data` is a **module-level global shared by
+  the whole suite**: clearing it in one test invalidates the in-memory users other
+  tests rely on. Rather than ship a test that fights the harness, or weaken another
+  test's isolation, the change was reverted. The restart guarantee is therefore
+  **still unproven by an automated test** and is carried to milestone 28, whose
+  critical persistence flow is defined to walk Calendar explicitly after a backend
+  restart.
+- **Exact next step:** Milestone 20 — Settings + Connections. Audit for any setting
+  that appears in both areas (the "no setting may appear in both" rule) and confirm
+  Appearance and Settings do not duplicate entries.
+- **Known blockers:** Railway deploy still needs the new account's
+  token/project/service/environment, and `deploy.yml` has no deploy job after the
+  concurrent-session merge — see §0.5.
+
 ---
 
 ## 3. Milestone queue (§50)
 
-01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ ·
+01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ ·
 
 Remaining, in the order they will be run:
-18 Calendar → 20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
+20 Settings+Connections → 22 Admin → 24 Post-login → 25 Landing → 26 Daily Report → 27 Responsive/Accessibility/Performance → 28 Full regression → 29 Production QA.
 
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
