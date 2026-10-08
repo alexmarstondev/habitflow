@@ -391,7 +391,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
    no level titles, no stock copy — name, numbers and the day selector only.
    ------------------------------------------------------------------------- */
 function HomeHeader({
-  profile, firstName, jalali, statusLine, level, streak, unread, board,
+  profile, firstName, jalali, statusLine, level, unread, board,
   selectedDateLabel, onNavigate, onOpenNotifications, onDateChange,
 }: {
   profile: { display_name: string; photo_url?: string | null; avatar_icon?: string | null }
@@ -422,7 +422,9 @@ function HomeHeader({
       </div>
       <div className="home-chips">
         <span className="home-chip">سطح {toFaDigits(String(level.level))}</span>
-        <span className="home-chip is-streak">{toFaDigits(String(streak))} روز استمرار</span>
+        {/* The streak used to sit here AND in the Momentum card - the same number
+            twice on one screen. Momentum is its dedicated surface (current, best
+            and the week's consistency), so the chip keeps level only. */}
         {unread > 0 && (
           <button className="home-notice" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
             {toFaDigits(String(unread))} پیام جدید
@@ -572,18 +574,23 @@ function NextActionCard({ action, onRun, busy }: { action: NextAction; onRun: ()
    never icon-only.
    ------------------------------------------------------------------------- */
 function QuickActions({ onNavigate }: { onNavigate: (view: View) => void }) {
-  const actions: { view: View; icon: ZentraName; label: string }[] = [
-    { view: 'focus', icon: 'focus', label: 'شروع تمرکز' },
-    { view: 'habits', icon: 'habit', label: 'ثبت عادت' },
-    { view: 'checklist', icon: 'checklist', label: 'چک‌لیست' },
-    { view: 'calories', icon: 'calories', label: 'ثبت وعده' },
+  // Icon + title + a line saying where the action takes you. The subtitle is what
+  // turns four identical pills into four distinct choices.
+  const actions: { view: View; icon: ZentraName; label: string; hint: string }[] = [
+    { view: 'focus', icon: 'focus', label: 'شروع تمرکز', hint: 'حالت تمرکز عمیق' },
+    { view: 'habits', icon: 'habit', label: 'ثبت عادت', hint: 'عادت‌های امروزت' },
+    { view: 'checklist', icon: 'checklist', label: 'چک‌لیست', hint: 'کارهای باقی‌مانده' },
+    { view: 'calories', icon: 'calories', label: 'ثبت وعده', hint: 'پیگیری کالری روز' },
   ]
   return (
     <nav className="home-quick" aria-label="دسترسی سریع">
-      {actions.map(({ view, icon, label }) => (
+      {actions.map(({ view, icon, label, hint }) => (
         <button key={view} type="button" onClick={() => onNavigate(view)}>
           <ZentraIcon name={icon} size={16} />
-          <span>{label}</span>
+          <span className="quick-copy">
+            <b>{label}</b>
+            <small>{hint}</small>
+          </span>
         </button>
       ))}
     </nav>
