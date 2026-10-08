@@ -15,6 +15,18 @@
 /* Single column: the stat row is the only child, so a two-column template left
    it 62% wide and forced its five cards into a 4+1 orphan row. */
 .progress-overview { display: grid; gap: var(--sp-12); }
+/* The overview's first job is to answer "which way am I moving?" in words. */
+.progress-narrative {
+  margin: 0;
+  padding: var(--sp-14) var(--sp-16);
+  font-size: var(--font-size-body);
+  line-height: 1.8;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius);
+}
 .progress-domain-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

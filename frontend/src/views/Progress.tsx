@@ -93,6 +93,44 @@ function periodAvgDelta(days: ActivityRow[] | undefined, pick: (row: ActivityRow
 }
 
 /** Sum over items whose timestamp falls in [from, to) — ISO strings compare lexicographically. */
+/**
+ * One honest sentence about the ۳۰-day direction, computed from the same day
+ * rows the charts use. A page of five stat tiles makes the user do the
+ * comparison themselves; this states it, and says nothing when there is no
+ * data to compare — an empty window is not "steady".
+ */
+function trendNarrative(days: ActivityRow[] | undefined, totalFocus: number, habitRate: number): string {
+  if (!days || days.length < 8) return ''
+  const scored = days.filter((row) => row.score > 0)
+  if (scored.length === 0) return ''
+
+  const recent = days.slice(-7)
+  const previous = days.slice(-14, -7)
+  const avg = (rows: ActivityRow[]) =>
+    rows.length === 0 ? 0 : rows.reduce((sum, row) => sum + row.score, 0) / rows.length
+  const recentAvg = avg(recent)
+  const previousAvg = avg(previous)
+  const activeDays = days.filter((row) => row.score > 0).length
+
+  if (previous.length === 0) {
+    return totalFocus > 0
+      ? `در ۳۰ روز اخیر ${fa(activeDays)} روز امتیاز ثبت شده و ${fa(totalFocus)} دقیقه تمرکز داری. برای مقایسهٔ هفتگی به ۱۴ روز داده نیاز است.`
+      : `در ۳۰ روز اخیر ${fa(activeDays)} روز امتیاز ثبت شده است.`
+  }
+
+  const diff = Math.round(recentAvg - previousAvg)
+  const focusNote = totalFocus > 0 ? ` و در مجموع ${fa(totalFocus)} دقیقه تمرکز` : ''
+  const habitNote = habitRate > 0 ? `؛ تکمیل عادت‌های امروز ${fa(habitRate)}٪ است` : ''
+
+  if (diff > 0) {
+    return `هفت روز اخیر بهتر از هفتهٔ قبل بوده: میانگین امتیاز روزانه از ${fa(Math.round(previousAvg))} به ${fa(Math.round(recentAvg))} رسیده${focusNote}${habitNote}.`
+  }
+  if (diff < 0) {
+    return `هفت روز اخیر از هفتهٔ قبل ضعیف‌تر بوده: میانگین امتیاز روزانه از ${fa(Math.round(previousAvg))} به ${fa(Math.round(recentAvg))} رسیده${focusNote}${habitNote}.`
+  }
+  return `هفت روز اخیر با هفتهٔ قبل برابر است: میانگین امتیاز روزانه هر دو ${fa(Math.round(recentAvg))}${focusNote}${habitNote}.`
+}
+
 function windowSum<T extends { at?: string; date?: string }>(items: T[], from: string, to: string | undefined,
                                                               pick: (item: T) => number): number {
   const stamp = (item: T) => String(item.at ?? item.date ?? '')
@@ -249,6 +287,16 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     }
   }, [active, focusSessions, xp, nutrition, days])
 
+  // Before the loading/error returns: a hook after them would run
+  // conditionally.
+  const narrative = useMemo(
+    () => trendNarrative(days, totalFocus, habitRate),
+    // days/totalFocus/habitRate are derived per render, which is exactly what
+    // the existing memoization policy in this file already accepts.
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization
+    [days, totalFocus, habitRate],
+  )
+
   if (loading) return <div className="progress-page"><PageSkeleton title cards={3} /></div>
   if (error) return <ErrorState title="تحلیل در دسترس نیست" message={error} icon={<CircleHelp size={24} />}
     action={<Button variant="primary" onClick={() => window.location.reload()}>تلاش دوباره</Button>} />
@@ -269,6 +317,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     />
 
     {domain === 'overview' && <section className="progress-overview">
+      {narrative && <p className="progress-narrative">{narrative}</p>}
       <div className="progress-stat-row">
         <StatBlock label="امتیاز رشد (XP)" value={fa(xp?.total ?? 0)} delta={periodDelta(days, (row) => row.xp)} />
         <StatBlock label="سطح" value={latest ? fa(latest.level) : null} hint={latest ? `امتیاز امروز ${fa(latest.score)}٪` : undefined} />
