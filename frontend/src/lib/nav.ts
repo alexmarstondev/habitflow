@@ -6,7 +6,7 @@ export type View =
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'appearance' | 'leaderboard' | 'admin'
   | 'progress' | 'calories' | 'landing'
 
-export type NavItem = { view: View; icon: ZentraName; label: string; shortcut?: string; soon?: boolean }
+export type NavItem = { view: View; icon: ZentraName; label: string; shortcut?: string }
 export type NavSection = { title?: string; view?: View; items: NavItem[] }
 
 /**
