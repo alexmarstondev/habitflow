@@ -9,6 +9,7 @@ import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type T
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import type { View } from '../lib/nav'
 import { Switch } from '../components/ui/Switch'
+import { StatValue } from '../components/ui/StatValue'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
@@ -163,8 +164,8 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <b><User size={14} /> حساب</b>
       {me ? (
         <ul className="settings-list">
-          <li><span>نام نمایشی</span><b>{me.display_name || '—'}</b></li>
-          <li><span>نام کاربری تلگرام</span><b dir="ltr">{me.username ? `@${me.username}` : '—'}</b></li>
+<li><span>نام نمایشی</span><b><StatValue value={me.display_name} empty="تعیین نشده" /></b></li>
+<li><span>نام کاربری تلگرام</span><b dir={me.username ? 'ltr' : undefined}><StatValue value={me.username ? `@${me.username}` : null} empty="اتصال نداری" /></b></li>
           <li><span>شناسه داخلی</span><b dir="ltr">{me.user_id}</b></li>
         </ul>
       ) : <Skeleton height="14px" width="45%" />}

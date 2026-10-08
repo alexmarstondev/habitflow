@@ -61,6 +61,9 @@
 .statblock{display:flex;flex-direction:column;gap: var(--sp-2);min-width:0;padding: var(--sp-10) var(--sp-12);background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius-sm)}
 .statblock-label{display:flex;align-items:center;gap: var(--sp-4);color:var(--muted);font-size: var(--font-size-caption)}
 .statblock-value{font-size: var(--font-size-h1);font-variant-numeric:tabular-nums;line-height:1.2}
+/* A missing metric states itself in words, quietly — never a bare dash that reads as a failed render. */
+.statblock-value.is-empty{font-size: var(--font-size-caption);font-weight:600;color:var(--muted)}
+.stat-empty{font-size: var(--font-size-micro-10);font-weight:600;letter-spacing:0;color:var(--muted);opacity:.8}
 .statblock-delta{display:inline-flex;align-items:center;gap: var(--sp-4);font-size: var(--font-size-micro-10);font-variant-numeric:tabular-nums}
 .statblock-delta.up{color:var(--success)}
 .statblock-delta.down{color:var(--danger)}

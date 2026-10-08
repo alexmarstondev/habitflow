@@ -7,6 +7,7 @@ import {
   type ProviderInfo, type TelegramConnection,
 } from '../api'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
+import { StatValue } from '../components/ui/StatValue'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
 
@@ -187,7 +188,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
               {info.connection?.snapshot?.public_repos != null && (
                 <div><small>Public repos</small><b>{String(info.connection.snapshot.public_repos)}</b></div>
               )}
-              <div><small>Last sync</small><b>{info.connection?.last_synced_at ? new Date(info.connection.last_synced_at).toLocaleDateString('fa-IR') : '—'}</b></div>
+              <div><small>Last sync</small><b><StatValue value={info.connection?.last_synced_at ? new Date(info.connection.last_synced_at).toLocaleDateString('fa-IR') : null} empty="هنوز همگام نشده" /></b></div>
             </div>
             <div className="conn-actions">
               <button onClick={() => void doSync(info)} disabled={syncing}>

@@ -255,8 +255,8 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
                 <StatBlock label="میانگین نرخ تکمیل" value={`${fa(habitRates.length ? habitRates.reduce((sum, habit) => sum + habit.rate, 0) / habitRates.length : 0)}٪`} />
                 <StatBlock label="استریک فعلی" value={`${fa(currentStreak)} روز`} hint="در میان همه عادت‌ها" />
                 <StatBlock label="بهترین استریک" value={`${fa(bestStreak)} روز`} hint="در میان همه عادت‌ها" />
-                <StatBlock label="بهترین عادت" value={analytics?.summary.best_habit ?? '—'} />
-                <StatBlock label="نیازمند توجه" value={analytics?.summary.worst_habit ?? '—'} />
+                <StatBlock label="بهترین عادت" value={analytics?.summary.best_habit ?? null} />
+                <StatBlock label="نیازمند توجه" value={analytics?.summary.worst_habit ?? null} />
                 <StatBlock label="عادت‌های دارای سابقه" value={fa(habitRates.length)} />
               </div>
               <h3 className="analytics-subhead">نقشه ثبات ۱۴ روز اخیر</h3>

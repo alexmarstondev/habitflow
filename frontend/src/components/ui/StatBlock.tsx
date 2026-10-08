@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import './ui.css'
 import { formatNumber } from '../../lib/format'
+import { isEmptyStat } from './statValue.helpers'
+import { StatValue } from './StatValue'
 
 type StatBlockProps = {
   label: ReactNode
@@ -19,7 +21,9 @@ export function StatBlock({ label, value, delta, hint, icon, className = '' }: S
   const up = hasDelta && (delta as number) > 0
   return <div className={`statblock ${className}`.trim()}>
     <span className="statblock-label">{icon}{label}</span>
-    <strong className="statblock-value">{value}</strong>
+    <strong className={`statblock-value${isEmptyStat(value) ? ' is-empty' : ''}`}>
+      <StatValue value={value} />
+    </strong>
     {hasDelta && <span className={`statblock-delta ${up ? 'up' : 'down'}`}>
       {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
       {`${up ? '+' : '−'}${formatNumber(Math.abs(delta as number))}`}

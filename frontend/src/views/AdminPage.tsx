@@ -10,6 +10,7 @@ import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
 import { Modal } from '../components/ui/Modal'
 import { EmptyState } from '../components/ui/EmptyState'
+import { StatValue } from '../components/ui/StatValue'
 import { ErrorState } from '../components/ui/ErrorState'
 import {
   Activity as ActivityIcon, BarChart3, Bot, FileText, Gauge, Globe,
@@ -223,8 +224,8 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
       <div><small>اعضای شناخته‌شده</small><b>{group.known_members}</b></div>
       <div><small>شرکت‌کننده امروز</small><b>{group.participants_today}</b></div>
       <div><small>جاافتاده امروز</small><b>{group.missed_today}</b></div>
-      <div><small>قهرمان آخرین گزارش</small><b>{group.champion ?? '—'}</b></div>
-      <div><small>آخرین خلاصه</small><b dir="ltr">{group.last_summary_date ?? '—'}</b></div>
+<div><small>قهرمان آخرین گزارش</small><b><StatValue value={group.champion} empty="تعیین نشده" /></b></div>
+<div><small>آخرین خلاصه</small><b dir={group.last_summary_date ? 'ltr' : undefined}><StatValue value={group.last_summary_date} empty="خلاصه‌ای ثبت نشده" /></b></div>
     </div>
 
     <SegmentedControl
@@ -490,7 +491,7 @@ function UsersTab() {
       <tbody>
         {rows.map((row) => (
           <tr key={row.id}>
-            <td><b>{row.name || '—'}</b> {row.username && <small dir="ltr">@{row.username}</small>}</td>
+            <td><b><StatValue value={row.name} empty="بدون نام" /></b> {row.username && <small dir="ltr">@{row.username}</small>}</td>
             <td><i className={`kind-chip ${row.kind}`}>{row.kind === 'email' ? 'Email' : 'Telegram'}</i></td>
             <td dir="ltr">{row.email ?? '—'}</td>
             <td dir="ltr">{row.level}</td>

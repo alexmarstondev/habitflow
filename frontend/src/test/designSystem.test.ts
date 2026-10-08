@@ -146,3 +146,38 @@ describe('Section 7 — design system', () => {
     expect(offenders, 'Section 7 forbids default date pickers and checkboxes').toEqual([])
   })
 })
+
+describe('honest empty states', () => {
+  /**
+   * A bare em dash sitting in a bold metric slot is indistinguishable from a
+   * failed render — the user cannot tell "no data yet" from "this is broken".
+   * Every place that renders a metric next to a large number must go through
+   * <StatValue>, which turns a dash into a real Persian empty state.
+   */
+  it('never renders a bare dash as a stat value', async () => {
+    const { isEmptyStat, NO_DATA } = await import('../components/ui/statValue.helpers')
+    const { StatValue } = await import('../components/ui/StatValue')
+
+    expect(isEmptyStat('—')).toBe(true)
+    expect(isEmptyStat(null)).toBe(true)
+    expect(isEmptyStat('۱۲۳')).toBe(false)
+    expect(NO_DATA.trim()).not.toBe('')
+
+    // The component is the single place that decides how absence is shown.
+    const { createElement } = await import('react')
+    const { render } = await import('@testing-library/react')
+    const el = (value: unknown) => createElement(StatValue as never, { value })
+    expect(render(el('—')).container.textContent).toContain(NO_DATA)
+    expect(render(el(12)).container.textContent).toContain('12')
+  })
+
+  it('keeps the dash out of bold value slots in the UI source', () => {
+    const offenders = SOURCE.filter((file) => {
+      if (!file.endsWith('.tsx')) return false
+      const source = read(file).replace(/\/\*[\s\S]*?\*\//g, '')
+      // <b> ... '—' ... </b> — a dash as the rendered value of a large number.
+      return /<b\b[^>]*>[^<]*['"`](—|–)['"`]/.test(source)
+    })
+    expect(offenders, 'bold value slots must use StatValue, not a bare dash').toEqual([])
+  })
+})

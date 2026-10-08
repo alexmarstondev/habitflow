@@ -43,6 +43,7 @@
 .stat-tile:first-child{border-inline-start:0}
 .stat-tile svg{color:var(--red-bright)}
 .stat-tile b{font-size: var(--font-size-display-minus);line-height:1}
+.stat-tile b.stat-tile__value .stat-empty{font-size: var(--font-size-caption);line-height:1.4;display:block}
 .stat-tile small{color:var(--muted);font-size: var(--font-size-caption)}
 .stat-tile span{color:var(--muted);opacity:.75;font-size: var(--font-size-micro-10)}
 /* Five across is the intended desktop read; below that the row folds to 3 then

@@ -10,6 +10,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Input } from '../components/ui/Input'
 import { ProgressBar } from '../components/ui/ProgressBar'
+import { StatValue } from '../components/ui/StatValue'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { formatNumber, percentOf, toFaDigits } from '../lib/format'
 
@@ -219,7 +220,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
       <b><Clock size={14} /> تنظیمات گروه</b>
       <ul className="settings-list">
         <li><span>منطقه زمانی</span><b>{tzLabel(detail?.settings.timezone ?? group?.timezone)}</b></li>
-        <li><span>ددلاین</span><b>{toFaDigits(detail?.settings.deadline ?? group?.deadline ?? '—')}</b></li>
+        <li><span>ددلاین</span><b><StatValue value={toFaDigits(detail?.settings.deadline ?? group?.deadline ?? '')} empty="بدون مهلت" /></b></li>
         <li><span>نقش شما</span><b>{ROLE_LABELS[detail?.group.current_user_role ?? 'member']}</b></li>
         <li><span>اتصال تلگرام</span><b>{detail?.group.telegram_linked ? 'متصل (تأییدشده)' : 'متصل نیست'}</b></li>
       </ul>

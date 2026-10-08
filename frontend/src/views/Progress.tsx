@@ -271,7 +271,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     {domain === 'overview' && <section className="progress-overview">
       <div className="progress-stat-row">
         <StatBlock label="امتیاز رشد (XP)" value={fa(xp?.total ?? 0)} delta={periodDelta(days, (row) => row.xp)} />
-        <StatBlock label="سطح" value={latest ? fa(latest.level) : '—'} hint={latest ? `امتیاز امروز ${fa(latest.score)}٪` : undefined} />
+        <StatBlock label="سطح" value={latest ? fa(latest.level) : null} hint={latest ? `امتیاز امروز ${fa(latest.score)}٪` : undefined} />
         <StatBlock label="استریک" value={`${fa(analytics?.summary?.active_streak ?? 0)} روز`} hint={achievementCount ? `${fa(achievementCount)} دستاورد باز شده` : undefined} />
         <StatBlock label="فوکوس ۳۰ روز" value={`${fa(totalFocus)} دقیقه`} delta={periodDelta(days, (row) => row.focus_minutes)} />
         <StatBlock label="تکمیل عادت‌ها" value={`${fa(habitRate)}٪`} delta={periodAvgDelta(days, (row) => percentOf(row.completed, row.total_habits), (row) => row.total_habits > 0)} />

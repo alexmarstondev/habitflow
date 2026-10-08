@@ -4,6 +4,7 @@ import { apiErrorMessage, getActivity, getFocusHistory, getGoals, getAnalytics, 
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
+import { StatValue } from '../components/ui/StatValue'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
@@ -300,9 +301,9 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
     <div className="stat-tiles">
       <div className="stat-tile"><Flame size={16} /><b>{toFaDigits(checkin_streak.current)}</b><small>استریک چک‌این</small><span>رکورد: {toFaDigits(checkin_streak.best)} · یخ: {toFaDigits(profile.streak_freezes ?? 0)}</span></div>
       <div className="stat-tile"><Star size={16} /><b>{toFaDigits(perfect_days.total)}</b><small>روز کامل</small><span>رکورد: {toFaDigits(perfect_days.best)}</span></div>
-      <div className="stat-tile"><Timer size={16} /><b>{focus ? formatNumber(focus.summary.total_minutes) : '—'}</b><small>دقیقه تمرکز</small><span>این هفته: {focus ? toFaDigits(focus.summary.week_minutes) : '—'}</span></div>
-      <div className="stat-tile"><Target size={16} /><b>{habitCompletion != null ? `${toFaDigits(habitCompletion)}٪` : '—'}</b><small>تکمیل عادت‌ها</small><span>در {toFaDigits(analytics?.days.length ?? 0)} روز اخیر</span></div>
-      <div className="stat-tile"><GraduationCap size={16} /><b>{studyAccuracy != null ? `${toFaDigits(studyAccuracy)}٪` : '—'}</b><small>دقت مطالعه</small><span>{testsTotal > 0 ? `${toFaDigits(testsTotal)} تست` : 'داده‌ای ثبت نشده'}</span></div>
+      <div className="stat-tile"><Timer size={16} /><b className="stat-tile__value"><StatValue value={focus ? formatNumber(focus.summary.total_minutes) : null} /></b><small>دقیقه تمرکز</small><span><StatValue value={focus ? toFaDigits(focus.summary.week_minutes) : null} empty="ثبت نشده" /> این هفته</span></div>
+      <div className="stat-tile"><Target size={16} /><b className="stat-tile__value"><StatValue value={habitCompletion != null ? `${toFaDigits(habitCompletion)}٪` : null} /></b><small>تکمیل عادت‌ها</small><span>در {toFaDigits(analytics?.days.length ?? 0)} روز اخیر</span></div>
+      <div className="stat-tile"><GraduationCap size={16} /><b className="stat-tile__value"><StatValue value={studyAccuracy != null ? `${toFaDigits(studyAccuracy)}٪` : null} /></b><small>دقت مطالعه</small><span>{testsTotal > 0 ? `${toFaDigits(testsTotal)} تست` : 'داده‌ای ثبت نشده'}</span></div>
     </div>
 
     {focus && <section className="account-card profile-focus-week">
