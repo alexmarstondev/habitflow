@@ -6,22 +6,36 @@
 >
 > Last updated: 2026-10-08 · Milestone: **v2 redesign — complete-design migration** ·
 > Status: **in progress** · All 29 numbered milestones are closed (28 complete, 29 blocked on
-> Railway infrastructure). The remaining work is no longer milestone-shaped: it is the page-by-page
-> Zentra v2 redesign, described in `docs/REDESIGN_AUDIT.md`.
+> Railway infrastructure). The remaining work is the page-by-page Zentra v2 redesign described
+> in `docs/REDESIGN_AUDIT.md`.
 >
-> Redesign commits so far, in order: `a9b3581` emerald identity + the audit itself,
-> `753ad28` full-width Home hero, `69c899b` `#0B0F0D` palette + shadow ladder,
-> `01f6f83` Today's Mission with four domain-coloured metric rings,
-> `d1b0f44` Quick Action subtitles + streak de-duplication,
-> `f51e5b7` honest empty states replacing bare dashes in metric slots.
+> **Design system + all five flagship pages are now done.** Each commit states what was wrong
+> and why the change is the honest one. Frontend: **134 tests**, build and lint clean, and the
+> 102-combination responsive/page-error sweep is ALL CLEAN.
+>
+> | Commit | What changed |
+> |---|---|
+> | `a9b3581` | emerald identity + the redesign audit itself |
+> | `753ad28` | full-width Home hero |
+> | `69c899b` | `#0B0F0D` palette, shadow ladder, surface system |
+> | `01f6f83` | Today's Mission + four domain-coloured metric rings |
+> | `d1b0f44` | Quick Action subtitles; streak de-duplicated (one surface) |
+> | `f51e5b7` | bare dashes in metric slots → honest empty states, product-wide |
+> | `8c1023a` | this file, pointed at the redesign |
+> | `93a114b` | **Habit OS**: mission ring + longest streak + month total |
+> | `dbf89b8` | **Progress**: 30-day direction stated in a sentence |
+> | `c7b4ce3` | **Deep Work**: the session's own subject inside the ring |
+> | `e67197a` | **Nutrition Intelligence**: macro balance sentence (real 4/4/9) |
+> | `374e2d3` | **Identity Page**: streak de-duplicated, record stated in a sentence |
+> | `0aec18a` | deleted the dead "coming soon" Calories stub and its badge |
 
 ---
 ## 0. Source integrity (§2)
 
 | Layer | Identity | State |
 |---|---|---|
-| Local worktree | `main` @ `f51e5b7` | clean |
-| GitHub | `origin/main` @ `f51e5b7` | **equal to local** |
+| Local worktree | `main` @ `0aec18a` | clean |
+| GitHub | `origin/main` @ `0aec18a` | **equal to local** |
 | Railway | `habitflow-production-ec72.up.railway.app` | **NOT DEPLOYED** — Railway edge answers `x-railway-fallback: true` / `Application not found`: no service exists behind the domain |
 
 `LOCAL == GITHUB` ✅ · `GITHUB == RAILWAY` ❌ (blocked, see *Known blockers*).
@@ -1006,11 +1020,22 @@ why-not-premium, then rebuilt on the shared system rather than patched.
 - ✅ Design system established: emerald identity, `#0B0F0D` surfaces, shadow ladder, domain metric hues.
 - ✅ Home: full-width hero, Today's Mission with four metric rings, Quick Action subtitles, one streak surface.
 - ✅ Product-wide: bare dashes in metric slots replaced with honest empty states (`f51e5b7`).
-- 🔄 **Next: Habit OS** (Habits page), then Deep Work (Focus), Nutrition Intelligence (Calories),
-  Analytics Center (Progress/Analytics), Identity Page (Profile). Then modals, forms and every
-  loading / error / empty state.
+- ✅ **Habit OS** (`93a114b`): mission ring, longest live streak with the habit holding it, month
+  total summed from real day maps. Finished days say "تمام شد", not "۰ باقی مانده".
+- ✅ **Analytics Center** (`dbf89b8`): a sentence above the tiles states the ۳۰-day direction,
+  built from the same day rows as the chart. Silent with <8 days, no scores, or one window.
+- ✅ **Deep Work** (`c7b4ce3`): the session's own subject sits under the clock inside the ring,
+  falling back session name → subject → objective. Never invented.
+- ✅ **Nutrition Intelligence** (`e67197a`): `src/lib/macroInsight.ts` reads the day as one
+  sentence by comparing each macro's share of energy against its share of target (4/4/9).
+  Silent when there are no macro targets.
+- ✅ **Identity Page** (`374e2d3`): streak no longer stated twice; one line above the XP bar
+  records tenure, perfect days, best streak and unlocked achievements.
+- ✅ Dead "coming soon" Calories stub and its unreachable nav badge deleted (`0aec18a`).
+- 🔄 **Next: modals, forms and every loading / error / empty state**, then a final
+  page-by-page re-audit against `docs/REDESIGN_AUDIT.md`.
 - 🔄 Unverified: WeeklyRhythm renders blank against the local dev store — needs a look before
-  Analytics is called done.
+  Home is called done.
 - ⛔ Production deploy: blocked, awaiting the two human answers in *Known blockers*.
 
 Do not fake a number to fill a gap. If a denominator does not exist, the honest empty state is
