@@ -4,32 +4,34 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-07 · Milestone: **15 — Leaderboard** · Status: **complete (verified)
-> Milestones 21 Appearance, 16 Challenges+Achievements, 23 Login and 19 Profile are all
-> committed on `main`. A concurrent session pushed three Dashboard commits
-> (`8516ddd`, `250fe76`, `d7141b7`) plus a CI-only `.github/workflows/deploy.yml`
-> (the auto-deploy job and its credential guard were removed there); that work was
-> merged, not clobbered — see *Concurrent session merge* below.
-> Infrastructure note from the other session: latest remote commit verified at `e42883f`.
+> Last updated: 2026-10-08 · Milestone: **v2 redesign — complete-design migration** ·
+> Status: **in progress** · All 29 numbered milestones are closed (28 complete, 29 blocked on
+> Railway infrastructure). The remaining work is no longer milestone-shaped: it is the page-by-page
+> Zentra v2 redesign, described in `docs/REDESIGN_AUDIT.md`.
+>
+> Redesign commits so far, in order: `a9b3581` emerald identity + the audit itself,
+> `753ad28` full-width Home hero, `69c899b` `#0B0F0D` palette + shadow ladder,
+> `01f6f83` Today's Mission with four domain-coloured metric rings,
+> `d1b0f44` Quick Action subtitles + streak de-duplication,
+> `f51e5b7` honest empty states replacing bare dashes in metric slots.
 
 ---
-
 ## 0. Source integrity (§2)
 
 | Layer | Identity | State |
 |---|---|---|
-| Local worktree | `main` @ `aa288d0d534e1a7f698d2e7de0cc0f1aef5f656b` | clean (`git status` empty) |
-| GitHub | `origin/main` @ `aa288d0d534e1a7f698d2e7de0cc0f1aef5f656b` | **equal to local** |
+| Local worktree | `main` @ `f51e5b7` | clean |
+| GitHub | `origin/main` @ `f51e5b7` | **equal to local** |
 | Railway | `habitflow-production-ec72.up.railway.app` | **NOT DEPLOYED** — Railway edge answers `x-railway-fallback: true` / `Application not found`: no service exists behind the domain |
 
 `LOCAL == GITHUB` ✅ · `GITHUB == RAILWAY` ❌ (blocked, see *Known blockers*).
 
-Deployment path in place: `.github/workflows/deploy.yml` runs `railway up --detach --yes` on every
-push to `main` (plus `workflow_dispatch`), targeting `RAILWAY_TOKEN` (secret) + `RAILWAY_PROJECT_ID`,
-`RAILWAY_SERVICE`, `RAILWAY_ENVIRONMENT` (variables). Last run failed **by design** at the guard step
-with `::error::Missing repository secret RAILWAY_TOKEN` / `RAILWAY_PROJECT_ID` / `RAILWAY_SERVICE` —
-the credentials do not exist yet and cannot be minted from this machine (Railway API returns 403
-behind Cloudflare here).
+Deployment path: **there is currently no deploy job.** The concurrent session replaced
+`.github/workflows/deploy.yml` with a CI-only `verify` workflow (see *Concurrent session merge*),
+and it has been left that way. Restoring auto-deploy is a deliberate human decision, not a
+side effect of the redesign. The blockers are unchanged and still not solvable from this machine:
+no `RAILWAY_TOKEN`, no project/service/environment variables, and the Railway API answers 403
+behind Cloudflare, so the new project's coordinates cannot be discovered programmatically.
 
 ---
 
@@ -993,7 +995,24 @@ Gaps found (evidence-based, not assumed):
 
 01 Recovery ✅ · 02 Persistence/data safety ✅ · 03 Shared UI architecture ✅ · 04 Icon system/controls ✅ · 05 App shell/navigation ✅ · 06 Loading/global motion ✅ · 07 Home ✅ · 08 Activity ✅ · 09 Progress+Analysis ✅ · 10 Focus ✅ · 11 Advanced Focus ✅ · 21 Appearance ✅ · 16 Challenges+Achievements ✅ · 23 Login ✅ · 19 Profile ✅ · 12 Audio ✅ · 13 Calorie Tracker ✅ · 14 XP/Levels ✅ · 15 Leaderboard ✅ · 17 Groups+Telegram ✅ · 18 Calendar ✅ · 20 Settings+Connections ✅ · 22 Admin ✅ · 24 Post-login ✅ · 25 Landing ✅ · 26 Daily Report ✅ · 27 Responsive/A11y/Perf ✅ · 28 Full regression ✅ · 29 Production QA ⛔ blocked
 
-Remaining, in the order they will be run:
-29 Production QA.
-
 Status legend: ✅ complete · 🔄 in progress · ⏳ pending · ⛔ blocked
+
+### 3.1 Zentra v2 redesign queue (current work)
+
+The numbered queue is exhausted. What remains is the complete-design migration described in
+`docs/REDESIGN_AUDIT.md`: every page judged against goal / unnecessary information / main action /
+why-not-premium, then rebuilt on the shared system rather than patched.
+
+- ✅ Design system established: emerald identity, `#0B0F0D` surfaces, shadow ladder, domain metric hues.
+- ✅ Home: full-width hero, Today's Mission with four metric rings, Quick Action subtitles, one streak surface.
+- ✅ Product-wide: bare dashes in metric slots replaced with honest empty states (`f51e5b7`).
+- 🔄 **Next: Habit OS** (Habits page), then Deep Work (Focus), Nutrition Intelligence (Calories),
+  Analytics Center (Progress/Analytics), Identity Page (Profile). Then modals, forms and every
+  loading / error / empty state.
+- 🔄 Unverified: WeeklyRhythm renders blank against the local dev store — needs a look before
+  Analytics is called done.
+- ⛔ Production deploy: blocked, awaiting the two human answers in *Known blockers*.
+
+Do not fake a number to fill a gap. If a denominator does not exist, the honest empty state is
+the right output, and `designSystem.test.ts` now fails the build if a bare dash reappears in a
+bold value slot.
