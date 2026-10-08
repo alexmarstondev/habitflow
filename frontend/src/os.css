@@ -433,6 +433,9 @@
 .profile-hero__handle{margin: 0;color:var(--accent);font-size: var(--font-size-secondary);direction:ltr}
 .profile-hero__xp{display:flex}
 .profile-hero__sub{margin: var(--sp-10) var(--sp-4) 0;color:var(--muted);font-size: var(--font-size-label);font-family:var(--mono)}
+/* The record of what has been built, in one sentence. Sits above the XP bar
+   because it is the reason the level matters, not a stat beside it. */
+.profile-identity{margin: var(--sp-8) var(--sp-4) 0;color:var(--ink);font-size: var(--font-size-body);line-height:1.8}
 
 .milestone-banner{
   margin: var(--sp-14) 0 var(--sp-2);padding: var(--sp-14) var(--sp-16);border-radius:24px;

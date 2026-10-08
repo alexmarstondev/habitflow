@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, Flame, GraduationCap, Star, Target, Timer, Trash2, Trophy } from 'lucide-react'
 import { apiErrorMessage, getActivity, getFocusHistory, getGoals, getAnalytics, getMe, removeAvatar, updateMe, uploadAvatar, type ActivityEvent, type AnalyticsResponse, type FocusSession, type Goal, type LevelInfo } from '../api'
 import { Avatar } from '../components/ui/Avatar'
@@ -134,6 +134,26 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   const focusWeekMax = Math.max(1, ...focusWeek.map((day) => day.minutes))
   const weekly = profile.weekly_challenge
   const season = profile.season
+  // "Who am I?" is this page's question, and a grid of tiles does not answer it.
+  // This is the record of what has actually been built: tenure, perfect days,
+  // the longest run and the achievements unlocked. Every clause needs a real
+  // number behind it, so nothing is claimed when the record is empty.
+  const identity = useMemo(() => {
+    const parts: string[] = []
+
+    if (profile.joined_at) {
+      const joined = parseDay(profile.joined_at.slice(0, 10))
+      const tenureDays = Math.max(0, Math.round((parseDay(profile.today.date).getTime() - joined.getTime()) / 86400000))
+      if (tenureDays >= 1) parts.push(`${toFaDigits(tenureDays)} روز از مسیرت`)
+    }
+    if (perfect_days.total > 0) parts.push(`${toFaDigits(perfect_days.total)} روز کامل`)
+    if (checkin_streak.best > 0) parts.push(`بهترین رشته ${toFaDigits(checkin_streak.best)} روز`)
+    const unlocked = achievements.filter((a) => a.unlocked).length
+    if (unlocked > 0) parts.push(`${toFaDigits(unlocked)} دستاورد باز شده`)
+
+    if (parts.length === 0) return ''
+    return `${parts.join(' · ')}.`
+  }, [profile.joined_at, profile.today.date, perfect_days.total, checkin_streak.best, achievements])
   const tgUser = getTelegramWebApp()?.initDataUnsafe?.user
   const displayName =
     profile.display_name ||
@@ -289,8 +309,11 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       {saved && <p className="inline-success">پروفایل ذخیره شد.</p>}
       <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>
     </section>}
+    {identity && <p className="profile-identity">{identity}</p>}
     <ProgressBar className="progress-line" value={level.progress} />
-    <p className="profile-hero__sub"><span className="num">{formatNumber(level.xp_total)}</span> امتیاز رشد · {toFaDigits(checkin_streak.current)} روز استریک · تا سطح بعدی {toFaDigits(level.xp_for_next)} امتیاز ({level.next_emoji} {level.next_title})</p>
+    {/* The streak lives in the stat tiles below, as its own surface — restating
+        it here said the same number twice on one screen. */}
+    <p className="profile-hero__sub"><span className="num">{formatNumber(level.xp_total)}</span> امتیاز رشد · تا سطح بعدی {toFaDigits(level.xp_for_next)} امتیاز ({level.next_emoji} {level.next_title})</p>
 
     {checkin_streak.current > 0 && checkin_streak.current % 7 === 0 && (
       <div className="milestone-banner" role="status">
