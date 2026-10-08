@@ -13,7 +13,15 @@
 .nutrition-ring-center{display:grid;justify-items:center;gap: var(--sp-2);pointer-events:none}
 .nutrition-ring b{font:700 27px var(--font-num)}
 .nutrition-ring small{color:var(--muted);font-size: var(--font-size-micro-10)}
-.nutrition-summary-copy{display:grid;gap: var(--sp-4)}.nutrition-summary-copy h2{font-size: var(--font-size-metric)}.nutrition-summary-copy p{margin: 0;color:var(--muted);font-size: var(--font-size-label);line-height:1.8}
+.nutrition-summary-copy{display:grid;gap: var(--sp-4)}
+/* The day's macro balance, stated once. Sits under the fuel headline and stays
+   quiet enough that the ring and the numbers keep leading. */
+.nutrition-macro-insight{
+  margin: var(--sp-6) 0 0;
+  padding-inline-start: var(--sp-10);
+  border-inline-start: 2px solid color-mix(in srgb,var(--metric-calories) 70%,transparent);
+  color:var(--ink);opacity:.9;font-size:var(--font-size-caption);line-height:1.8;
+}.nutrition-summary-copy h2{font-size: var(--font-size-metric)}.nutrition-summary-copy p{margin: 0;color:var(--muted);font-size: var(--font-size-label);line-height:1.8}
 .macro-strip{display:grid;grid-template-columns:repeat(3,1fr);gap: var(--sp-10)}
 .macro-strip>div{display:grid;gap: var(--sp-4);padding: var(--sp-12);background:var(--surface-2);border-radius:10px}.macro-strip span{color:var(--muted);font-size: var(--font-size-micro-10)}.macro-strip b{font:600 16px var(--font-num)}.macro-strip b .macro-num{font:inherit;color:inherit}.macro-strip b small{color:var(--muted);font-size: var(--font-size-micro-10)}.macro-strip i{height:4px;background:var(--line);border-radius:99px;overflow:hidden}.macro-strip em{display:block;height:100%;background:var(--accent-bright);border-radius:inherit;transition:width var(--motion-slow) var(--ease-out-quint)}
 .nutrition-add,.nutrition-meals{display:grid;gap: var(--sp-14)}.nutrition-add{padding: var(--sp-22);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
