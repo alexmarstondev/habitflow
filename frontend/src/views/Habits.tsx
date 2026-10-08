@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Archive, Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Archive, CalendarDays, Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
   apiErrorMessage,
   archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, toggleHabit, updateHabit,
@@ -13,6 +13,8 @@ import { useConfirm } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
+import { ProgressRing } from '../components/ui/ProgressRing'
+import { StatValue } from '../components/ui/StatValue'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
 import { renderHabitIcon } from '../lib/habitIcon'
 import { isoDay, parseDay, percentOf, toFaDigits as toFa } from '../lib/format'
@@ -387,6 +389,28 @@ export default function HabitsToday() {
   const stats = dashboard?.stats
   const isToday = dashboard?.selected_date === dashboard?.today
 
+  /* Journey facts, all real server numbers. `bestStreak` is the longest run any
+     habit currently holds — the one figure that answers "am I actually
+     building something", which a list of tick boxes never does. */
+  const habitStreaks = habits.map((h) => dashboard?.habits.find((d) => d.id === h.id)?.streak?.current ?? 0)
+  const bestStreak = habitStreaks.length ? Math.max(...habitStreaks) : 0
+  const bestStreakHabit = bestStreak > 0
+    ? habits[habitStreaks.indexOf(bestStreak)]
+    : undefined
+  /* MonthResponse carries per-habit day maps, not precomputed totals, so the
+     month's true figures are summed here — still entirely server data. */
+  const monthDays = dashboard?.month.habits ?? []
+  let monthCompleted = 0
+  let monthTotal = 0
+  for (const habit of monthDays) {
+    for (const done of Object.values(habit.days ?? {})) {
+      monthTotal += 1
+      if (done) monthCompleted += 1
+    }
+  }
+  const doneToday = stats?.completed_habits ?? 0
+  const totalToday = stats?.total_habits ?? 0
+
   const categoryOf = (id: string): typeof HABIT_CATEGORIES[number] | undefined => categoryInfo(categories[id])
   const categoryMatches = (id: string, selected: string) => {
     const value = categories[id] ?? 'custom'
@@ -401,6 +425,44 @@ export default function HabitsToday() {
       <div><span className="section-label">DAILY COMMANDS</span><h1>عادت‌های <em>امروز</em></h1></div>
       <button className="btn primary" onClick={openAddModal}><Plus size={16} /> عادت جدید</button>
     </header>
+
+    {dashboard && habits.length > 0 && (
+      <section className="habit-command" aria-label="وضعیت امروز">
+        <div className="habit-command__ring">
+          <ProgressRing value={percentOf(doneToday, totalToday)} size={148} label="امروز" />
+          <div className="habit-command__copy">
+            <span className="section-label">مأموریت امروز</span>
+            <h2>
+              {totalToday === 0
+                ? 'امروز مأموریتی ثبت نشده'
+                : doneToday === totalToday
+                  ? 'همهٔ مأموریت‌ها تمام شد'
+                  : `${toFa(totalToday - doneToday)} مأموریت باقی مانده`}
+            </h2>
+            <p>
+              {totalToday === 0
+                ? 'یک عادت بساز تا اینجا روزت را ببینی.'
+                : `${toFa(doneToday)} از ${toFa(totalToday)} عادت برای امروز انجام شده`}
+            </p>
+          </div>
+        </div>
+
+        <div className="habit-command__facts">
+          <div className="habit-fact">
+            <Flame size={16} />
+            <b className="habit-fact__value"><StatValue value={bestStreak > 0 ? toFa(bestStreak) : null} empty="هنوز شروع نشده" /></b>
+            <small>طولانی‌ترین رشتهٔ فعلی</small>
+            <span>{bestStreakHabit ? bestStreakHabit.name : 'چند روز پیاپی بساز تا اینجا پر شود'}</span>
+          </div>
+          <div className="habit-fact">
+            <CalendarDays size={16} />
+            <b className="habit-fact__value"><StatValue value={monthCompleted > 0 ? toFa(monthCompleted) : null} empty="بدون ثبت" /></b>
+            <small>انجام‌شده در این ماه</small>
+            <span>{monthTotal > 0 ? `از ${toFa(monthTotal)} نوبت` : 'هنوز داده‌ای نیست'}</span>
+          </div>
+        </div>
+      </section>
+    )}
 
     {dashboard && habits.length > 0 && (
       <div className="habit-filters" role="group" aria-label="فیلتر دسته">
