@@ -44,6 +44,15 @@
 }
 .timer-display .tick{display:inline-block}
 .timer-display .tick-colon{opacity:.5;animation:colon-blink 2s steps(1) infinite}
+/* The session's subject, sitting under the clock inside the ring: it turns the
+   timer into a workspace. Sized to never compete with the digits. */
+.timer-intent{
+  display:block;width:78%;margin: var(--sp-10) auto 0;padding-top: var(--sp-8);
+  border-top:1px solid var(--line-soft);
+  font-family:var(--font-sans);font-style:normal;font-weight:600;font-size:var(--font-size-caption);
+  line-height:1.5;letter-spacing:0;color:var(--muted);text-align:center;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
 @keyframes colon-blink{0%,50%{opacity:.55}51%,100%{opacity:.18}}
 .timer-display small{width:100%;color:var(--muted);font-size: var(--font-size-label);letter-spacing:2px;font-family:var(--font-sans);margin-top: var(--sp-6)}
 .fs-error{margin: 0;color:var(--danger);font-size: var(--font-size-caption);line-height:1.7}

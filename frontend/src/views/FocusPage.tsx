@@ -1122,6 +1122,11 @@ const storageRestoreDone = useRef(false)
   const reportActual = pendingStudy ? Math.max(1, Math.round(pendingStudy.focusSeconds / 60)) : 0
   const difficultyLabel = difficulty === 'easy' ? 'آسان' : difficulty === 'hard' ? 'سخت' : 'متوسط'
 
+// The most specific thing the user actually named, never a placeholder.
+const intent = (advanced
+  ? sessionName.trim() || subject.trim() || objective.trim()
+  : label.trim()) || ''
+
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
       <div><span className="section-label">DEEP WORK</span><h1>تمرکز <em>عمیق</em></h1></div>
@@ -1152,6 +1157,10 @@ const storageRestoreDone = useRef(false)
             <span className="tick-colon">:</span>
             <span key={ss} className="tick num">{ss}</span>
             <small>{displayPhase === 'running' ? 'در حال اجرا' : displayPhase === 'paused' ? 'متوقف' : 'آماده'}</small>
+            {/* What this block of time is *for*. A countdown with no subject is
+                the same screen every time, which is why a focus session without
+                one feels empty. Never invented: shown only when set. */}
+            {intent && <em className="timer-intent">{intent}</em>}
           </div>
         </div>
 
