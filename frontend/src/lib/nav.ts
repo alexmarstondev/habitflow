@@ -34,6 +34,9 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { view: 'progress', icon: 'progress', label: 'پیشرفت', shortcut: 'G N' },
       { view: 'activity', icon: 'activity', label: 'فعالیت من', shortcut: 'G A' },
+      // Calendar is a view onto history, not an account setting — it belongs
+      // with the other places the past is read.
+      { view: 'calendar', icon: 'calendar', label: 'تقویم', shortcut: 'G K' },
     ],
   },
   {
@@ -53,7 +56,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { view: 'profile', icon: 'profile', label: 'پروفایل', shortcut: 'G P' },
       { view: 'settings', icon: 'settings', label: 'تنظیمات', shortcut: 'G S' },
       { view: 'appearance', icon: 'appearance', label: 'ظاهر', shortcut: 'G T' },
-      { view: 'calendar', icon: 'calendar', label: 'تقویم', shortcut: 'G K' },
       { view: 'connections', icon: 'connections', label: 'اتصال‌ها', shortcut: 'G O' },
     ],
   },

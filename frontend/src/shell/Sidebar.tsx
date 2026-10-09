@@ -1,10 +1,24 @@
 import { ChevronLeft } from 'lucide-react'
+import { motion } from 'motion/react'
 import { BrandMark } from '../components/Brand'
 import { Avatar } from '../components/ui/Avatar'
 import { ZentraIcon } from '../components/ui/ZentraIcon'
 import { toFaDigits } from '../lib/format'
 import { NAV_SECTIONS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
 
+/**
+ * A premium application sidebar, not a list of links.
+ *
+ * What changed and why:
+ * - One active indicator that *moves* between items (Motion's shared-layout
+ *   `layoutId`) instead of a hard border on whichever button happens to be
+ *   active. Moving is what makes the nav feel like one surface.
+ * - A "current page" label in the header, so the sidebar always says where you
+ *   are without you having to track the highlight yourself.
+ * - Group titles are quiet and only appear when they carry information; the
+ *   account section no longer repeats destinations.
+ * - Collapsed state is a first-class layout, not a hidden-label state.
+ */
 type SidebarProps = {
   view: View
   onNavigate: (view: View) => void
@@ -18,84 +32,116 @@ type SidebarProps = {
   isAdmin?: boolean
 }
 
-export function Sidebar({ view, onNavigate, collapsed, onToggleCollapse, name, photoUrl, avatarIcon, levelEmoji, levelNumber, isAdmin }: SidebarProps) {
+export function Sidebar({
+  view, onNavigate, collapsed, onToggleCollapse,
+  name, photoUrl, avatarIcon, levelEmoji, levelNumber, isAdmin,
+}: SidebarProps) {
   // The merged challenges/achievements page has one entry, so the entry lights
   // up for both of its tabs.
   const active = navOwner(view)
   const sections = isAdmin
     ? [...NAV_SECTIONS, { items: [ADMIN_NAV_ITEM] }]
     : NAV_SECTIONS
+
   const displayName = (name ?? '').trim()
   const firstName = displayName ? displayName.split(/\s+/)[0] : ''
-  return <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
-    <div className="sidebar-brand">
-      <BrandMark size={collapsed ? 30 : 34} />
+  const currentLabel = sections
+    .flatMap((section) => section.items)
+    .find((item) => item.view === active)?.label
+
+  return (
+    <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="ناوبری اصلی">
+      <div className="sidebar-brand">
+        <BrandMark size={collapsed ? 30 : 34} />
+        {!collapsed && <span className="brand-wordmark">ZENTRA</span>}
+        <button
+          className="collapse-btn"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
+          aria-expanded={!collapsed}
+          title="Ctrl+B"
+        >
+          <ChevronLeft size={16} />
+        </button>
+      </div>
+
+      {/* Identity, then navigation. One click to the profile either way. */}
+      {!collapsed && firstName ? (
+        <button
+          type="button"
+          className="sidebar-identity"
+          onClick={() => onNavigate('profile')}
+          aria-label={`پروفایل ${displayName}`}
+        >
+          <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={36} ring />
+          <span className="si-copy">
+            <b>{firstName}</b>
+            <small>
+              {levelNumber != null ? `سطح ${toFaDigits(String(levelNumber))}` : 'پروفایل'}
+            </small>
+          </span>
+          {levelEmoji && <i className="si-emoji" aria-hidden="true">{levelEmoji}</i>}
+        </button>
+      ) : collapsed && levelNumber != null ? (
+        <button
+          type="button"
+          className="sidebar-identity is-collapsed"
+          onClick={() => onNavigate('profile')}
+          aria-label="پروفایل"
+          data-tooltip={firstName || 'پروفایل'}
+        >
+          <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={34} />
+        </button>
+      ) : null}
+
+      {!collapsed && currentLabel && (
+        <p className="sidebar-current">
+          <span className="sc-label">صفحهٔ فعلی</span>
+          <b>{currentLabel}</b>
+        </p>
+      )}
+
+      <nav className="sidebar-nav">
+        {sections.map((section, idx) => (
+          <div className="nav-group" key={section.title ?? `sec-${idx}`}>
+            {section.title && !collapsed && (
+              <div className="nav-group-title">{section.title}</div>
+            )}
+            {section.items.map(({ view: key, icon, label, shortcut }) => {
+              const isActive = active === key
+              return (
+                <button
+                  key={key}
+                  className={`side-item ${isActive ? 'active' : ''}`}
+                  onClick={() => onNavigate(key)}
+                  data-tooltip={label}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  {/* One indicator that slides between items rather than a
+                      border that blinks on and off. */}
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active"
+                      className="side-item-active"
+                      aria-hidden="true"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <ZentraIcon name={icon} size={17} />
+                  {!collapsed && <span>{label}</span>}
+                  {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </nav>
+
       {!collapsed && (
-        <div className="brand-copy">
-          <b>ZENTRA</b>
+        <div className="sidebar-foot">
+          <span className="sf-text">تقدیم به M 💜</span>
         </div>
       )}
-      {!collapsed && <span className="theme-graffiti" aria-hidden="true"><BrandMark size={17} /></span>}
-      <button className="collapse-btn" onClick={onToggleCollapse}
-        aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'} title="Ctrl+B">
-        <ChevronLeft size={16} />
-      </button>
-    </div>
-
-    {!collapsed && (firstName ? (
-      <button type="button" className="sidebar-identity" onClick={() => onNavigate('profile')}
-        aria-label={`پروفایل ${displayName}`}>
-        <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={34} />
-        <span className="si-copy">
-          <b>{firstName}</b>
-          <small>{levelNumber != null ? `سطح ${toFaDigits(String(levelNumber))}` : 'پروفایل'}</small>
-        </span>
-        {levelEmoji && <i className="si-emoji" aria-hidden="true">{levelEmoji}</i>}
-      </button>
-    ) : levelNumber != null ? (
-      <div className="sidebar-level">
-        <span>{levelEmoji}</span>
-        <div><small>سطح</small><b>{levelNumber}</b></div>
-      </div>
-    ) : null)}
-
-    <nav className="sidebar-nav" role="navigation" aria-label="ناوبری اصلی">
-      {sections.map((section, idx) => (
-        <div className="nav-group" key={section.title ?? `sec-${idx}`}>
-          {section.title && !collapsed && (
-            section.view ? (
-              <button
-                type="button"
-                className={`nav-group-title clickable ${view === section.view ? 'active' : ''}`}
-                onClick={() => onNavigate(section.view as View)}
-              >
-                {section.title}
-              </button>
-            ) : (
-              <div className="nav-group-title">{section.title}</div>
-            )
-          )}
-          {section.items.map(({ view: key, icon, label, shortcut }) => (
-            <button
-              key={key}
-              className={`side-item ${active === key ? 'active' : ''}`}
-              onClick={() => onNavigate(key)}
-              data-tooltip={label}
-              aria-current={active === key ? 'page' : undefined}
-            >
-              <ZentraIcon name={icon} size={17} />
-              {!collapsed && <span>{label}</span>}
-              {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
-            </button>
-          ))}
-        </div>
-      ))}
-    </nav>
-
-    {!collapsed && (
-      <div className="sidebar-foot">
-        <span className="sf-text">تقدیم به M 💜</span>
-      </div>
-    )}
-  </aside>
+    </aside>
+  )
 }

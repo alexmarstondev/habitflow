@@ -632,19 +632,35 @@ function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
       const day = parseDay(row.date).getDay()
       return { date: row.date, label: labelByDay.get(day) ?? row.date.slice(8), value: row.score }
     })
+  const best = rows.reduce((max, row) => Math.max(max, row.value), 0)
+
   return (
     <section className="home-week" aria-label="ریتم هفته">
-      <span className="home-label">این هفته</span>
-      {activeDays > 0 && (
+      <div className="home-week-head">
+        <span className="home-label">این هفته</span>
+        {/* Only when the week actually has scores, so a zero can never be read
+            as a measurement. */}
+        {activeDays > 0 && <small>{toFaDigits(activeDays)} روز ثبت‌شده</small>}
+      </div>
+
+      {activeDays > 0 ? (
         <div className="bklit-chart home-week-chart">
           <LineChart data={rows} xDataKey="date" dateLabels={rows.map((row) => row.label)} aspectRatio="3 / 1" animationDuration={700}
             margin={{ top: 16, right: 12, bottom: 24, left: 12 }}>
             <Line dataKey="value" strokeWidth={2} />
             <XAxis />
           </LineChart>
+          <span className="home-week-peak">بیشترین امتیاز هفته {toFaDigits(Math.round(best))}</span>
+        </div>
+      ) : (
+        /* The old version dropped a single <small> into a panel reserved for a
+           170px chart, which read as a broken render rather than an honest
+           "nothing recorded yet". This states it and explains what will fill it. */
+        <div className="week-empty">
+          <p>هنوز چیزی برای این هفته ثبت نشده.</p>
+          <span>با انجام یک عادت، یک تست یا یک جلسه تمرکز، ریتم هفته از همین‌جا شکل می‌گیرد.</span>
         </div>
       )}
-      {activeDays === 0 && <small className="week-empty">هنوز داده‌ای برای این هفته ثبت نشده.</small>}
     </section>
   )
 }

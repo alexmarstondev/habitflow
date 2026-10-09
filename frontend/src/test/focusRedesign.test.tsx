@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQuery as renderPage } from './utils'
 
@@ -370,16 +370,17 @@ describe('Focus redesign — no browser-default controls', () => {
     expect(step.querySelector('input[type="number"]')).toBeNull()
     expect(step.querySelectorAll('.number-stepper-input[type="text"]').length).toBeGreaterThan(0)
 
-    /* Re-query each field: clamping one count re-renders the step, so a node
-       captured before the first keystroke is detached by the second. */
-    const type_ = async (label: string, digits: string) => {
+    /* fireEvent rather than user.type: the controlled input re-renders on every
+       keystroke, and a character-by-character driver races that re-render
+       under load. One change per field is what the component actually needs. */
+    const enter = (label: string, value: string) => {
       const field = screen.getByTestId('test-result-step')
         .querySelector(`input[aria-label="${label}"]`) as HTMLInputElement
-      await user.type(field, digits)
+      fireEvent.change(field, { target: { value } })
     }
-    await type_('کل تست', '5')
-    await type_('درست', '3')
-    await type_('غلط', '1')
+    enter('کل تست', '5')
+    enter('درست', '3')
+    enter('غلط', '1')
 
     // The step is only valid once the counts agree; wait for that rather than
     // assuming the click lands, which is what made this flaky under load.

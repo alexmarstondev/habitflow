@@ -642,8 +642,7 @@
   margin-top: 2px;
 }
 
-.momentum-empty,
-.week-empty {
+.momentum-empty {
   color: var(--muted);
   font-size: var(--font-size-caption);
   line-height: 1.7;
@@ -658,7 +657,21 @@
   overflow: hidden;
 }
 
+.home-week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-week-head small {
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+
 .home-week-chart {
+  display: grid;
+  gap: 10px;
   min-width: 0;
   margin-inline: -4px;
   overflow: hidden;
@@ -666,6 +679,41 @@
 
 .home-week .bklit-chart {
   min-height: 170px;
+}
+
+.home-week-peak {
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+  text-align: start;
+}
+
+/* An honest empty state, not a one-line placeholder inside a panel reserved
+   for a chart — which is what made this look like a failed render. */
+.week-empty {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  min-height: 170px;
+  padding: 20px;
+  text-align: center;
+  background: var(--surface-2);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.week-empty p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.week-empty span {
+  max-width: 34ch;
+  margin: 0 auto;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.8;
 }
 
 /* ---------- Activity timeline ---------- */

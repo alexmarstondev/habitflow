@@ -6,17 +6,29 @@
 .os-shell{display:flex;flex-direction:row-reverse;width:min(100%,100vw);min-height:100vh;margin: auto;color:var(--ink);background:radial-gradient(circle at top right,rgba(255,30,50,.12),transparent 35%),#070708}
 
 /* ---------- sidebar ---------- */
-.sidebar{position:sticky;top:0;display:flex;flex-direction:column;gap: var(--sp-10);width:200px;height:100vh;padding: var(--sp-16) var(--sp-12);background:linear-gradient(180deg,rgba(16,16,20,.96),rgba(7,7,8,.98));border-left:1px solid var(--line-soft);backdrop-filter:blur(14px);transition:width .25s ease}
-.sidebar.collapsed{width:70px}
+/* The sidebar is one surface, not a stack of boxes: a single quiet
+   background, hairline separators, and an active indicator that slides rather
+   than blinks. Width animates so collapsing never reflows the content. */
+.sidebar{
+  position:sticky;top:0;display:flex;flex-direction:column;gap: var(--sp-6);
+  width:236px;height:100vh;padding: var(--sp-18) var(--sp-14);
+  background:var(--surface);border-left:1px solid var(--line-soft);
+  backdrop-filter:blur(18px);
+  transition:width .28s var(--ease-standard),padding .28s var(--ease-standard);
+}
+.sidebar.collapsed{width:76px;padding: var(--sp-18) var(--sp-12)}
 .sidebar-brand{position:relative;display:flex;align-items:center;gap: var(--sp-10);margin-bottom: var(--sp-6)}
 .brand-mark{display:grid;place-items:center;width:38px;height:38px;color:var(--on-accent);background:linear-gradient(135deg,var(--accent),var(--accent-bright));border-radius:11px;font-family:var(--mono);font-weight:700;font-size: var(--font-size-secondary);box-shadow:0 4px 18px var(--accent-glow)}
-.brand-copy{display:grid;line-height:1.25}
-.brand-copy b{font-family:var(--mono);letter-spacing:.5px;font-size: var(--font-size-secondary)}
-.brand-copy b.accent{color:var(--accent-bright);margin-inline-start:2px}
-.brand-copy small{color:var(--muted);font-size: var(--font-size-micro-9);letter-spacing:1px;text-transform:uppercase}
+/* One wordmark, one mark. The old layout repeated the logo a second time as a
+   "graffiti" beside the word, which is the duplicate-icon problem. */
+.brand-wordmark{
+  font:800 var(--font-size-body)/1 var(--font-sans);
+  letter-spacing:.4px;
+  color:var(--ink);
+}
 .collapse-btn{position:absolute;top:2px;left:-4px;display:grid;place-items:center;width:24px;height:24px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:50%}
 .collapse-btn:hover{color:var(--ink)}
-.sidebar .sidebar-brand .theme-graffiti{margin-inline-end:var(--sp-28)}
+.sidebar .sidebar-brand /* The duplicate "graffiti" logo is gone from both the markup and here. */
 .sidebar.collapsed .collapse-btn svg{transform:rotate(180deg)}
 .sidebar-level{display:flex;align-items:center;gap: var(--sp-8);padding: var(--sp-8) var(--sp-12);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--surface-2)),var(--surface-2));border:1px solid var(--accent-soft);border-radius:11px;box-shadow:0 0 20px var(--accent-glow)}
 .sidebar-level span{font-size: var(--font-size-h1-plus)}
@@ -25,21 +37,41 @@
 .sidebar-level b{font-size: var(--font-size-h3)}
 .sidebar-nav{display:grid;gap: var(--sp-10);overflow-y:auto;scrollbar-width:none}
 .nav-group{display:grid;gap: var(--sp-2)}
-.nav-group-title{display:block;margin: var(--sp-4) var(--sp-12) var(--sp-2);color:var(--muted);font:600 9px/1 var(--mono);letter-spacing:1.5px;text-transform:uppercase;opacity:.6}
-.nav-group-title.clickable{cursor:pointer;background:transparent;border:0;padding: var(--sp-4) var(--sp-12) var(--sp-2);text-align:right;transition:color .18s}
-.nav-group-title.clickable:hover{color:var(--ink)}
-.nav-group-title.clickable.active{color:var(--accent-bright);opacity:1}
+/* Group titles are structure, not content: quiet, uppercase, and given real
+   breathing room so the groups read as separate without borders. */
+.nav-group + .nav-group{margin-top: var(--sp-14)}
+.nav-group-title{
+  display:block;margin: var(--sp-2) 0 var(--sp-6);
+  padding-inline-start: var(--sp-12);
+  color:var(--muted);font:600 var(--font-size-micro-9)/1 var(--mono);
+  letter-spacing:1.2px;opacity:.55;
+}
 /* ---------- cyber card + glow utilities ---------- */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-card)}
 .glow{box-shadow:0 0 30px var(--accent-glow)}
-.side-item{position:relative;display:flex;align-items:center;gap: var(--sp-12);width:100%;padding: var(--sp-10) var(--sp-12);color:var(--muted);background:transparent;border:0;border-radius:12px;font-size: var(--font-size-secondary);text-align:right;transition:background .18s,color .18s}
-.side-item:hover{color:var(--ink);background:var(--surface-2)}
-.side-item.active{color:var(--on-accent);background:var(--accent);box-shadow:0 0 20px var(--accent-glow)}
-.side-item.active svg{color:var(--on-accent)}
-.side-item.active kbd{color:color-mix(in srgb,var(--on-accent) 75%,transparent);opacity:1}
-.side-item svg{width:20px;height:20px}
-.side-item span{white-space:nowrap}
-.side-item kbd{margin-inline-start:auto;color:var(--muted);opacity:.55;font-family:var(--mono);font-size: var(--font-size-micro-9)}
+.side-item{
+  position:relative;display:flex;align-items:center;gap: var(--sp-12);width:100%;
+  min-height:40px;padding: var(--sp-10) var(--sp-12);
+  color:var(--muted);background:transparent;border:0;border-radius:11px;
+  font-size: var(--font-size-secondary);text-align:right;
+  transition:color .16s var(--ease-standard),background-color .16s var(--ease-standard);
+}
+.side-item:hover:not(.active){color:var(--ink);background:color-mix(in srgb,var(--surface-2) 70%,transparent)}
+.side-item:focus-visible{outline:2px solid var(--accent-bright);outline-offset:-2px}
+.side-item svg,.side-item span,.side-item kbd{position:relative;z-index:1}
+.side-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The travelling indicator. A solid fill reads as a button; a tinted fill with
+   an accent edge reads as "you are here". */
+.side-item-active{
+  position:absolute;inset:0;z-index:0;border-radius:11px;
+  background:color-mix(in srgb,var(--accent) 14%,transparent);
+  border-inline-start:2px solid var(--accent-bright);
+}
+.side-item.active{color:var(--ink);font-weight:600}
+.sidebar.collapsed .side-item{justify-content:center;padding-inline:0}
+.sidebar.collapsed .side-item-active{border-inline-start-width:0;border-bottom:2px solid var(--accent-bright)}
+.side-item svg{width:18px;height:18px}
+.side-item kbd{margin-inline-start:auto;color:var(--muted);opacity:.5;font-family:var(--mono);font-size: var(--font-size-micro-9)}
 .sidebar.collapsed .side-item{justify-content:center;padding: var(--sp-10) 0}
 .sidebar.collapsed .side-item[data-tooltip]:hover::after{content:attr(data-tooltip);position:fixed;inset-inline-end:62px;z-index:60;padding: var(--sp-4) var(--sp-10);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size: var(--font-size-caption);white-space:nowrap;box-shadow:0 6px 22px rgba(0,0,0,.5)}
 .sidebar-foot{display:flex;align-items:center;justify-content:center;gap: var(--sp-8);margin-top: auto;padding-top: var(--sp-12);border-top:1px solid var(--line-soft);color:var(--muted);font-size: var(--font-size-micro-10)}
@@ -48,16 +80,14 @@
 .sidebar-foot .sf-text em{font-style:normal;font-weight:700;color:var(--accent-bright)}
 @keyframes heart-beat{0%,100%{transform:scale(1)}12%{transform:scale(1.22)}24%{transform:scale(1)}36%{transform:scale(1.12)}48%{transform:scale(1)}}
 
-/* ---- premium nav micro-interactions ---- */
+/* ---- nav micro-interactions ---- */
+/* One interaction only: the glyph lifts slightly. The active state is the
+   travelling indicator above, not a colour change on the icon — a second,
+   competing signal is what made the old nav read as noisy. */
 .side-item svg{transition:transform var(--motion-fast) var(--ease-out-back),color var(--motion-fast) var(--ease-standard)}
-.side-item:hover svg{transform:scale(1.15) translateX(-1px)}
-.side-item:active{transform:scale(.97)}
-.side-item.active{color:var(--on-accent);background:var(--accent);box-shadow:0 0 20px var(--accent-glow)}
-.side-item.active svg{color:var(--on-accent)}
-.side-item::before{content:"";position:absolute;inset-inline-start:-12px;top:50%;width:3px;height:0;border-radius:99px;background:linear-gradient(180deg,var(--accent-bright),var(--accent));transform:translateY(-50%);transition:height var(--motion-normal) var(--ease-out-quint),box-shadow var(--motion-normal) var(--ease-standard)}
-.side-item.active::before{height:0;box-shadow:none}
-.side-item .nav-dot{width:6px;height:6px;border-radius:50%;margin-inline-start:auto;background:var(--line);opacity:0;transition:all var(--motion-fast) var(--ease-standard)}
-.side-item.active .nav-dot{background:var(--accent-bright);opacity:1}
+.side-item:hover svg{transform:scale(1.1)}
+.side-item:active{transform:scale(.98)}
+.side-item.active svg{color:var(--accent-bright)}
 
 /* ---- premium mobile bottom nav ---- */
 .bottom-nav{display:none !important;border-top:1px solid var(--line-soft);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden;justify-content:space-around}
@@ -514,8 +544,7 @@
   background:var(--accent);
   box-shadow:none;
 }
-.brand-copy b{font-family:var(--font-sans);font-size: var(--font-size-body);font-weight:800;letter-spacing:.3px}
-.brand-copy small{font-size: var(--font-size-micro-10)}
+.brand-wordmark{font-family:var(--font-sans);font-size: var(--font-size-body);font-weight:800;letter-spacing:.3px}
 .collapse-btn{background:var(--surface-2);border-color:var(--line);box-shadow:none}
 .sidebar-level{
   margin: var(--sp-6) 0 var(--sp-4);
@@ -547,6 +576,14 @@
 .sidebar-identity .si-copy b{overflow:hidden;font-size: var(--font-size-secondary);font-weight:700;text-overflow:ellipsis;white-space:nowrap}
 .sidebar-identity .si-copy small{color:var(--muted);font-size: var(--font-size-micro-9);letter-spacing:.4px}
 .sidebar-identity .si-emoji{margin-inline-start:auto;font-size: var(--font-size-h3);font-style:normal}
+/* "Where am I" lives in the sidebar itself, so the nav never has to be read
+   twice to know which page is open. */
+.sidebar-current{
+  display:grid;gap:2px;margin: 0 0 var(--sp-8);padding-inline-start: var(--sp-12);
+}
+.sidebar-current .sc-label{color:var(--muted);font-size: var(--font-size-micro-9);letter-spacing:.6px}
+.sidebar-current b{color:var(--ink);font-size: var(--font-size-secondary);font-weight:600}
+.sidebar-identity.is-collapsed{justify-content:center;padding: var(--sp-6);margin-bottom: var(--sp-6)}
 .sidebar-nav{gap: var(--sp-18);padding-top: var(--sp-6)}
 .nav-group{gap: var(--sp-4)}
 .nav-group-title{
