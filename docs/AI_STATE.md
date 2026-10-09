@@ -12,9 +12,10 @@
 > **Design system + all five flagship pages are done.** Frontend: **194 tests**, build and lint
 > clean, 102-combination responsive sweep ALL CLEAN.
 >
-> ⚠️ **There is uncommitted work in the tree** — the Focus / Advanced Focus redesign
-> (§3.2). Backend **491**, frontend **194**, all green. The user explicitly asked to hold
-> commit and push, so `origin/main` is deliberately behind the worktree.
+> ⚠️ **Working tree is behind `origin/main` by design.** The Focus redesign and
+> the shell redesign are both committed and pushed. Remaining redesign work is
+> listed in §3.3 and is **not** started: wallpapers, the page-by-page
+> application of the reference design, and mobile visual QA.
 >
 > | Commit | What changed |
 > |---|---|
@@ -1036,12 +1037,9 @@ why-not-premium, then rebuilt on the shared system rather than patched.
   records tenure, perfect days, best streak and unlocked achievements.
 - ✅ Dead "coming soon" Calories stub and its unreachable nav badge deleted (`0aec18a`).
 
-### 3.2 Focus redesign — data correctness first (**uncommitted**, requested by the user)
+### 3.2 Focus redesign — data correctness (`853a08c`)
 
-Brief: fix Focus and Advanced Focus from the ground up, not just its looks. Work is
-**not committed or pushed** — the user asked to hold both.
-
-The audit found the record itself was the problem, so this started at the data layer.
+Brief: fix Focus and Advanced Focus from the ground up, not just its looks. Started at the data layer because the audit found the record itself was the problem.
 
 | File | What changed |
 |---|---|
@@ -1072,6 +1070,47 @@ Verified by `backend/tests/test_focus_review_invariants.py` (21),
 
 - 🔄 **Next: modals, forms and every loading / error / empty state**, then a final
   page-by-page re-audit against `docs/REDESIGN_AUDIT.md`.
+
+### 3.3 WeeklyRhythm + app shell (`e4f21ae`)
+
+* **WeeklyRhythm no longer reads as a broken panel.** The chart was never the
+  problem — the empty state was. A panel reserved for a 170px chart received a
+  single sentence when the week had no data. It now has a headline, an
+  explanation, and a dashed frame that is visibly a placeholder. When there is
+  data it also names the recorded days and the week's best score. A week of
+  zeroes draws nothing: a flat line at zero would claim "you scored zero every
+  day", which is a different statement.
+* **Sidebar rebuilt as one surface.** The active indicator travels between items
+  (Motion `layoutId`) instead of blinking a solid accent fill — a solid fill
+  reads as a button, a tinted fill with an accent edge reads as "you are here".
+  Group titles are quiet structure, the sidebar states the current page so the
+  highlight never has to be decoded, and the duplicate "graffiti" logo is gone
+  from markup and CSS. Collapsed state is a first-class layout.
+* **Calendar moved** from the account group to insights: it is a view onto
+  history, not an account setting.
+* **Form baseline inverted.** ~25 inputs across Profile, Connections, Admin and
+  the report modals carry no class and relied on whatever their ancestor styled.
+  The *default* for any text control is now the canonical field (theme tokens,
+  focus ring, disabled state); the `Field` primitive is now what you opt out of.
+  LoginView migrated to `Input`/`TextArea` so its labels are properly associated.
+* Fixed a real flake in the Focus suite: controlled inputs re-render per
+  keystroke and a character-by-character driver raced that under load.
+
+### 3.4 Not yet started
+
+Do not assume any of this exists. None of it has been implemented:
+
+- ❌ **Theme wallpaper library** — no wallpapers downloaded, `docs/THIRD_PARTY_ASSETS.md` not created.
+- ❌ **Page-by-page application of the reference design** beyond Home/Habits/
+  Progress/Focus/Calories/Profile, which were done in the earlier pass.
+- ❌ **Mobile as a separately designed composition** — the responsive sweep passes
+  (102 combinations, no overflow), but nothing has been *designed* for mobile
+  from scratch.
+- ❌ **Visual screenshot review against the reference.** No Playwright capture
+  has been run. This is the largest gap: the redesign has been driven by source
+  and by automated checks, not by looking at rendered pixels.
+- ❌ Appearance gallery, Leaderboard podium, achievements progression journey,
+  Groups/Telegram, Admin, Settings consolidation, Landing/GSAP storytelling.
 - 🔄 Unverified: WeeklyRhythm renders blank against the local dev store — needs a look before
   Home is called done.
 - ⛔ Production deploy: blocked, awaiting the two human answers in *Known blockers*.

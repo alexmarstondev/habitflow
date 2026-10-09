@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ExternalLink, Lock, Mail, Moon, Sun } from 'lucide-react'
+import { ArrowLeftRight, Check, ExternalLink, Lock, Moon, Sun } from 'lucide-react'
 import {
   apiErrorMessage,
   getAuthModes, getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
@@ -8,6 +8,7 @@ import {
 } from '../api'
 import { qk, useApiQuery } from '../queries'
 import { BrandMark } from '../components/Brand'
+import { Input } from '../components/ui/Input'
 import { applyTheme, getStoredAppearanceMode, getSystemTheme } from '../lib/theme'
 
 type Mode = 'login' | 'register'
@@ -217,40 +218,55 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
 
       {error && <p className="auth-error" role="alert">{error}</p>}
 
-      <form className="auth-form" onSubmit={submit} aria-busy={busy}>
-        {mode === 'register' && (
-          <label className="field">
-            <span>نام نمایشی</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
-              placeholder="مثلاً آرشام" autoComplete="off" name="hf_display_off" autoFocus />
-          </label>
-        )}
-        <label className="field">
-          <span><Mail size={14} /> ایمیل</span>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com" autoComplete="email" maxLength={254} dir="ltr"
-            autoFocus={mode === 'login'} />
-        </label>
-        <label className="field">
-          <span><Lock size={14} /> رمز عبور</span>
-          <input type="password" required value={password}
+<form className="auth-form" onSubmit={submit} aria-busy={busy}>
+          {mode === 'register' && (
+            <Input
+              label="نام نمایشی"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={80}
+              placeholder="مثلاً آرشام"
+              autoComplete="off"
+              name="hf_display_off"
+              autoFocus
+            />
+          )}
+          <Input
+            type="email"
+            label="ایمیل"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            autoComplete="email"
+            maxLength={254}
+            dir="ltr"
+            autoFocus={mode === 'login'}
+          />
+          <Input
+            type="password"
+            label="رمز عبور"
+            required
+            value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={mode === 'register' ? 'حداقل ۸ کاراکتر' : '••••••••'}
-            autoComplete={mode === 'register' ? 'new-password' : 'current-password'} dir="ltr"
-            minLength={mode === 'register' ? 8 : undefined} />
-        </label>
+            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+            dir="ltr"
+            minLength={mode === 'register' ? 8 : undefined}
+          />
 
-        <button type="submit" className="btn primary auth-submit" disabled={busy}>
-          {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={16} />
-        </button>
-      </form>
+          <button type="submit" className="btn primary auth-submit" disabled={busy}>
+            {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={16} />
+          </button>
+        </form>
 
-      <p className="auth-switch">
-        {mode === 'login' ? 'حساب نداری؟' : 'قبلاً ثبت‌نام کرده‌ای؟'}
-        <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
-          {mode === 'login' ? 'ساخت حساب' : 'ورود'}
-        </button>
-      </p>
+        <p className="auth-switch">
+          {mode === 'login' ? 'حساب نداری؟' : 'قبلاً ثبت‌نام کرده‌ای؟'}
+          <button type="button" className="btn ghost auth-switch-btn"
+            onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
+            {mode === 'login' ? 'ساخت حساب' : 'ورود'}
+          </button>
+        </p>
 
       <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
         ادامه بدون ورود (مهمان)

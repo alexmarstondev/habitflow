@@ -24,6 +24,38 @@
 .field-error{color:var(--danger);font-size: var(--font-size-micro-10)}
 .field.has-error .field-input{border-color:color-mix(in srgb,var(--danger) 60%,var(--line))}
 
+/* Baseline for form controls that were written without the Field primitive.
+   Twenty-odd inputs across Profile, Connections, Admin and the report modals
+   carry no class of their own and relied on whatever their ancestor styled.
+   That is exactly how a raw white browser control reaches a premium surface, so
+   the *default* for any text control is now the canonical field, and the
+   primitive is what you opt out of rather than what you opt in to. */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+textarea,
+select {
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+input::placeholder,
+textarea::placeholder { color: var(--muted); opacity: .6; }
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+input:disabled,
+textarea:disabled,
+select:disabled { opacity: .55; cursor: not-allowed; }
+
 /* Brand monogram (replaces the decorative wolf raster in the shell) */
 .brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:none;font-family:var(--font-display);font-weight:700;line-height:1;color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:var(--radius-sm)}
 
