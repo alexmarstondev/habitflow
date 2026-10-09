@@ -646,7 +646,7 @@ function AuditTab() {
   }, [])
   if (!entries) return <PageSkeleton title cards={1} />
   return <section className="settings-card wide">
-    <b>Audit Log <small>(۱۰۰۰ رویداد اخیر نگه داشته می‌شود)</small></b>
+    <b>Audit Log <small>(1000 رویداد اخیر نگه داشته می‌شود)</small></b>
     {!entries.length ? <EmptyState title="هنوز رویدادی ثبت نشده." /> :
       <ul className="audit-list">
         {entries.map((entry) => (

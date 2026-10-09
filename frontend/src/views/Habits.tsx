@@ -34,9 +34,9 @@ type ScheduleType = HabitSchedule['type']
 const SCHEDULE_OPTIONS: { value: ScheduleType; label: string; hint: string }[] = [
   { value: 'daily', label: 'هر روز', hint: 'هر روزِ هفته' },
   { value: 'weekdays', label: 'روزهای مشخص', hint: 'مثلاً شنبه، دوشنبه، چهارشنبه' },
-  { value: 'times_per_week', label: 'X بار در هفته', hint: 'مثلاً ۳ جلسه باشگاه در هفته' },
-  { value: 'times_per_month', label: 'X بار در ماه', hint: 'مثلاً ۸ بار در ماه' },
-  { value: 'interval', label: 'فاصلهٔ دلخواه', hint: 'مثلاً هر ۲ روز' },
+  { value: 'times_per_week', label: 'X بار در هفته', hint: 'مثلاً 3 جلسه باشگاه در هفته' },
+  { value: 'times_per_month', label: 'X بار در ماه', hint: 'مثلاً 8 بار در ماه' },
+  { value: 'interval', label: 'فاصلهٔ دلخواه', hint: 'مثلاً هر 2 روز' },
 ]
 
 function defaultSchedule(type: ScheduleType): HabitSchedule {
@@ -486,7 +486,7 @@ export default function HabitsToday() {
     )}
 
     {/* completed_habits, not stats.progress: the bar and the text must agree.
-        Hidden at ۰/۰ — an empty page explains itself better than a 0% bar. */}
+        Hidden at 0/0 — an empty page explains itself better than a 0% bar. */}
     {stats && stats.total_habits > 0 && <ProgressBar
       className="today-progress"
       value={percentOf(stats.completed_habits, stats.total_habits)}
@@ -500,7 +500,7 @@ export default function HabitsToday() {
       variant="illustrated"
       icon={<Illustration kind="growth" />}
       title="هنوز عادتی نساخته‌ای"
-      description="اولین عادتت را بساز و به آن دسته‌بندی بده؛ می‌توانی «هر روز» یا مثلاً «۳ بار در هفته» تنظیمش کنی."
+      description="اولین عادتت را بساز و به آن دسته‌بندی بده؛ می‌توانی «هر روز» یا مثلاً «3 بار در هفته» تنظیمش کنی."
       action={<Button variant="primary" icon={<Plus size={16} />} onClick={openAddModal}>ساخت اولین عادت</Button>}
     />}
     {dashboard && habits.length > 0 && visibleHabits.length === 0 && (
@@ -625,12 +625,12 @@ function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['
   })
   const completedCount = cells.filter((cell) => cell.completed).length
 
-  return <div className="habit-insights" aria-label={`فعالیت ۳۰ روز اخیر ${habit.name}`}>
+  return <div className="habit-insights" aria-label={`فعالیت 30 روز اخیر ${habit.name}`}>
     <div className="habit-insights-head">
-      <span>فعالیت ۳۰ روز اخیر</span>
+      <span>فعالیت 30 روز اخیر</span>
       <strong>{toFa(completedCount)} روز انجام‌شده</strong>
     </div>
-    <div className="habit-heatmap" role="img" aria-label={`${toFa(completedCount)} روز از ۳۰ روز اخیر انجام شده`}>
+    <div className="habit-heatmap" role="img" aria-label={`${toFa(completedCount)} روز از 30 روز اخیر انجام شده`}>
       {cells.map((cell) => (
         <span
           key={cell.key}

@@ -167,7 +167,7 @@ describe('honest empty states', () => {
 
     expect(isEmptyStat('—')).toBe(true)
     expect(isEmptyStat(null)).toBe(true)
-    expect(isEmptyStat('۱۲۳')).toBe(false)
+    expect(isEmptyStat('123')).toBe(false)
     expect(NO_DATA.trim()).not.toBe('')
 
     // The component is the single place that decides how absence is shown.

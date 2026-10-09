@@ -195,10 +195,10 @@ describe('Focus state machine', () => {
     await screen.findByPlaceholderText('در این پارت چه کاری انجام دادی؟')
     expect(screen.queryByTestId('test-result-step')).toBeNull()
     const summary = screen.getByTestId('test-result-summary').textContent ?? ''
-    expect(summary).toContain('۱۰')      // total (Persian digits)
-    expect(summary).toContain('۹')       // attempted = 7 + 2
-    expect(summary).toContain('۱')       // unanswered = 10 - 9
-    expect(summary).toContain('۷۷٫۷۸٪')  // accuracy = 7/9, two decimals of precision
+    expect(summary).toContain('10')      // total (Persian digits)
+    expect(summary).toContain('9')       // attempted = 7 + 2
+    expect(summary).toContain('1')       // unanswered = 10 - 9
+    expect(summary).toContain('77.78%')  // accuracy = 7/9, two decimals of precision
 
     // The counts are written back to the draft, so a refresh mid-report reopens
     // with them instead of wiping what the user typed.
@@ -227,9 +227,9 @@ describe('Focus state machine', () => {
 
     const planned = screen.getByText('زمان برنامه‌ریزی‌شده').closest('.pr-row') as HTMLElement
     const actual = screen.getByText('زمان واقعی').closest('.pr-row') as HTMLElement
-    expect(planned.textContent).toContain('۹۰ دقیقه')
-    expect(actual.textContent).toContain('۱۵ دقیقه')
-    expect(planned.textContent).not.toContain('۱۵ دقیقه')
+    expect(planned.textContent).toContain('90 دقیقه')
+    expect(actual.textContent).toContain('15 دقیقه')
+    expect(planned.textContent).not.toContain('15 دقیقه')
   })
 
   // Section 17 arithmetic: 20 total, 12 correct, 5 wrong leaves 3 unanswered
@@ -254,17 +254,17 @@ describe('Focus state machine', () => {
     const set = (name: string, value: string) => fireEvent.change(input(name), { target: { value } })
 
     set('کل تست', '20')
-    await waitFor(() => expect(input('کل تست').value).toBe('۲۰'))
+    await waitFor(() => expect(input('کل تست').value).toBe('20'))
     // correct may never exceed the total
     set('درست', '30')
-    await waitFor(() => expect(input('درست').value).toBe('۲۰'))
+    await waitFor(() => expect(input('درست').value).toBe('20'))
     set('درست', '12')
-    await waitFor(() => expect(input('درست').value).toBe('۱۲'))
+    await waitFor(() => expect(input('درست').value).toBe('12'))
     // wrong may never exceed total - correct, so correct + wrong <= total
     set('غلط', '99')
-    await waitFor(() => expect(input('غلط').value).toBe('۸'))
+    await waitFor(() => expect(input('غلط').value).toBe('8'))
     set('غلط', '5')
-    await waitFor(() => expect(input('غلط').value).toBe('۵'))
+    await waitFor(() => expect(input('غلط').value).toBe('5'))
 
     // The relationships are visible before submitting, and the unanswered
     // count is derived rather than typed.
@@ -273,10 +273,10 @@ describe('Focus state machine', () => {
 
     await user.click(screen.getByRole('button', { name: 'ادامه به گزارش پارت' }))
     const summary = (await screen.findByTestId('test-result-summary')).textContent ?? ''
-    expect(summary).toContain('۲۰')   // total
-    expect(summary).toContain('۱۷')   // attempted = 12 + 5
-    expect(summary).toContain('۳')    // unanswered = 20 - 17
-    expect(summary).toContain('۷۰٫۵۹٪') // 12 / 17 = 70.59%
+    expect(summary).toContain('20')   // total
+    expect(summary).toContain('17')   // attempted = 12 + 5
+    expect(summary).toContain('3')    // unanswered = 20 - 17
+    expect(summary).toContain('70.59%') // 12 / 17 = 70.59%
   })
 
   // The alarm must never depend on browser-default audio controls.
@@ -319,8 +319,8 @@ describe('Focus state machine', () => {
     // One legend row per subject, sized by real minutes (the same sessions
     // also appear in the history list, so the assertions stay scoped).
     expect(within(viz).getByText('ریاضی')).toBeInTheDocument()
-    expect(within(viz).getByText('۴۰ دقیقه')).toBeInTheDocument()
-    expect(within(viz).getByText('۵۰٪')).toBeInTheDocument() // 40 of 80 minutes
+    expect(within(viz).getByText('40 دقیقه')).toBeInTheDocument()
+    expect(within(viz).getByText('50%')).toBeInTheDocument() // 40 of 80 minutes
 
     await user.click(screen.getByRole('button', { name: 'نوار فشرده' }))
     expect(viz).toHaveAttribute('data-mode', 'bar')

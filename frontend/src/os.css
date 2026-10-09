@@ -3,7 +3,10 @@
    contribution graph, focus timer, goals, connections
    ============================================================ */
 
-.os-shell{display:flex;flex-direction:row-reverse;width:min(100%,100vw);min-height:100vh;margin: auto;color:var(--ink);background:radial-gradient(circle at top right,rgba(255,30,50,.12),transparent 35%),#070708}
+/* Tokens, not literals: this rule pinned a crimson glow and a neutral black,
+   which is why the shell looked identical under every theme and why the
+   default theme read as an error state rather than as a product. */
+.os-shell{display:flex;flex-direction:row-reverse;width:min(100%,100vw);min-height:100vh;margin: auto;color:var(--ink);background:radial-gradient(circle at top right,color-mix(in srgb,var(--accent) 9%,transparent),transparent 38%),var(--bg)}
 
 /* ---------- sidebar ---------- */
 /* The sidebar is one surface, not a stack of boxes: a single quiet

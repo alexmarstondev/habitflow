@@ -15,7 +15,7 @@ import {
   finalizeDay, reorderChecklist, type DailyChecklistItem,
 } from '../api'
 import './ChecklistPage.css'
-import { isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import { PERSIAN_LATN, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 
 function addDays(date: string | undefined, amount: number): string {
@@ -34,12 +34,12 @@ function displayDate(date: string | undefined): { title: string; detail: string 
   const today = localIsoDate()
   const yesterday = addDays(today, -1)
   const tomorrow = addDays(today, 1)
-  if (date === today) return { title: 'امروز', detail: new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)) }
+  if (date === today) return { title: 'امروز', detail: new Intl.DateTimeFormat(PERSIAN_LATN, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)) }
   if (date === yesterday) return { title: 'دیروز', detail: '' }
   if (date === tomorrow) return { title: 'فردا', detail: '' }
   return {
-    title: new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(parseDay(date)),
-    detail: new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)),
+    title: new Intl.DateTimeFormat(PERSIAN_LATN, { weekday: 'long' }).format(parseDay(date)),
+    detail: new Intl.DateTimeFormat(PERSIAN_LATN, { year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)),
   }
 }
 

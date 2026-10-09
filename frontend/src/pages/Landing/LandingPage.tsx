@@ -70,7 +70,7 @@ export default function LandingPage() {
       <footer className="lh-foot">
         <b>ZENTRA</b>
         <span>دفتر روزانهٔ شخصی — ساخته‌شده برای روزهای بهتر.</span>
-        <small>© ۱۴۰۴</small>
+        <small>© 1404</small>
       </footer>
     </div>
   )

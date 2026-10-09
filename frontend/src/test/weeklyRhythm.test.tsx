@@ -108,7 +108,7 @@ describe('WeeklyRhythm', () => {
     expect(panel.querySelector('.week-empty')).toBeNull()
     // The best day is named, so the trend is readable without the line.
     expect(panel.textContent).toContain('بیشترین امتیاز هفته')
-    expect(panel.textContent).toContain('۶ روز ثبت‌شده')
+    expect(panel.textContent).toContain('6 روز ثبت‌شده')
   })
 
   it('says in words that a week of zeroes has no data, instead of drawing a flat line', async () => {

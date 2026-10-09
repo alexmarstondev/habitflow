@@ -15,7 +15,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
-import { focusMinutes, formatNumber, isoDay, percentOf, shortDate, toFaDecimal as fa } from '../lib/format'
+import { PERSIAN_LATN, focusMinutes, formatNumber, isoDay, percentOf, shortDate, toFaDecimal as fa } from '../lib/format'
 import type { View } from '../lib/nav'
 import './Progress.css'
 
@@ -48,7 +48,7 @@ function metricUnit(domain: Domain): string {
   if (domain === 'focus' || domain === 'study') return ' دقیقه'
   if (domain === 'nutrition') return ' کالری'
   if (domain === 'xp') return ' XP'
-  if (domain === 'habits' || domain === 'consistency') return '٪'
+  if (domain === 'habits' || domain === 'consistency') return '%'
   return ''
 }
 
@@ -114,13 +114,13 @@ function trendNarrative(days: ActivityRow[] | undefined, totalFocus: number, hab
 
   if (previous.length === 0) {
     return totalFocus > 0
-      ? `در ۳۰ روز اخیر ${fa(activeDays)} روز امتیاز ثبت شده و ${fa(totalFocus)} دقیقه تمرکز داری. برای مقایسهٔ هفتگی به ۱۴ روز داده نیاز است.`
-      : `در ۳۰ روز اخیر ${fa(activeDays)} روز امتیاز ثبت شده است.`
+      ? `در 30 روز اخیر ${fa(activeDays)} روز امتیاز ثبت شده و ${fa(totalFocus)} دقیقه تمرکز داری. برای مقایسهٔ هفتگی به 14 روز داده نیاز است.`
+      : `در 30 روز اخیر ${fa(activeDays)} روز امتیاز ثبت شده است.`
   }
 
   const diff = Math.round(recentAvg - previousAvg)
   const focusNote = totalFocus > 0 ? ` و در مجموع ${fa(totalFocus)} دقیقه تمرکز` : ''
-  const habitNote = habitRate > 0 ? `؛ تکمیل عادت‌های امروز ${fa(habitRate)}٪ است` : ''
+  const habitNote = habitRate > 0 ? `؛ تکمیل عادت‌های امروز ${fa(habitRate)}% است` : ''
 
   if (diff > 0) {
     return `هفت روز اخیر بهتر از هفتهٔ قبل بوده: میانگین امتیاز روزانه از ${fa(Math.round(previousAvg))} به ${fa(Math.round(recentAvg))} رسیده${focusNote}${habitNote}.`
@@ -153,13 +153,13 @@ const DOMAIN_CTA: Record<Domain, { view: View; label: string }> = {
 /** Window the "current value" number describes, so Change and Current never read as the same period. */
 const DOMAIN_WINDOW: Record<Domain, string> = {
   overview: 'امروز',
-  focus: '۷ روز اخیر',
+  focus: '7 روز اخیر',
   habits: 'امروز',
-  study: '۷ روز اخیر',
+  study: '7 روز اخیر',
   nutrition: 'امروز',
   consistency: 'امروز',
-  xp: '۷ روز اخیر',
-  analytics: '۳۰ روز اخیر',
+  xp: '7 روز اخیر',
+  analytics: '30 روز اخیر',
 }
 
 /** Nutrition has no server-side yesterday to compare against — don't claim a weekly change. */
@@ -267,7 +267,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
         return (xp?.events ?? []).map((event) => ({
           id: event.id,
           title: event.reason,
-          subtitle: new Date(event.at).toLocaleDateString('fa-IR'),
+          subtitle: new Date(event.at).toLocaleDateString(PERSIAN_LATN),
           meta: `${event.amount >= 0 ? '+' : '−'}${fa(Math.abs(event.amount))} XP`,
         }))
       case 'nutrition':
@@ -282,7 +282,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
           id: row.date,
           title: shortDate(row.date),
           subtitle: `${fa(row.completed)} / ${fa(row.total_habits)} عادت · ${fa(row.focus_minutes)} دقیقه فوکوس`,
-          meta: `${fa(row.score)}٪`,
+          meta: `${fa(row.score)}%`,
         }))
     }
   }, [active, focusSessions, xp, nutrition, days])
@@ -320,10 +320,10 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
       {narrative && <p className="progress-narrative">{narrative}</p>}
       <div className="progress-stat-row">
         <StatBlock label="امتیاز رشد (XP)" value={fa(xp?.total ?? 0)} delta={periodDelta(days, (row) => row.xp)} />
-        <StatBlock label="سطح" value={latest ? fa(latest.level) : null} hint={latest ? `امتیاز امروز ${fa(latest.score)}٪` : undefined} />
+        <StatBlock label="سطح" value={latest ? fa(latest.level) : null} hint={latest ? `امتیاز امروز ${fa(latest.score)}%` : undefined} />
         <StatBlock label="استریک" value={`${fa(analytics?.summary?.active_streak ?? 0)} روز`} hint={achievementCount ? `${fa(achievementCount)} دستاورد باز شده` : undefined} />
-        <StatBlock label="فوکوس ۳۰ روز" value={`${fa(totalFocus)} دقیقه`} delta={periodDelta(days, (row) => row.focus_minutes)} />
-        <StatBlock label="تکمیل عادت‌ها" value={`${fa(habitRate)}٪`} delta={periodAvgDelta(days, (row) => percentOf(row.completed, row.total_habits), (row) => row.total_habits > 0)} />
+        <StatBlock label="فوکوس 30 روز" value={`${fa(totalFocus)} دقیقه`} delta={periodDelta(days, (row) => row.focus_minutes)} />
+        <StatBlock label="تکمیل عادت‌ها" value={`${fa(habitRate)}%`} delta={periodAvgDelta(days, (row) => percentOf(row.completed, row.total_habits), (row) => row.total_habits > 0)} />
       </div>
     </section>}
 

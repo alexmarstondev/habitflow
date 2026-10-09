@@ -19,7 +19,7 @@ import { NutritionOnboarding } from '../components/calories/NutritionOnboarding'
 import { RingChart } from '../components/ui/charts/ring-chart'
 import { Ring } from '../components/ui/charts/ring'
 import './CaloriesPage.css'
-import { parseDay, parseFaDigits, percentOf, toFaDigits } from '../lib/format'
+import { PERSIAN_LATN, parseDay, parseFaDigits, percentOf, toFaDigits } from '../lib/format'
 import { useCountThrough } from '../lib/motion/anime'
 
 const meals: { key: NutritionEntry['meal']; label: string; icon: typeof Coffee }[] = [
@@ -35,7 +35,7 @@ const unitLabels: Record<string, string> = {
 }
 
 function faNumber(value: number): string {
-  return value.toLocaleString('fa-IR', { maximumFractionDigits: 1 })
+  return value.toLocaleString(PERSIAN_LATN, { maximumFractionDigits: 1 })
 }
 
 
@@ -154,7 +154,7 @@ export default function CaloriesPage() {
     if (!selected || busy) return
     const amount = Number(quantity.replace(',', '.'))
     if (!Number.isFinite(amount) || amount <= 0 || amount > 50) {
-      setError('مقدار باید بین ۰٫۱ و ۵۰ باشد.')
+      setError('مقدار باید بین 0.1 و 50 باشد.')
       return
     }
     setBusy(true)
@@ -187,7 +187,7 @@ export default function CaloriesPage() {
     if (!editing || busy) return
     const amount = Number(editing.quantity)
     if (!Number.isFinite(amount) || amount <= 0 || amount > 50) {
-      setError('مقدار باید بین ۰٫۱ و ۵۰ باشد.')
+      setError('مقدار باید بین 0.1 و 50 باشد.')
       return
     }
     setBusy(true)
@@ -364,7 +364,7 @@ export default function CaloriesPage() {
      </section>
      {customOpen && <Modal open onClose={() => setCustomOpen(false)} title="غذای سفارشی" className="nutrition-custom-modal">
        <span className="section-label">CUSTOM FOOD</span>
-       <p className="modal-subtitle">مقادیر را برای ۱۰۰ گرم یا یک واحد وارد کن.</p>
+       <p className="modal-subtitle">مقادیر را برای 100 گرم یا یک واحد وارد کن.</p>
        <label>نام غذا<input value={customFood.name} maxLength={80} onChange={(event) => setCustomFood({ ...customFood, name: event.target.value })} placeholder="مثلاً خوراک خانگی" /></label>
        <label>دسته‌بندی<input value={customFood.category} maxLength={40} onChange={(event) => setCustomFood({ ...customFood, category: event.target.value })} /></label>
         <div className="custom-macro-grid">{([['calories', 'کالری'], ['protein', 'پروتئین'], ['carbs', 'کربوهیدرات'], ['fat', 'چربی']] as const).map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={toFaDigits(customFood[key])} onChange={(event) => setCustomFood({ ...customFood, [key]: Number(parseFaDigits(event.target.value).replace(',', '.')) || 0 })} /></label>)}</div>

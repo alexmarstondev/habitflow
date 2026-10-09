@@ -20,7 +20,7 @@ const CATEGORIES = { all: 'همه', focus: '🧠 تمرکز' }
 const LOCKED = {
   achievements: [{
     key: 'deep_focus', title: 'تمرکز عمیق', emoji: '🧠',
-    description: '۶۰۰ دقیقه تمرکز ثبت کن', unlock_condition: '۶۰۰ دقیقه تمرکز ثبت کن',
+    description: '600 دقیقه تمرکز ثبت کن', unlock_condition: '600 دقیقه تمرکز ثبت کن',
     category: 'focus', xp: 75, unlocked: false, unlocked_at: null,
     state: 'in_progress', progress: { current: 526, target: 600, percent: 88 },
   }],
@@ -32,7 +32,7 @@ const LOCKED = {
 const UNLOCKED = {
   achievements: [{
     key: 'deep_focus', title: 'تمرکز عمیق', emoji: '🧠',
-    description: '۶۰۰ دقیقه تمرکز ثبت کن', unlock_condition: '۶۰۰ دقیقه تمرکز ثبت کن',
+    description: '600 دقیقه تمرکز ثبت کن', unlock_condition: '600 دقیقه تمرکز ثبت کن',
     category: 'focus', xp: 75, unlocked: true, unlocked_at: '2026-10-03T09:00:00',
     state: 'unlocked', progress: { current: 1, target: 1, percent: 100 },
   }],

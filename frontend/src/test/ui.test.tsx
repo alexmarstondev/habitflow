@@ -133,7 +133,7 @@ describe('Progress primitives', () => {
   it('clamps the ring value and labels it', () => {
     render(<ProgressRing value={-5} label="تمرکز" />)
     const ring = screen.getByRole('img')
-    expect(ring).toHaveAttribute('aria-label', expect.stringContaining('۰٪') as unknown as string)
+    expect(ring).toHaveAttribute('aria-label', expect.stringContaining('0%') as unknown as string)
   })
 })
 

@@ -56,8 +56,8 @@ const WEEKDAYS = [
 const SCHEDULES: Array<{ value: HabitSchedule['type']; label: string; hint: string }> = [
   { value: 'daily', label: 'هر روز', hint: 'برای ساختن ریتم ثابت' },
   { value: 'weekdays', label: 'روزهای مشخص', hint: 'انتخاب روزهای هفته' },
-  { value: 'times_per_week', label: 'چند بار در هفته', hint: 'مثلاً ۳ بار' },
-  { value: 'interval', label: 'فاصله‌دار', hint: 'مثلاً هر ۲ روز' },
+  { value: 'times_per_week', label: 'چند بار در هفته', hint: 'مثلاً 3 بار' },
+  { value: 'interval', label: 'فاصله‌دار', hint: 'مثلاً هر 2 روز' },
 ]
 
 function scheduleFor(type: HabitSchedule['type']): HabitSchedule {
@@ -132,7 +132,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
 
         <div className="habit-wizard-body">
           <nav className="habit-wizard-rail" aria-label="مراحل ساخت عادت">
-            {[['۰۱', 'هویت', 'اسم و ظاهر'], ['۰۲', 'برنامه', 'روزهای انجام'], ['۰۳', 'هدف', 'مقدار و یادآور'], ['۰۴', 'پیشرفته', 'اختیاری']].map(([number, title, hint], index) => (
+            {[['01', 'هویت', 'اسم و ظاهر'], ['02', 'برنامه', 'روزهای انجام'], ['03', 'هدف', 'مقدار و یادآور'], ['04', 'پیشرفته', 'اختیاری']].map(([number, title, hint], index) => (
               <button key={number} type="button" className={step === index + 1 ? 'active' : ''} onClick={() => setStep(index + 1)} aria-current={step === index + 1 ? 'step' : undefined}>
                 <b>{number}</b><span><strong>{title}</strong><small>{hint}</small></span>
               </button>
@@ -142,8 +142,8 @@ export default function HabitWizard({ categories, initial, busy = false, error =
 
           <main className="habit-wizard-content">
             {step === 1 && <section className="wizard-step">
-              <div className="wizard-step-heading"><span>۱</span><div><h2>این عادت را قابل دیدن کن</h2><p>اسم، توضیح و ظاهری انتخاب کن که هر بار به تو جهت بدهد.</p></div></div>
-              <label className="wizard-field"><span>نام عادت <em>{value.name.length}/۸۰</em></span><input name="habit-name" autoFocus maxLength={80} value={value.name} onChange={(event) => update({ name: event.target.value })} placeholder="مثلاً ۲۰ دقیقه مطالعه…" /></label>
+              <div className="wizard-step-heading"><span>1</span><div><h2>این عادت را قابل دیدن کن</h2><p>اسم، توضیح و ظاهری انتخاب کن که هر بار به تو جهت بدهد.</p></div></div>
+              <label className="wizard-field"><span>نام عادت <em>{value.name.length}/80</em></span><input name="habit-name" autoFocus maxLength={80} value={value.name} onChange={(event) => update({ name: event.target.value })} placeholder="مثلاً 20 دقیقه مطالعه…" /></label>
               <label className="wizard-field"><span>توضیح کوتاه <em>اختیاری</em></span><textarea name="habit-description" maxLength={120} value={value.description} onChange={(event) => update({ description: event.target.value })} placeholder="چرا این عادت برایت مهم است؟…" rows={3} /></label>
               <div className="wizard-panel"><div><b>آیکون و رنگ</b><small>از نشانه‌ای استفاده کن که در یک نگاه شناخته شود.</small></div><div className="wizard-visual-controls"><IconPicker value={value.icon} onPick={(icon) => update({ icon })} /><ColorPicker value={value.color} onPick={(color) => update({ color })} /></div></div>
               <div className="wizard-field"><span>دسته‌بندی</span><div className="wizard-category-grid" role="radiogroup" aria-label="دسته‌بندی عادت">{categories.map((category) => <button key={category.value} type="button" className={value.category === category.value ? 'active' : ''} onClick={() => update({ category: category.value })} style={{ '--wizard-category': category.color } as CSSProperties}><category.icon size={16} /><span>{category.label}</span></button>)}</div></div>
@@ -151,7 +151,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
             </section>}
 
             {step === 2 && <section className="wizard-step">
-              <div className="wizard-step-heading"><span>۲</span><div><h2>ریتمی برای زندگی واقعی</h2><p>روزهایی را انتخاب کن که احتمال انجامشان بیشتر است، نه فقط ایده‌آل‌ترین حالت.</p></div></div>
+              <div className="wizard-step-heading"><span>2</span><div><h2>ریتمی برای زندگی واقعی</h2><p>روزهایی را انتخاب کن که احتمال انجامشان بیشتر است، نه فقط ایده‌آل‌ترین حالت.</p></div></div>
               <div className="wizard-schedule-grid" role="radiogroup" aria-label="نوع برنامه">{SCHEDULES.map((schedule) => <button type="button" key={schedule.value} className={value.schedule.type === schedule.value ? 'active' : ''} onClick={() => update({ schedule: scheduleFor(schedule.value) })}><strong>{schedule.label}</strong><small>{schedule.hint}</small></button>)}</div>
               {value.schedule.type === 'weekdays' && <div className="wizard-weekdays" role="group" aria-label="روزهای هفته">{WEEKDAYS.map((day) => <button type="button" key={day.value} className={selectedDays.has(day.value) ? 'selected' : ''} style={{ '--day-color': day.color } as CSSProperties} onClick={() => toggleDay(day.value)} aria-pressed={selectedDays.has(day.value)}><b>{day.short}</b><span>{day.label}</span></button>)}</div>}
               {value.schedule.type === 'times_per_week' && <label className="wizard-inline-number"><span>تعداد دفعات در هفته</span><NumberStepper value={value.schedule.target_count ?? 3} min={1} max={7} label="تعداد دفعات در هفته" onChange={(next) => update({ schedule: { ...value.schedule, target_count: typeof next === 'number' ? next : 1 } })} /></label>}
@@ -160,14 +160,14 @@ export default function HabitWizard({ categories, initial, busy = false, error =
             </section>}
 
             {step === 3 && <section className="wizard-step">
-              <div className="wizard-step-heading"><span>۳</span><div><h2>هدف را کوچک و روشن نگه دار</h2><p>یک معیار مشخص، شروع عادت را آسان‌تر می‌کند.</p></div></div>
+              <div className="wizard-step-heading"><span>3</span><div><h2>هدف را کوچک و روشن نگه دار</h2><p>یک معیار مشخص، شروع عادت را آسان‌تر می‌کند.</p></div></div>
               <div className="wizard-choice-label">سطح سختی</div><div className="wizard-difficulty" role="radiogroup" aria-label="سطح سختی">{[['easy', 'آسان', 'برای شروع بدون فشار'], ['medium', 'متوسط', 'کمی چالش، کاملاً شدنی'], ['hard', 'سخت', 'برای روزهای جدی']].map(([key, label, hint]) => <button type="button" key={key} className={value.difficulty === key ? `active ${key}` : ''} onClick={() => update({ difficulty: key as HabitWizardValue['difficulty'] })}><strong>{label}</strong><small>{hint}</small></button>)}</div>
-              <label className="wizard-field"><span>هدف قابل اندازه‌گیری <em>اختیاری</em></span><input name="habit-goal" maxLength={80} value={value.goal} onChange={(event) => update({ goal: event.target.value })} placeholder="مثلاً ۲۰ صفحه یا ۳۰ دقیقه…" /></label>
+              <label className="wizard-field"><span>هدف قابل اندازه‌گیری <em>اختیاری</em></span><input name="habit-goal" maxLength={80} value={value.goal} onChange={(event) => update({ goal: event.target.value })} placeholder="مثلاً 20 صفحه یا 30 دقیقه…" /></label>
               <label className="wizard-field"><span><Bell size={14} /> یادآور</span><input name="habit-reminder" type="time" value={value.reminder} onChange={(event) => update({ reminder: event.target.value })} /></label>
             </section>}
 
             {step === 4 && <section className="wizard-step">
-              <div className="wizard-step-heading"><span>۴</span><div><h2>تنظیمات پیشرفته</h2><p>این بخش اختیاری است؛ برای شروع لازم نیست چیزی تغییر بدهی.</p></div></div>
+              <div className="wizard-step-heading"><span>4</span><div><h2>تنظیمات پیشرفته</h2><p>این بخش اختیاری است؛ برای شروع لازم نیست چیزی تغییر بدهی.</p></div></div>
               <button type="button" className="wizard-advanced-toggle" onClick={() => update({ advancedOpen: !value.advancedOpen })}><span><Palette size={16} /> تنظیمات بیشتر</span><ChevronDown className={value.advancedOpen ? 'rotated' : ''} size={16} /></button>
               {value.advancedOpen && <div className="wizard-advanced-list">
                 <Switch label="محافظت از زنجیره" checked={value.streakProtection} onChange={(streakProtection) => update({ streakProtection })} />
@@ -187,7 +187,7 @@ export default function HabitWizard({ categories, initial, busy = false, error =
         </div>
 
         {error && <div className="habit-wizard-error" role="alert" aria-live="polite">{error}</div>}
-        <footer className="habit-wizard-footer"><button type="button" className="wizard-secondary" onClick={() => step === 1 ? onClose() : setStep((current) => current - 1)}>{step === 1 ? 'انصراف' : <><ArrowRight size={16} /> قبلی</>}</button><span className="wizard-progress">{step} از ۴</span>{step < 4 ? <button type="button" className="wizard-primary" onClick={() => canContinue() && setStep((current) => current + 1)} disabled={!canContinue()}>بعدی <ArrowLeft size={16} /></button> : <button type="submit" className="wizard-primary" disabled={busy || !canContinue()}>{busy ? 'در حال ساخت…' : <><Plus size={16} /> ساخت عادت</>}</button>}</footer>
+        <footer className="habit-wizard-footer"><button type="button" className="wizard-secondary" onClick={() => step === 1 ? onClose() : setStep((current) => current - 1)}>{step === 1 ? 'انصراف' : <><ArrowRight size={16} /> قبلی</>}</button><span className="wizard-progress">{step} از 4</span>{step < 4 ? <button type="button" className="wizard-primary" onClick={() => canContinue() && setStep((current) => current + 1)} disabled={!canContinue()}>بعدی <ArrowLeft size={16} /></button> : <button type="submit" className="wizard-primary" disabled={busy || !canContinue()}>{busy ? 'در حال ساخت…' : <><Plus size={16} /> ساخت عادت</>}</button>}</footer>
       </form>
     </div>
   )

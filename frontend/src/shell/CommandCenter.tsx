@@ -3,6 +3,7 @@ import { Check, Search, Sparkles, X } from 'lucide-react'
 import { NAV_ITEMS, type View } from '../lib/nav'
 import { syncProvider } from '../api'
 import { useFocusTrap } from '../lib/useFocusTrap'
+import { PERSIAN_LATN } from '../lib/format'
 
 type Command = {
   id: string
@@ -152,7 +153,7 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
     {notes && notes.notifications.length === 0 && <div className="notif-empty">فعلاً اعلانی نداری</div>}
     {notes?.notifications.slice(0, 12).map((note) => (
       <div key={note.id} className={`notif-row ${note.read ? '' : 'unread'}`}>
-        <div><b>{note.title}</b>{note.text && <small>{note.text}</small>}<time>{new Date(note.at).toLocaleDateString('fa-IR')}</time></div>
+        <div><b>{note.title}</b>{note.text && <small>{note.text}</small>}<time>{new Date(note.at).toLocaleDateString(PERSIAN_LATN)}</time></div>
         <button aria-label="حذف" onClick={() => void dismiss(note.id)}><X size={14} /></button>
       </div>
     ))}

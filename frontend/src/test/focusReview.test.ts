@@ -18,8 +18,6 @@ import {
  * disagree, the page shows a summary the backend then rejects.
  */
 
-const fa = (value: number) => String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])
-
 describe('test review — the brief\'s acceptance case', () => {
   it('5 total, 3 correct, 1 wrong, 1 unanswered', () => {
     const review = testReview({ total: 5, correct: 3, wrong: 1 })
@@ -172,13 +170,13 @@ describe('planned and actual stay two numbers', () => {
   })
 
   it('says nothing when either number is unknown', () => {
-    expect(timingSentence(0, 15, fa)).toBe('')
-    expect(timingSentence(90, 0, fa)).toBe('')
+    expect(timingSentence(0, 15)).toBe('')
+    expect(timingSentence(90, 0)).toBe('')
   })
 
   it('names the shortfall instead of showing a bare 0', () => {
-    expect(timingSentence(90, 15, fa)).toContain('کمتر از برنامه')
-    expect(timingSentence(25, 40, fa)).toContain('بیشتر از برنامه')
-    expect(timingSentence(15, 15, fa)).toContain('طبق برنامه')
+    expect(timingSentence(90, 15)).toContain('کمتر از برنامه')
+    expect(timingSentence(25, 40)).toContain('بیشتر از برنامه')
+    expect(timingSentence(15, 15)).toContain('طبق برنامه')
   })
 })

@@ -23,9 +23,9 @@ export function Rewards({ onEnter }: { onEnter: () => void }) {
         <div className="lh-rewards">
           <article className="lh-card lh-level">
             <span className="section-label">LEVEL 7</span>
-            <b>سطح ۷ · کاوشگر</b>
+            <b>سطح 7 · کاوشگر</b>
             <div className="lh-xp"><i style={{ width: '64%' }} /></div>
-            <small>۶۴٪ تا سطح بعدی — ۳۶۰ XP مانده</small>
+            <small>64% تا سطح بعدی — 360 XP مانده</small>
           </article>
           <article className="lh-card lh-badges">
             <span className="section-label">BADGES</span>
@@ -39,7 +39,7 @@ export function Rewards({ onEnter }: { onEnter: () => void }) {
           </article>
           <article className="lh-card lh-badges">
             <span className="section-label">STREAK</span>
-            <div className="lh-streak"><ZentraIcon name="streak" size={18} /> ۱۲</div>
+            <div className="lh-streak"><ZentraIcon name="streak" size={18} /> 12</div>
             <small>روز پیاپی — با یخ شکستن می‌توانی یک روز را نجات بدهی.</small>
           </article>
         </div>

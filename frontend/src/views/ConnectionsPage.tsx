@@ -10,6 +10,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { StatValue } from '../components/ui/StatValue'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
+import { PERSIAN_LATN } from '../lib/format'
 
 /** Human-readable status chip derived from REAL connection fields only. */
 function statusChip(info: ProviderInfo): { label: string; cls: string } {
@@ -146,7 +147,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
           )}
         </div>
         <small className="conn-note">
-          <ShieldCheck size={14} /> اتصال با کد امن ۱۰ دقیقه‌ای انجام می‌شود؛ بدون اشتراک‌گذاری شناسهٔ تلگرام از مرورگر.
+          <ShieldCheck size={14} /> اتصال با کد امن 10 دقیقه‌ای انجام می‌شود؛ بدون اشتراک‌گذاری شناسهٔ تلگرام از مرورگر.
         </small>
       </section>
 
@@ -188,7 +189,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
               {info.connection?.snapshot?.public_repos != null && (
                 <div><small>Public repos</small><b>{String(info.connection.snapshot.public_repos)}</b></div>
               )}
-              <div><small>Last sync</small><b><StatValue value={info.connection?.last_synced_at ? new Date(info.connection.last_synced_at).toLocaleDateString('fa-IR') : null} empty="هنوز همگام نشده" /></b></div>
+              <div><small>Last sync</small><b><StatValue value={info.connection?.last_synced_at ? new Date(info.connection.last_synced_at).toLocaleDateString(PERSIAN_LATN) : null} empty="هنوز همگام نشده" /></b></div>
             </div>
             <div className="conn-actions">
               <button onClick={() => void doSync(info)} disabled={syncing}>

@@ -1,6 +1,6 @@
 import { Apple, Focus, ListChecks, Target, Trophy, Users, type LucideIcon } from 'lucide-react'
 import type { ActivityEvent } from '../api'
-import { toFaDigits } from './format'
+import { PERSIAN_LATN, toFaDigits } from './format'
 
 /** Shared event vocabulary — Activity (Section 9.2) and Calendar detail (Section 9.13). */
 export const EVENT_ICONS: Record<ActivityEvent['type'], LucideIcon> = {
@@ -23,7 +23,7 @@ export const EVENT_LABELS: Record<ActivityEvent['type'], string> = {
 export function eventTime(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
+  return date.toLocaleString(PERSIAN_LATN, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 /** Relative timestamp with an absolute one available for screen readers. */

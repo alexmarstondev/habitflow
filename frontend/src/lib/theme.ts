@@ -19,12 +19,12 @@ export type ThemeMeta = {
 
 export const THEMES: ThemeMeta[] = [
   {
-    id: 'cyberpunk-2077', emoji: '', label: 'سایبرپانک ۲۰۷۷', hint: 'زرد الکتریکی، پنل‌های صنعتی و گلیچ دکمه‌ها', kind: 'dark',
+    id: 'cyberpunk-2077', emoji: '', label: 'سایبرپانک 2077', hint: 'زرد الکتریکی، پنل‌های صنعتی و گلیچ دکمه‌ها', kind: 'dark',
     category: 'premium', concept: 'الهام‌گرفته از نایت‌سیتی', swatch: { bg: '#090c10', surface: '#15191f', accent: '#fcee0a', ink: '#edf7f8' },
   },
   {
     id: 'midnight', emoji: '🌑', label: 'نیمه‌شب', hint: 'تاریک حرفه‌ای و عمیق', kind: 'dark',
-    category: 'core', concept: 'برند اصلی زنترا', swatch: { bg: '#0b0b0d', surface: '#161618', accent: '#c1494c', ink: '#f1eee8' },
+    category: 'core', concept: 'برند اصلی زنترا', swatch: { bg: '#07090a', surface: '#0d1211', accent: '#10b981', ink: '#ffffff' },
   },
   {
     id: 'spotify', emoji: '●', label: 'اسپاتیفای تاریک', hint: 'تیره، موسیقایی و پرانرژی', kind: 'dark',

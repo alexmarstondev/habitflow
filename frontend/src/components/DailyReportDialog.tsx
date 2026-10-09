@@ -9,7 +9,7 @@ export function DailyReportDialog({ report, onClose }: { report: DailyReportResp
   const [copied, setCopied] = useState(false)
   // The backend report text is built for Telegram (Latin digits, ASCII %);
   // on screen it must read like the rest of the app.
-  const text = toFaDigits(report.text).replace(/%/g, '٪')
+  const text = toFaDigits(report.text).replace(/%/g, '%')
   async function copy() {
     await navigator.clipboard.writeText(text)
     setCopied(true)

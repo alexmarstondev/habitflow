@@ -148,22 +148,22 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       <p className="auth-tagline">تمرکز، عادت و پیشرفتت را در یک جا نگه دار.</p>
       {/* Static product preview — the real UI, not a hero gradient (Section 9.15). */}
       <div className="auth-product-preview" aria-hidden="true">
-        <div className="preview-topline"><span>امروز، شنبه</span><b>۷۲٪ روز</b></div>
+        <div className="preview-topline"><span>امروز، شنبه</span><b>72% روز</b></div>
         <div className="preview-progress"><i /></div>
         <div className="preview-habit-row">
           <span className="preview-check">✓</span>
-          <div><b>مرور درس</b><small>۲۵ دقیقه تمرکز</small></div>
-          <strong>۱۲ روز</strong>
+          <div><b>مرور درس</b><small>25 دقیقه تمرکز</small></div>
+          <strong>12 روز</strong>
         </div>
         <div className="preview-habit-row">
           <span className="preview-check">✓</span>
-          <div><b>ورزش صبحگاهی</b><small>۳۰ دقیقه دویدن</small></div>
-          <strong>۸ روز</strong>
+          <div><b>ورزش صبحگاهی</b><small>30 دقیقه دویدن</small></div>
+          <strong>8 روز</strong>
         </div>
         <div className="preview-habit-row">
           <span className="preview-check empty" />
-          <div><b>مطالعهٔ شب</b><small>۱۵ صفحه</small></div>
-          <strong>۴ روز</strong>
+          <div><b>مطالعهٔ شب</b><small>15 صفحه</small></div>
+          <strong>4 روز</strong>
         </div>
       </div>
     </div>
@@ -195,7 +195,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
           <a className="btn small" href={link.deep_link ?? '#'} target="_blank" rel="noreferrer">
             باز کردن دوبارهٔ تلگرام <ExternalLink size={14} />
           </a>
-          <small>کد ۱۰ دقیقه اعتبار دارد و فقط یک‌بار قابل استفاده است.</small>
+          <small>کد 10 دقیقه اعتبار دارد و فقط یک‌بار قابل استفاده است.</small>
         </div>
       )}
       {linkState === 'linked' && (
@@ -249,7 +249,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={mode === 'register' ? 'حداقل ۸ کاراکتر' : '••••••••'}
+            placeholder={mode === 'register' ? 'حداقل 8 کاراکتر' : '••••••••'}
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
             dir="ltr"
             minLength={mode === 'register' ? 8 : undefined}

@@ -74,16 +74,17 @@ const STALE_BOARD = {
 afterEach(() => vi.clearAllMocks())
 
 describe('Home today-ring (Dashboard)', () => {
-  it('does not render 0٪ when items are already completed but total_items is still 0', async () => {
+  it('does not render 0% when items are already completed but total_items is still 0', async () => {
     mockDashboard()
     render(<Dashboard onNavigate={() => undefined} loading={false} unread={0} data={STALE_BOARD} />)
 
     const ring = await screen.findByRole('img', { name: /تکمیل/ })
-    // `۱۰۰٪` — not `۰٪`, and never `NaN٪`.
-    expect(ring.getAttribute('aria-label')).toMatch(/^۱۰۰٪/)
+    // `100%` — not `0%`, and never `NaN%`.
+    expect(ring.getAttribute('aria-label')).toMatch(/^100%/)
     expect(ring.getAttribute('aria-label')).not.toContain('NaN')
-    // The count above the ring is the nonzero numerator that made the old 0٪ wrong.
-    expect(screen.getByText('۳ / ۰')).toBeInTheDocument()
+    // The stale denominator must not reach the screen at all: `3 / 0` reads as
+    // recorded work that can never be completed, so the ratio is hidden instead.
+    expect(screen.queryByText(/3 \/ 0/)).not.toBeInTheDocument()
   })
 })
 
@@ -116,14 +117,14 @@ describe('Progress tabs', () => {
     render(<Progress />)
     const block = (await screen.findByText('تکمیل عادت‌ها')).closest('.statblock')
     const value = block?.querySelector('.statblock-value')
-    expect(value?.textContent).toBe('۱۰۰٪')
-    expect(value?.textContent).not.toBe('۰٪')
+    expect(value?.textContent).toBe('100%')
+    expect(value?.textContent).not.toBe('0%')
     expect(value?.textContent).not.toContain('NaN')
   })
 })
 
 describe('Calorie ring', () => {
-  it('does not report 0٪ for a day that logged food before a target existed', async () => {
+  it('does not report 0% for a day that logged food before a target existed', async () => {
     vi.mocked(getNutritionDay).mockResolvedValue({
       date: '2026-10-01',
       targets: { calories: 0, protein: 0, carbs: 0, fat: 0 },
@@ -162,7 +163,7 @@ describe('Calorie ring', () => {
       return node as HTMLElement
     }, { timeout: 3000 })
     // Centre clamps the negative remainder instead of rendering it.
-    expect(ring.querySelector('.nutrition-ring-center b')?.textContent).toBe('۰')
+    expect(ring.querySelector('.nutrition-ring-center b')?.textContent).toBe('0')
     // Headline reports food already eaten — the zero-denominator case.
     expect(document.body.textContent).toContain('کالری عبور کرده‌ای')
     expect(document.body.textContent).not.toContain('NaN')
@@ -188,7 +189,7 @@ describe('Challenge progress bar', () => {
 })
 
 describe('Achievement progress', () => {
-  it('does not render 0٪ when achievements are unlocked but the list length is still 0', async () => {
+  it('does not render 0% when achievements are unlocked but the list length is still 0', async () => {
     vi.mocked(getAchievements).mockResolvedValue({
       achievements: [], categories: {}, unlocked_count: 3, total_xp_available: 30,
     })
@@ -202,7 +203,7 @@ describe('Achievement progress', () => {
     expect(ring).not.toBeNull()
     // `۱۰۰٪` for 3 already-unlocked achievements over a list that has not
     // loaded — the old percentOf collapsed that to `۰٪`.
-    expect(ring?.getAttribute('aria-label')).toMatch(/^۱۰۰٪/)
+    expect(ring?.getAttribute('aria-label')).toMatch(/^100%/)
     expect(document.body.textContent).not.toContain('NaN')
   })
 })

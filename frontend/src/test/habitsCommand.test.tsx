@@ -74,8 +74,8 @@ describe('Habits command surface', () => {
     render(<Habits />)
     await whenLoaded()
 
-    expect(screen.getByText('۲ مأموریت باقی مانده')).toBeInTheDocument()
-    expect(screen.getByText('۱ از ۳ عادت برای امروز انجام شده')).toBeInTheDocument()
+    expect(screen.getByText('2 مأموریت باقی مانده')).toBeInTheDocument()
+    expect(screen.getByText('1 از 3 عادت برای امروز انجام شده')).toBeInTheDocument()
   })
 
   it('shows the longest current streak, so progress is visible and not just binary', async () => {
@@ -86,7 +86,7 @@ describe('Habits command surface', () => {
     expect(screen.getByText('طولانی‌ترین رشتهٔ فعلی')).toBeInTheDocument()
     // ۵ is the longest live streak across the three habits above.
     const fact = screen.getByText('طولانی‌ترین رشتهٔ فعلی').closest('.habit-fact')!
-    expect(fact.textContent).toContain('۵')
+    expect(fact.textContent).toContain('5')
     expect(fact.textContent).toContain('مطالعه صبحگاهی')
   })
 
@@ -97,8 +97,8 @@ describe('Habits command surface', () => {
 
     const fact = screen.getByText('انجام‌شده در این ماه').closest('.habit-fact')!
     // Three completed day entries exist across the three habits.
-    expect(fact.textContent).toContain('۳')
-    expect(fact.textContent).toContain('از ۳ نوبت')
+    expect(fact.textContent).toContain('3')
+    expect(fact.textContent).toContain('از 3 نوبت')
   })
 
   it('never fabricates a streak or a monthly total', async () => {
@@ -117,7 +117,7 @@ describe('Habits command surface', () => {
     expect(screen.getByText('چند روز پیاپی بساز تا اینجا پر شود')).toBeInTheDocument()
     expect(screen.getByText('بدون ثبت')).toBeInTheDocument()
     // No zero masquerading as a real measurement.
-    expect(screen.queryByText('۰٪')).toBeNull()
+    expect(screen.queryByText('0%')).toBeNull()
   })
 
   it('confirms a finished day instead of leaving a count to subtract', async () => {
@@ -143,6 +143,6 @@ describe('Habits command surface', () => {
     await whenLoaded()
 
     expect(screen.getByText('همهٔ مأموریت‌ها تمام شد')).toBeInTheDocument()
-    expect(screen.getByText('۲ از ۲ عادت برای امروز انجام شده')).toBeInTheDocument()
+    expect(screen.getByText('2 از 2 عادت برای امروز انجام شده')).toBeInTheDocument()
   })
 })

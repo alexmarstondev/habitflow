@@ -15,7 +15,7 @@ const GOALS = [
   { key: 'other', label: 'سایر', icon: Sparkles },
 ]
 
-const HABIT_SUGGESTIONS = ['مطالعه ۱۵ دقیقه', 'ورزش روزانه', 'تمرین کدنویسی', 'مرور لغات زبان', 'نوشتن ژورنال']
+const HABIT_SUGGESTIONS = ['مطالعه 15 دقیقه', 'ورزش روزانه', 'تمرین کدنویسی', 'مرور لغات زبان', 'نوشتن ژورنال']
 
 export default function Onboarding({ onDone }: {
   name?: string
@@ -87,7 +87,7 @@ export default function Onboarding({ onDone }: {
         <h2><Flame size={20} className="inline-icon" /> اولین عادتت رو بساز</h2>
         <input className="onboard-input" value={habitName} maxLength={80}
           onChange={(e) => setHabitName(e.target.value)}
-          placeholder="مثلاً مطالعهٔ ۱۰ دقیقه‌ای" autoFocus />
+          placeholder="مثلاً مطالعهٔ 10 دقیقه‌ای" autoFocus />
         <div className="onboard-chips">
           {HABIT_SUGGESTIONS.map((suggestion) => (
             <button key={suggestion} type="button"

@@ -119,9 +119,9 @@ describe('Focus redesign — planned and actual stay apart', () => {
     // A 90 minute plan finished at 15 must never read as a finished 90.
     await screen.findByText('PART COMPLETE')
     const summary = document.querySelector('.completion-summary')!
-    expect(summary.textContent).toContain('۹۰ دقیقه')
-    expect(summary.textContent).toContain('۱۵ دقیقه')
-    expect(summary.textContent).toMatch(/۷۵ دقیقه کمتر از برنامه/)
+    expect(summary.textContent).toContain('90 دقیقه')
+    expect(summary.textContent).toContain('15 دقیقه')
+    expect(summary.textContent).toMatch(/75 دقیقه کمتر از برنامه/)
   })
 
   it('names an overrun rather than silently clamping it', async () => {
@@ -130,8 +130,8 @@ describe('Focus redesign — planned and actual stay apart', () => {
 
     await screen.findByText('PART COMPLETE')
     const summary = document.querySelector('.completion-summary')!
-    expect(summary.textContent).toMatch(/۱۵ دقیقه بیشتر از برنامه/)
-    expect(summary.textContent).toContain('۴۰ دقیقه')
+    expect(summary.textContent).toMatch(/15 دقیقه بیشتر از برنامه/)
+    expect(summary.textContent).toContain('40 دقیقه')
   })
 
   it('reports hitting the plan exactly', async () => {
@@ -236,18 +236,18 @@ describe('Focus redesign — the test review', () => {
 
     const relations = step.querySelector('.test-relations')!
     expect(relations.textContent).toContain('زده = درست + غلط')
-    expect(relations.textContent).toContain('۴')
+    expect(relations.textContent).toContain('4')
     expect(relations.textContent).toContain('نزده = کل − زده')
-    expect(relations.textContent).toContain('۱')
-    expect(relations.textContent).toContain('۷۵٪')
+    expect(relations.textContent).toContain('1')
+    expect(relations.textContent).toContain('75%')
 
     await user.click(screen.getByRole('button', { name: 'ادامه به گزارش پارت' }))
     const summary = (await screen.findByTestId('test-result-summary')).textContent ?? ''
-    expect(summary).toContain('۵')
-    expect(summary).toContain('۴')
-    expect(summary).toContain('۳')
-    expect(summary).toContain('۱')
-    expect(summary).toContain('۷۵٪')
+    expect(summary).toContain('5')
+    expect(summary).toContain('4')
+    expect(summary).toContain('3')
+    expect(summary).toContain('1')
+    expect(summary).toContain('75%')
   })
 
   it('never shows NaN when nothing was attempted', async () => {
@@ -260,7 +260,7 @@ describe('Focus redesign — the test review', () => {
     const input = (name: string) => step.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement
     await user.type(input('کل تست'), '10')
 
-    expect(step.textContent).toContain('۰٪')
+    expect(step.textContent).toContain('0%')
     expect(step.textContent).not.toContain('NaN')
     expect(step.textContent).not.toContain('Infinity')
   })
@@ -280,9 +280,8 @@ describe('Focus redesign — the test review', () => {
     await user.type(input('درست'), '9')
 
     const derived = Array.from(step.querySelectorAll('.number-stepper-input')) as HTMLInputElement[]
-    const fa = (text: string) => Number(text.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))))
-    const total = fa(derived[0].value)
-    const correct = fa(derived[1].value)
+    const total = Number(derived[0].value)
+    const correct = Number(derived[1].value)
     expect(correct).toBeLessThanOrEqual(total)
     expect(step.textContent).not.toContain('NaN')
   })
@@ -301,8 +300,8 @@ describe('Focus redesign — quality', () => {
     for (const label of ['پراکنده', 'ضعیف', 'معمولی', 'خوب', 'عالی']) {
       expect(within(scale).getByText(label)).toBeInTheDocument()
     }
-    expect(scale.textContent).not.toContain('/۱۰')
-    expect(scale.textContent).not.toContain('از ۱۰')
+    expect(scale.textContent).not.toContain('/10')
+    expect(scale.textContent).not.toContain('از 10')
   })
 
   it('preselects nothing, because a rating the user never gave is not a rating', async () => {

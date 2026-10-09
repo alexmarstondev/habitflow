@@ -197,7 +197,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
           return (Object.keys(deltas) as (keyof typeof deltas)[]).map((field) => {
             const delta = deltas[field]
             if (delta == null || !Number.isFinite(delta)) return null
-            return <StatBlock key={field} label={labels[field]} value={`${delta >= 0 ? '+' : '−'}${fa(Math.abs(delta))}٪`}
+            return <StatBlock key={field} label={labels[field]} value={`${delta >= 0 ? '+' : '−'}${fa(Math.abs(delta))}%`}
               delta={delta > 0 ? 1 : delta < 0 ? -1 : undefined} />
           })
         })()}</div>
@@ -218,7 +218,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
                 <StatBlock label="تعداد جلسه" value={fa(focusStats.count)} />
                 <StatBlock label="میانگین هر جلسه" value={`${fa(focusStats.average)} دقیقه`} />
                 <StatBlock label="بهترین روز هفته" value={focusStats.bestWeekday ? WEEKDAYS_FA[focusStats.bestWeekday.key] : '—'} />
-                <StatBlock label="بهترین ساعت" value={focusStats.bestHour ? `${fa(focusStats.bestHour.key)}:۰۰` : '—'} />
+                <StatBlock label="بهترین ساعت" value={focusStats.bestHour ? `${fa(focusStats.bestHour.key)}:00` : '—'} />
               </div>
               <ChartLine variant="bar" data={(days ?? []).slice(-Math.min(range, 60)).map((row) => ({ label: shortDate(row.date), value: row.focus_minutes }))} unit=" دقیقه" height={180} />
               <h3 className="analytics-subhead">برنامه‌ریزی‌شده در برابر واقعی</h3>
@@ -243,23 +243,23 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
                 <StatBlock label="درست" value={fa(testTotals.correct)} />
                 <StatBlock label="غلط" value={fa(testTotals.wrong)} />
                 <StatBlock label="نزده" value={fa(testTotals.unanswered)} />
-                <StatBlock label="دقت" value={attempted ? `${fa(testTotals.correct / attempted * 100)}٪` : '—'} />
+                <StatBlock label="دقت" value={attempted ? `${fa(testTotals.correct / attempted * 100)}%` : '—'} />
                 <StatBlock label="حجم تمرکز" value={`${fa(studySessions.reduce((sum, session) => sum + focusMinutes(session), 0))} دقیقه`} />
               </div>
               {accuracyTrend.length > 0 && <><h3 className="analytics-subhead">روند دقت تست</h3>
-                <ChartLine data={accuracyTrend} unit="٪" height={170} /></>}
+                <ChartLine data={accuracyTrend} unit="%" height={170} /></>}
             </>}
 
             {domain === 'habits' && <>
               <div className="analytics-metrics">
-                <StatBlock label="میانگین نرخ تکمیل" value={`${fa(habitRates.length ? habitRates.reduce((sum, habit) => sum + habit.rate, 0) / habitRates.length : 0)}٪`} />
+                <StatBlock label="میانگین نرخ تکمیل" value={`${fa(habitRates.length ? habitRates.reduce((sum, habit) => sum + habit.rate, 0) / habitRates.length : 0)}%`} />
                 <StatBlock label="استریک فعلی" value={`${fa(currentStreak)} روز`} hint="در میان همه عادت‌ها" />
                 <StatBlock label="بهترین استریک" value={`${fa(bestStreak)} روز`} hint="در میان همه عادت‌ها" />
                 <StatBlock label="بهترین عادت" value={analytics?.summary.best_habit ?? null} />
                 <StatBlock label="نیازمند توجه" value={analytics?.summary.worst_habit ?? null} />
                 <StatBlock label="عادت‌های دارای سابقه" value={fa(habitRates.length)} />
               </div>
-              <h3 className="analytics-subhead">نقشه ثبات ۱۴ روز اخیر</h3>
+              <h3 className="analytics-subhead">نقشه ثبات 14 روز اخیر</h3>
               <StreakStrip days={(days ?? []).slice(-14).map((row) => ({ date: row.date, active: row.completed > 0 }))} />
               <div className="habit-rate-list">{habitRates.map((habit) => <ProgressBar key={habit.id} label={habit.name} value={habit.rate} showValue />)}</div>
             </>}
@@ -267,7 +267,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
             {domain === 'nutrition' && nutrition && <>
               <div className="analytics-metrics">
                 <StatBlock label="روزهای ثبت‌شده" value={fa(nutrition.logged_days)} />
-                <StatBlock label="پایبندی به هدف" value={`${fa(nutrition.adherence_pct)}٪`} hint={`${fa(nutrition.within_target_days)} روز داخل بازه ±۱۰٪`} />
+                <StatBlock label="پایبندی به هدف" value={`${fa(nutrition.adherence_pct)}%`} hint={`${fa(nutrition.within_target_days)} روز داخل بازه ±10%`} />
                 <StatBlock label="میانگین کالری" value={fa(nutrition.avg_calories)} />
                 <StatBlock label="میانگین پروتئین" value={`${fa(nutrition.avg_protein)} گرم`} />
               </div>
@@ -280,7 +280,7 @@ export default function AnalyticsPage({ embedded = false }: { embedded?: boolean
                 <StatBlock label="روزهای تحویل‌شده" value={fa(submittedDays)} />
                 <StatBlock label="روزهای فعال" value={fa(activeDays)} />
                 <StatBlock label="روزهای کامل" value={fa(perfectDays)} />
-                <StatBlock label="نرخ تحویل" value={`${fa(days && days.length ? submittedDays / days.length * 100 : 0)}٪`} />
+                <StatBlock label="نرخ تحویل" value={`${fa(days && days.length ? submittedDays / days.length * 100 : 0)}%`} />
               </div>
               <ChartLine data={(days ?? []).slice(-Math.min(range, 60)).map((row) => ({ label: shortDate(row.date), value: row.xp }))} unit=" XP" height={180} />
             </>}

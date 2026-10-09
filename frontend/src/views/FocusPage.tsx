@@ -22,7 +22,7 @@ import {
   clampCounts, normalizeQuality, testReview, timingSentence,
   type TestCounts,
 } from '../lib/focusReview'
-import { formatNumber, toFaDigits } from '../lib/format'
+import { PERSIAN_LATN, formatNumber, toFaDigits } from '../lib/format'
 import {
   DEFAULT_TRACK_VOLUME, loadFavorites, loadLoops, loadTrackVolumes,
   saveFavorites, saveLoops, saveTrackVolumes, type AlarmSettings, type SoundTrack,
@@ -1188,7 +1188,7 @@ const storageRestoreDone = useRef(false)
   const reportActualMinutes = pendingStudy?.focusSeconds != null
     ? Math.max(1, Math.round(pendingStudy.focusSeconds / 60))
     : Math.max(1, Math.round(((preset * 60 - displayRemaining) || 0) / 60))
-  const reportTimingNote = timingSentence(reportPlannedMinutes, reportActualMinutes, toFaDigits)
+  const reportTimingNote = timingSentence(reportPlannedMinutes, reportActualMinutes)
   // 1..5, sent to the server only when the user actually chose one.
   const quality = normalizeQuality(focusScore)
 
@@ -1217,9 +1217,9 @@ const storageRestoreDone = useRef(false)
   // Planned and actual are two different numbers and stay that way: a 90
   // minute plan the user cut short at 15 reads 90 planned, 15 actual.
   const reportStart = pendingStudy?.startedAt
-    ? new Date(pendingStudy.startedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'
+    ? new Date(pendingStudy.startedAt).toLocaleTimeString(PERSIAN_LATN, { hour: '2-digit', minute: '2-digit' }) : '—'
   const reportEnd = pendingStudy
-    ? new Date(pendingStudy.endedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'
+    ? new Date(pendingStudy.endedAt).toLocaleTimeString(PERSIAN_LATN, { hour: '2-digit', minute: '2-digit' }) : '—'
   const difficultyLabel = difficulty === 'easy' ? 'آسان' : difficulty === 'hard' ? 'سخت' : 'متوسط'
 
 // The most specific thing the user actually named, never a placeholder.
@@ -1501,7 +1501,7 @@ const intent = (advanced
         <button key={s.id} className={`focus-row ${s.mode === 'study' ? 'study-session-row' : ''}`} onClick={() => openSession(s)}>
           <b>{toFaDigits(s.minutes)} دقیقه</b>
           <span><strong>{s.session_name || s.label || 'Focus session'}</strong><small>{s.subject || 'Focus ساده'}</small></span>
-          <time>{new Date(s.at).toLocaleDateString('fa-IR')}</time>
+          <time>{new Date(s.at).toLocaleDateString(PERSIAN_LATN)}</time>
           {s.mode === 'study' && <i className={`difficulty-dot difficulty-${s.difficulty || 'medium'}`}>{s.difficulty === 'easy' ? 'آسان' : s.difficulty === 'hard' ? 'سخت' : 'متوسط'}</i>}
           <i>+{toFaDigits(s.xp)} امتیاز</i>
         </button>
@@ -1547,7 +1547,7 @@ const intent = (advanced
               <ul className="test-relations">
                 <li>زده = درست + غلط <b>{toFaDigits(testAnswered)}</b></li>
                 <li>نزده = کل − زده <b>{toFaDigits(testUnanswered)}</b></li>
-                <li>دقت = درست ÷ زده <b>{formatNumber(testAccuracy)}٪</b></li>
+                <li>دقت = درست ÷ زده <b>{formatNumber(testAccuracy)}%</b></li>
               </ul>
               {!testReportValid && <small className="inline-error">برای ثبت تست، تعداد کل باید بیشتر از صفر باشد و مجموع درست و غلط از آن بیشتر نشود.</small>}
               <div className="modal-actions">
@@ -1562,7 +1562,7 @@ const intent = (advanced
                 <span>درست <b>{toFaDigits(testCorrect)}</b></span>
                 <span>غلط <b>{toFaDigits(testWrong)}</b></span>
                 <span>نزده <b>{toFaDigits(testUnanswered)}</b></span>
-                <span>دقت <b>{formatNumber(testAccuracy)}٪</b></span>
+                <span>دقت <b>{formatNumber(testAccuracy)}%</b></span>
               </div>}
               <dl className="part-report-grid">
                 <div className="pr-row"><dt>درس</dt><dd>{subject || '—'}</dd></div>
@@ -1586,7 +1586,7 @@ const intent = (advanced
     {selectedSession && <Modal open onClose={() => setSelectedSession(null)}
       className="study-detail-modal" title={selectedSession.session_name || selectedSession.label || 'Focus session'}>
         <div className="detail-top"><span className="section-label">FOCUS SESSION</span><button className="btn ghost" onClick={() => setEditingSession(!editingSession)}>{editingSession ? 'لغو ویرایش' : 'ویرایش'}</button></div>
-        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><p className="modal-subtitle">{selectedSession.subject} · {toFaDigits(selectedSession.minutes)} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{toFaDigits(selectedSession.exercises ?? '—')} / {toFaDigits(selectedSession.pages ?? '—')}</span><b>پیشرفت</b><span>{selectedSession.progress != null ? `${toFaDigits(selectedSession.progress)}٪` : '—'}</span><b>کیفیت</b><QualityBadge value={selectedSession.focus_score} /><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
+        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از 10" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><p className="modal-subtitle">{selectedSession.subject} · {toFaDigits(selectedSession.minutes)} دقیقه · {new Date(selectedSession.at).toLocaleString(PERSIAN_LATN)}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{toFaDigits(selectedSession.exercises ?? '—')} / {toFaDigits(selectedSession.pages ?? '—')}</span><b>پیشرفت</b><span>{selectedSession.progress != null ? `${toFaDigits(selectedSession.progress)}%` : '—'}</span><b>کیفیت</b><QualityBadge value={selectedSession.focus_score} /><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
     </Modal>}
     {dailyReportOpen && dailyReport && <DailyReportDialog report={dailyReport} onClose={() => setDailyReportOpen(false)} />}
   </div>
@@ -1703,7 +1703,7 @@ function StudyDistribution({ sessions }: { sessions: FocusSession[] }) {
               <i style={{ background: arc.color }} />
               <span>{arc.name}</span>
               <b>{toFaDigits(arc.minutes)} دقیقه</b>
-              <small>{toFaDigits(Math.round((arc.minutes / totalMinutes) * 100))}٪</small>
+              <small>{toFaDigits(Math.round((arc.minutes / totalMinutes) * 100))}%</small>
             </li>
           ))}
         </ul>

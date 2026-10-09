@@ -10,9 +10,9 @@ const STEPS = ['وزن و هدف', 'جنسیت و قد', 'فعالیت و هدف
 
 const ACTIVITY_OPTIONS: { value: NutritionProfile['activityLevel']; label: string }[] = [
   { value: 'sedentary', label: 'کم‌تحرک' },
-  { value: 'light', label: 'سبک (۱–۳ روز)' },
-  { value: 'moderate', label: 'متوسط (۳–۵ روز)' },
-  { value: 'active', label: 'فعال (۶–۷ روز)' },
+  { value: 'light', label: 'سبک (1–3 روز)' },
+  { value: 'moderate', label: 'متوسط (3–5 روز)' },
+  { value: 'active', label: 'فعال (6–7 روز)' },
   { value: 'very_active', label: 'خیلی فعال' },
 ]
 

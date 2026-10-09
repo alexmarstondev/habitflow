@@ -22,7 +22,7 @@ import { LineChart } from '../components/ui/charts/line-chart'
 import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
 import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
-import { formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import { PERSIAN_LATN, formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import './Dashboard.css'
 
 type Props = {
@@ -122,7 +122,7 @@ function dayLabel(dateKey: string, today: string): string {
   if (dateKey === shiftDate(today, -1)) return 'دیروز'
   const value = parseDay(dateKey)
   if (Number.isNaN(value.getTime())) return dateKey
-  return value.toLocaleDateString('fa-IR', { month: 'long', day: 'numeric' })
+  return value.toLocaleDateString(PERSIAN_LATN, { month: 'long', day: 'numeric' })
 }
 
 export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onOpenNotifications, onDashboardChanged }: Props) {
@@ -265,7 +265,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
 
   const todayPercent = percentOf(stats.completed_items, stats.total_items)
   const statusLine: ReactNode = stats.total_items > 0
-    ? <span>امروز <b className="home-status-pct">{toFaDigits(String(todayPercent))}</b>٪ پیش رفتی</span>
+    ? <span>امروز <b className="home-status-pct">{toFaDigits(String(todayPercent))}</b>% پیش رفتی</span>
     : 'امروزت رو شروع کن'
 
   // Today's real items — habits first, then checklist — as one ✓/○ list.
@@ -329,7 +329,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
                 // the honest answer is "nothing logged", not 0 of 60.
                 value: focus.today_minutes > 0 ? percentOf(focus.today_minutes, 60) : null,
                 caption: focus.today_minutes > 0
-                  ? `${toFaDigits(String(focus.today_minutes))} از ۶۰ دقیقه`
+                  ? `${toFaDigits(String(focus.today_minutes))} از 60 دقیقه`
                   : 'هنوز ثبت نشده',
               },
               {
@@ -462,6 +462,8 @@ function TodayHero({
   celebrate: boolean
 }) {
   // Completed count ticks through the "n / m" line whenever a check-off lands.
+  // Passing null leaves the static text alone: the animated writer would
+  // otherwise recreate the very "n / 0" the guard below refuses to render.
   useCountThrough(stats.total_items > 0 ? stats.completed_items : null,
     '.hero-completion b',
     (v) => `${toFaDigits(String(Math.round(v)))} / ${toFaDigits(String(stats.total_items))}`)
@@ -475,7 +477,10 @@ function TodayHero({
         />
         <div className="hero-copy">
           <span className="home-label">امروز</span>
-          {(stats.total_items > 0 || stats.completed_items > 0) && (
+          {stats.total_items > 0 && (
+            /* A completed count with no denominator is stale data, not progress.
+               Rendering `3 / 0` claimed recorded work was unfinishable, so the
+               ratio only appears when the day actually has items in it. */
             <p className="hero-completion">
               <b>{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</b> فعالیت کامل شده
             </p>
@@ -487,7 +492,7 @@ function TodayHero({
           />
           <div className="hero-stats">
             <StatBlock label="تمرکز" value={<>{toFaDigits(String(focusMinutes))} دقیقه</>} />
-            {/* A stat only appears when its denominator is real — no "۰ / ۰". */}
+            {/* A stat only appears when its denominator is real — no "0 / 0". */}
             {stats.total_habits > 0 && (
               <StatBlock label="عادت‌ها" value={<>{toFaDigits(String(stats.completed_habits))} / {toFaDigits(String(stats.total_habits))}</>} />
             )}
@@ -604,14 +609,14 @@ function QuickActions({ onNavigate }: { onNavigate: (view: View) => void }) {
 function MomentumCard({ streak, best, weekly, hasWeekData }: { streak: number; best: number; weekly: number; hasWeekData: boolean }) {
   useCountThrough(streak, '.momentum-figures div:nth-child(1) b', (v) => toFaDigits(String(Math.round(v))))
   useCountThrough(best, '.momentum-figures div:nth-child(2) b', (v) => toFaDigits(String(Math.round(v))))
-  useCountThrough(weekly, '.momentum-figures div:nth-child(3) b', (v) => `${toFaDigits(String(Math.round(v)))}٪`)
+  useCountThrough(weekly, '.momentum-figures div:nth-child(3) b', (v) => `${toFaDigits(String(Math.round(v)))}%`)
   return (
     <section className="home-momentum" aria-label="استمرار">
       <span className="home-label">استمرار</span>
       <div className="momentum-figures">
         <div><b>{toFaDigits(String(streak))}</b><span>روز جاری</span></div>
         <div><b>{toFaDigits(String(best))}</b><span>بهترین رکورد</span></div>
-        <div><b>{toFaDigits(String(weekly))}٪</b><span>این هفته</span></div>
+        <div><b>{toFaDigits(String(weekly))}%</b><span>این هفته</span></div>
       </div>
       <ProgressBar label="نظم این هفته" value={weekly} showValue size="sm" />
       {!hasWeekData && <small className="momentum-empty">هنوز داده‌ای برای این هفته ثبت نشده.</small>}

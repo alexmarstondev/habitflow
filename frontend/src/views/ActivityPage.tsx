@@ -23,7 +23,7 @@ const shiftDay = (date: Date, days: number): string => {
 }
 
 const RANGES = [
-  [365, 'یک سال'], [180, '۶ ماه'], [90, '۳ ماه'], [30, '۳۰ روز'],
+  [365, 'یک سال'], [180, '6 ماه'], [90, '3 ماه'], [30, '30 روز'],
 ] as const
 const WEEKDAYS_FA = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه']
 const FA_MONTHS = ['ژانویه', 'فوریه', 'مارس', 'آپریل', 'می', 'ژوئن', 'جولای', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر']
@@ -353,7 +353,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
       </section>}
 
       {habitActivity.length ? <section className="habit-activity-card">
-        <SectionHeader kicker="90 DAY HABIT MAP" title="فعالیت هر عادت" action={<small>۹۰ روز اخیر</small>} />
+        <SectionHeader kicker="90 DAY HABIT MAP" title="فعالیت هر عادت" action={<small>90 روز اخیر</small>} />
         <div className="habit-activity-list">
           {habitActivity.map((habit) => (
             <div className="habit-activity-row" key={habit.id} style={{ '--habit-color': habit.color } as CSSProperties}>

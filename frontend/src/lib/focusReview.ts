@@ -151,17 +151,13 @@ export function focusTiming(plannedMinutes: number, actualMinutes: number) {
 }
 
 /** One line about how the part went against its plan. Empty when unknowable. */
-export function timingSentence(
-  plannedMinutes: number,
-  actualMinutes: number,
-  toFa: (value: number) => string,
-): string {
+export function timingSentence(plannedMinutes: number, actualMinutes: number): string {
   const { planned, actual, delta } = focusTiming(plannedMinutes, actualMinutes)
   if (planned <= 0) return ''
   if (actual <= 0) return ''
-  if (delta === 0) return `دقیقاً طبق برنامه: ${toFa(planned)} دقیقه.`
-  if (delta > 0) return `${toFa(delta)} دقیقه بیشتر از برنامهٔ ${toFa(planned)} دقیقه‌ای.`
-  return `${toFa(-delta)} دقیقه کمتر از برنامهٔ ${toFa(planned)} دقیقه‌ای.`
+  if (delta === 0) return `دقیقاً طبق برنامه: ${planned} دقیقه.`
+  if (delta > 0) return `${delta} دقیقه بیشتر از برنامهٔ ${planned} دقیقه‌ای.`
+  return `${-delta} دقیقه کمتر از برنامهٔ ${planned} دقیقه‌ای.`
 }
 
 /** Quality as a short descriptor for a list row or a summary tile. */

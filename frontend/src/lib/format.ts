@@ -7,32 +7,59 @@
  * single place that decides those rules.
  */
 
-const FA = 'fa-IR'
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
+const EN = 'en-US'
+// Persian calendar and month names, Latin digits. The app borrows Persian
+// *words* and the Persian calendar, never Persian numerals.
+const FA_LATN = 'fa-IR-u-nu-latn'
 
-/** Latin digits to Persian digits, for display only. */
-export function toFaDigits(value: string | number): string {
-  return String(value).replace(/\d/g, (digit) => FA_DIGITS[Number(digit)])
-}
+/** Persian calendar and month names with Latin digits — use for every `Intl` call. */
+export const PERSIAN_LATN = FA_LATN
 
-/** Persian/Arabic-Indic digits (and `٫`) back to ASCII, for parsing typed input. */
-export function parseFaDigits(value: string): string {
+/**
+ * Persian/Arabic-Indic digits (and `٫`) back to ASCII.
+ *
+ * Parsing stays deliberately tolerant: users can still type Persian numerals,
+ * and older stored strings may contain them.
+ */
+export function parseDigits(value: string): string {
   return String(value)
     .replace(/[۰-۹]/g, (digit) => String(FA_DIGITS.indexOf(digit)))
     .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
     .replace(/٫/g, '.')
 }
 
-/** Thousands-separated number in Persian digits. */
-export function formatNumber(value: number, locale = FA): string {
+/**
+ * Normalises a value for display in Latin digits.
+ *
+ * Numbers are English across the whole app. The old Persian-Indic rendering was
+ * not just inconsistent — mixing a Latin `0` with a Persian `۰` put the two in
+ * different bidi runs, so symbols like `٪` and `/` flipped sides mid-number and
+ * read as `٪۰`. Latin digits keep every figure a single left-to-right run.
+ */
+export function toDigits(value: string | number): string {
+  return parseDigits(String(value))
+}
+
+/** @deprecated Use {@link toDigits}. Alias kept so existing call sites work. */
+export const toFaDigits = toDigits
+
+/** @deprecated Use {@link parseDigits}. */
+export const parseFaDigits = parseDigits
+
+/** Thousands-separated number in Latin digits. */
+export function formatNumber(value: number, locale = EN): string {
   if (!Number.isFinite(value)) return '—'
   return value.toLocaleString(locale)
 }
 
-/** Metric readout rounded to one decimal, in Persian digits: 4.57 -> ۴٫۶, 4 -> ۴. */
-export function toFaDecimal(value: number, digits = 1): string {
-  return toFaDigits(Number(value.toFixed(digits)))
+/** Metric readout rounded to one decimal: 4.57 -> 4.6, 4 -> 4 */
+export function toDecimal(value: number, digits = 1): string {
+  return toDigits(Number(value.toFixed(digits)))
 }
+
+/** @deprecated Use {@link toDecimal}. */
+export const toFaDecimal = toDecimal
 
 /**
  * Percentage from a ratio, clamped to 0–100.
@@ -55,27 +82,32 @@ export function clampPercent(value: number): number {
   return Math.min(100, Math.max(0, Math.round(value)))
 }
 
-/** Percent sign in Persian style, matching the existing `٪` usage. */
+/**
+ * Percent, e.g. `42%`.
+ *
+ * The ASCII sign goes with the ASCII digits on purpose: `٪` is a neutral
+ * character, so next to a Latin number it lands on the wrong side of the
+ * figure in RTL text and reads as `%42`.
+ */
 export function formatPercent(value: number): string {
-  return `${toFaDigits(clampPercent(value))}٪`
+  return `${toDigits(clampPercent(value))}%`
 }
 
-/** Compact metric for large counts: 1200 -> ۱٫۲ هزار */
-export function formatCompact(value: number, locale = FA): string {
+/** Compact metric for large counts: 1200 -> 1.2K */
+export function formatCompact(value: number, locale = EN): string {
   if (!Number.isFinite(value)) return '—'
   if (Math.abs(value) < 1000) return value.toLocaleString(locale)
   return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 }
 
-/** Minutes -> `۱:۰۵:۳۰` / `۵:۳۰`, with Persian digits. */
+/** Minutes -> `1:05:30` / `5:30`. */
 export function formatClock(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '۰:۰۰'
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '0:00'
   const s = Math.floor(totalSeconds % 60)
   const m = Math.floor((totalSeconds / 60) % 60)
   const h = Math.floor(totalSeconds / 3600)
   const pad = (n: number) => String(n).padStart(2, '0')
-  const body = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
-  return body.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
 }
 
 /** Parse a `YYYY-MM-DD` day key at local noon — immune to timezone day-shifts. */
@@ -83,9 +115,9 @@ export function parseDay(day: string): Date {
   return new Date(`${day}T12:00:00`)
 }
 
-/** Fa-IR short date (`۱۵ مهر`) for a `YYYY-MM-DD` key, for chart axes. */
+/** Persian short date with Latin digits (`15 مهر`) for a `YYYY-MM-DD` key. */
 export function shortDate(value: string): string {
-  return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(new Date(`${value}T00:00:00`))
+  return new Intl.DateTimeFormat(FA_LATN, { month: 'short', day: 'numeric' }).format(new Date(`${value}T00:00:00`))
 }
 
 /** `YYYY-MM-DD` day key for a date, as stored across the app. */

@@ -1,4 +1,5 @@
 import type { NutritionDay } from '../api'
+import { PERSIAN_LATN } from './format'
 
 /** Macro split expressed as a share of the day's energy, using the real 4/4/9. */
 const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 } as const
@@ -8,7 +9,7 @@ const MACRO_LABEL = { protein: 'پروتئین', carbs: 'کربوهیدرات', 
 type MacroKey = keyof typeof KCAL_PER_G
 
 function faNumber(value: number): string {
-  return value.toLocaleString('fa-IR', { maximumFractionDigits: 1 })
+  return value.toLocaleString(PERSIAN_LATN, { maximumFractionDigits: 1 })
 }
 
 /**

@@ -30,7 +30,7 @@ export function Hero({ onEnter }: { onEnter: () => void }) {
         <div className="lh-mock">
           <div className="lh-mock__head">
             <div><b>صبح بخیر</b><small>امروز · روز چهاردهم</small></div>
-            <span className="lh-chip is-streak"><ZentraIcon name="streak" size={13} /> ۱۲ روز استمرار</span>
+            <span className="lh-chip is-streak"><ZentraIcon name="streak" size={13} /> 12 روز استمرار</span>
           </div>
           <div className="lh-mock__hero">
             <div className="lh-ring">
@@ -38,12 +38,12 @@ export function Hero({ onEnter }: { onEnter: () => void }) {
                 <circle cx="40" cy="40" r="34" className="lh-ring__bg" />
                 <circle cx="40" cy="40" r="34" className="lh-ring__fg" strokeDasharray="213.6" strokeDashoffset="64" />
               </svg>
-              <div className="lh-ring__pct"><b>۷۰٪</b><small>امروز</small></div>
+              <div className="lh-ring__pct"><b>70%</b><small>امروز</small></div>
             </div>
             <ul className="lh-mock__items">
               <li className="done"><i>✓</i> آب کافی</li>
               <li className="done"><i>✓</i> پیاده‌روی</li>
-              <li><i></i> مطالعهٔ ۲۰ صفحه</li>
+              <li><i></i> مطالعهٔ 20 صفحه</li>
               <li><i></i> برنامهٔ فردا</li>
             </ul>
           </div>

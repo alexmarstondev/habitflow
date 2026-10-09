@@ -22,7 +22,7 @@ describe('percentOf', () => {
     expect(percentOf(Number.NaN, 0)).toBe(0)
   })
 
-  it('never reports 0٪ for work already done over a stale/zero denominator', () => {
+  it('never reports 0% for work already done over a stale/zero denominator', () => {
     // Section 0.9: the Home ring showed 0٪ while the line above it read
     // "3 فعالیت کامل شده". A zero denominator is a stale denominator, not an
     // empty one, so recorded progress must not collapse to 0.
@@ -41,16 +41,16 @@ describe('clampPercent', () => {
 })
 
 describe('formatPercent', () => {
-  it('renders Persian digits behind the Persian percent sign', () => {
-    expect(formatPercent(42)).toBe('۴۲٪')
-    expect(formatPercent(120)).toBe('۱۰۰٪')
-    expect(formatPercent(66.6)).toBe('۶۷٪')
+  it('renders Latin digits behind the ASCII percent sign', () => {
+    expect(formatPercent(42)).toBe('42%')
+    expect(formatPercent(120)).toBe('100%')
+    expect(formatPercent(66.6)).toBe('67%')
   })
 })
 
 describe('formatNumber', () => {
   it('groups thousands', () => {
-    expect(formatNumber(1200)).toBe('۱٬۲۰۰')
+    expect(formatNumber(1200)).toBe('1,200')
   })
 
   it('renders an em dash for non-finite input instead of "NaN"', () => {
@@ -61,7 +61,7 @@ describe('formatNumber', () => {
 
 describe('formatCompact', () => {
   it('keeps small numbers literal', () => {
-    expect(formatCompact(999)).toBe('۹۹۹')
+    expect(formatCompact(999)).toBe('999')
   })
 
   it('compacts thousands', () => {

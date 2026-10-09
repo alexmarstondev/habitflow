@@ -101,7 +101,7 @@ export function defaultPartReminders(plannedMinutes: number): PartReminder[] {
 }
 
 function toFaMinutes(value: number): string {
-  return String(value).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
+  return String(value)
 }
 
 function sanitizeReminders(value: unknown, plannedMinutes: number): PartReminder[] {

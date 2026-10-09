@@ -169,18 +169,24 @@
 
 /* ----------------------------- Midnight (brand) ----------------------------- */
 [data-theme='midnight'] {
-  --bg: #070708;
-  --surface: #101014;
-  --surface-2: #15151b;
-  --elevated: #1a1a22;
+  /* Midnight was carrying the retired crimson brand colour as its accent while
+     its own heat scale below stayed emerald — so the active nav, the FAB and
+     the focus ring all read as errors, and the completion heatmap read as
+     success. One theme, two meanings.
+     The accent now matches this theme's own ramp, and the background is the
+     green-tinted near-black the identity calls for rather than neutral black. */
+  --bg: #07090a;
+  --surface: #0d1211;
+  --surface-2: #121917;
+  --elevated: #18211e;
   --line: rgba(255,255,255,.08);
   --line-soft: rgba(255,255,255,.05);
   --ink: #ffffff;
-  --muted: #8b8b95;
-  --accent: #ff3347;
-  --accent-bright: #ff5a6d;
-  --accent-soft: rgba(255,51,71,.15);
-  --accent-glow: rgba(255,51,71,.25);
+  --muted: #8b9490;
+  --accent: #10b981;
+  --accent-bright: #34d399;
+  --accent-soft: rgba(16,185,129,.15);
+  --accent-glow: rgba(16,185,129,.28);
   --heat-0: #1b1b1e; --heat-1: #2f4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #7df0b8;
 }
 
@@ -1162,6 +1168,9 @@
   --theme-atmosphere-opacity: .7;
   --theme-highlight: color-mix(in srgb, var(--accent) 22%, var(--surface));
   --theme-highlight-strong: color-mix(in srgb, var(--accent) 42%, var(--surface));
+  /* The nav reads as a selected row, not a filled chip, so it gets its own
+     quieter token and keeps ink text. Themes can soften it independently. */
+  --theme-nav-active: var(--theme-highlight-strong);
   --theme-button-label: var(--on-accent);
   --theme-card-sheen: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%);
   --theme-orbit-duration: 18s;
@@ -1245,7 +1254,7 @@
 [data-theme] .btn3d:hover,
 [data-theme] .accent-btn:hover,
 [data-theme] .quick-action:hover { background: linear-gradient(135deg, var(--accent), var(--accent-bright)); color: var(--theme-button-label); box-shadow: 0 10px 24px -14px var(--accent-glow); }
-[data-theme] .side-item.active,
+[data-theme] .side-item.active { color: var(--ink); background: var(--theme-nav-active); }
 [data-theme] .range-tabs > button.active,
 [data-theme] .preset-tab.active { color: var(--theme-button-label); background: var(--theme-highlight-strong); }
 [data-theme] .theme-card-concept { color: var(--accent-bright); }
@@ -1260,14 +1269,10 @@
 }
 
 [data-theme='midnight'] {
-  --theme-wallpaper: radial-gradient(circle at 72% 2%, rgba(193,73,76,.22), transparent 30%), radial-gradient(circle at 12% 76%, rgba(193,73,76,.11), transparent 30%);
-  --theme-pattern: radial-gradient(circle, rgba(255,255,255,.09) 0 1px, transparent 1.5px);
+  --theme-wallpaper: radial-gradient(ellipse at 80% -5%, rgba(16,185,129,.16), transparent 34%), radial-gradient(ellipse at 6% 92%, rgba(52,211,153,.09), transparent 38%), linear-gradient(155deg, #080b0a, #101714);
+  --theme-pattern: radial-gradient(circle, rgba(255,255,255,.055) 0 1px, transparent 1.6px);
   --theme-card-sheen: linear-gradient(145deg, rgba(255,255,255,.035), transparent 46%);
-}
-[data-theme='midnight'] {
-  --theme-wallpaper: radial-gradient(ellipse at 80% -5%, rgba(193,73,76,.2), transparent 34%), linear-gradient(155deg, #0b0b0d, #1b1218);
-  --theme-pattern: linear-gradient(135deg, rgba(255,255,255,.025) 25%, transparent 25% 75%, rgba(255,255,255,.025) 75%);
-  --theme-highlight: #24191d; --theme-highlight-strong: #3a2326;
+  --theme-nav-active: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
   --font-sans: 'Estedad', 'Vazirmatn', sans-serif; --font-display: 'Estedad', 'Vazirmatn', sans-serif;
 }
 [data-theme='nature'] {

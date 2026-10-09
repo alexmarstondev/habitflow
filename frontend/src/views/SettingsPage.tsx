@@ -59,7 +59,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
 
   async function addEmail() {
     if (!emailInput.trim() || passwordInput.length < 8) {
-      flash('err', 'ایمیل و رمز عبور (حداقل ۸ کاراکتر) لازم است.')
+      flash('err', 'ایمیل و رمز عبور (حداقل 8 کاراکتر) لازم است.')
       return
     }
     try {
@@ -223,7 +223,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         <div className="conn-form link-email-form">
           <input type="email" placeholder="you@example.com" value={emailInput} dir="ltr"
             onChange={(e) => setEmailInput(e.target.value)} maxLength={254} />
-          <input type="password" placeholder="رمز عبور (۸+)" value={passwordInput} dir="ltr"
+          <input type="password" placeholder="رمز عبور (8+)" value={passwordInput} dir="ltr"
             onChange={(e) => setPasswordInput(e.target.value)} maxLength={128} />
           <Button variant="secondary" onClick={() => void addEmail()} icon={<Link2 size={14} />}>
             اتصال ایمیل

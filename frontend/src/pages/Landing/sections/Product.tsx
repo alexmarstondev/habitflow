@@ -28,9 +28,9 @@ export function Product() {
         <article className="lh-card lh-demo" aria-hidden="true">
           <span className="section-label">FOCUS SESSION</span>
           <div className="lh-timer">
-            <b>۲۵:۰۰</b>
+            <b>25:00</b>
             <div className="lh-timer__bar"><i style={{ width: '62%' }} /></div>
-            <small>تمرکز روی «مطالعهٔ فصل ۴»</small>
+            <small>تمرکز روی «مطالعهٔ فصل 4»</small>
           </div>
           <div className="lh-timer__actions">
             <span className="lh-cta lh-cta--sm">ادامه</span>

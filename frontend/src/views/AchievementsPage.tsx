@@ -12,7 +12,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
-import { formatNumber, percentOf, toFaDigits } from '../lib/format'
+import { PERSIAN_LATN, formatNumber, percentOf, toFaDigits } from '../lib/format'
 import { animateSuccess, useCountThrough } from '../lib/motion/anime'
 
 export default function AchievementsPage() {
@@ -132,7 +132,7 @@ function AchievementCard({ a, index, revealing = false }: { a: AchievementView; 
     <div className="ach-foot">
       <span className="ach-xp-chip"><Zap size={14} /> +{toFaDigits(a.xp ?? 25)} امتیاز</span>
       {state === 'unlocked'
-        ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString('fa-IR') : ''}</time>
+        ? <time>{a.unlocked_at ? new Date(a.unlocked_at).toLocaleDateString(PERSIAN_LATN) : ''}</time>
         : <Badge tone={state === 'in-progress' ? 'accent' : 'neutral'}>{STATE_LABELS[state]}</Badge>}
     </div>
   </div>

@@ -186,9 +186,9 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   useCountThrough(focus ? focus.summary.total_minutes : null, '.stat-tiles .stat-tile:nth-child(3) b',
     (v) => formatNumber(Math.round(v)))
   useCountThrough(habitCompletion, '.stat-tiles .stat-tile:nth-child(4) b',
-    (v) => `${toFaDigits(String(Math.round(v)))}٪`)
+    (v) => `${toFaDigits(String(Math.round(v)))}%`)
   useCountThrough(studyAccuracy, '.stat-tiles .stat-tile:nth-child(5) b',
-    (v) => `${toFaDigits(String(Math.round(v)))}٪`)
+    (v) => `${toFaDigits(String(Math.round(v)))}%`)
   useCountThrough(level.xp_total, '.profile-hero__sub .num', (v) => formatNumber(Math.round(v)))
 
   /** Draws a centred square crop to a 512×512 canvas and returns a data URL. */
@@ -218,7 +218,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || avatarBusy) return
-    if (file.size > 2_000_000) { setSaveError('حجم تصویر باید کمتر از ۲ مگابایت باشد.'); return }
+    if (file.size > 2_000_000) { setSaveError('حجم تصویر باید کمتر از 2 مگابایت باشد.'); return }
     setSaveError('')
     const reader = new FileReader()
     reader.onload = () => {
@@ -325,8 +325,8 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       <div className="stat-tile"><Flame size={16} /><b>{toFaDigits(checkin_streak.current)}</b><small>استریک چک‌این</small><span>رکورد: {toFaDigits(checkin_streak.best)} · یخ: {toFaDigits(profile.streak_freezes ?? 0)}</span></div>
       <div className="stat-tile"><Star size={16} /><b>{toFaDigits(perfect_days.total)}</b><small>روز کامل</small><span>رکورد: {toFaDigits(perfect_days.best)}</span></div>
       <div className="stat-tile"><Timer size={16} /><b className="stat-tile__value"><StatValue value={focus ? formatNumber(focus.summary.total_minutes) : null} /></b><small>دقیقه تمرکز</small><span><StatValue value={focus ? toFaDigits(focus.summary.week_minutes) : null} empty="ثبت نشده" /> این هفته</span></div>
-      <div className="stat-tile"><Target size={16} /><b className="stat-tile__value"><StatValue value={habitCompletion != null ? `${toFaDigits(habitCompletion)}٪` : null} /></b><small>تکمیل عادت‌ها</small><span>در {toFaDigits(analytics?.days.length ?? 0)} روز اخیر</span></div>
-      <div className="stat-tile"><GraduationCap size={16} /><b className="stat-tile__value"><StatValue value={studyAccuracy != null ? `${toFaDigits(studyAccuracy)}٪` : null} /></b><small>دقت مطالعه</small><span>{testsTotal > 0 ? `${toFaDigits(testsTotal)} تست` : 'داده‌ای ثبت نشده'}</span></div>
+      <div className="stat-tile"><Target size={16} /><b className="stat-tile__value"><StatValue value={habitCompletion != null ? `${toFaDigits(habitCompletion)}%` : null} /></b><small>تکمیل عادت‌ها</small><span>در {toFaDigits(analytics?.days.length ?? 0)} روز اخیر</span></div>
+      <div className="stat-tile"><GraduationCap size={16} /><b className="stat-tile__value"><StatValue value={studyAccuracy != null ? `${toFaDigits(studyAccuracy)}%` : null} /></b><small>دقت مطالعه</small><span>{testsTotal > 0 ? `${toFaDigits(testsTotal)} تست` : 'داده‌ای ثبت نشده'}</span></div>
     </div>
 
     {focus && <section className="account-card profile-focus-week">
@@ -386,7 +386,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
     {activeGoals.length > 0 && <section className="account-card profile-goals">
       <div className="section-head"><div><span className="section-label">ACTIVE GOALS</span><h2>اهداف فعال</h2></div></div>
       {activeGoals.map((goal) => <div className="profile-goal" key={goal.id}>
-        <div className="profile-goal-head"><b>{goal.icon ? `${goal.icon} ` : ''}{goal.title}</b><small>{toFaDigits(Math.round(goal.progress_pct))}٪</small></div>
+        <div className="profile-goal-head"><b>{goal.icon ? `${goal.icon} ` : ''}{goal.title}</b><small>{toFaDigits(Math.round(goal.progress_pct))}%</small></div>
         <ProgressBar className="progress-line" value={clampPercent(goal.progress_pct)} />
         <small className="profile-goal-num">{toFaDigits(goal.current_value)} از {toFaDigits(goal.target_value)} {unitFa(goal.unit)}</small>
       </div>)}
