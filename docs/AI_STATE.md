@@ -1117,23 +1117,63 @@ The wallpaper *system* ships. What does **not** ship is any image.
 `public/wallpapers/<id>.webp` and changing that theme's one token is the entire
 integration — no component, class or layout changes.
 
-### 3.5 Not yet started
+### 3.5 Midnight identity + one number system (`8a080aa`)
 
-Do not assume any of this exists. None of it has been implemented:
+Two defects the automated checks could not see, both found by opening the
+rendered page and reading computed styles.
 
-- ❌ **Wallpaper images themselves** — not downloadable from this machine.
-- ❌ **Page-by-page application of the reference design** beyond Home, Habits,
-  Progress, Focus, Calories, Profile, and now the shell.
-- ❌ **Mobile as a separately designed composition** — the responsive sweep passes
-  (102 combinations, no overflow), but nothing has been *designed* for mobile
-  from scratch.
-- ❌ **Visual screenshot review against the reference.** No Playwright capture
-  has been run. This is the largest gap: the redesign has been driven by source
-  and by automated checks, not by looking at rendered pixels.
+**The default theme was still crimson.** The palette was emerald, but the later
+theme-token layer carried *two* duplicate `[data-theme='midnight']` blocks holding
+gradients built on `rgba(193,73,76,...)` and `--theme-highlight-strong: #3a2326`.
+Those won on cascade, so the active nav row painted maroon on an emerald shell.
+Root cause was found by dumping every CSS rule that matched the element — the
+nav was borrowing a *chip fill* token (`--theme-highlight-strong`, meant to pair
+with a dark `--theme-button-label`) and rendering dark text on a dark tint. It now
+uses a dedicated `--theme-nav-active` and keeps `--ink`. The duplicate midnight
+blocks are collapsed into one.
+
+Verified by measuring all 18 themes: active-row label contrast ≥ 4.5:1
+(lowest 4.63, cyberpunk-2077) and every active row clearly distinct from the
+sidebar it sits on.
+
+**Numbers were mixed.** Persian-Indic and Latin digits both appeared, and because
+they are different bidi classes a Latin `0` beside a Persian `٪` rendered
+reversed as `٪0` — visibly broken figures on Home. The decision is now centralised
+in `lib/format.ts`:
+
+- `toFaDigits`/`toFaDecimal` → `toDigits`/`toDecimal` (old names kept as aliases).
+- `parseDigits` stays deliberately tolerant: users can still type Persian numerals.
+- `PERSIAN_LATN` (`fa-IR-u-nu-latn`) — Persian calendar and month names, Latin digits,
+  now used by every `Intl` call that previously hardcoded `'fa-IR'`.
+- `formatClock` and `focusTimer` no longer convert digits at all.
+- `timingSentence` lost its formatter parameter (it was only there to re-map digits).
+
+Home also no longer renders `n / 0` when `completed_items` outlives a stale
+`total_items` — that claimed recorded work was unfinishable. The animated
+`useCountThrough` writer was passing `null` correctly, but the guard now also hides
+the static text.
+
+### 3.6 Visual screenshot review — started, not finished
+
+Playwright capture **does** work here (headless Edge via `playwright-core`, no
+plugin needed), and Home + Habits desktop have now been reviewed against the
+reference. Verified green after this pass: backend 491, frontend 206, lint, build,
+and the 102-combination sweep.
+
+- ✅ Home desktop — emerald identity confirmed, active nav reads as a selected row.
+- ✅ Habits desktop reviewed earlier in the pass.
+- ❌ Every other captured route is still unreviewed: Progress, Focus, Calories,
+  Profile, Appearance, Leaderboard, Challenges, Calendar, Activity — desktop **and** mobile.
+- ❌ Mobile is still a shrunk desktop, not a separately designed composition.
+
+### 3.7 Not yet started
+
+- ❌ **Wallpaper images themselves.** Network egress was verified working
+  (Unsplash returned `200 image/jpeg`), so this is no longer a machine
+  limitation — the licensing inventory in `THIRD_PARTY_ASSETS.md` is simply
+  still empty.
 - ❌ Appearance gallery, Leaderboard podium, achievements progression journey,
   Groups/Telegram, Admin, Settings consolidation, Landing/GSAP storytelling.
-- 🔄 Unverified: WeeklyRhythm renders blank against the local dev store — needs a look before
-  Home is called done.
 - ⛔ Production deploy: blocked, awaiting the two human answers in *Known blockers*.
 
 Do not fake a number to fill a gap. If a denominator does not exist, the honest empty state is
