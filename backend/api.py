@@ -26,6 +26,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
+from .domain.focus_tests import InvalidTestResult, normalize_test_result
+
 try:
     from . import main as habitflow
     from .runtime_status import snapshot as runtime_status
@@ -1747,6 +1749,7 @@ class FocusSessionCreatePayload(BaseModel):
     mode: Literal["simple", "study"] = "simple"
     has_tests: bool = False
     planned_tests: int | None = Field(default=None, ge=1, le=10000)
+    quality: int | None = Field(default=None, ge=1, le=5)
 
 
 class FocusSessionCompletePayload(BaseModel):
@@ -1754,6 +1757,8 @@ class FocusSessionCompletePayload(BaseModel):
     tests_correct: int | None = Field(default=None, ge=0, le=10000)
     tests_wrong: int | None = Field(default=None, ge=0, le=10000)
     tests_unanswered: int | None = Field(default=None, ge=0, le=10000)
+    quality: int | None = Field(default=None, ge=1, le=5)
+    notes: str = Field(default="", max_length=1000)
 
 
 class FocusTestResultPayload(BaseModel):
@@ -1889,24 +1894,33 @@ def abandon_focus_session_endpoint(session_id: str, user_id: Optional[int] = Que
 def complete_focus_session_endpoint(session_id: str, payload: FocusSessionCompletePayload | None = None, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
     user_id = require_authenticated_user(user_id, authorization, session_token)
     payload = payload or FocusSessionCompletePayload()
+    test_result = None
     if payload.tests_total is not None:
-        if payload.tests_correct is None or payload.tests_wrong is None:
-            raise HTTPException(status_code=422, detail="تعداد درست و غلط الزامی است.")
-        expected_unanswered = payload.tests_total - payload.tests_correct - payload.tests_wrong
-        if min(payload.tests_total, payload.tests_correct, payload.tests_wrong) < 0 or expected_unanswered < 0 or (payload.tests_unanswered is not None and payload.tests_unanswered != expected_unanswered):
-            raise HTTPException(status_code=422, detail="مجموع تست‌ها معتبر نیست.")
+        # Validated by the shared domain rule, so the same impossible counts are
+        # refused here as in a correction or in the legacy complete route.
+        try:
+            review = normalize_test_result(
+                total=payload.tests_total,
+                correct=payload.tests_correct or 0,
+                wrong=payload.tests_wrong or 0,
+                unanswered=payload.tests_unanswered,
+            )
+        except InvalidTestResult as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        test_result = {
+            "total": review["tests_total"],
+            "correct": review["tests_correct"],
+            "wrong": review["tests_wrong"],
+            "unanswered": review["tests_unanswered"],
+        }
     from .services.personal_os import complete_active_focus_session, focus_summary
 
     user = habitflow.get_user(user_id)
-    test_result = None
-    if payload.tests_total is not None:
-        test_result = {
-            "total": payload.tests_total,
-            "correct": payload.tests_correct or 0,
-            "wrong": payload.tests_wrong or 0,
-            "unanswered": payload.tests_unanswered,
-        }
-    session = complete_active_focus_session(habitflow.data, str(user_id), session_id, test_result=test_result, save=lambda: habitflow.save_data(habitflow.data))
+    session = complete_active_focus_session(
+        habitflow.data, str(user_id), session_id,
+        test_result=test_result, quality=payload.quality, notes=payload.notes,
+        save=lambda: habitflow.save_data(habitflow.data),
+    )
     if session is None:
         raise HTTPException(status_code=409, detail="جلسه تمرکز فعال یا متوقف نیست.")
     return {"session": session, "summary": focus_summary(user, date.fromisoformat(habitflow.today_key()))}
@@ -1956,6 +1970,12 @@ def focus_history(
 
 
 class FocusUpdatePayload(BaseModel):
+    """Correction of a finished part's report.
+
+    Deliberately excludes duration, timestamps and XP: a mis-tapped test count
+    must be fixable, but nothing here may rewrite how long the part really took
+    or re-award a reward.
+    """
     session_name: str | None = Field(default=None, min_length=1, max_length=120)
     subject: str | None = Field(default=None, max_length=120)
     objective: str | None = Field(default=None, max_length=500)
@@ -1966,6 +1986,13 @@ class FocusUpdatePayload(BaseModel):
     progress: int | None = Field(default=None, ge=0, le=100)
     focus_score: int | None = Field(default=None, ge=1, le=10)
     next_step: str | None = Field(default=None, max_length=500)
+    quality: int | None = Field(default=None, ge=1, le=5)
+    notes: str | None = Field(default=None, max_length=1000)
+    has_tests: bool | None = None
+    tests_total: int | None = Field(default=None, ge=0, le=10000)
+    tests_correct: int | None = Field(default=None, ge=0, le=10000)
+    tests_wrong: int | None = Field(default=None, ge=0, le=10000)
+    tests_unanswered: int | None = Field(default=None, ge=0, le=10000)
 
 
 @app.get("/api/focus/{session_id}")
@@ -1983,10 +2010,14 @@ def focus_update(session_id: str, payload: FocusUpdatePayload, user_id: Optional
     user_id = require_authenticated_user(user_id, authorization, session_token)
     from .services.personal_os import update_focus_session
 
-    session = update_focus_session(
-        habitflow.get_user(user_id), session_id, payload.model_dump(exclude_unset=True),
-        save=lambda: habitflow.save_data(habitflow.data),
-    )
+    changes = payload.model_dump(exclude_unset=True)
+    try:
+        session = update_focus_session(
+            habitflow.get_user(user_id), session_id, changes,
+            save=lambda: habitflow.save_data(habitflow.data),
+        )
+    except InvalidTestResult as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     if session is None:
         raise HTTPException(status_code=404, detail="Focus session not found")
     return {"session": session}

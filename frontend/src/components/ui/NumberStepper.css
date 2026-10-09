@@ -1,50 +1,126 @@
-.number-stepper{
-  display:inline-grid;
-  grid-template-columns:32px minmax(42px,1fr) 32px;
-  align-items:center;
-  min-height:40px;
-  overflow:hidden;
-  color:var(--ink);
-  background:color-mix(in srgb,var(--surface-2) 92%,transparent);
-  border:1px solid var(--line);
-  border-radius:var(--radius-sm);
-  transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard);
+/* Number stepper — one surface, no browser defaults.
+   No `input[type=number]` spinner, no native arrows, no white control: every
+   state below is expressed with theme tokens so each theme keeps its own look. */
+
+.number-stepper {
+  display: grid;
+  grid-template-columns: 38px minmax(44px, 1fr) 38px;
+  align-items: stretch;
+  min-height: 44px;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
 }
-.number-stepper:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
-.number-stepper-button{
-  display:grid;
-  place-items:center;
-  width:32px;
-  height:38px;
+
+.number-stepper:hover:not([data-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+
+.number-stepper:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+  background: var(--surface);
+}
+
+.number-stepper[data-disabled="true"] {
+  opacity: .55;
+}
+
+.number-stepper-button {
+  display: grid;
+  place-items: center;
   padding: 0;
-  color:var(--muted);
-  background:transparent;
-  border:0;
-  cursor:pointer;
-  transition:color .14s ease,background-color .14s ease,transform .14s ease;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
-.number-stepper-button:hover:not(:disabled){color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 12%,transparent)}
-.number-stepper-button:active:not(:disabled){transform:scale(.9);background:color-mix(in srgb,var(--accent) 20%,transparent)}
-.number-stepper-button:focus-visible{outline:2px solid var(--accent-bright);outline-offset:-3px}
-.number-stepper-button:disabled{color:var(--muted);opacity:.35;cursor:not-allowed}
-.number-stepper-input{
-  width:100%;
-  min-width:0;
-  height:38px;
+
+.number-stepper-button:hover:not(:disabled) {
+  color: var(--accent-bright);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.number-stepper-button:active:not(:disabled) {
+  transform: scale(.9);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.number-stepper-button:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: -3px;
+}
+
+.number-stepper-button:disabled {
+  color: var(--muted);
+  opacity: .3;
+  cursor: not-allowed;
+}
+
+.number-stepper-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  min-width: 0;
   padding: 0 var(--sp-4);
-  color:var(--ink);
-  background:transparent;
-  border:0;
-  outline:0;
-  font:700 14px var(--font-num);
-  text-align:center;
-  -moz-appearance:textfield;
+  border-inline: 1px solid var(--line-soft);
 }
+
+.number-stepper-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: 700 var(--font-size-body-plus) var(--font-num);
+  text-align: center;
+}
+
+.number-stepper-input::placeholder {
+  color: var(--muted);
+  opacity: .5;
+  font-weight: 500;
+}
+
+.number-stepper-unit {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+
+/* Belt and braces: if a future change reintroduces type="number", these still
+   suppress the spinner rather than letting a white one reappear. */
 .number-stepper-input::-webkit-outer-spin-button,
-.number-stepper-input::-webkit-inner-spin-button{margin: 0;-webkit-appearance:none}
-.number-stepper[data-disabled="true"]{opacity:.55}
-@media (max-width:560px){
-  .number-stepper{grid-template-columns:38px minmax(48px,1fr) 38px;min-height:44px}
-  .number-stepper-button{width:38px;height:42px}
-  .number-stepper-input{height:42px;font-size: var(--font-size-body-plus)}
+.number-stepper-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.number-stepper-input {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+@media (max-width: 560px) {
+  /* Touch-first: 48px targets, which is the smallest reliably tappable size. */
+  .number-stepper {
+    grid-template-columns: 48px minmax(52px, 1fr) 48px;
+    min-height: 48px;
+  }
+  .number-stepper-field { padding: 0 var(--sp-6); }
+  .number-stepper-input { font-size: var(--font-size-secondary); }
 }

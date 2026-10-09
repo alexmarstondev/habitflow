@@ -9,9 +9,12 @@
 > Railway infrastructure). The remaining work is the page-by-page Zentra v2 redesign described
 > in `docs/REDESIGN_AUDIT.md`.
 >
-> **Design system + all five flagship pages are now done.** Each commit states what was wrong
-> and why the change is the honest one. Frontend: **134 tests**, build and lint clean, and the
-> 102-combination responsive/page-error sweep is ALL CLEAN.
+> **Design system + all five flagship pages are done.** Frontend: **194 tests**, build and lint
+> clean, 102-combination responsive sweep ALL CLEAN.
+>
+> ⚠️ **There is uncommitted work in the tree** — the Focus / Advanced Focus redesign
+> (§3.2). Backend **491**, frontend **194**, all green. The user explicitly asked to hold
+> commit and push, so `origin/main` is deliberately behind the worktree.
 >
 > | Commit | What changed |
 > |---|---|
@@ -34,11 +37,11 @@
 
 | Layer | Identity | State |
 |---|---|---|
-| Local worktree | `main` @ `0aec18a` | clean |
-| GitHub | `origin/main` @ `0aec18a` | **equal to local** |
+| Local worktree | `main` @ `01819ce` + **uncommitted Focus redesign** | **dirty on purpose** — see §3.2 |
+| GitHub | `origin/main` @ `01819ce` | **behind local** by the held Focus work |
 | Railway | `habitflow-production-ec72.up.railway.app` | **NOT DEPLOYED** — Railway edge answers `x-railway-fallback: true` / `Application not found`: no service exists behind the domain |
 
-`LOCAL == GITHUB` ✅ · `GITHUB == RAILWAY` ❌ (blocked, see *Known blockers*).
+`LOCAL != GITHUB` ⚠️ (held Focus work, §3.2) · `GITHUB != RAILWAY` ❌ (blocked, see *Known blockers*).
 
 Deployment path: **there is currently no deploy job.** The concurrent session replaced
 `.github/workflows/deploy.yml` with a CI-only `verify` workflow (see *Concurrent session merge*),
@@ -1032,6 +1035,41 @@ why-not-premium, then rebuilt on the shared system rather than patched.
 - ✅ **Identity Page** (`374e2d3`): streak no longer stated twice; one line above the XP bar
   records tenure, perfect days, best streak and unlocked achievements.
 - ✅ Dead "coming soon" Calories stub and its unreachable nav badge deleted (`0aec18a`).
+
+### 3.2 Focus redesign — data correctness first (**uncommitted**, requested by the user)
+
+Brief: fix Focus and Advanced Focus from the ground up, not just its looks. Work is
+**not committed or pushed** — the user asked to hold both.
+
+The audit found the record itself was the problem, so this started at the data layer.
+
+| File | What changed |
+|---|---|
+| `backend/domain/focus_tests.py` (new) | The one implementation of the review arithmetic: `planned_vs_actual`, `normalize_test_result`, `normalize_quality`. Every writer now goes through it. |
+| `backend/services/personal_os.py` | `create_focus_session` / `complete_focus_session` / `complete_active_focus_session` / `set_focus_test_result` all use the shared rules. `quality` + `notes` persist. `focus_analytics()` added — planned and actual summed **separately**. `update_focus_session` accepts corrections but cannot move duration, timestamps or XP. |
+| `backend/api.py` | `quality` (1..5) on create/complete/update; `notes`; `InvalidTestResult` → 422. |
+| `frontend/src/lib/focusReview.ts` (new) | The same arithmetic client-side, so the UI cannot disagree with the server about what is valid. |
+| `frontend/src/components/ui/QualityScale.tsx` + `.css` (new) | Quality as a five-point judgement with words. Replaces a NumberStepper that took ten presses to say "that went badly". No native radio/select/range. |
+| `frontend/src/components/ui/NumberStepper.*` | Rebuilt: no spinner, no native arrows, `type="text"` + `inputMode="numeric"`, all states, 48px touch targets. |
+| `frontend/src/lib/focusTimer.ts` | Part reminders: derived from the part's length, never denser than 30 min, per-mark switches, `dueReminders` fires once on the exact minute. |
+| `frontend/src/views/FocusPage.*` | One yes/no pre-part test question replaces the four-way type enum; the test block is absent for a "no tests" part; completion screen with **فهمیدم** before any form; planned/actual shown as two numbers; quality via QualityScale. |
+
+What was actually wrong, in order of severity:
+
+1. **The plan and the reality were the same number in two places.** Two copies of the
+   review arithmetic existed; `tests_accuracy` could be persisted as a NaN, and a
+   correction path did not exist at all.
+2. **A "no tests" part could still grow a review block** — the counts were sent
+   whenever the fields were filled, not when the part declared tests.
+3. **Quality was a NumberStepper from 1–10**, i.e. ten presses for a bad session.
+4. **The alarm had to be dismissed before any form**, which is right, but the
+   completion screen gave no reason and no per-reminder control.
+
+Verified by `backend/tests/test_focus_review_invariants.py` (21),
+`test_focus_redesign_scenario.py` (9), `test_focus_analytics.py` (22) and
+`frontend/src/test/focusRedesign.test.tsx` (19), `focusReview.test.ts` (23),
+`partReminders.test.ts` (17). Backend **491**, frontend **194**.
+
 - 🔄 **Next: modals, forms and every loading / error / empty state**, then a final
   page-by-page re-audit against `docs/REDESIGN_AUDIT.md`.
 - 🔄 Unverified: WeeklyRhythm renders blank against the local dev store — needs a look before

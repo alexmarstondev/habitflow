@@ -66,11 +66,33 @@ describe('Focus state machine', () => {
     render(<FocusPage />)
     const startButton = await screen.findByRole('button', { name: /شروع پارت/ })
     // Study setup requires an objective before a part can start.
-    await user.type(screen.getByPlaceholderText('موضوع / هدف پارت، مثلاً مشتق + ۳۰ تست'), 'تست‌زنی')
-    await user.click(screen.getByRole('button', { name: 'تست' }))
+    await user.type(screen.getByPlaceholderText('مثلاً حل تمرین‌های فصل سوم'), 'تست‌زنی')
+    // The pre-part question is now one explicit yes/no rather than a type enum.
+    await user.click(screen.getByRole('radio', { name: /بله، تست دارد/ }))
     await user.click(startButton)
     await waitFor(() => expect(api.createFocusSession).toHaveBeenCalled())
     expect(api.createFocusSession.mock.calls[0][0]).toMatchObject({ has_tests: true, planned_tests: 1 })
+  })
+
+  it('asks whether the part has a test, and offers no test block when the answer is no', async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem('zentra-focus-mode-v1', 'study')
+    render(<FocusPage />)
+
+    // The question is asked before the part can start, in plain words.
+    const yes = await screen.findByRole('radio', { name: /بله، تست دارد/ })
+    const no = screen.getByRole('radio', { name: /نه، فقط مطالعه/ })
+    expect(yes).toBeTruthy()
+    expect(no).toBeTruthy()
+
+    // Answering yes reveals the planned count; answering no removes it.
+    await user.click(yes)
+    expect(await screen.findByText(/چند تست برای این پارت برنامه‌ریزی شده/)).toBeTruthy()
+
+    await user.click(no)
+    await waitFor(() =>
+      expect(screen.queryByText(/چند تست برای این پارت برنامه‌ریزی شده/)).toBeNull(),
+    )
   })
 
   it('recovers an active session from the server on mount (refresh resilience)', async () => {

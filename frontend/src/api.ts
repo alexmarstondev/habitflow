@@ -618,11 +618,36 @@ export type FocusSession = {
   progress?: number | null; focus_score?: number | null; next_step?: string
   part_type?: 'study' | 'test' | 'review' | 'study_test'
   tests_total?: number | null; tests_correct?: number | null; tests_wrong?: number | null
-  tests_unanswered?: number | null; tests_correct_percent?: number | null
+  tests_attempted?: number | null; tests_unanswered?: number | null
+  /** 0..1 ratio — what achievements and the XP bonus read. */
+  tests_accuracy?: number | null
+  /** 0..100 percentage — for display only. */
+  tests_accuracy_percent?: number | null
+  /** 1..5 judgement of the part. */
+  quality?: number | null
+  notes?: string
+}
+
+/** Aggregates for the Growth Center. `planned` and `actual` never merge. */
+export type FocusAnalytics = {
+  planned_minutes: number
+  actual_minutes: number
+  sessions: number
+  average_session_minutes: number
+  /** 0 when no part has been rated — never defaulted to a number. */
+  average_quality: number
+  tests_total: number
+  tests_attempted: number
+  /** 0..1 ratio over attempted questions. */
+  tests_accuracy: number
+  best_session_minutes: number
+  sessions_per_day: number
+  days_with_sessions: number
 }
 
 export type FocusSummary = {
   today_minutes: number; week_minutes: number; total_minutes: number; sessions_count: number
+  analytics?: FocusAnalytics
 }
 
 export const completeFocus = (payload: {
@@ -633,6 +658,9 @@ export const completeFocus = (payload: {
   target_minutes?: number; actual_seconds?: number; started_at?: string | null; ended_at?: string
   paused_seconds?: number; focus_seconds?: number; part_type?: 'study' | 'test' | 'review' | 'study_test'
   tests_total?: number; tests_correct?: number; tests_wrong?: number; tests_unanswered?: number
+  /** 1..5 — a judgement of the part, never a free number. */
+  quality?: number
+  notes?: string
 }) =>
   request<{ session: FocusSession; xp_awarded: boolean; duplicate: boolean }>('/api/focus/complete', {
     method: 'POST', body: JSON.stringify(payload),
@@ -664,6 +692,7 @@ export const createFocusSession = (payload: {
   mode?: 'simple' | 'study'
   has_tests?: boolean
   planned_tests?: number
+  quality?: number
 }) => request<{ session: FocusSession; duplicate: boolean }>('/api/focus/sessions', {
   method: 'POST', body: JSON.stringify(payload),
 })
@@ -688,6 +717,9 @@ export const completeActiveFocusSession = (sessionId: string, payload?: {
   tests_correct?: number
   tests_wrong?: number
   tests_unanswered?: number
+  /** 1..5 — a judgement of the part, never a free number. */
+  quality?: number
+  notes?: string
 }) => request<{ session: FocusSession; summary: FocusSummary }>(`/api/focus/sessions/${encodeURIComponent(sessionId)}/complete`, {
   method: 'PATCH', body: JSON.stringify(payload ?? {}),
 })

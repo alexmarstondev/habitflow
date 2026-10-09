@@ -8,6 +8,11 @@ import uuid
 from datetime import date as date_cls, datetime, timedelta
 from typing import Any
 
+from ..domain.focus_tests import (
+    normalize_quality,
+    normalize_test_result,
+    planned_vs_actual,
+)
 from ..domain.xp import UserXPAccessor
 from .progression import week_start
 
@@ -56,7 +61,8 @@ def create_focus_session(data: dict[str, Any], uid: str, *, planned_duration: in
                         session_id: str | None = None, label: str = "", subject: str = "",
                         topic: str = "", goal: str = "", difficulty: str = "medium",
                         mode: str = "simple", has_tests: bool = False,
-                        planned_tests: int | None = None, now_iso: str | None = None,
+                        planned_tests: int | None = None, quality: int | None = None,
+                        now_iso: str | None = None,
                         save: Any = None) -> dict[str, Any]:
     planned_duration = int(planned_duration)
     if planned_duration < 1 or planned_duration > 480:
@@ -70,6 +76,9 @@ def create_focus_session(data: dict[str, Any], uid: str, *, planned_duration: in
     if existing is not None:
         return existing
     now = now_iso or datetime.now().astimezone().isoformat()
+    # `minutes` starts at the plan because a session that has not finished has
+    # no real duration yet; _decorate_focus_session replaces it with the truth
+    # as soon as there is one.
     session = {
         "id": sid,
         "minutes": planned_duration,
@@ -95,6 +104,8 @@ def create_focus_session(data: dict[str, Any], uid: str, *, planned_duration: in
         "mode": mode if mode in {"simple", "study"} else "simple",
         "has_tests": bool(has_tests),
         "planned_tests": int(planned_tests) if has_tests and planned_tests is not None else None,
+        "quality": normalize_quality(quality),
+        "notes": "",
         "part_type": "study" if mode == "study" else "review",
         "date": now[:10],
         "at": now,
@@ -147,6 +158,8 @@ def resume_focus_session(user: dict[str, Any], session_id: str, *, now_iso: str 
 def complete_active_focus_session(data: dict[str, Any], uid: str, session_id: str, *,
                                   now_iso: str | None = None,
                                   test_result: dict[str, Any] | None = None,
+                                  quality: int | None = None,
+                                  notes: str = "",
                                   save: Any = None) -> dict[str, Any] | None:
     user = data.setdefault("users", {}).get(uid)
     if not isinstance(user, dict):
@@ -162,9 +175,13 @@ def complete_active_focus_session(data: dict[str, Any], uid: str, session_id: st
         # its draft, and the session never reaches disk. Inner writers take
         # save=None so exactly one full-file write happens per request.
         if test_result:
-            set_focus_test_result(user, session_id, save=None, **test_result)
-            if test_result.get("total") is not None:
-                award_focus_xp(user, session, uid, test_result=session, save=None)
+            session.update(normalize_test_result(
+                total=test_result.get("total"),
+                correct=test_result.get("correct", 0),
+                wrong=test_result.get("wrong", 0),
+                unanswered=test_result.get("unanswered"),
+            ))
+            award_focus_xp(user, session, uid, test_result=session, save=None)
         if save is not None:
             save()
         return session
@@ -178,24 +195,46 @@ def complete_active_focus_session(data: dict[str, Any], uid: str, session_id: st
         end = now
         paused = max(0, int(session.get("paused_seconds", 0) or 0))
     started = _focus_datetime(session.get("started_at")) or end
-    actual = max(0, int((end - started).total_seconds()))
-    focused = max(0, actual - paused)
+    # Wall clock from the real start/end stamps — the plan is never substituted
+    # here, so a part planned for 90 and finished at 15 records 15.
+    timing = planned_vs_actual(
+        planned_minutes=session.get("target_minutes") or session.get("planned_duration") or 1,
+        actual_seconds=int((end - started).total_seconds()),
+        focus_seconds=max(0, int((end - started).total_seconds()) - paused),
+        paused_seconds=paused,
+    )
+    actual = timing["actual_seconds"]
+    focused = timing["focus_seconds"]
     session.update({
         "status": "completed",
         "ended_at": end.isoformat(),
         "paused_at": None,
+        "planned_duration": timing["planned_duration"],
         "actual_seconds": actual,
         "focus_seconds": focused,
         "paused_seconds": paused,
-        "actual_duration": round(actual / 60, 2),
-        "focus_duration": round(focused / 60, 2),
-        "paused_duration": round(paused / 60, 2),
+        "actual_duration": timing["actual_duration"],
+        "focus_duration": timing["focus_duration"],
+        "paused_duration": timing["paused_duration"],
         "paused_duration_seconds": paused,
+        "minutes": timing["minutes"],
         "at": end.isoformat(),
     })
     goal_id = session.get("goal_id")
+    rating = normalize_quality(quality)
+    if rating is not None:
+        session["quality"] = rating
+    if notes:
+        session["notes"] = str(notes)[:1000]
     if test_result:
-        set_focus_test_result(user, session_id, save=None, **test_result)
+        # test_result is already normalized by the caller; re-normalizing keeps
+        # this function safe for direct service callers too.
+        session.update(normalize_test_result(
+            total=test_result.get("total"),
+            correct=test_result.get("correct", 0),
+            wrong=test_result.get("wrong", 0),
+            unanswered=test_result.get("unanswered"),
+        ))
     award_focus_xp(user, session, uid, test_result=session, save=None)
     if goal_id:
         _bump_goal_progress(data, uid, str(goal_id), round(focused / 60, 2), save=save)
@@ -237,21 +276,13 @@ def set_focus_test_result(user: dict[str, Any], session_id: str, *, total: int,
     session = next((item for item in user.get("focus_sessions", []) if isinstance(item, dict) and str(item.get("id")) == str(session_id)), None)
     if session is None or session.get("status") not in {"active", "paused", "completed"}:
         return None
-    total, correct, wrong = int(total), int(correct), int(wrong)
-    if min(total, correct, wrong) < 0 or correct + wrong > total:
-        raise ValueError("invalid test counts")
-    derived = total - correct - wrong
-    if unanswered is not None and int(unanswered) != derived:
-        raise ValueError("unanswered count does not match total")
-    session.update({
-        "has_tests": True,
-        "tests_total": total,
-        "tests_correct": correct,
-        "tests_wrong": wrong,
-        "tests_unanswered": derived,
-        "tests_attempted": correct + wrong,
-        "tests_accuracy": round(correct / (correct + wrong), 4) if correct + wrong else 0,
-    })
+    # One implementation of the invariants, shared with completion and with
+    # later corrections: attempted = correct + wrong, unanswered = total -
+    # attempted, accuracy = correct / attempted with 0 when nothing was
+    # attempted. Refuses impossible counts instead of storing a NaN accuracy.
+    session.update(normalize_test_result(
+        total=total, correct=correct, wrong=wrong, unanswered=unanswered,
+    ))
     if save is not None:
         save()
     return session
@@ -306,6 +337,10 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                            paused_seconds: int = 0,
                            focus_seconds: int | None = None,
                            part_type: str = "study",
+                           has_tests: bool | None = None,
+                           planned_tests: int | None = None,
+                           quality: int | None = None,
+                           notes: str = "",
                            tests_total: int | None = None,
                            tests_correct: int | None = None,
                            tests_wrong: int | None = None,
@@ -321,26 +356,36 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
     # validates the range before reaching this layer.
     minutes = max(1, min(minutes, 480))
     target = max(1, min(int(target_minutes or minutes), 480))
-    actual = max(1, int(actual_seconds or minutes * 60))
-    paused = max(0, int(paused_seconds or 0))
-    net_focus = max(1, int(focus_seconds or max(1, actual - paused)))
+    # Planned and actual stay separate. `minutes` is what the client measured,
+    # never the plan: a part planned for 90 and finished at 15 stores 15.
+    timing = planned_vs_actual(
+        planned_minutes=target,
+        actual_seconds=actual_seconds if actual_seconds is not None else minutes * 60,
+        focus_seconds=focus_seconds,
+        paused_seconds=paused_seconds,
+    )
+    actual = max(1, timing["actual_seconds"])
+    paused = timing["paused_seconds"]
+    net_focus = max(1, timing["focus_seconds"])
     valid_part_types = {"study", "test", "review", "study_test"}
     part_type = part_type if part_type in valid_part_types else "study"
     if tests_total is not None:
-        raw_total, raw_correct, raw_wrong = int(tests_total), int(tests_correct or 0), int(tests_wrong or 0)
-        raw_unanswered = tests_unanswered
-        if min(raw_total, raw_correct, raw_wrong, raw_unanswered or 0) < 0 or raw_correct + raw_wrong > raw_total:
-            raise ValueError("invalid test counts")
-        if raw_unanswered is not None and raw_unanswered != raw_total - raw_correct - raw_wrong:
-            raise ValueError("unanswered count does not match total")
-        tests_total = raw_total
-        tests_correct = raw_correct
-        tests_wrong = raw_wrong
-        tests_unanswered = max(0, tests_total - tests_correct - tests_wrong)
-        correct_percent = round(tests_correct * 100 / tests_total, 1) if tests_total else 0
+        # One implementation of the review invariants; refuses impossible
+        # counts rather than persisting a NaN accuracy.
+        review = normalize_test_result(
+            total=tests_total, correct=tests_correct or 0, wrong=tests_wrong or 0,
+            unanswered=tests_unanswered,
+        )
+        tests_total = review["tests_total"]
+        tests_correct = review["tests_correct"]
+        tests_wrong = review["tests_wrong"]
+        tests_unanswered = review["tests_unanswered"]
+        tests_attempted = review["tests_attempted"]
+        tests_accuracy = review["tests_accuracy"]
     else:
         tests_correct = tests_wrong = tests_unanswered = None
-        correct_percent = None
+        tests_attempted = None
+        tests_accuracy = None
     sid = str(session_id or uuid.uuid4().hex[:16])
     user = data.setdefault("users", {}).setdefault(uid, {})
     sessions: list[dict[str, Any]] = user.setdefault("focus_sessions", [])
@@ -375,9 +420,11 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
                 "tests_correct": tests_correct,
                 "tests_wrong": tests_wrong,
                 "tests_unanswered": tests_unanswered,
-                "tests_attempted": (tests_correct + tests_wrong) if tests_total is not None else None,
-                "tests_accuracy": round(tests_correct / (tests_correct + tests_wrong), 4) if tests_total and (tests_correct + tests_wrong) else 0,
-                "tests_correct_percent": correct_percent,
+                "tests_attempted": tests_attempted,
+                "tests_accuracy": tests_accuracy,
+                "tests_accuracy_percent": tests_accuracy * 100 if tests_accuracy else 0,
+                "quality": normalize_quality(quality) if quality is not None else existing.get("quality"),
+                "notes": str(notes)[:1000] or existing.get("notes", ""),
                 "date": existing.get("date") or day_key,
                 "at": now_iso or datetime.now().isoformat(),
                 "xp": 0,
@@ -433,10 +480,13 @@ def complete_focus_session(data: dict[str, Any], uid: str, *, minutes: int,
         "tests_correct": tests_correct,
         "tests_wrong": tests_wrong,
         "tests_unanswered": tests_unanswered,
-        "tests_attempted": (tests_correct + tests_wrong) if tests_total is not None else None,
-        "tests_accuracy": round(tests_correct / (tests_correct + tests_wrong), 4)
-        if tests_total and (tests_correct + tests_wrong) else 0,
-        "tests_correct_percent": correct_percent,
+        "tests_attempted": tests_attempted,
+        "tests_accuracy": tests_accuracy,
+        "tests_accuracy_percent": tests_accuracy * 100 if tests_accuracy else 0,
+        "has_tests": True if tests_total is not None else False,
+        "planned_tests": int(planned_tests) if planned_tests is not None else None,
+        "quality": normalize_quality(quality),
+        "notes": str(notes)[:1000],
         "date": day_key,
         "at": now_iso or datetime.now().isoformat(),
         "xp": 0,
@@ -475,6 +525,57 @@ def focus_summary(user: dict[str, Any], today: date_cls) -> dict[str, Any]:
         "week_minutes": week_min,
         "total_minutes": total_min,
         "sessions_count": len(sessions),
+        # Data only. The Growth Center reads these; nothing new is surfaced on
+        # a dashboard from here.
+        "analytics": focus_analytics(sessions),
+    }
+
+
+def focus_analytics(sessions: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate figures Progress needs, computed from the recorded sessions.
+
+    Two durations are deliberately kept apart: ``planned`` is the sum of what
+    the user intended and ``actual`` is the sum of what they actually spent.
+    Averaging them together would hide every part that was cut short, which is
+    exactly the number worth seeing.
+    """
+    if not sessions:
+        return {
+            "planned_minutes": 0, "actual_minutes": 0, "sessions": 0,
+            "average_session_minutes": 0, "average_quality": 0,
+            "tests_total": 0, "tests_attempted": 0, "tests_accuracy": 0,
+            "best_session_minutes": 0, "sessions_per_day": 0, "days_with_sessions": 0,
+        }
+
+    def minutes_of(session: dict[str, Any]) -> int:
+        raw = session.get("focus_seconds")
+        if raw is None:
+            return int(session.get("minutes", 0) or 0)
+        return max(0, int(raw) // 60)
+
+    actuals = [minutes_of(s) for s in sessions]
+    planneds = [int(s.get("planned_duration") or s.get("target_minutes") or 0) for s in sessions]
+    qualities = [int(s["quality"]) for s in sessions if isinstance(s.get("quality"), int)]
+    tests_total = sum(int(s.get("tests_total") or 0) for s in sessions)
+    tests_attempted = sum(int(s.get("tests_attempted") or 0) for s in sessions)
+    tests_correct = sum(int(s.get("tests_correct") or 0) for s in sessions)
+
+    days = {str(s.get("date", ""))[:10] for s in sessions if s.get("date")}
+    span = max(1, len(days))
+
+    return {
+        "planned_minutes": sum(planneds),
+        "actual_minutes": sum(actuals),
+        "sessions": len(sessions),
+        "average_session_minutes": round(sum(actuals) / len(actuals), 1),
+        # Only from parts that were actually rated; never defaulted to a number.
+        "average_quality": round(sum(qualities) / len(qualities), 2) if qualities else 0,
+        "tests_total": tests_total,
+        "tests_attempted": tests_attempted,
+        "tests_accuracy": round(tests_correct / tests_attempted, 4) if tests_attempted else 0,
+        "best_session_minutes": max(actuals) if actuals else 0,
+        "sessions_per_day": round(len(sessions) / span, 2),
+        "days_with_sessions": span,
     }
 
 
@@ -489,7 +590,12 @@ def focus_history(user: dict[str, Any], limit: int = 30, day_key: str | None = N
 
 def update_focus_session(user: dict[str, Any], session_id: str,
                          changes: dict[str, Any], *, save: Any = None) -> dict[str, Any] | None:
-    """Update report metadata for an owned session without changing its reward."""
+    """Update report metadata for an owned session without changing its reward.
+
+    Corrections are allowed (the user mis-tapped a test count) but deliberately
+    narrow: nothing here can move XP, duration or timestamps, so a corrected
+    review can never rewrite the record of how long the part actually took.
+    """
     session = next(
         (s for s in user.get("focus_sessions", [])
          if isinstance(s, dict) and str(s.get("id")) == session_id),
@@ -502,6 +608,26 @@ def update_focus_session(user: dict[str, Any], session_id: str,
             session[key] = str(value or "")[:1000]
         elif key in {"difficulty", "exercises", "pages", "progress", "focus_score"}:
             session[key] = value
+        elif key == "quality":
+            rating = normalize_quality(value)
+            if rating is not None:
+                session["quality"] = rating
+        elif key == "has_tests":
+            # Turning tests off clears the review: leaving stale counts behind
+            # would make a "no tests" part look like it scored badly.
+            session["has_tests"] = bool(value)
+            if not value:
+                for stale in ("tests_total", "tests_correct", "tests_wrong",
+                              "tests_attempted", "tests_unanswered", "tests_accuracy"):
+                    session.pop(stale, None)
+    # A correction may arrive as the full test block rather than one field.
+    if "tests_total" in changes:
+        session.update(normalize_test_result(
+            total=changes["tests_total"],
+            correct=changes.get("tests_correct", 0),
+            wrong=changes.get("tests_wrong", 0),
+            unanswered=changes.get("tests_unanswered"),
+        ))
     if save is not None:
         save()
     return session

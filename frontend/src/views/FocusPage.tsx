@@ -12,11 +12,16 @@ import {
   previewFocusAlarm, acknowledgeFocusAlarm, startFocusAlarm, COMPLETED_SESSION_KEY,
   getAlarmPlayback, pauseFocusAlarm, resumeFocusAlarm, stopFocusAlarm,
   subscribeFocusCompletion, type AlarmPlayback, type FocusAlarmKey, type FinishedFocusSession,
+  getPartReminders, togglePartReminder, setAllPartReminders, dueReminders,
 } from '../lib/focusTimer'
 import {
   PENDING_FOCUS_REPORT_KEY, PENDING_FOCUS_SAVE_KEY,
   hasUnsavedFocusDraft, stableSessionId,
 } from '../lib/focusRecovery'
+import {
+  clampCounts, normalizeQuality, testReview, timingSentence,
+  type TestCounts,
+} from '../lib/focusReview'
 import { formatNumber, toFaDigits } from '../lib/format'
 import {
   DEFAULT_TRACK_VOLUME, loadFavorites, loadLoops, loadTrackVolumes,
@@ -25,6 +30,7 @@ import {
 import Illustration from '../components/Illustration'
 import { animatePageEnter, animateSvgPath, useCountThrough } from '../lib/motion/anime'
 import { NumberStepper } from '../components/ui/NumberStepper'
+import { QualityBadge, QualityScale } from '../components/ui/QualityScale'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
@@ -288,6 +294,11 @@ export default function FocusPage() {
     try { return window.localStorage.getItem('zentra-focus-mode-v1') === 'study' } catch { return false }
   })
   const [alarmSettings, setAlarmSettings] = useState<AlarmSettings>(() => getFocusAlarmSettings())
+  /* Part reminders (Focus redesign, §8). Derived from the part's own length
+     and individually switchable, so a long block can carry a midpoint nudge
+     without the whole system becoming noise. */
+  const [remindersAllOff, setRemindersAllOff] = useState(false)
+  const firedReminders = useRef<Set<number>>(new Set())
   // Mirrors the engine's playback so Play/Pause/Stop enable and disable live.
   const [alarmPlayback, setAlarmPlayback] = useState<AlarmPlayback>(() => getAlarmPlayback())
   const syncAlarm = () => setAlarmPlayback(getAlarmPlayback())
@@ -298,7 +309,23 @@ export default function FocusPage() {
   const [plannedTests, setPlannedTests] = useState<number | ''>(1)
   // Section 0.7: the TestResult capture is its own step, shown before Review.
   const [testEntryConfirmed, setTestEntryConfirmed] = useState(false)
+  /* One yes/no answer, not a four-way enum: "does this part have a test?" is
+     the only question the review depends on. `partType` stays as the persisted
+     field so existing sessions keep their meaning. */
   const hasTests = partTypeHasTests(partType)
+
+  /** Answer the pre-part question. Setting it off clears the review entirely. */
+  function setHasTestsChoice(yes: boolean) {
+    // The persisted enum keeps its historical meanings: 'test' and
+    // 'study_test' both mean "this part carries tests", 'study' and 'review'
+    // both mean it does not.
+    setPartType(yes ? 'study_test' : 'study')
+    if (!yes) {
+      setPlannedTests('')
+      setTestsTotal(''); setTestsCorrect(''); setTestsWrong('')
+      setTestEntryConfirmed(false)
+    }
+  }
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(() => readStudyDraft()?.difficulty ?? 'medium')
   const [completedWork, setCompletedWork] = useState('')
   const [exercises, setExercises] = useState<number | ''>('')
@@ -749,6 +776,53 @@ const storageRestoreDone = useRef(false)
     else if (!next) scheduleGeneratedStop(audioGenerationRef.current)
   }
 
+  /**
+ * The reminders for the current part length, read from storage during render.
+ * A nonce bumps whenever the user toggles one, so a toggle re-reads without an
+ * effect that would cause a second render pass.
+ */
+  const [remindersNonce, setRemindersNonce] = useState(0)
+  const partReminders = useMemo(
+    () => getPartReminders(preset || 25),
+    // remindersNonce is the deliberate re-read trigger for a toggle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [preset, remindersNonce],
+  )
+
+  /**
+   * Fire any reminder that has just come due, and never the same one twice.
+   *
+   * The interval ticks about once a second, so a naive "now >= mark" test would
+   * re-ring on every tick for a whole minute. Firing on the exact minute and
+   * recording it is what keeps this from becoming notification spam.
+   */
+  useEffect(() => {
+    if (phase !== 'running' || alarmSettings.muted) return
+    const planned = activeMinutesRef.current || preset || 25
+    const elapsed = Math.max(0, Math.floor((planned * 60 - displayRemaining) / 60))
+    for (const reminder of dueReminders(partReminders, elapsed)) {
+      if (firedReminders.current.has(reminder.atMinute)) continue
+      firedReminders.current.add(reminder.atMinute)
+      startFocusAlarm(alarmSettings.soundId as FocusAlarmKey)
+      syncAlarm()
+      showToast(reminder.label, 2500)
+    }
+  // preset is read for the part's length and must re-evaluate when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, displayRemaining, partReminders, alarmSettings, preset])
+
+  function toggleReminder(index: number) {
+    const next = togglePartReminder(preset || 25, index)
+    setRemindersAllOff(next.every((reminder) => !reminder.enabled))
+    setRemindersNonce((value) => value + 1)
+  }
+
+  function toggleAllReminders() {
+    setAllPartReminders(preset || 25, remindersAllOff)
+    setRemindersAllOff(!remindersAllOff)
+    setRemindersNonce((value) => value + 1)
+  }
+
   function updateAlarmSettings(patch: Partial<AlarmSettings>) {
     setAlarmSettings((prev) => {
       const next = { ...prev, ...patch }
@@ -970,10 +1044,16 @@ const storageRestoreDone = useRef(false)
       let xpAwarded = false
       if (input.serverSessionId) {
         const result = await completeActiveFocusSession(input.serverSessionId, {
-          tests_total: advanced && testsTotal !== '' ? testsTotal : undefined,
-          tests_correct: advanced && testsCorrect !== '' ? testsCorrect : undefined,
-          tests_wrong: advanced && testsWrong !== '' ? testsWrong : undefined,
-          tests_unanswered: advanced && testsTotal !== '' ? Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0)) : undefined,
+          // Only sent for a part that was declared to have tests; a "no tests"
+          // part must not grow a review block it never asked for.
+          tests_total: reportHasTests && testsTotal !== '' ? testsTotal : undefined,
+          tests_correct: reportHasTests && testsCorrect !== '' ? testsCorrect : undefined,
+          tests_wrong: reportHasTests && testsWrong !== '' ? testsWrong : undefined,
+          tests_unanswered: reportHasTests && testsTotal !== ''
+            ? Math.max(0, testsTotal - (testsCorrect || 0) - (testsWrong || 0))
+            : undefined,
+          quality: quality == null ? undefined : quality,
+          notes: completedWork || undefined,
         })
         session = result.session
         xpAwarded = session.xp > 0
@@ -987,6 +1067,10 @@ const storageRestoreDone = useRef(false)
           exercises: advanced && exercises !== '' ? exercises : undefined, pages: advanced && pages !== '' ? pages : undefined,
           progress: advanced && studyProgress !== '' ? studyProgress : undefined,
           focus_score: advanced && focusScore !== '' ? focusScore : undefined,
+          // Quality is 1..5 on both ends; sending the 1..10 rating here would
+          // be clamped by the server and stored as a different number.
+          quality: advanced && focusScore !== '' ? focusScore : undefined,
+          notes: advanced ? completedWork : undefined,
           next_step: advanced ? nextStep : undefined,
           target_minutes: advanced ? pendingStudy?.targetMinutes ?? input.targetMinutes : input.targetMinutes,
           actual_seconds: advanced ? pendingStudy?.actualSeconds ?? input.actualSeconds : input.actualSeconds,
@@ -1080,37 +1164,55 @@ const storageRestoreDone = useRef(false)
   // A part only ever carries a review when it was set up with tests — "no
   // tests" parts must never show the test block at all.
   const reportHasTests = partTypeHasTests(pendingStudy?.partType ?? partType)
-  const testTotal = testsTotal === '' ? 0 : testsTotal
-  const testCorrect = testsCorrect === '' ? 0 : testsCorrect
-  const testWrong = testsWrong === '' ? 0 : testsWrong
-  const testAnswered = testCorrect + testWrong
-  // Section 17: attempted = correct + wrong, unanswered = total - attempted,
-  // accuracy = attempted === 0 ? 0 : correct / attempted. Two decimals, so
-  // 12/17 reads 70.59% instead of being flattened to 70.6%.
-  const testUnanswered = Math.max(0, testTotal - testAnswered)
-  const testAccuracy = testAnswered === 0 ? 0 : Math.round((testCorrect / testAnswered) * 10000) / 100
+
+  /* One source of truth for the review arithmetic, shared with the server via
+     lib/focusReview. attempted = correct + wrong, unanswered = total -
+     attempted, accuracy = correct / attempted and 0 — never NaN — when nothing
+     was attempted. */
+  const review = testReview({
+    total: testsTotal === '' ? 0 : testsTotal,
+    correct: testsCorrect === '' ? 0 : testsCorrect,
+    wrong: testsWrong === '' ? 0 : testsWrong,
+  })
+  const testTotal = review.total
+  const testCorrect = review.correct
+  const testWrong = review.wrong
+  const testAnswered = review.attempted
+  const testUnanswered = review.unanswered
+  const testAccuracy = review.accuracy
   const testReportValid = !reportHasTests || (testTotal > 0 && testAnswered <= testTotal)
 
-  // Impossible states are stopped at the door: neither count may exceed the
-  // total, and correct + wrong may never exceed the total either.
-  function setTestsTotalSafe(value: number | '') {
-    setTestsTotal(value)
-    const nextTotal = value === '' ? 0 : value
-    if (nextTotal <= 0) return
-    const correct = Math.min(testCorrect, nextTotal)
-    const wrong = Math.min(testWrong, nextTotal - correct)
-    if (correct !== testCorrect) setTestsCorrect(correct)
-    if (wrong !== testWrong) setTestsWrong(wrong)
+  /* Planned and actual are two different numbers and stay that way: a 90
+     minute plan the user cut short at 15 must never read as a finished 90. */
+  const reportPlannedMinutes = pendingStudy?.targetMinutes ?? preset
+  const reportActualMinutes = pendingStudy?.focusSeconds != null
+    ? Math.max(1, Math.round(pendingStudy.focusSeconds / 60))
+    : Math.max(1, Math.round(((preset * 60 - displayRemaining) || 0) / 60))
+  const reportTimingNote = timingSentence(reportPlannedMinutes, reportActualMinutes, toFaDigits)
+  // 1..5, sent to the server only when the user actually chose one.
+  const quality = normalizeQuality(focusScore)
+
+  /** Move one count and let the shared rule settle the other two. */
+  function applyCounts(field: keyof TestCounts, value: number | '') {
+    const previous: TestCounts = { total: testTotal, correct: testCorrect, wrong: testWrong }
+    // '' means "not entered yet". Only the field the user actually edited may
+    // be blanked; clamping must never empty one they did not touch.
+    if (value === '') {
+      const patch = { [field]: 0 }
+      const next = clampCounts({ ...previous, ...patch }, previous)
+      setTestsTotal(field === 'total' ? '' : next.total)
+      setTestsCorrect(field === 'correct' ? '' : next.correct)
+      setTestsWrong(field === 'wrong' ? '' : next.wrong)
+      return
+    }
+    const next = clampCounts({ ...previous, [field]: value }, previous)
+    setTestsTotal(next.total)
+    setTestsCorrect(next.correct)
+    setTestsWrong(next.wrong)
   }
-  function setTestsCorrectSafe(value: number | '') {
-    const next = value === '' || testTotal <= 0 ? value : Math.min(value, testTotal)
-    setTestsCorrect(next)
-    const correct = next === '' ? 0 : next
-    if (testTotal > 0 && correct + testWrong > testTotal) setTestsWrong(Math.max(0, testTotal - correct))
-  }
-  function setTestsWrongSafe(value: number | '') {
-    setTestsWrong(value === '' || testTotal <= 0 ? value : Math.min(value, Math.max(0, testTotal - testCorrect)))
-  }
+  function setTestsTotalSafe(value: number | '') { applyCounts('total', value) }
+  function setTestsCorrectSafe(value: number | '') { applyCounts('correct', value) }
+  function setTestsWrongSafe(value: number | '') { applyCounts('wrong', value) }
 
   // Planned and actual are two different numbers and stay that way: a 90
   // minute plan the user cut short at 15 reads 90 planned, 15 actual.
@@ -1118,8 +1220,6 @@ const storageRestoreDone = useRef(false)
     ? new Date(pendingStudy.startedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'
   const reportEnd = pendingStudy
     ? new Date(pendingStudy.endedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—'
-  const reportPlanned = pendingStudy?.targetMinutes ?? 0
-  const reportActual = pendingStudy ? Math.max(1, Math.round(pendingStudy.focusSeconds / 60)) : 0
   const difficultyLabel = difficulty === 'easy' ? 'آسان' : difficulty === 'hard' ? 'سخت' : 'متوسط'
 
 // The most specific thing the user actually named, never a placeholder.
@@ -1130,7 +1230,9 @@ const intent = (advanced
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
       <div><span className="section-label">DEEP WORK</span><h1>تمرکز <em>عمیق</em></h1></div>
-      <div className="focus-today">امروز: <b>{toFaDigits(todayMinutes)}</b> دقیقه</div>
+      <div className="focus-head-actions">
+        <button className="btn report-entry" onClick={() => void openDailyReport()}>گزارش روز</button>
+      </div>
     </header>
     <SegmentedControl className="focus-mode-switch" label="حالت تمرکز"
       value={advanced ? 'study' : 'simple'}
@@ -1140,6 +1242,13 @@ const intent = (advanced
       <div className={`focus-mode-card ${advanced ? 'active' : ''}`}>
         <b>{advanced ? 'Study Focus پیشرفته فعال است' : 'Focus ساده فعال است'}</b>
         <span>{advanced ? 'جلسه را نام‌گذاری کن و بعد از پایان گزارشش را ثبت کن.' : 'برای یک تایمر سریع و بدون فرم اضافه آماده است.'}</span>
+      </div>
+      {/* Today's own record, in the one place that answers "how much today?" —
+          without it the timer is the only number on the page. */}
+      <div className="focus-today-total">
+        <span>تمرکز امروز</span>
+        <b>{toFaDigits(todayMinutes)}</b>
+        <small>دقیقه</small>
       </div>
       <button className="btn report-entry" onClick={() => void openDailyReport()}>گزارش روز <small>کپی / دانلود</small></button>
     </div>
@@ -1179,18 +1288,62 @@ const intent = (advanced
 
         {!advanced && <input className="focus-label" value={label} onChange={(e) => setLabel(e.target.value)}
           maxLength={120} placeholder="روی چی تمرکز داری؟ (اختیاری)" disabled={phase !== 'idle'} />}
-        {advanced && phase === 'idle' && <div className="study-fields study-setup">
-          <div className="study-intro"><Target size={18} /><div><b>تنظیم پارت</b><span>قبل از شروع، مقصد این زمان را مشخص کن.</span></div></div>
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="درس، مثلاً ریاضی" maxLength={120} />
-          <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="موضوع / هدف پارت، مثلاً مشتق + ۳۰ تست" maxLength={500} />
-          <div className="part-picker" aria-label="نوع فعالیت">
-            {([
-              ['study', 'مطالعه'], ['test', 'تست'], ['review', 'مرور'], ['study_test', 'مطالعه + تست'],
-            ] as const).map(([value, text]) => (
-              <button key={value} type="button" className={`part-option ${partType === value ? 'active' : ''}`} onClick={() => setPartType(value)}>{text}</button>
-            ))}
+        {/* A workspace, not a form: the two things that identify the part lead,
+            the decision that shapes the review follows, and everything else
+            the page already owns stays out of here. */}
+        {advanced && phase === 'idle' &&
+        <div className="study-fields study-setup">
+          <div className="study-intro"><Target size={18} /><div><b>این پارت دربارهٔ چیست؟</b><span>هرچه دقیق‌تر بنویسی، گزارش پایان پارت مفیدتر می‌شود.</span></div></div>
+          <div className="study-identity">
+            <label>
+              <span>درس یا موضوع اصلی</span>
+              <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="مثلاً فیزیک" maxLength={120} />
+            </label>
+            <label>
+              <span>هدف این پارت</span>
+              <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="مثلاً حل تمرین‌های فصل سوم" maxLength={500} />
+            </label>
           </div>
-          {hasTests && <NumberStepper value={plannedTests} min={1} max={10000} label="تعداد تست پیش‌بینی‌شده" onChange={setPlannedTests} />}
+          {/* The brief asks one question before a part starts: does it have a test? A
+              four-way type picker forced that decision to be inferred from an
+              enum, and "study + test" was easy to mis-pick. Two explicit
+              choices, and the count appears only when it applies. */}
+          <div className="part-picker" role="radiogroup" aria-label="آیا این پارت تست دارد؟">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={hasTests}
+              className={`part-option ${hasTests ? 'active' : ''}`}
+              onClick={() => setHasTestsChoice(true)}
+            >
+              <Check size={15} aria-hidden="true" />
+              <b>بله، تست دارد</b>
+              <small>بعد از پایان، نتیجه را وارد می‌کنم</small>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!hasTests}
+              className={`part-option ${!hasTests ? 'active' : ''}`}
+              onClick={() => setHasTestsChoice(false)}
+            >
+              <Minus size={15} aria-hidden="true" />
+              <b>نه، فقط مطالعه</b>
+              <small>بخش آمار تست اصلاً نمایش داده نمی‌شود</small>
+            </button>
+          </div>
+          {hasTests && <label className="planned-tests">
+            <span>چند تست برای این پارت برنامه‌ریزی شده؟</span>
+            <NumberStepper
+              value={plannedTests}
+              min={1}
+              max={10000}
+              label="تعداد تست پیش‌بینی‌شده"
+              unit="تست"
+              placeholder="—"
+              onChange={setPlannedTests}
+            />
+          </label>}
         </div>}
 
         <div className="focus-controls">
@@ -1259,6 +1412,27 @@ const intent = (advanced
             label={sound ? `میزان صدا — ${SOUNDS.find((t) => t.id === sound)?.name ?? ''}` : 'میزان صدا'}
           />
         </div>
+        {(partReminders.length > 0 || remindersAllOff) && <div className="part-reminders">
+          <div className="pr-head">
+            <b>یادآورهای داخل پارت</b>
+            <button type="button" className="pr-all" onClick={toggleAllReminders}
+              aria-pressed={remindersAllOff}>
+              {remindersAllOff ? 'روشن کن همه' : 'خاموش کن همه'}
+            </button>
+          </div>
+          <p className="pr-sub">بر اساس طول همین پارت تنظیم شده‌اند؛ هرکدام را می‌توانی جدا خاموش کنی.</p>
+          <ul className="pr-list">
+            {partReminders.map((reminder, index) => (
+              <li key={`${reminder.atMinute}-${index}`}>
+                <button type="button" className={`pr-item${reminder.enabled ? ' is-on' : ''}`}
+                  role="switch" aria-checked={reminder.enabled} onClick={() => toggleReminder(index)}>
+                  <span className="pr-dot" aria-hidden="true" />
+                  <b>{reminder.label}</b>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>}
         <div className="alarm-picker">
           <b>صدای پایان تایمر</b>
           <div className="alarm-options">
@@ -1336,8 +1510,24 @@ const intent = (advanced
     {reportOpen && pendingStudy && <Modal open onClose={() => setReportOpen(false)}
       className="wide study-report-modal" title={alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}>
         <span className="section-label">PART COMPLETE</span>
-        <div className="completion-summary"><b>{subject || 'پارت تمرکز'}</b><span>{reportStart} → {reportEnd}</span><div><strong>{toFaDigits(reportActual)} دقیقه</strong><small>مطالعه واقعی از {toFaDigits(reportPlanned)} دقیقه برنامه</small></div></div>
-        {!alarmAcknowledged && <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true); syncAlarm() }}>متوجه شدم</button>}
+        <div className="completion-summary">
+          <b>{subject || 'پارت تمرکز'}</b>
+          <span>{reportStart} → {reportEnd}</span>
+          <div>
+            <strong>{toFaDigits(reportActualMinutes)} دقیقه</strong>
+            {/* Planned and actual as two numbers with the difference named: a
+                90 minute plan finished at 15 is not a finished 90. */}
+            <small>{reportTimingNote}</small>
+          </div>
+          <dl className="completion-split">
+            <div><dt>برنامه</dt><dd>{toFaDigits(reportPlannedMinutes)} دقیقه</dd></div>
+            <div><dt>واقعی</dt><dd>{toFaDigits(reportActualMinutes)} دقیقه</dd></div>
+          </dl>
+        </div>
+        {!alarmAcknowledged && <div className="completion-ack">
+          <button className="btn primary" onClick={() => { acknowledgeFocusAlarm(); setAlarmAcknowledged(true); syncAlarm() }}>فهمیدم</button>
+          <small>زنگ را قطع کن و گزارش پارت را ببین.</small>
+        </div>}
 
         {alarmAcknowledged && <div className="study-report-body">
           <div className="part-report-col">
@@ -1377,14 +1567,14 @@ const intent = (advanced
               <dl className="part-report-grid">
                 <div className="pr-row"><dt>درس</dt><dd>{subject || '—'}</dd></div>
                 <div className="pr-row"><dt>موضوع</dt><dd>{objective || '—'}</dd></div>
-                <div className="pr-row"><dt>زمان برنامه‌ریزی‌شده</dt><dd className="pr-num">{toFaDigits(reportPlanned)} دقیقه</dd></div>
-                <div className="pr-row"><dt>زمان واقعی</dt><dd className="pr-num">{toFaDigits(reportActual)} دقیقه</dd></div>
+                <div className="pr-row"><dt>زمان برنامه‌ریزی‌شده</dt><dd className="pr-num">{toFaDigits(reportPlannedMinutes)} دقیقه</dd></div>
+                <div className="pr-row"><dt>زمان واقعی</dt><dd className="pr-num">{toFaDigits(reportActualMinutes)} دقیقه</dd></div>
                 <div className="pr-row"><dt>شروع</dt><dd className="pr-num">{reportStart}</dd></div>
                 <div className="pr-row"><dt>پایان</dt><dd className="pr-num">{reportEnd}</dd></div>
                 <div className="pr-row"><dt>سختی</dt><dd>{difficultyLabel}</dd></div>
-                <div className="pr-row"><dt>کیفیت</dt><dd><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></dd></div>
                 <div className="pr-row pr-notes"><dt>یادداشت</dt><dd><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="در این پارت چه کاری انجام دادی؟" maxLength={1000} /></dd></div>
               </dl>
+              <QualityScale value={focusScore} onChange={(value) => setFocusScore(value)} label="کیفیت این پارت" />
               <div className="modal-actions"><button className="btn primary" disabled={!testReportValid} onClick={() => void saveSession({ ...pendingStudy, sessionId: pendingStudy.sessionId, sessionLabel: pendingStudy.label })}>ثبت پارت</button></div>
             </div>}
           </div>
@@ -1396,7 +1586,7 @@ const intent = (advanced
     {selectedSession && <Modal open onClose={() => setSelectedSession(null)}
       className="study-detail-modal" title={selectedSession.session_name || selectedSession.label || 'Focus session'}>
         <div className="detail-top"><span className="section-label">FOCUS SESSION</span><button className="btn ghost" onClick={() => setEditingSession(!editingSession)}>{editingSession ? 'لغو ویرایش' : 'ویرایش'}</button></div>
-        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><p className="modal-subtitle">{selectedSession.subject} · {toFaDigits(selectedSession.minutes)} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{toFaDigits(selectedSession.exercises ?? '—')} / {toFaDigits(selectedSession.pages ?? '—')}</span><b>پیشرفت</b><span>{toFaDigits(selectedSession.progress ?? '—')}٪ · کیفیت {toFaDigits(selectedSession.focus_score ?? '—')}/۱۰</span><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
+        {editingSession ? <><input value={sessionName} onChange={(e) => setSessionName(e.target.value)} placeholder="نام جلسه" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="موضوع" /><input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="هدف" /><div className="difficulty-picker">{(['easy', 'medium', 'hard'] as const).map((value) => <button key={value} className={`difficulty difficulty-${value} ${difficulty === value ? 'active' : ''}`} onClick={() => setDifficulty(value)}>{value === 'easy' ? 'آسان' : value === 'medium' ? 'متوسط' : 'سخت'}</button>)}</div><textarea value={completedWork} onChange={(e) => setCompletedWork(e.target.value)} placeholder="گزارش کار" />        <div className="study-numbers"><NumberStepper value={exercises} min={0} label="تعداد تست" onChange={setExercises} /><NumberStepper value={pages} min={0} label="صفحه" onChange={setPages} /><NumberStepper value={studyProgress} min={0} max={100} label="پیشرفت درصدی" onChange={setStudyProgress} /><NumberStepper value={focusScore} min={1} max={10} label="کیفیت تمرکز از ۱۰" onChange={setFocusScore} /></div><input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="قدم بعد" /><button className="btn primary" onClick={() => void saveEditedSession()}>ذخیره ویرایش</button></> : <><p className="modal-subtitle">{selectedSession.subject} · {toFaDigits(selectedSession.minutes)} دقیقه · {new Date(selectedSession.at).toLocaleString('fa-IR')}</p><div className="session-detail-grid"><b>هدف</b><span>{selectedSession.objective || '—'}</span><b>سختی</b><span>{selectedSession.difficulty === 'easy' ? 'آسان' : selectedSession.difficulty === 'hard' ? 'سخت' : 'متوسط'}</span><b>انجام‌شده</b><span>{selectedSession.completed_work || '—'}</span><b>تست / صفحه</b><span>{toFaDigits(selectedSession.exercises ?? '—')} / {toFaDigits(selectedSession.pages ?? '—')}</span><b>پیشرفت</b><span>{selectedSession.progress != null ? `${toFaDigits(selectedSession.progress)}٪` : '—'}</span><b>کیفیت</b><QualityBadge value={selectedSession.focus_score} /><b>جلسه بعد</b><span>{selectedSession.next_step || '—'}</span></div></>}
     </Modal>}
     {dailyReportOpen && dailyReport && <DailyReportDialog report={dailyReport} onClose={() => setDailyReportOpen(false)} />}
   </div>

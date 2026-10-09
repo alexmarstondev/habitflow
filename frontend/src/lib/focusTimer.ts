@@ -61,6 +61,116 @@ export type AlarmPlayback = 'idle' | 'ringing' | 'paused'
 
 const FOCUS_ALARM_KEY = 'zentra-focus-alarm-v1' // legacy: soundId only
 const FOCUS_ALARM_SETTINGS_KEY = 'zentra-alarm-settings-v1'
+
+/* ---------------------------------------------------------------------------
+   Part reminders (Focus redesign, §8)
+   ---------------------------------------------------------------------------
+   One part can now carry several reminders — a 90 minute block often wants a
+   nudge at the midpoint and a final one at the end. The rule against spam is
+   the point: reminders are *derived* from the part's length rather than set by
+   hand, they never ring while a part is running, and every one of them can be
+   switched off individually or all at once.
+*/
+export const PART_REMINDER_SLOTS = 3
+
+export type PartReminder = {
+  /** Minutes from the start of the part. 0 means "at the end". */
+  atMinute: number
+  enabled: boolean
+  label: string
+}
+
+const PART_REMINDERS_KEY = 'zentra-part-reminders-v1'
+
+/** The default shape for a part of `plannedMinutes` length. */
+export function defaultPartReminders(plannedMinutes: number): PartReminder[] {
+  const planned = Math.max(1, Math.round(plannedMinutes))
+  const total = Math.floor(planned / 30) * 30
+  // A short part gets one reminder at its end. A 90 minute part gets 45 and
+  // 90. Nothing is denser than every 30 minutes, which is what turns a
+  // reminder system into noise.
+  const slots = Math.min(PART_REMINDER_SLOTS, Math.max(1, Math.floor(planned / 30)))
+  return Array.from({ length: slots }, (_, index) => {
+    const atMinute = slots === 1 ? total : Math.round(((index + 1) / slots) * total)
+    return {
+      atMinute: Math.min(atMinute, planned),
+      enabled: true,
+      label: atMinute >= planned ? 'پایان پارت' : `${toFaMinutes(atMinute)} دقیقه‌ای`,
+    }
+  })
+}
+
+function toFaMinutes(value: number): string {
+  return String(value).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
+}
+
+function sanitizeReminders(value: unknown, plannedMinutes: number): PartReminder[] {
+  const fallback = defaultPartReminders(plannedMinutes)
+  if (!Array.isArray(value)) return fallback
+  const parsed = value
+    .filter((item): item is Partial<PartReminder> => Boolean(item) && typeof item === 'object')
+    .map((item) => ({
+      atMinute: Number(item.atMinute),
+      enabled: item.enabled !== false,
+      label: typeof item.label === 'string' ? item.label : '',
+    }))
+    .filter((item) => Number.isFinite(item.atMinute) && item.atMinute >= 0)
+    .slice(0, PART_REMINDER_SLOTS)
+  if (parsed.length === 0) return fallback
+  return parsed.map((item) => {
+    const atMinute = Math.min(Math.round(item.atMinute), Math.max(1, Math.round(plannedMinutes)))
+    return {
+      atMinute,
+      enabled: item.enabled,
+      label: item.label || (atMinute >= plannedMinutes ? 'پایان پارت' : `${toFaMinutes(atMinute)} دقیقه‌ای`),
+    }
+  })
+}
+
+export function getPartReminders(plannedMinutes: number): PartReminder[] {
+  try {
+    const raw = window.localStorage.getItem(PART_REMINDERS_KEY)
+    return sanitizeReminders(raw ? JSON.parse(raw) : null, plannedMinutes)
+  } catch {
+    return defaultPartReminders(plannedMinutes)
+  }
+}
+
+export function setPartReminders(plannedMinutes: number, reminders: PartReminder[]): PartReminder[] {
+  const safe = sanitizeReminders(reminders, plannedMinutes)
+  try {
+    window.localStorage.setItem(PART_REMINDERS_KEY, JSON.stringify(safe))
+  } catch { /* storage unavailable */ }
+  return safe
+}
+
+export function togglePartReminder(plannedMinutes: number, index: number): PartReminder[] {
+  const current = getPartReminders(plannedMinutes)
+  const next = current.map((reminder, at) => (at === index ? { ...reminder, enabled: !reminder.enabled } : reminder))
+  return setPartReminders(plannedMinutes, next)
+}
+
+export function setAllPartReminders(plannedMinutes: number, enabled: boolean): PartReminder[] {
+  const current = getPartReminders(plannedMinutes)
+  return setPartReminders(plannedMinutes, current.map((reminder) => ({ ...reminder, enabled })))
+}
+
+/**
+ * Which reminders are due, given how many minutes of the part have elapsed.
+ *
+ * Returned as "should fire now" rather than fired directly: the page owns the
+ * tick and the alarm state, and this stays a pure function so the no-spam rule
+ * is testable.
+ */
+export function dueReminders(reminders: PartReminder[], elapsedMinutes: number): PartReminder[] {
+  const now = Math.max(0, Math.floor(elapsedMinutes))
+  return reminders.filter((reminder) => {
+    if (!reminder.enabled) return false
+    // Never before the mark, never after it: a reminder two minutes late is
+    // not a reminder.
+    return now === reminder.atMinute
+  })
+}
 let alarmContext: AudioContext | null = null
 let alarmInterval: number | null = null
 let alarmPlayback: AlarmPlayback = 'idle'
