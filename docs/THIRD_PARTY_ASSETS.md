@@ -1,40 +1,71 @@
-# Third-party assets & dependencies
+# Third-party assets
 
-Everything ZENTRA ships from third parties, where it came from, and under what
-license. First-party artwork (the ZENTRA mark, CSS themes, all copy) is not
-listed here.
+## Status: none installed
 
-## Added by the motion / chart / landing task
+**No wallpaper has been downloaded.** This file exists so the integration is
+unambiguous, not to imply an asset library that does not exist yet.
 
-| Package | License | Source | Used for |
-| --- | --- | --- | --- |
-| `animejs` 4.5.0 | MIT | npm `animejs` | micro-motion layer (`src/lib/motion/anime.ts`) — numbers, pops, list reveals, SVG draws |
-| `@visx/responsive`, `scale`, `curve`, `shape`, `event`, `grid`, `gradient`, `group` | MIT | npm `@visx/*` (Apache-2.0 org; packages MIT) | chart primitives required by vendored Bklit charts |
-| `d3-array`, `d3-shape` | ISC | npm `d3-*` | scales/line curves used by `@visx/shape` helpers |
-| `motion` | MIT | npm `motion` | `motion/react` types + behaviour inside vendored Bklit chart components (their internal animation) |
-| `@number-flow/react` | MIT | npm `@number-flow/react` | animated numeric readout in vendored `RingCenter` |
-| `clsx`, `tailwind-merge` | MIT | npm | `cn()` in `charts/utils.ts` (vendored components' class merging; no Tailwind CSS build added) |
-| **Bklit UI — line/area/ring chart closures (87 files)** | MIT | upstream repo `github.com/bklit/bklit-ui`, shadcn-style registry `https://ui.bklit.com/r/{name}.json` | vendored into `frontend/src/components/ui/charts/` — see `docs/references/bklit.md` |
+The wallpaper *system* is implemented and shipped
+(`frontend/src/themes.atmosphere.css`, `frontend/src/wallpaper.css`). Every one
+of the 18 canonical themes has a `--wallpaper` token, a focal point and a tint.
+Those tokens currently resolve to `none`, so the shell renders exactly as it did
+before — nothing regresses because an asset is missing.
 
-No proprietary assets, no hotlinked images, no Orbit/Bklit Studio artwork, no
-production screenshots from other products. The landing page's backgrounds are
-pure CSS gradients on theme tokens; its product previews are hand-written
-static markup of ZENTRA's own UI.
+## How to integrate an asset
 
-## Pre-existing (unchanged, for completeness)
+1. Place the file at `frontend/public/wallpapers/<theme-id>.webp`.
+2. In `frontend/src/themes.atmosphere.css`, change that theme's token:
 
-| Package | License | Used for |
-| --- | --- | --- |
-| `lucide-react` | ISC | all UI icons (including landing + login) |
-| `react`, `react-dom`, `vite`, `typescript` | MIT (react: MIT) | app foundation |
-| fonts: Estedad / Vazirmatn / DM Mono | see font files / OFL | typography (self-hosted) |
+   ```css
+   [data-theme='forest'] {
+     --wallpaper: url('/wallpapers/forest.webp');
+   }
+   ```
 
-## Notes
+That is the whole change. No component, class or layout is touched — the
+atmosphere layer, the composition-safe overlays and the portrait crop are already
+in place.
 
-- Vendored files keep their original MIT copyright headers; the only edits are
-  import-path flattening (`@/lib/utils` → `./utils`, `../` → `./`) and
-  comment-hex rewording (`#23113` → `r23113`) so the repo's zero-hex rule passes.
-- ESLint exempts `src/components/ui/charts/**` (kept upstream-faithful);
-  TypeScript still type-checks the whole directory.
-- If you add another Bklit chart later, vendor its closure the same way and
-  extend `charts.css` only when it emits utilities/tokens that are missing.
+## Required assets
+
+One per theme. Desktop ≥ 1920×1080; a separately cropped portrait (≈ 1080×2340)
+for `forest`, `frost` and `nature`, where the subject sits centre-frame.
+
+| Theme id | Atmosphere | Focal point |
+|---|---|---|
+| `midnight` | dark night landscape, distant peaks | `50% 42%` |
+| `cyberpunk-2077` | neon city at night, wet street | `50% 38%` |
+| `cyber-lab` | dark laboratory / server room | `50% 45%` |
+| `ocean` | deep water, low horizon | `50% 50%` |
+| `forest` | mist between trunks | `50% 46%` |
+| `nature` | open valley, soft light | `50% 48%` |
+| `frost` | snowfield, cold sky | `50% 40%` |
+| `academia` | dark library, lamp light | `50% 52%` |
+| `tokyo-night` | dense signage, rain | `50% 44%` |
+| `cosmic` | night sky, no horizon | `50% 35%` |
+| `dark-rpg` | dark interior, warm ember | `50% 50%` |
+| `spotify` | deep green foliage | `50% 45%` |
+| `love` | soft dusk, warm | `50% 48%` |
+| `rose-quartz` | pale mineral surface | `50% 48%` |
+| `pixel` | abstract grid, very dark | `50% 50%` |
+| `duolingo` | bright grass, low sun | `50% 40%` |
+| `duolingo-dark` | night grass | `50% 40%` |
+
+## Licence requirements
+
+Assets **must** be:
+
+- Unsplash License or Pexels License (both permit commercial use without
+  attribution, though crediting the photographer is good practice), or
+- CC0 / public domain.
+
+**Not** acceptable: scraped copies, images with a non-commercial or
+no-derivatives restriction, or anything hotlinked at runtime. Every file must
+live in the repository so production never depends on a third-party host.
+
+For each file added, record a row below: filename, source URL, photographer,
+licence, and retrieval date.
+
+| File | Source | Photographer | Licence | Retrieved |
+|---|---|---|---|---|
+| _(none yet)_ | | | | |

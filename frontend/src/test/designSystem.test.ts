@@ -46,6 +46,13 @@ const CSS_HEX_BUDGET: Record<string, number> = {
   // layer, the same category as the accent they sit beside - not a page-level
   // hardcoded colour, which is what this budget exists to catch.
   'themes.css': 823,
+  // Per-theme atmospheric tints: one hue per theme so a wallpaper is scrimmed
+  // in that theme's own colour rather than a neutral grey. This is a theme
+  // definition, the same category as the accent it sits beside.
+  'themes.atmosphere.css': 19,
+  // One mask gradient. `#000` here is an alpha channel, not a colour - it
+  // defines the falloff of the wallpaper's reveal, and there is no token for it.
+  'wallpaper.css': 1,
   'ui.css': 5,
   'views/Profile.css': 2,
 }

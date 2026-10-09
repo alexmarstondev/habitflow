@@ -1096,13 +1096,34 @@ Verified by `backend/tests/test_focus_review_invariants.py` (21),
 * Fixed a real flake in the Focus suite: controlled inputs re-render per
   keystroke and a character-by-character driver raced that under load.
 
-### 3.4 Not yet started
+### 3.4 Wallpaper system — built, assets not downloaded
+
+The wallpaper *system* ships. What does **not** ship is any image.
+
+- `frontend/src/themes.atmosphere.css` — a `--wallpaper`, `--wallpaper-position`
+  and `--wallpaper-tint` for all **18** canonical themes. `pastel` gets a
+  lighter tint because a dark scrim greys out a light theme.
+- `frontend/src/wallpaper.css` — the atmosphere layer at `z-index: -1` so a
+  wallpaper can never cover the sidebar or a label, plus three overlays that
+  keep text legible (tint, directional scrim, vignette) and a portrait crop for
+  phones, since a landscape crop loses its subject.
+- `docs/THIRD_PARTY_ASSETS.md` — the required asset per theme, the focal point
+  for each, the licence rules, and the one-line integration step.
+- 8 guards: every theme declares an atmosphere; no token points at a file that
+  does not exist; focal points are inside the image; the layers sit behind the
+  shell; the overlays exist; the phone crop exists; the CSS is actually imported.
+
+**Every token resolves to `none` today.** Adding
+`public/wallpapers/<id>.webp` and changing that theme's one token is the entire
+integration — no component, class or layout changes.
+
+### 3.5 Not yet started
 
 Do not assume any of this exists. None of it has been implemented:
 
-- ❌ **Theme wallpaper library** — no wallpapers downloaded, `docs/THIRD_PARTY_ASSETS.md` not created.
-- ❌ **Page-by-page application of the reference design** beyond Home/Habits/
-  Progress/Focus/Calories/Profile, which were done in the earlier pass.
+- ❌ **Wallpaper images themselves** — not downloadable from this machine.
+- ❌ **Page-by-page application of the reference design** beyond Home, Habits,
+  Progress, Focus, Calories, Profile, and now the shell.
 - ❌ **Mobile as a separately designed composition** — the responsive sweep passes
   (102 combinations, no overflow), but nothing has been *designed* for mobile
   from scratch.

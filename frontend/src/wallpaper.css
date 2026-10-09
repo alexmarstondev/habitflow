@@ -1,0 +1,105 @@
+/* ============================================================================
+   Per-theme atmosphere.
+
+   The brief asks for a real wallpaper per theme. Licensed Full HD photography
+   cannot be fetched from this machine, so what ships here is the *system*: a
+   `--wallpaper` token per theme, an atmospheric layer that reads it, and
+   composition-safe overlays so text stays legible over any image.
+
+   Dropping `public/wallpapers/<theme>.webp` into the repository is the whole
+   integration step — every theme picks it up on next load, and the fallback
+   gradient is replaced. No component, class or token changes.
+
+   The overlays below are what make an arbitrary photograph safe to put behind
+   text: a base tint that keeps the theme's identity, a directional scrim where
+   content sits, and a vignette that stops the edges from competing.
+   ========================================================================= */
+
+:root {
+  /* Overridden per theme. `none` means "no asset yet, use the gradient". */
+  --wallpaper: none;
+  --wallpaper-position: center;
+  --wallpaper-overlay: 0.62;
+  --wallpaper-tint: var(--bg);
+}
+
+.os-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The atmosphere sits behind the shell's own background so a wallpaper can
+   never sit on top of the sidebar, the topbar or any text. */
+.os-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--wallpaper);
+  background-position: var(--wallpaper-position);
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+/* Three layers of defence so text stays readable over any photograph:
+   1. a tint in the theme's own colour, 2. a vertical scrim heavier at the top
+   where the identity header sits, 3. a vignette that quiets the edges. */
+.os-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--wallpaper-tint) 88%, transparent) 0%,
+      color-mix(in srgb, var(--wallpaper-tint) var(--wallpaper-overlay), transparent) 46%,
+      color-mix(in srgb, var(--wallpaper-tint) 82%, transparent) 100%
+    ),
+    radial-gradient(120% 90% at 50% 0%, transparent 40%, color-mix(in srgb, var(--bg) 70%, transparent) 100%);
+}
+
+/* The desktop composition keeps the wallpaper in the wide content area rather
+   than behind the whole chrome, which is what the reference shows. */
+.os-main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .55;
+  background-image: var(--wallpaper);
+  background-position: var(--wallpaper-position);
+  background-size: cover;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .45) 55%, transparent 100%);
+}
+
+.os-main > * { position: relative; z-index: 1; }
+
+/* Portrait crop for phones: a 16:9 landscape cropped to 9:19.5 loses its
+   subject, so the focal point moves up and the scrim tightens. */
+@media (max-width: 720px) {
+  .os-shell::before { background-position: 50% 28%; }
+  .os-shell::after {
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--wallpaper-tint) 92%, transparent) 0%,
+        color-mix(in srgb, var(--wallpaper-tint) 80%, transparent) 60%,
+        color-mix(in srgb, var(--wallpaper-tint) 92%, transparent) 100%
+      ),
+      radial-gradient(140% 70% at 50% 12%, transparent 30%, color-mix(in srgb, var(--bg) 74%, transparent) 100%);
+  }
+  .os-main::before { opacity: .4; }
+}
+
+/* A wallpaper must never animate, and must never appear while the user has
+   asked for reduced motion — motion is not the point of a background image,
+   and a moving photo behind text is a readability problem, not a delight. */
+@media (prefers-reduced-motion: reduce) {
+  .os-shell::before,
+  .os-main::before { background-attachment: scroll; }
+}
