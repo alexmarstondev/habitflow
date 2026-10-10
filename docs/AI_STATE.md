@@ -1166,14 +1166,52 @@ and the 102-combination sweep.
   Profile, Appearance, Leaderboard, Challenges, Calendar, Activity — desktop **and** mobile.
 - ❌ Mobile is still a shrunk desktop, not a separately designed composition.
 
-### 3.7 Not yet started
+### 3.7 Wallpapers — shipped (`98d7ffb`)
 
-- ❌ **Wallpaper images themselves.** Network egress was verified working
-  (Unsplash returned `200 image/jpeg`), so this is no longer a machine
-  limitation — the licensing inventory in `THIRD_PARTY_ASSETS.md` is simply
-  still empty.
+Every one of the 18 canonical themes now has a real photograph behind it (21
+WebP files, ~2.2 MB). `THIRD_PARTY_ASSETS.md` records the licence inventory.
+
+Sourced CC0 / Public Domain Mark via Openverse. Share-alike is deliberately
+excluded: it would reach the whole bundle. Attribution is recorded per file
+anyway.
+
+`tools/fetch_wallpapers.py` is the pipeline. It enforces the licence policy
+rather than trusting the search index — watermarked preview CDNs are blocked by
+host, artwork/engraving results are rejected by text, and a crop whose luma
+spread is too low is rejected, because fog and empty sky render as a grey card
+behind the shell. Openverse's ranking is not trustworthy ("green grass field"
+answered with a laptop sitting on grass), so every asset was chosen from a
+contact sheet by eye and pinned by id. The script is **idempotent**: it skips a
+theme whose file already exists unless `--force` is passed, because an unpinned
+re-run will replace a chosen asset with something plausible but wrong. That
+guard exists because it already happened once.
+
+**Two latent bugs made the whole system dead code**, and the existing tests
+could not see either because they only asserted the declarations existed:
+
+1. The layer was declared on `.os-shell::before`. `themes.css` already owns that
+   pseudo-element at higher specificity for its `--theme-wallpaper` drift, so
+   every rule in `wallpaper.css` was silently discarded. The layer now lives on
+   `.os-main::before`, which nothing else claims.
+2. `--wallpaper-overlay` is authored as a bare number (`.66`) and was
+   interpolated straight into `color-mix()`, which requires a `<percentage>`. The
+   declaration was invalid at computed-value time, which voided the scrims *and*
+   the photograph together — in every theme, regardless of assets.
+
+A follow-on fix: the no-theme fallback uses a transparent gradient rather than
+the keyword `none`, because a single `none` layer invalidates the whole
+comma-separated `background-image` list and takes the scrims with it.
+
+New guards assert the token is painted on an element no other stylesheet claims,
+and that every token resolves to a committed file (via a generated
+`wallpaper-manifest.json`, so the check needs no node types in app code).
+
+### 3.8 Not yet started
+
 - ❌ Appearance gallery, Leaderboard podium, achievements progression journey,
   Groups/Telegram, Admin, Settings consolidation, Landing/GSAP storytelling.
+- ❌ Mobile is still a shrunk desktop, not a separately designed composition.
+- ❌ Screenshot review of the remaining nine captured routes.
 - ⛔ Production deploy: blocked, awaiting the two human answers in *Known blockers*.
 
 Do not fake a number to fill a gap. If a denominator does not exist, the honest empty state is
