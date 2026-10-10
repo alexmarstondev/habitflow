@@ -1,0 +1,7 @@
+# Raw source images fetched from Openverse before cropping. They are an
+# intermediate: everything the app serves is the recomposed WebP in
+# frontend/public/wallpapers/. Re-fetchable, and far too large for the repo.
+.wallpaper-cache/
+
+__pycache__/
+*.pyc

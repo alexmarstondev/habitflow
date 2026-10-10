@@ -1,0 +1,169 @@
+﻿[
+  {
+    "theme": "midnight",
+    "queries": ["mountain night stars landscape", "night sky mountain silhouette", "dark mountain range dusk"],
+    "focal": "50% 42%",
+    "tint": "rgba(10,14,12,.55)",
+    "scrim": 0.46,
+    "min_spread": 22,
+    "reject": []
+  },
+  {
+    "theme": "cyberpunk-2077",
+    "queries": ["city street night neon lights reflection", "night city traffic light trails", "city skyline night lights long exposure"],
+    "focal": "50% 38%",
+    "tint": "rgba(8,6,14,.5)",
+    "scrim": 0.4,
+    "min_spread": 24,
+    "pin": "8272f62b-8f4f-4330-a056-ffc3f276d912",
+    "reject": []
+  },
+  {
+    "theme": "cyber-lab",
+    "queries": ["data center server racks aisle", "server room cables", "computer room racks"],
+    "focal": "50% 45%",
+    "tint": "rgba(6,16,18,.52)",
+    "scrim": 0.46,
+    "min_spread": 20,
+    "reject": ["door", "soundproof", "office", "room interior"]
+  },
+  {
+    "theme": "ocean",
+    "queries": ["deep ocean water dark", "sea horizon dark blue", "underwater dark blue"],
+    "focal": "50% 50%",
+    "tint": "rgba(6,14,24,.55)",
+    "scrim": 0.48,
+    "min_spread": 18,
+    "pin": "b94ad1c1-08f8-4de5-9cf0-f8c6864177e4",
+    "reject": []
+  },
+  {
+    "theme": "forest",
+    "queries": ["pine forest trees sunlight trunks", "forest trees path sunlight", "woodland trees green summer"],
+    "focal": "50% 46%",
+    "tint": "rgba(8,20,14,.5)",
+    "scrim": 0.4,
+    "min_spread": 26,
+    "reject": ["fog", "foggy", "mist", "misty", "haze"]
+  },
+  {
+    "theme": "nature",
+    "queries": ["green field trees landscape", "hillside grass trees landscape", "meadow trees countryside", "woodland edge field"],
+    "focal": "50% 48%",
+    "tint": "rgba(14,24,14,.4)",
+    "scrim": 0.3,
+    "min_spread": 32,
+    "reject": ["cloud", "sky", "sunset", "sunrise", "golden hour", "farm", "cattle", "barn", "tractor", "wine", "winemaker", "hilltop"]
+  },
+  {
+    "theme": "frost",
+    "queries": ["snow covered mountain winter landscape", "winter forest snow trees", "snowy landscape trees"],
+    "focal": "50% 40%",
+    "tint": "rgba(10,22,34,.42)",
+    "scrim": 0.32,
+    "min_spread": 26,
+    "reject": []
+  },
+  {
+    "theme": "academia",
+    "queries": ["library bookshelves interior", "old library reading room shelves", "bookshelf interior wood"],
+    "focal": "50% 52%",
+    "tint": "rgba(22,16,10,.5)",
+    "scrim": 0.42,
+    "min_spread": 24,
+    "reject": ["pile", "stack", "closeup", "macro"]
+  },
+  {
+    "theme": "tokyo-night",
+    "queries": ["tokyo night city lights street", "japan city night neon street", "shibuya night crossing"],
+    "focal": "50% 44%",
+    "tint": "rgba(8,8,18,.5)",
+    "scrim": 0.42,
+    "min_spread": 24,
+    "reject": []
+  },
+  {
+    "theme": "cosmic",
+    "queries": ["milky way galaxy night sky stars", "star field night sky", "night sky stars long exposure"],
+    "focal": "50% 35%",
+    "tint": "rgba(8,8,22,.5)",
+    "scrim": 0.42,
+    "min_spread": 9,
+    "pin": "0cbd9a1e-2e02-4b11-a114-685708688afb",
+    "reject": ["observatory", "telescope", "dome", "alma", "eso", "vlt", "laser"]
+  },
+  {
+    "theme": "dark-rpg",
+    "queries": ["stone wall dark interior", "castle stone interior dark", "crypt stone chamber", "stone cellar vaulted"],
+    "focal": "50% 50%",
+    "tint": "rgba(16,10,20,.52)",
+    "scrim": 0.44,
+    "min_spread": 26,
+    "reject": ["herbs", "dried", "kitchen", "plant", "hanging", "cave painting", "rock art", "inscription", "alley", "street", "van", "car", "building exterior", "road", "outdoor", "damp", "wet"]
+  },
+  {
+    "theme": "spotify",
+    "queries": ["dark green leaves foliage", "jungle leaves dark green", "fern leaves dark green"],
+    "focal": "50% 45%",
+    "tint": "rgba(6,18,10,.52)",
+    "scrim": 0.46,
+    "min_spread": 24,
+    "reject": []
+  },
+  {
+    "theme": "love",
+    "queries": ["warm sunset sky clouds landscape", "golden sunset landscape hills", "dusk sky warm clouds"],
+    "focal": "50% 48%",
+    "tint": "rgba(28,12,16,.42)",
+    "scrim": 0.3,
+    "min_spread": 26,
+    "reject": ["silk", "fabric", "cloth", "textile"]
+  },
+  {
+    "theme": "pastel",
+    "queries": ["pastel sky soft colors", "soft pastel clouds sky", "gentle sunrise pastel"],
+    "focal": "50% 44%",
+    "tint": "rgba(28,22,34,.34)",
+    "scrim": 0.22,
+    "min_spread": 24,
+    "reject": ["city", "building", "street", "portrait", "flower", "beach", "sunflower"]
+  },
+  {
+    "theme": "rose-quartz",
+    "queries": ["pink wall", "pink texture", "pink paint texture"],
+    "focal": "50% 48%",
+    "tint": "rgba(28,12,22,.42)",
+    "scrim": 0.32,
+    "min_spread": 14,
+    "pin": "20829abf-cfb4-4be1-9efc-8bb1f177e399",
+    "reject": ["crystal", "gemstone", "mineral", "jewellery", "bead", "quartz", "specimen", "grape", "fruit", "still life", "food", "wine", "heart", "flower", "pencil", "baby", "backdrop decoration", "statue", "buddha"]
+  },
+  {
+    "theme": "pixel",
+    "queries": ["dark abstract geometric pattern", "dark tiles pattern", "dark mosaic pattern", "black geometric texture"],
+    "focal": "50% 50%",
+    "tint": "rgba(10,10,10,.58)",
+    "scrim": 0.62,
+    "min_spread": 16,
+    "reject": ["square", "blue", "cyan", "teal"]
+  },
+  {
+    "theme": "duolingo",
+    "queries": ["lawn grass green field", "green grass", "grass field green"],
+    "focal": "50% 40%",
+    "tint": "rgba(16,32,10,.32)",
+    "scrim": 0.26,
+    "min_spread": 26,
+    "pin": "4149c279-f32b-4325-b8e0-6caecd7c5541",
+    "reject": ["wine", "winemaker", "enviropixel", "wedding", "cross", "droplet", "bubble", "dew", "orange sulfer", "stocks-", "california"]
+  },
+  {
+    "theme": "duolingo-dark",
+    "queries": ["night sky stars dark blue", "starry night sky field", "dark night sky clouds stars"],
+    "focal": "50% 40%",
+    "tint": "rgba(8,18,8,.56)",
+    "scrim": 0.5,
+    "min_spread": 24,
+    "reject": ["house", "building", "barn", "cabin", "hut", "empty", "meadow", "bathing", "boys", "playing", "river", "people", "person", "child", "children", "crowd"]
+  }
+]

@@ -1,71 +1,102 @@
 # Third-party assets
 
-## Status: none installed
+## Status: 21 wallpapers installed
 
-**No wallpaper has been downloaded.** This file exists so the integration is
-unambiguous, not to imply an asset library that does not exist yet.
+One licensed image per canonical theme, committed to the repository and served
+from `frontend/public/wallpapers/`. Nothing is hotlinked — production never
+depends on a third-party host.
 
-The wallpaper *system* is implemented and shipped
-(`frontend/src/themes.atmosphere.css`, `frontend/src/wallpaper.css`). Every one
-of the 18 canonical themes has a `--wallpaper` token, a focal point and a tint.
-Those tokens currently resolve to `none`, so the shell renders exactly as it did
-before — nothing regresses because an asset is missing.
+Each file is cover-cropped to 1920×1080 and encoded as WebP by
+`tools/fetch_wallpapers.py`. `forest`, `frost` and `nature` also ship a
+hand-cropped 1080×2340 portrait, because their subject sits centre-frame and a
+landscape crop loses it entirely on a phone.
 
-## How to integrate an asset
+## How an asset gets here
 
-1. Place the file at `frontend/public/wallpapers/<theme-id>.webp`.
-2. In `frontend/src/themes.atmosphere.css`, change that theme's token:
+```
+tools\wallpaper-plan.json          # per theme: search terms, focal point, tint, scrim, pinned id
+tools\fetch_wallpapers.py          # search, screen, crop, encode, write the inventory
+tools\wallpaper_candidates.py      # optional: browse candidates and choose one by eye
+```
 
-   ```css
-   [data-theme='forest'] {
-     --wallpaper: url('/wallpapers/forest.webp');
-   }
-   ```
+`fetch_wallpapers.py` is **idempotent**: it skips a theme whose file already
+exists unless `--force` is passed. That matters because Openverse's relevance
+search is not reproducible — a re-run will otherwise replace a chosen asset with
+something plausible but wrong. Once a wallpaper has been picked by eye its id is
+pinned in the plan.
 
-That is the whole change. No component, class or layout is touched — the
-atmosphere layer, the composition-safe overlays and the portrait crop are already
-in place.
+## Licence policy
 
-## Required assets
+Assets must permit commercial use and derivatives:
 
-One per theme. Desktop ≥ 1920×1080; a separately cropped portrait (≈ 1080×2340)
-for `forest`, `frost` and `nature`, where the subject sits centre-frame.
+- **CC0 / Public Domain Mark** — no obligations.
+- **CC BY** — permitted, with attribution. Every file below records its source
+  page, so the credit is always recoverable.
+
+**Not** acceptable: share-alike terms (`by-sa`, which would reach the whole
+bundle), non-commercial or no-derivatives restrictions, scraped copies, images
+carrying a third-party watermark, or anything hotlinked at runtime.
+
+The pipeline enforces this rather than trusting the search index:
+
+- the licence filter excludes `by-sa` and every non-commercial variant;
+- a host blocklist rejects watermarked preview CDNs (StockSnap, pngtree,
+  EnviroPixel and others) that otherwise return as ordinary "large" results;
+- artwork, illustration, engraving and book-cover results are rejected by text;
+- a crop whose luma spread is too low is rejected, because fog, empty sky and
+  blurred gradients render as a grey card behind the shell;
+- the inventory stores `openverse_id`, the licence, the licence URL, the
+  creator and the retrieval date for every file.
+
+`frontend/src/themes.atmosphere.css` is generated from the inventory, and a
+test asserts every `--wallpaper` token resolves to a file that exists — so a
+token cannot point at art that was never committed.
+
+## Inventory
+
+| File | Source | Title | Credit | Licence | Retrieved | Direct |
+|---|---|---|---|---|---|---|
+| `academia.webp` | [page](https://commons.wikimedia.org/w/index.php?curid=71410375) | <div class='fn'> Harewood House The Main Library</div> | Michael D Beckwith | cc0 | 2026-10-10 | [file](https://upload.wikimedia.org/wikipedia/commons/9/9d/Harewood_House_The_Main_Library_%28218492215%29.jpeg) |
+| `cosmic.webp` | [page](https://commons.wikimedia.org/w/index.php?curid=14788791) | Panoramic Large and Small Magellanic Clouds | ESO/Y. Beletsky | by | 2026-10-10 | [file](https://upload.wikimedia.org/wikipedia/commons/5/59/Panoramic_Large_and_Small_Magellanic_Clouds.jpg) |
+| `cyber-lab.webp` | [page](https://www.rawpixel.com/image/5913365/image-lights-public-domain-technology) | Free power zone image | — | cc0 | 2026-10-10 | [file](https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHgxMTM2MTY5LWltYWdlLWt3dndhYThlLmpwZw.jpg) |
+| `cyberpunk-2077.webp` | [page](https://www.rawpixel.com/image/3303099/free-photo-image-city-lights-car-traffic) | drone shot neon-soaked streets night | — | cc0 | 2026-10-10 | [file](https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTA2L3Vwd2s2MTc1MjgyNC13aWtpbWVkaWEtaW1hZ2Uta293cW5rOWQuanBn.jpg) |
+| `dark-rpg.webp` | [page](https://wordpress.org/photos/photo/2826540ee8/) | A dimly lit, rustic interior features a large metal stove, rested on a stone foundation, against a blackened wall. The room’s walls are made of dark, aged wooden planks. To the right, wooden benches form a seating area, all hinting at a traditional sauna or smokehouse ambiance. | Javier Casares | cc0 | 2026-10-09 | [file](https://pd.w.org/2023/10/2826540ee85265489.73330813-2048x1540.jpg) |
+| `duolingo-dark.webp` | [page](https://www.rawpixel.com/image/3298280/free-photo-image-astronomy-cc0-creative-commons) | Original public domain image Wikimedia | — | cc0 | 2026-10-09 | [file](https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTA2L3Vwd2s2MjA3NTgwOS13aWtpbWVkaWEtaW1hZ2Uta293bzNxMmYuanBn.jpg) |
+| `duolingo.webp` | [page](https://www.rawpixel.com/image/5913771/image-public-domain-tree-green) | Free overview green grass field | — | cc0 | 2026-10-09 | [file](https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL3B4MTA5NjU3My1pbWFnZS1rd3Z3YmM4MS5qcGc.jpg) |
+| `forest-portrait.webp` | [page](https://wordpress.org/photos/photo/71268a76f7/) | Low-angle shot of a large tree canopy with sunlight filtering through vibrant green leaves. Great for concepts like eco-friendly living, summer shade, or peaceful woodland scenes. | Pixelium, Inc. | cc0 | 2026-10-10 | [file](https://pd.w.org/2025/08/71268a76f7c2d8198.25175363-2048x1365.jpg) |
+| `forest.webp` | [page](https://wordpress.org/photos/photo/71268a76f7/) | Low-angle shot of a large tree canopy with sunlight filtering through vibrant green leaves. Great for concepts like eco-friendly living, summer shade, or peaceful woodland scenes. | Pixelium, Inc. | cc0 | 2026-10-10 | [file](https://pd.w.org/2025/08/71268a76f7c2d8198.25175363-2048x1365.jpg) |
+| `frost-portrait.webp` | [page](https://commons.wikimedia.org/w/index.php?curid=74048921) | <div class='fn'> Luna Of The City</div> | Dawid Madziała | by | 2026-10-10 | [file](https://upload.wikimedia.org/wikipedia/commons/7/79/Luna_Of_The_City_%28135394373%29.jpeg) |
+| `frost.webp` | [page](https://commons.wikimedia.org/w/index.php?curid=74048921) | <div class='fn'> Luna Of The City</div> | Dawid Madziała | by | 2026-10-10 | [file](https://upload.wikimedia.org/wikipedia/commons/7/79/Luna_Of_The_City_%28135394373%29.jpeg) |
+| `love.webp` | [page](https://wordpress.org/photos/photo/461621d4ed/) | A scenic landscape featuring a sunset with vibrant rays extending from the horizon, illuminating the sky with warm colors. | Rafel Jesús | cc0 | 2026-10-10 | [file](https://pd.w.org/2022/02/461621d4edf4b7440.82049911-2048x1536.jpg) |
+| `midnight.webp` | [page](https://commons.wikimedia.org/w/index.php?curid=16053617) | Snow at Paranal Observatory | ESO/Y. Beletsky | by | 2026-10-10 | [file](https://upload.wikimedia.org/wikipedia/commons/f/fa/Snow_at_Paranal_Observatory.jpg) |
+| `nature-portrait.webp` | [page](https://www.rawpixel.com/image/3370099/free-photo-image-meadow-cc0-countryside) | Vincennes. Original public domain image | — | cc0 | 2026-10-09 | [file](https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvd2s3MTMxODA4NC1pbWFnZS1rcHFqOGp1Yy5qcGc.jpg) |
+| `nature.webp` | [page](https://www.rawpixel.com/image/3370099/free-photo-image-meadow-cc0-countryside) | Vincennes. Original public domain image | — | cc0 | 2026-10-09 | [file](https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvd2s3MTMxODA4NC1pbWFnZS1rcHFqOGp1Yy5qcGc.jpg) |
+| `ocean.webp` | [page](https://wordpress.org/photos/photo/45369d815a/) | A panoramic sea view from a rocky cliff in Quepos, with deep blue waves crashing against dark rocks and a cloudy horizon. | Magdalena Aguilar-Álvarez | cc0 | 2026-10-10 | [file](https://pd.w.org/2026/04/45369d815a0a21001.52898756-2048x956.jpg) |
+| `pastel.webp` | [page](https://wordpress.org/photos/photo/8136a70e3d/) | Sky at sunset with a mixture of pastel colors and soft clouds | kendallcalderon14 | cc0 | 2026-10-10 | [file](https://pd.w.org/2026/08/8136a70e3db771209.24289879-2048x1536.jpeg) |
+| `pixel.webp` | [page](https://wordpress.org/photos/photo/3069993d4c/) | Traditional Japanese “namako” wall featuring raised white plaster lines and dark tiles forming a geometric diamond pattern. | Sayaka Kosugi | cc0 | 2026-10-09 | [file](https://pd.w.org/2026/02/3069993d4cd7c1c2.09537422-2048x1536.jpg) |
+| `rose-quartz.webp` | [page](https://wordpress.org/photos/photo/922664f1ef/) | A stunning sunset over a mountainous landscape. The sky is awash with soft hues of pink, orange, and purple, creating a serene and picturesque scene. The mountains are silhouetted against the vibrant sky, with their dark, rolling forms providing a beautiful contrast to the bright, colorful clouds above. The trees at the base of the mountains are ba | Shalin Shah | cc0 | 2026-10-10 | [file](https://pd.w.org/2024/05/922664f1ef5aad4f9.67485122-2048x1152.jpg) |
+| `spotify.webp` | [page](https://wordpress.org/photos/photo/80469de45c/) | A cluster of small green buds sits among rich dark green leaves. The tightly packed buds are spherical and in early growth. A dark background highlights the fresh foliage. | Mutebi Ivan Junior | cc0 | 2026-10-10 | [file](https://pd.w.org/2026/04/80469de45c8e32e01.21776918-2048x1151.jpg) |
+| `tokyo-night.webp` | [page](https://www.rawpixel.com/image/5939817/restaurant-night-tokyo-japan) | Restaurant at Night, Tokyo, Japan | — | cc0 | 2026-10-10 | [file](https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvc2sxMDY0MC1pbWFnZS1rd3luc2FqcS5qcGc.jpg) |
+
+## Themes
 
 | Theme id | Atmosphere | Focal point |
 |---|---|---|
 | `midnight` | dark night landscape, distant peaks | `50% 42%` |
-| `cyberpunk-2077` | neon city at night, wet street | `50% 38%` |
-| `cyber-lab` | dark laboratory / server room | `50% 45%` |
+| `cyberpunk-2077` | neon city at night, aerial | `50% 38%` |
+| `cyber-lab` | server racks, rack lights | `50% 45%` |
 | `ocean` | deep water, low horizon | `50% 50%` |
-| `forest` | mist between trunks | `50% 46%` |
-| `nature` | open valley, soft light | `50% 48%` |
-| `frost` | snowfield, cold sky | `50% 40%` |
-| `academia` | dark library, lamp light | `50% 52%` |
+| `forest` | canopy from below | `50% 46%` |
+| `nature` | sunlit trees, light through leaves | `50% 48%` |
+| `frost` | snowfield and winter ridge | `50% 40%` |
+| `academia` | library interior, shelves | `50% 52%` |
 | `tokyo-night` | dense signage, rain | `50% 44%` |
-| `cosmic` | night sky, no horizon | `50% 35%` |
-| `dark-rpg` | dark interior, warm ember | `50% 50%` |
+| `cosmic` | star field, no horizon | `50% 35%` |
+| `dark-rpg` | dark timber interior | `50% 50%` |
 | `spotify` | deep green foliage | `50% 45%` |
-| `love` | soft dusk, warm | `50% 48%` |
-| `rose-quartz` | pale mineral surface | `50% 48%` |
-| `pixel` | abstract grid, very dark | `50% 50%` |
-| `duolingo` | bright grass, low sun | `50% 40%` |
-| `duolingo-dark` | night grass | `50% 40%` |
-
-## Licence requirements
-
-Assets **must** be:
-
-- Unsplash License or Pexels License (both permit commercial use without
-  attribution, though crediting the photographer is good practice), or
-- CC0 / public domain.
-
-**Not** acceptable: scraped copies, images with a non-commercial or
-no-derivatives restriction, or anything hotlinked at runtime. Every file must
-live in the repository so production never depends on a third-party host.
-
-For each file added, record a row below: filename, source URL, photographer,
-licence, and retrieval date.
-
-| File | Source | Photographer | Licence | Retrieved |
-|---|---|---|---|---|
-| _(none yet)_ | | | | |
+| `love` | sun rays over open field | `50% 48%` |
+| `rose-quartz` | sunset sky, soft pink | `50% 48%` |
+| `pixel` | dark geometric lattice | `50% 50%` |
+| `duolingo` | rolling green field | `50% 40%` |
+| `duolingo-dark` | night sky over hills | `50% 40%` |
+| `pastel` | pastel sunset sky | `50% 44%` |

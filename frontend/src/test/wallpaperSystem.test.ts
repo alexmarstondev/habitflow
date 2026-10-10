@@ -1,13 +1,17 @@
-import { describe, expect, it } from 'vitest'
+﻿import { describe, expect, it } from 'vitest'
 
 /**
- * The wallpaper system exists so licensed assets can be dropped in later
- * without touching a component. These guards make that promise falsifiable:
- * every canonical theme must declare an atmosphere, and the overlays that keep
- * text readable must be wired to the shell rather than left as dead CSS.
+ * Licensed wallpapers ship with the app. These guards make that safe to
+ * maintain: every canonical theme must declare an atmosphere, every token must
+ * name a file that is committed, and the overlays that keep text readable must
+ * be wired to the shell rather than left as dead CSS.
+ *
+ * `wallpaper-manifest.json` is generated from what is actually on disk by the
+ * fetch pipeline, so checking against it is the same as checking the disk —
+ * without pulling node builtins into a suite that is typechecked as app code.
  */
 
-const RAW = import.meta.glob('/src/**/*.{ts,tsx,css}', {
+const RAW = import.meta.glob('/src/**/*.{ts,tsx,css,json}', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -16,7 +20,9 @@ const RAW = import.meta.glob('/src/**/*.{ts,tsx,css}', {
 const THEME_SOURCE = RAW['/src/lib/theme.ts'] ?? ''
 const ATMOSPHERE = RAW['/src/themes.atmosphere.css'] ?? ''
 const WALLPAPER = RAW['/src/wallpaper.css'] ?? ''
+const THEMES_CSS = RAW['/src/themes.css'] ?? ''
 const MAIN = RAW['/src/main.tsx'] ?? ''
+const SHIPPED: string[] = JSON.parse(RAW['/src/wallpaper-manifest.json'] ?? '[]')
 
 /** The 18 canonical theme ids, read from the single registry. */
 const themeIds = [...THEME_SOURCE.matchAll(/id:\s*'([a-z0-9_-]+)'/g)].map((m) => m[1])
@@ -38,11 +44,21 @@ describe('per-theme atmosphere', () => {
     expect(missing).toEqual([])
   })
 
-  it('keeps every token at none until a real asset exists', () => {
-    // A URL with no file behind it renders as a broken background; the fallback
-    // gradient is what ships until licensed art is committed.
-    const urls = [...ATMOSPHERE.matchAll(/--wallpaper:\s*url\(/g)]
-    expect(urls).toHaveLength(0)
+  it('points every wallpaper token at a file that is actually committed', () => {
+    // The reverse of the old "everything is none" guard. Now that licensed art
+    // ships, a URL with no file behind it would render as a broken background
+    // in one theme only — which is exactly the bug this catches.
+    const urls = [...ATMOSPHERE.matchAll(/--wallpaper:\s*url\(['"]?\/wallpapers\/([^'")]+)/g)]
+    expect(urls).toHaveLength(themeIds.length)
+    const dangling = urls.map(([, file]) => file).filter((file) => !SHIPPED.includes(file))
+    expect(dangling).toEqual([])
+  })
+
+  it('gives the three centre-framed themes a portrait crop as well', () => {
+    // A landscape crop of a centred subject loses it entirely on a phone.
+    for (const id of ['forest', 'frost', 'nature']) {
+      expect(SHIPPED).toContain(`${id}-portrait.webp`)
+    }
   })
 
   it('states a focal point that is inside the image', () => {
@@ -56,12 +72,32 @@ describe('per-theme atmosphere', () => {
     }
   })
 
+  it('actually paints the token on an element nothing else claims', () => {
+    // The bug this exists to stop: the wallpaper layer was originally declared
+    // on `.os-shell::before`, which themes.css already owns at higher
+    // specificity for its `--theme-wallpaper` drift. Every token was declared,
+    // every file existed, and no photograph was ever displayed.
+    //
+    // So: the token must be referenced by a rule, and that rule's selector must
+    // not be one themes.css also styles.
+    const claimsToken = /\.os-main::before\s*\{[\s\S]*?var\(--wallpaper\)/
+    expect(WALLPAPER).toMatch(claimsToken)
+
+    const usedSelectors = [...WALLPAPER.matchAll(/^\.([a-z0-9-]+)::?(?:before|after)/gm)].map(
+      (m) => m[1],
+    )
+    for (const selector of usedSelectors) {
+      const claimedElsewhere = new RegExp(`\\[data-theme[^\\]]*\\] \\.${selector}::?(before|after)`)
+      expect(THEMES_CSS).not.toMatch(claimedElsewhere)
+    }
+  })
+
   it('keeps the atmosphere behind the shell, never over the text', () => {
-    // z-index:-1 on the pseudo-elements is what guarantees this. Without it a
-    // wallpaper would cover the sidebar and every label on the page.
-    expect(WALLPAPER).toMatch(/\.os-shell::before[\s\S]*?z-index:\s*-1/)
-    expect(WALLPAPER).toMatch(/\.os-shell::after[\s\S]*?z-index:\s*-1/)
+    // z-index:-1 on the layer is what guarantees this. Without it a wallpaper
+    // would cover the content and every label on the page.
+    expect(WALLPAPER).toMatch(/\.os-main::before\s*\{[\s\S]*?z-index:\s*-1/)
     expect(WALLPAPER).toMatch(/pointer-events:\s*none/)
+    expect(WALLPAPER).toMatch(/\.os-main\s*>\s*\*\s*\{[^}]*z-index:\s*1/)
   })
 
   it('overlays the wallpaper so text stays legible', () => {
