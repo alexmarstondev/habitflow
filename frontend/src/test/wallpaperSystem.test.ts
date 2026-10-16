@@ -8,8 +8,9 @@
  * mode is silent — a stray full-page backdrop looks like a deliberate choice in
  * a screenshot, and nothing else in the suite would object.
  *
- * The licensed photographs in `public/wallpapers/` are deliberately NOT wired
- * to anything. They stay on disk with their licence inventory intact; see
+ * The licensed photographs in `public/wallpapers/` appear in exactly one place —
+ * as the preview thumbnail on each theme card in the Appearance gallery — and
+ * never as a backdrop. They keep their licence inventory; see
  * `docs/THIRD_PARTY_ASSETS.md`.
  */
 
@@ -42,6 +43,15 @@ describe('illustration scope', () => {
     // by editing this file, these assertions fail and force a deliberate change.
     const urls = [...ATMOSPHERE.matchAll(/--wallpaper:\s*url\(/g)]
     expect(urls).toEqual([])
+  })
+
+  it('uses the photographs only as theme previews, never as a backdrop', () => {
+    // One allowed consumer: the Appearance gallery's card thumbnails. A second
+    // consumer means a photograph has escaped into the shell again.
+    const consumers = files.filter(
+      (file) => !file.includes('/test/') && /["'`]\/wallpapers\//.test(read(file)),
+    )
+    expect(consumers).toEqual(['/src/views/SettingsPage.tsx'])
   })
 
   it('mounts the artwork in exactly one component', () => {

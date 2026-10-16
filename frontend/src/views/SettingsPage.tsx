@@ -103,25 +103,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
              className={`theme-card ${theme === meta.id ? 'active' : ''}`}
              onClick={() => onThemeChange(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
-            <span className="theme-preview-top">
-              <span className="theme-preview-dot" style={{ background: meta.swatch.accent }} />
-              <span className="theme-preview-lines">
-                <i style={{ background: meta.swatch.ink }} />
-                <i style={{ background: meta.swatch.ink }} />
-              </span>
-            </span>
-            <i className="tp-sidebar" style={{ background: meta.swatch.surface }} />
-            <i className="tp-chart">
-                {[0.35, 0.6, 0.85, 0.5].map((alpha, index) => (
-                  <em key={index} style={{
-                    background: meta.swatch.accent,
-                    opacity: alpha,
-                    height: `${30 + index * 18}%`,
-                  }} />
-                ))}
-              </i>
-              <i className="tp-btn" style={{ background: meta.swatch.accent }} />
-              <i className="tp-card" style={{ background: meta.swatch.surface }} />
+              <img className="tp-photo" src={`/wallpapers/${meta.id}.webp`} alt="" loading="lazy" decoding="async" />
+              <span className="tp-scrim" />
+              <span className="tp-accent" style={{ background: meta.swatch.accent }} />
             </span>
             <div className="theme-card-info">
               <div className="theme-card-title">

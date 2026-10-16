@@ -527,12 +527,10 @@
 .theme-card b{color:var(--ink);font-size: var(--font-size-label);margin-top: var(--sp-4)}
 .theme-card small{font-size: var(--font-size-micro-9);opacity:.85}
 .theme-check{position:absolute;top:9px;inset-inline-end:9px;color:var(--accent-bright)}
-.theme-preview{position:relative;display:block;height:86px;border-radius:10px;overflow:hidden;border:1px solid rgba(0,0,0,.2)}
-.tp-sidebar{position:absolute;top:0;bottom:0;inset-inline-start:0;width:26%}
-.tp-chart{position:absolute;inset-inline-start:32%;bottom:12%;display:flex;align-items:flex-end;gap: var(--sp-4);width:34%;height:56%}
-.tp-chart em{flex:1;border-radius:2px}
-.tp-btn{position:absolute;top:12%;inset-inline-end:9%;width:30%;height:14%;border-radius:6px}
-.tp-card{position:absolute;top:36%;inset-inline-end:9%;width:30%;height:42%;border-radius:7px}
+.theme-preview{position:relative;display:block;height:104px;border-radius:10px;overflow:hidden;border:1px solid rgba(0,0,0,.25);background:var(--surface-2)}
+.tp-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tp-scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.55),transparent 58%)}
+.tp-accent{position:absolute;inset-inline:0;bottom:0;height:3px}
 .theme-card-info{display:grid;gap: var(--sp-4);margin-top: var(--sp-4)}
 .theme-swatches{display:flex;gap: var(--sp-4)}
 .theme-swatches span{width:18px;height:18px;border-radius:5px;border:1px solid rgba(255,255,255,.12);transition:transform .15s ease}

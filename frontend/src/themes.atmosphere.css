@@ -6,7 +6,7 @@
    competes with the data, repeats across screens, and turns each page into the
    same image with different numbers on it.
 
-   Zenstra's art direction now puts illustration in exactly one place — the Home
+   Zentra's art direction now puts illustration in exactly one place — the Home
    welcome section — via `components/Hero/WelcomeArt.tsx`, which renders an
    inline SVG contained inside that section. There is deliberately no
    full-surface image layer anywhere in the shell.
@@ -15,10 +15,10 @@
    a backdrop again without re-inventing the plumbing, and so nothing that
    reads these tokens silently resolves to a missing file.
 
-   The 21 licensed WebP files in `frontend/public/wallpapers/` are kept on disk
-   and fully attributed in `docs/THIRD_PARTY_ASSETS.md`, but they are NOT wired
-   to any token: nothing renders them. Delete them once the licensing position
-   is settled.
+   The 21 licensed WebP files in `frontend/public/wallpapers/` are fully
+   attributed in `docs/THIRD_PARTY_ASSETS.md`. They are wired to exactly one
+   surface — the preview thumbnail on each theme card in the Appearance gallery
+   — and to no backdrop token: `--wallpaper` stays `none` for every theme.
    ========================================================================= */
 
 :root,

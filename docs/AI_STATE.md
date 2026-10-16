@@ -1233,9 +1233,10 @@ state. Forest/cyberpunk/cosmic retain their own hues.
 
 **Global photographic wallpaper removed.** `wallpaper.css` deleted, its import
 removed, `--wallpaper` pinned to `none` in every theme. The 21 licensed files
-stay on disk, attributed, and are rendered nowhere — see
-`docs/THIRD_PARTY_ASSETS.md`, which now also corrects the licence record: four
-files are **CC BY**, not CC0 as an earlier commit message claimed.
+stay on disk and attributed — see `docs/THIRD_PARTY_ASSETS.md`, which now also
+corrects the licence record: four files are **CC BY**, not CC0 as an earlier
+commit message claimed. They are rendered on exactly one surface: the preview
+thumbnail on each Appearance theme card (§3.10), never as a backdrop.
 
 **Home artwork.** `components/Hero/welcome-mountains.svg` is an authored,
 resolution-independent layered ridge scene, inlined via `?raw`, mounted **only**
@@ -1296,9 +1297,9 @@ stops sticking.
 opacity: locked = dashed hairline, in-progress = accent-tinted solid edge,
 unlocked = success-tinted edge.
 
-**Verification after this pass:** frontend 207 tests / 23 files, `eslint` clean,
-`tsc -b && vite build` clean; the 18-route × 4-viewport sweep
-(`qa-capture.mjs`, 72 combinations) reports no overflow or undersized tap
+**Verification after this pass:** frontend 208 tests / 23 files, `eslint` clean,
+`tsc -b && vite build` clean; the 19-route × 4-viewport sweep
+(`qa-capture.mjs`, 76 combinations) reports no overflow or undersized tap
 targets. Routes inspected by screenshot: Home (desktop + mobile), Activity
 (2-col desktop), Appearance, Achievements, Progress, Profile, Focus.
 
@@ -1328,6 +1329,15 @@ Driven by a full 19-route × 4-viewport capture reviewed as contact sheets
 - **Landing nav tap targets.** The `.lh-links` anchors were 21px tall / 26px
   wide — under the 30px floor on touch. Given `min-height: 34px` and inline
   padding.
+- **Theme gallery previews.** Each Appearance theme card's preview was a
+  synthetic mini-UI mock (sidebar + chart + button spans). It is now a landscape
+  photograph (`/wallpapers/<id>.webp`) with a bottom scrim and the theme's accent
+  bar — the layout the reference sheet shows. The old `theme-preview-top` /
+  `tp-sidebar` / `tp-chart` / `tp-btn` / `tp-card` rules are gone;
+  `.theme-preview` grew 86px → 104px. `wallpaperSystem.test.ts` gained a guard:
+  the `"/wallpapers/"` path may appear in exactly one non-test source file
+  (`SettingsPage.tsx`), so a photograph can never silently escape into the shell
+  again.
 
 ### 3.9 Still outstanding
 
