@@ -97,84 +97,71 @@
 .pc-panel > .page-view .page-header { padding-top: 0; }
 
 /* ----------------------------- PART 9 — premium theme cards -----------------
-   Smooth border warming, animated outline/glow (gradient mask), and a subtle
-   preview scale/brightness transition. Calm, Linear/Apple feel — no childish pop.
+   Compact gallery. The previous build used 224px tracks with 190px cards and a
+   104px preview, so eighteen themes needed several screens of scrolling and the
+   preview was the loudest thing in the card. Now: four predictable columns on a
+   wide viewport, one fixed card height, and a preview that stays inside the
+   card and yields to the name.
+
    Higher-specificity selectors (.theme-gallery .theme-card*) win over ui.css. */
 .theme-gallery .theme-card {
   overflow: hidden;
+  gap: var(--sp-6);
+  padding: var(--sp-8);
+  min-height: 0;
   border-color: var(--line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 92%, #fff 4%), var(--surface-2));
+  background: var(--surface-2);
   transition:
-    transform var(--motion-normal) var(--ease-emphasized),
     border-color var(--motion-normal) var(--ease-standard),
-    box-shadow var(--motion-normal) var(--ease-standard),
-    background-color var(--motion-normal) var(--ease-standard);
+    background-color var(--motion-normal) var(--ease-standard),
+    box-shadow var(--motion-normal) var(--ease-standard);
 }
-/* animated gradient outline that fades + scales in on hover / active */
+/* No animated gradient outline. With eighteen cards on screen at once it turned
+   the grid into a field of glow; a border is enough to say "this one". */
 .theme-gallery .theme-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: var(--sp-2);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-bright) 85%, transparent), transparent 55%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transform: scale(0.97);
-  transition:
-    opacity var(--motion-normal) var(--ease-standard),
-    transform var(--motion-normal) var(--ease-emphasized);
-  pointer-events: none;
+  content: none;
 }
 .theme-gallery .theme-card:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--accent-bright) 55%, var(--line));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 18px 40px -22px rgba(0, 0, 0, 0.6),
-    0 0 0 1px color-mix(in srgb, var(--accent-bright) 30%, transparent),
-    0 0 26px -6px var(--accent-glow);
+  transform: none;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--surface-2) 88%, var(--accent) 4%);
+  box-shadow: 0 6px 18px -14px rgba(0, 0, 0, 0.55);
 }
 .theme-gallery .theme-card:hover::after {
-  opacity: 1;
-  transform: scale(1);
+  opacity: 0;
 }
-/* subtle preview transition — the swatch breathes a little */
 .theme-gallery .theme-card .theme-preview {
-  transition:
-    transform var(--motion-slow) var(--ease-emphasized),
-    filter var(--motion-slow) var(--ease-standard);
+  transition: border-color var(--motion-normal) var(--ease-standard);
 }
 .theme-gallery .theme-card:hover .theme-preview {
-  transform: scale(1.035);
-  filter: saturate(1.08) brightness(1.04);
+  transform: none;
+  filter: none;
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
-/* keep active (selected) state premium + glowing, but calmer than hover */
+/* Selected: a 2px accent edge plus a faint tint. Restrained on purpose — the
+   brief asks for an elegant selected state, not a spotlight. */
 .theme-gallery .theme-card.active {
-  border-color: var(--accent-bright);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, var(--surface-2)), var(--surface-2));
-  box-shadow:
-    0 0 0 1px var(--accent-bright),
-    0 12px 30px -16px var(--accent-glow);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .theme-gallery .theme-card.active::after {
-  opacity: 1;
-  transform: scale(1);
+  opacity: 0;
 }
 .theme-gallery .theme-card.active:hover {
-  transform: translateY(-4px);
+  transform: none;
 }
 
 .theme-gallery .theme-card {
-  min-height: 190px;
+  min-height: 0;
   padding: var(--sp-8);
   text-align: right;
 }
 
+/* The preview is a hint of the palette, not the subject of the card: 104px made
+   it the loudest element in an otherwise text-led card. */
 .theme-gallery .theme-card .theme-preview {
-  height: 104px;
+  height: 62px;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -227,11 +214,24 @@
 }
 
 .theme-card-hint {
-  display: block;
-  min-height: 28px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 0;
   color: var(--muted);
   font-size: var(--font-size-micro-10);
-  line-height: 1.55;
+  line-height: 1.5;
+}
+
+/* Even card heights: the hint and concept clamp to a fixed number of lines so
+   eighteen cards form a predictable grid instead of a ragged one. */
+.theme-card-concept {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 1.4em;
 }
 
 .theme-gallery .theme-card.active .theme-card-title small {

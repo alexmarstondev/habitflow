@@ -1,12 +1,33 @@
 # Third-party assets
 
-## Status: 21 wallpapers installed
+## Status: 21 wallpapers retained but NOT in use
 
-One licensed image per canonical theme, committed to the repository and served
-from `frontend/public/wallpapers/`. Nothing is hotlinked — production never
-depends on a third-party host.
+The 21 files are still committed and fully attributed below. **None of them is
+rendered anywhere.** They were built to sit behind the whole content area, which
+is not the design Zenstra wants: a landscape photograph behind every route
+competes with the data and makes each page the same image with different numbers
+on it.
 
-Each file is cover-cropped to 1920×1080 and encoded as WebP by
+Current art direction puts illustration in exactly one place — the Home welcome
+section — via `frontend/src/components/Hero/welcome-mountains.svg`, an inline SVG
+authored in-repo. It needs no licence entry because no third-party work is
+involved.
+
+- `frontend/src/wallpaper.css` has been **deleted**; it was the full-page layer.
+- Its import is gone from `frontend/src/main.tsx`.
+- `frontend/src/themes.atmosphere.css` now resolves `--wallpaper: none` for every
+  theme. Nothing consumes the token.
+- `frontend/src/wallpaper-manifest.json` still lists the files so a test can prove
+  no token points at missing art.
+- `frontend/src/test/wallpaperSystem.test.ts` asserts the shell, Dashboard and
+  the atmosphere sheet contain no `--wallpaper` usage at all.
+
+The files are kept rather than deleted because the licensing work is sound and
+the decision to keep or remove them is a product call, not a technical one.
+Deleting them would invalidate this inventory; that is a deliberate next step,
+not an oversight.
+
+Each retained file is cover-cropped to 1920×1080 and encoded as WebP by
 `tools/fetch_wallpapers.py`. `forest`, `frost` and `nature` also ship a
 hand-cropped 1080×2340 portrait, because their subject sits centre-frame and a
 landscape crop loses it entirely on a phone.
@@ -48,9 +69,17 @@ The pipeline enforces this rather than trusting the search index:
 - the inventory stores `openverse_id`, the licence, the licence URL, the
   creator and the retrieval date for every file.
 
-`frontend/src/themes.atmosphere.css` is generated from the inventory, and a
-test asserts every `--wallpaper` token resolves to a file that exists — so a
-token cannot point at art that was never committed.
+`frontend/src/themes.atmosphere.css` now pins every `--wallpaper` to `none`, and
+`wallpaperSystem.test.ts` asserts that no shell or Dashboard stylesheet
+references the token — so an accidental re-enable fails loudly rather than
+silently repainting every route.
+
+**Licence mix.** 17 of the 21 files are CC0. Four — `cosmic.webp`,
+`frost.webp`, `frost-portrait.webp` and `midnight.webp` — are **CC BY** and
+require attribution if they are ever used. The table below records the creator,
+source page and licence URL for each, so the credit is recoverable. An earlier
+commit message described the whole set as CC0/PD; that was wrong for these four
+and the table is the accurate record.
 
 ## Inventory
 

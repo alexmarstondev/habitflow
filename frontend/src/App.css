@@ -90,14 +90,24 @@
 .participation-row.me{border-color:var(--red-soft)}
 .participation-row span{font-size: var(--font-size-caption);color:var(--muted)}
 .leaderboard{display:grid;gap: var(--sp-8)}
-.lb-podium{display:flex;justify-content:center;align-items:flex-end;gap: var(--sp-8);margin: var(--sp-4) 0 var(--sp-20);padding: var(--sp-20) var(--sp-6) 0}
-.lb-podium__col{display:grid;justify-items:center;gap: var(--sp-8);flex:1;max-width:140px;padding-top: var(--sp-10)}
-.lb-podium__col--1{order:2;padding-top: 0}
+/* The podium is the hierarchy, not decoration: three pedestals of different
+   heights, first place tallest and centred, each tinted by its medal colour so
+   the ranking reads before any number is parsed. */
+.lb-podium{display:flex;justify-content:center;align-items:flex-end;gap: var(--sp-12);margin:0 0 var(--sp-20);padding: var(--sp-24) var(--sp-16) 0;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius-lg);overflow:hidden}
+.lb-podium__col{display:grid;justify-items:center;gap: var(--sp-6);flex:1;max-width:160px;min-width:0}
+.lb-podium__col--1{order:2}
 .lb-podium__col--2{order:1}
 .lb-podium__col--3{order:3}
-.lb-podium__crown{display:inline-flex;color:var(--red-bright)}
+.lb-podium__crown{display:inline-flex;margin-bottom: var(--sp-2)}
+.lb-podium__col--1 .lb-podium__crown{color:var(--rank-1-ink)}
+.lb-podium__col--2 .lb-podium__crown{color:var(--muted)}
+.lb-podium__col--3 .lb-podium__crown{color:var(--rank-3-ink)}
 .lb-podium__name{font-size: var(--font-size-label);font-weight:600;color:var(--ink);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb-podium__xp{font-family:var(--mono);font-size: var(--font-size-caption);color:var(--muted)}
+.lb-podium__base{display:flex;align-items:flex-start;justify-content:center;width:100%;margin-top: var(--sp-4);padding-top: var(--sp-8);border-radius:var(--radius) var(--radius) 0 0;font:700 15px var(--mono)}
+.lb-podium__col--1 .lb-podium__base{height:76px;color:var(--rank-1-ink);background:var(--rank-1-bg)}
+.lb-podium__col--2 .lb-podium__base{height:56px;color:var(--rank-2-ink);background:var(--rank-2-bg)}
+.lb-podium__col--3 .lb-podium__base{height:44px;color:var(--rank-3-ink);background:var(--rank-3-bg)}
 .lb-list{display:grid;gap: var(--sp-8)}
 .lb-row{display:grid;grid-template-columns:30px 42px minmax(0,1fr) auto auto auto;align-items:center;gap: var(--sp-10);padding: var(--sp-10) var(--sp-12);background:var(--surface);border:1px solid var(--line-soft);border-radius:14px;transition:border-color .18s ease,transform .18s ease}
 .lb-row:hover{transform:translateY(-1px);border-color:var(--line)}

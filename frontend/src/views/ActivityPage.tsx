@@ -239,6 +239,8 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
       </div>
     </header>
 
+    <div className="activity-layout">
+    <div className="activity-main">
     {days && !errored && <section className="activity-timeline" aria-labelledby="activity-timeline-title">
       <div className="activity-timeline-head">
         <div><span className="section-label">ACTIVITY FEED</span><h2 id="activity-timeline-title">رویدادهای اخیر</h2></div>
@@ -366,7 +368,10 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         </div>
       </section> : null}
 
-      {summary && <section className="stat-strip">
+    </>)}
+    </div>
+    <aside className="activity-side">
+      {days && summary && <section className="stat-strip activity-stats">
         <StatBlock label="استریک فعالیت" value={<>{toFa(summary.current_streak)} روز</>} />
         <StatBlock label="روزهای فعال" value={toFa(summary.active_days)} />
         <StatBlock label="مجموع امتیاز رشد" value={toFa(summary.total_xp)} />
@@ -375,6 +380,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         {summary.best_day && <StatBlock label="بهترین روز" value={faShortDate(summary.best_day.date)} />}
         {summary.best_weekday != null && <StatBlock label="پرکاربردترین روز هفته" value={WEEKDAYS_FA[summary.best_weekday]} />}
       </section>}
-    </>)}
+    </aside>
+    </div>
   </div>
 }

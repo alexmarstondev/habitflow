@@ -104,15 +104,18 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
   if (loading) return <PageSkeleton title cards={3} />
   if (error && !rows.length) return <ErrorState message={error} />
   if (!groups.length) return (
-    <EmptyState
-      variant="groups"
-      icon={<Swords size={24} />}
-      title="هنوز در هیچ چالش گروهی نیستی"
-      description="ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده."
-      action={<Button variant="secondary" onClick={() => void refreshGroups()}>تلاش دوباره</Button>}
-    >
-      {telegramName && <small>شناسه تلگرام: {telegramName}</small>}
-    </EmptyState>
+    <div className="page-view groups-view">
+      <div className="page-header"><div><span className="section-label">ACCOUNTABILITY ARENA</span><h1>گروه‌های <em>من</em></h1></div><button className="btn ghost" onClick={() => void refreshGroups()}>به‌روزرسانی</button></div>
+      <EmptyState
+        variant="groups"
+        icon={<Swords size={24} />}
+        title="هنوز در هیچ چالش گروهی نیستی"
+        description="ربات را به یک گروه تلگرامی اضافه کن. اگر قبلاً با ربات کار کرده باشی، حضورت در گروه به‌صورت خودکار دنبال می‌شود — بدون نیاز به /join. هر روز با /checkin لیستت را تحویل بده."
+        action={<Button variant="secondary" onClick={() => void refreshGroups()}>تلاش دوباره</Button>}
+      >
+        {telegramName && <small>شناسه تلگرام: {telegramName}</small>}
+      </EmptyState>
+    </div>
   )
 
   const group = groups.find((g) => g.id === selected)

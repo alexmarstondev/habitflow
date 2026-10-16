@@ -50,9 +50,11 @@ const CSS_HEX_BUDGET: Record<string, number> = {
   // in that theme's own colour rather than a neutral grey. This is a theme
   // definition, the same category as the accent it sits beside.
   'themes.atmosphere.css': 19,
-  // One mask gradient. `#000` here is an alpha channel, not a colour - it
-  // defines the falloff of the wallpaper's reveal, and there is no token for it.
-  'wallpaper.css': 1,
+  // Eight `#000` stops across four mask gradients on the Home welcome
+  // artwork. These are alpha channels — they define where the illustration
+  // fades out — and there is no token for an opaque mask stop. Same reasoning
+  // as the old wallpaper.css entry.
+  'views/Dashboard.css': 8,
   'ui.css': 5,
   'views/Profile.css': 2,
 }

@@ -24,7 +24,11 @@ export const THEMES: ThemeMeta[] = [
   },
   {
     id: 'midnight', emoji: '🌑', label: 'نیمه‌شب', hint: 'تاریک حرفه‌ای و عمیق', kind: 'dark',
-    category: 'core', concept: 'برند اصلی زنترا', swatch: { bg: '#07090a', surface: '#0d1211', accent: '#10b981', ink: '#ffffff' },
+    // These four mirror the tokens in themes.css, not free choices: the swatch
+    // is written as an inline style in the theme gallery, the quick-theme menu
+    // and Settings, so it paints regardless of the cascade. Midnight showing
+    // green here is the same bug as a green Midnight in CSS.
+    category: 'core', concept: 'برند اصلی زنترا', swatch: { bg: '#0a0a0c', surface: '#131317', accent: '#c2413a', ink: '#ffffff' },
   },
   {
     id: 'spotify', emoji: '●', label: 'اسپاتیفای تاریک', hint: 'تیره، موسیقایی و پرانرژی', kind: 'dark',

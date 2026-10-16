@@ -190,6 +190,13 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .switch.on{background:color-mix(in srgb,var(--accent) 26%,var(--surface));border-color:var(--accent)}
 .switch.on i{background:var(--accent);transform:translateX(-18px)}
 .switch-row.is-disabled{opacity:.6}
+/* The visual track is 44x26, which is under a comfortable thumb target. Keep
+   the drawn size and expand only the hit area, so the switch still looks like a
+   switch but is reliably tappable on a phone. */
+@media (pointer:coarse){
+  .switch{height:30px}
+  .switch::after{content:"";position:absolute;inset:-9px -2px}
+}
 
 /* Segmented control ------------------------------------------------------ */
 .segmented{display:inline-flex;gap: var(--sp-4);padding: var(--sp-4);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);max-width:100%;flex-wrap:wrap}

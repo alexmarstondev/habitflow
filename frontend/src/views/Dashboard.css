@@ -38,12 +38,63 @@
 /* ---------- identity / top context ---------- */
 
 .home-header {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 14px 16px;
   padding: 4px 2px 14px;
   border-bottom: 1px solid var(--line-soft);
+}
+
+/* The welcome artwork is a background layer OF THE WELCOME SECTION and nothing
+   else. `.home-header` is the mounting point because it owns the greeting; the
+   art extends downward across the hero card, so the hero is explicitly lifted
+   above it (see `.home-hero` below) rather than relying on paint order.
+
+   There is no full-page image layer in the shell — this is bounded by the
+   mask, which fades the scene out before it reaches the cards below. */
+.welcome-art {
+  position: absolute;
+  inset: -28px -32px -430px -32px;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 18px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 88%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 88%);
+}
+
+/* The hero card must sit above art that overlaps it. */
+.home-hero {
+  position: relative;
+  z-index: 1;
+}
+
+.welcome-art__inner,
+.welcome-art__inner svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Content sits above the art. */
+.home-header > *:not(.welcome-art) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 720px) {
+  /* On a phone the art is a narrow column, so the composition is cropped to the
+     ridges rather than scaled: `slice` keeps the vector at full size and the
+     SVG's own focal band decides what survives. */
+  .welcome-art {
+    inset: -20px -20px -300px -20px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 76%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 76%);
+    opacity: .92;
+  }
 }
 
 .home-avatar-action {

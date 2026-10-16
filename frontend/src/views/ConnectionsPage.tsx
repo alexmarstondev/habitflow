@@ -98,7 +98,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
 
   return <div className={`page-view ${embedded ? 'connections-embedded' : ''}`.trim()}>
     {!embedded && <header className="page-header">
-      <div><span className="section-label">INTEGRATIONS</span><h1>Connections</h1></div>
+      <div><span className="section-label">INTEGRATIONS</span><h1>اتصال‌های <em>بیرونی</em></h1></div>
     </header>}
     <p className="page-sub">وضعیت واقعی هر اتصال اینجا نمایش داده می‌شود؛ چیزی «متصل» نشان داده نمی‌شود مگر اینکه واقعاً وصل باشد.</p>
     <aside className="telegram-invite-card">
@@ -123,7 +123,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
           <span className="conn-emoji"><Plane size={18} /></span>
           <b>Telegram</b>
           {telegram?.connected
-            ? <i className="chip-on"><Check size={14} /> متصل ({telegram.mode === 'native' ? 'حساب اصلی' : 'linked'})</i>
+            ? <i className="chip-on"><Check size={14} /> متصل ({telegram.mode === 'native' ? 'حساب اصلی' : 'وصل‌شده'})</i>
             : <i className="chip-off">اتصال تلگرام قطع است</i>}
         </div>
         <p>
@@ -142,7 +142,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
           )}
           {!telegram?.connected && (
             <button className="primary" onClick={() => void doTelegramLink()} disabled={busy === 'telegram:link'}>
-              <Link2 size={14} /> {telegram ? 'Reconnect Telegram' : 'Connect Telegram'}
+              <Link2 size={14} /> {telegram ? 'اتصال دوبارهٔ تلگرام' : 'اتصال تلگرام'}
             </button>
           )}
         </div>
@@ -184,16 +184,16 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
             )}
             <div className="conn-snapshot">
               {info.connection?.snapshot?.week_events != null && (
-                <div><small>This week</small><b>{String(info.connection.snapshot.week_events)} contributions</b></div>
+                <div><small>این هفته</small><b>{String(info.connection.snapshot.week_events)} مشارکت</b></div>
               )}
               {info.connection?.snapshot?.public_repos != null && (
-                <div><small>Public repos</small><b>{String(info.connection.snapshot.public_repos)}</b></div>
+                <div><small>مخزن‌های عمومی</small><b>{String(info.connection.snapshot.public_repos)}</b></div>
               )}
-              <div><small>Last sync</small><b><StatValue value={info.connection?.last_synced_at ? new Date(info.connection.last_synced_at).toLocaleDateString(PERSIAN_LATN) : null} empty="هنوز همگام نشده" /></b></div>
+              <div><small>آخرین همگام‌سازی</small><b><StatValue value={info.connection?.last_synced_at ? new Date(info.connection.last_synced_at).toLocaleDateString(PERSIAN_LATN) : null} empty="هنوز همگام نشده" /></b></div>
             </div>
             <div className="conn-actions">
               <button onClick={() => void doSync(info)} disabled={syncing}>
-                {syncing ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />} Sync now
+                {syncing ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />} همگام‌سازی
               </button>
               <button className="danger" onClick={() => void doDisconnect(info)} disabled={busy === `${info.provider}:disconnect`}>
                 <Trash2 size={14} /> قطع اتصال

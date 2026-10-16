@@ -1206,13 +1206,171 @@ New guards assert the token is painted on an element no other stylesheet claims,
 and that every token resolves to a committed file (via a generated
 `wallpaper-manifest.json`, so the check needs no node types in app code).
 
-### 3.8 Not yet started
+### 3.8 Comprehensive redesign pass — IN PROGRESS (uncommitted)
 
-- ❌ Appearance gallery, Leaderboard podium, achievements progression journey,
-  Groups/Telegram, Admin, Settings consolidation, Landing/GSAP storytelling.
-- ❌ Mobile is still a shrunk desktop, not a separately designed composition.
-- ❌ Screenshot review of the remaining nine captured routes.
-- ⛔ Production deploy: blocked, awaiting the two human answers in *Known blockers*.
+Direction corrected by explicit instruction: **Midnight is red/black, not
+emerald**, and photographic backdrops are wrong for this product.
+
+**Midnight restored to red and black.** The earlier emerald change had reached
+four independent places, which is why fixing one did nothing:
+
+1. `themes.css` had **two** `[data-theme='midnight']` blocks with identical
+   specificity, and `data-theme` is set on `<html>` — the same element `:root`
+   matches — so source order alone decided the winner. The duplicate is deleted;
+   one block at the end of the file now owns the theme.
+2. `lib/theme.ts` holds the registry swatch, written as an **inline style** by
+   the gallery, quick-theme menu and Settings, so CSS changes never reached it.
+3. `--metric-focus`, `--chart-1`, `--success` and the `--heat-*` ramp are
+   emerald in the global `:root` block and Midnight never overrode them, so the
+   focus ring, first chart series and activity heatmap stayed green on a
+   "red" theme.
+4. `--red`/`--red-bright`/`--red-soft` are aliases of `--accent`, so they now
+   follow crimson automatically.
+
+Verified in the browser: accent `#c2413a`, bg `#0a0a0c`, red heat/chart/metric,
+orange-red `--danger` so errors never read as brand, green `--success` kept as a
+state. Forest/cyberpunk/cosmic retain their own hues.
+
+**Global photographic wallpaper removed.** `wallpaper.css` deleted, its import
+removed, `--wallpaper` pinned to `none` in every theme. The 21 licensed files
+stay on disk, attributed, and are rendered nowhere — see
+`docs/THIRD_PARTY_ASSETS.md`, which now also corrects the licence record: four
+files are **CC BY**, not CC0 as an earlier commit message claimed.
+
+**Home artwork.** `components/Hero/welcome-mountains.svg` is an authored,
+resolution-independent layered ridge scene, inlined via `?raw`, mounted **only**
+inside `.home-header` and masked so it cannot bleed. The RTL scrim is on the
+right, where the greeting actually sits.
+
+**Layout and correctness fixes found by measuring, not by reading source:**
+
+- `.os-content` used `margin: auto` inside a flex column, so **every short page
+  was vertically centred** — Leaderboard floated ~240px below the fold. One
+  token, whole-app effect.
+- 360px viewports scrolled horizontally on every route: the topbar's children
+  needed ~387px. Fixed with a narrow-phone breakpoint.
+- Appearance gallery: 224px tracks / 190px cards / 104px previews → four
+  predictable desktop columns, 62px previews, line-clamped copy, and the
+  glow-outline hover removed (eighteen cards all glowing read as noise).
+- Focus: 310px ring → 240px, 88px clock → 66px, soundscape 2→3 compact columns,
+  and `align-content: center` so the card stops stretching its rows.
+- Tap targets: switches and Focus tile actions were 24–26px; now resized on
+  coarse pointers with expanded hit areas.
+
+**All-18-theme audit run, and it found a systemic bug.** `theme-verify.mjs`
+dumps the computed `--accent`, `--heat-4`, `--chart-1` and `--metric-focus` for
+every theme. It proved that `--metric-focus` was pinned to emerald `#10b981` in
+**every** non-Midnight theme (the focus ring stayed green on rose-quartz,
+academia, love…), and that seven themes — `nature, love, frost, cosmic,
+cyber-lab, academia, dark-rpg` — inherited the base green heat/chart ramp
+because they never declared their own. The base `:root` block in `themes.css`
+now derives these from the theme itself rather than hardcoding green:
+`--metric-focus: var(--accent)`, `--metric-focus-soft` via `color-mix`,
+`--heat-0..4` built from `--accent`/`--surface` with `--heat-4:
+var(--accent-bright)`, and `--chart-1: var(--accent)`. Re-verified: all 18
+themes now show accent-matched heat/chart/metric (nature `#4e9560`, love
+`#d96b87`, frost `#4b9fd8`, cosmic `#9c8cff`, cyber-lab `#20e3c2`, academia
+`#8b4f32`, dark-rpg `#c084fc`), Midnight RED, and `os-main::before` = `none`
+everywhere. The now-false "fixed GitHub green heatmap" comment in `os.css` is
+corrected.
+
+**Activity became a two-column desktop workspace.** The post-header content is
+now `.activity-layout` (`.activity-main` + `.activity-side`), with the stat
+strip moved into the aside so the heatmap/table gets the wide column and the
+stats read as a sticky rail (`top: 88px`). The first attempt overflowed on
+tablet/mobile because the heatmap's `width: max-content` expanded the grid's
+auto column; the fix is `grid-template-columns: minmax(0, 1fr)` (and the same
+on `.activity-main`), which caps the max-content track. This is now the
+standard guard for any grid that contains a `max-content` child.
+
+**Progress got the same two-column workspace.** The domain panel is now
+`.progress-domain-body` (`.progress-domain-main` + `.progress-domain-side`): the
+Current → Trend → Change column sits beside an always-visible history rail
+(`position: sticky; top: 88px`, scrollable), instead of a "نمایش تاریخچه" button
+that revealed the list under a mostly-empty chart. The same `minmax(0, 1fr)`
+guard is on the main track. On ≤760px it collapses to one column and the rail
+stops sticking.
+
+**Achievements read as a progression.** `.ach-grid` is tighter (168px tracks,
+2 columns under 520px) and the three states now differ in edge, not just
+opacity: locked = dashed hairline, in-progress = accent-tinted solid edge,
+unlocked = success-tinted edge.
+
+**Verification after this pass:** frontend 207 tests / 23 files, `eslint` clean,
+`tsc -b && vite build` clean; the 18-route × 4-viewport sweep
+(`qa-capture.mjs`, 72 combinations) reports no overflow or undersized tap
+targets. Routes inspected by screenshot: Home (desktop + mobile), Activity
+(2-col desktop), Appearance, Achievements, Progress, Profile, Focus.
+
+### 3.10 Completion pass — the remaining surfaces
+
+Driven by a full 19-route × 4-viewport capture reviewed as contact sheets
+(`qa-sheet.mjs`), against the attached showcase reference.
+
+- **Leaderboard hierarchy.** The podium gained real pedestals: three bases of
+  different heights (76/56/44px), first place tallest and centred, each tinted
+  with its medal gradient (`--rank-1/2/3-bg`) and stamped with its rank number.
+  The crown now sits *above* the avatar (it was below). Verified by rendering the
+  real `.lb-podium` markup against the shipped CSS — the app's own leaderboard is
+  empty for the test account, so the data path cannot be shown.
+- **Settings was half-empty.** Every `.settings-card` was capped at `max-width:
+  620px` inside a 1280px page, so the left half of every desktop was blank. The
+  page is now `.settings-view`, a `repeat(auto-fit, minmax(min(440px, 100%), 1fr))`
+  grid — a clean 2×2 of Account/Notifications/Privacy/Data, full-width rows for
+  the connection and about cards, single column on phones. The `min(…, 100%)`
+  clamp is load-bearing: a bare `440px` min overflows a 390px phone by 66px.
+- **Connections was in English.** The `<h1>` read "Connections" and several
+  labels ("Reconnect Telegram", "Sync now", "This week / contributions", "Public
+  repos", "Last sync") were English in an RTL Persian app. Now Persian, with the
+  brand names (Telegram, GitHub, Duolingo, TryHackMe) kept.
+- **Groups had no header.** The empty branch returned a bare `EmptyState`; it now
+  carries the same `page-header` as the populated branch.
+- **Landing nav tap targets.** The `.lh-links` anchors were 21px tall / 26px
+  wide — under the 30px floor on touch. Given `min-height: 34px` and inline
+  padding.
+
+### 3.9 Still outstanding
+
+- ⛔ **Admin density cannot be reviewed.** `/admin` is gated ("دسترسی مدیریتی لازم
+  را ندارید") for the test account and no admin credentials are available, so the
+  admin console's density has not been seen — the same admin-policy gap as before.
+- ❌ **Populated-data layouts are unverified.** The test account has almost no
+  history, so the leaderboard, groups, challenges and several charts render their
+  empty states. Their filled states are unexercised; nothing was faked to change
+  that.
+- ❌ Only 4 of 18 themes have been inspected in the browser; the other 14 are
+  script-verified only (`theme-verify.mjs` now covers all 18 and reports
+  accent-matched heat/chart/metric and no full-page photo). Cosmic's source
+  licence (`by`, not CC0) is still unverified against the original.
+- ⛔ Production deploy: out of scope by instruction, still blocked.
+
+### 3.11 Reference-driven alignment (two attached mockups)
+
+Two reference sheets were supplied. They conflict on the fundamentals — one is
+Persian/RTL/red-black, the other English/LTR/green — so the instruction was
+resolved as a **blend**: keep the app's Persian RTL and red-black Midnight, adopt
+the second sheet's *structure*. What the app already had, checked against them:
+
+- Home already renders the metric-ring row (Focus / Habits / Calories /
+  Checklist), the four Quick Actions, the weekly chart and Recent Activity — the
+  same skeleton the second sheet shows. The header deliberately keeps the level
+  chip only: the streak lives in the Momentum card, and putting it in both was
+  removed on purpose, so it was not re-added.
+- The command palette, Focus ring, Calories macros, Profile stats, Achievements
+  grid, theme gallery and landing (hero preview, Story, Product, Rewards,
+  Closing) all exist.
+
+Deliberately **not** copied, because they would require inventing data the app
+does not have:
+
+- The "Upgrade to Pro" sidebar card — there is no paid tier or billing.
+- The landing pricing block and the "100k+ users / 4.8 rating / 50+ hours"
+  stat row — no such numbers exist; fabricating them contradicts the project's
+  own rule against fake values.
+- The green/LTR rendering — rejected by the blend decision.
+
+The remaining honest gaps are the ones in §3.9: admin is gated, and populated
+states cannot be shown on a near-empty test account.
 
 Do not fake a number to fill a gap. If a denominator does not exist, the honest empty state is
 the right output, and `designSystem.test.ts` now fails the build if a bare dash reappears in a

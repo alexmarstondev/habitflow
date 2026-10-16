@@ -122,7 +122,11 @@
 .icon-btn:hover{color:var(--ink);border-color:var(--accent-soft)}
 .badge-dot{position:absolute;top:-5px;inset-inline-start:-5px;display:grid;place-items:center;min-width:17px;height:17px;color:var(--on-accent);background:var(--accent-bright);border-radius:999px;font-size: var(--font-size-micro-9);font-style:normal;font-weight:700}
 .accent-btn{color:var(--on-accent);background:linear-gradient(135deg,var(--accent),var(--accent-bright));border:0;border-radius:16px;box-shadow:0 10px 30px var(--accent-glow)}
-.os-content{width:min(100%,1180px);margin: auto;padding: var(--sp-26) var(--sp-30) var(--sp-90)}
+/* `margin-inline`, not `margin: auto`. `.os-main` is a flex column, so the
+   `auto` shorthand also centred this block VERTICALLY — a short page such as
+   Leaderboard floated halfway down the viewport with ~240px of dead space above
+   its own title. Pages with enough content never showed it. */
+.os-content{width:min(100%,1180px);margin-inline: auto;padding: var(--sp-26) var(--sp-30) var(--sp-90)}
 
 /* ---------- dashboard ---------- */
 .dash-greeting{display:flex;align-items:flex-end;justify-content:space-between;gap: var(--sp-16);margin-bottom: var(--sp-20)}
@@ -190,8 +194,8 @@
 .cg-col{display:grid;grid-template-rows:repeat(7,var(--heat-cell-size));gap: var(--sp-4)}
 .heat-cell{display:grid;place-items:center;width:var(--heat-cell-size);height:var(--heat-cell-size);color:transparent;background:var(--heat-0);border-radius:3px;font-size: var(--font-size-micro);transition:transform .12s,box-shadow .12s}
 .contribution-grid .heat-cell:hover{transform:scale(1.28);box-shadow:0 3px 10px rgba(0,0,0,.45);z-index:2;position:relative}
-/* Activity graph uses a FIXED GitHub-style green scale — independent of the
-   selected site theme (switching to Duolingo/light must not recolor it). */
+/* The heat scale follows the active theme's accent (--heat-* resolve from
+    --accent in themes.css). A theme may still override it with a bespoke ramp. */
 .heat-cell.l0{background:var(--heat-0)}
 .heat-cell.l1{background:var(--heat-1)}
 .heat-cell.l2{background:var(--heat-2)}
@@ -386,6 +390,11 @@
 .detail-habits li.is-done .habit-check-name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
 .empty-state.inline{display:flex;flex-direction:column;gap: var(--sp-4);padding: var(--sp-16);font-size: var(--font-size-label);color:var(--muted)}
 .settings-card{display:grid;gap: var(--sp-8);max-width:620px;padding: var(--sp-20);margin-bottom: var(--sp-14);background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-card)}
+/* A 620px cap in a 1280px page left half the desktop blank. Flow the cards into
+   columns instead, full-width for the wide ones. */
+.settings-view{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:var(--sp-14);align-items:start}
+.settings-view>.page-header{grid-column:1/-1;margin-bottom:0}
+.settings-view>.settings-card{max-width:none;margin-bottom:0}
 .settings-list{display:grid;gap: var(--sp-8);margin: 0;padding: 0;list-style:none}
 .settings-list li{display:flex;justify-content:space-between;font-size: var(--font-size-label)}
 .settings-list span{color:var(--muted)}
@@ -697,7 +706,9 @@
 @media (max-width:680px){
   .sidebar{display:none}
   .os-topbar{padding: var(--sp-10) var(--sp-16)}
-  .search-trigger{width:auto;flex:1;min-width:0}
+  .search-trigger{width:auto;flex:1;min-width:44px}
+  /* At 360px the topbar crowds out the label entirely and flex:1 collapsed the
+     trigger to 26px wide — below a usable tap target. Floor it at 44px. */
   .search-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .os-content{padding: var(--sp-20) var(--sp-16) var(--sp-88)}
   .mobile-more-menu{display:grid!important}
@@ -717,6 +728,20 @@
 .heat-cell.selected{outline:2px solid var(--accent-bright);outline-offset:2px;transform:scale(1.12)}
 @media (max-width:760px){.activity-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.activity-detail-grid{grid-template-columns:1fr 1fr}}
+/* Activity workspace: feed + heatmap in the main column, the summary figures in
+   a sticky side rail. The old single column pushed every streak/XP/total below
+   the fold on a 900px-tall desktop. */
+.activity-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--sp-16);align-items:start}
+.activity-main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-16);min-width:0}
+.activity-side{position:sticky;top:88px;display:grid;gap:var(--sp-10)}
+.activity-stats{grid-template-columns:1fr;margin:0;align-content:start}
+.activity-stats .statblock{padding:var(--sp-8) var(--sp-12)}
+.activity-stats .statblock-value{font-size:var(--font-size-h3)}
+@media (max-width:1080px){
+  .activity-layout{grid-template-columns:1fr}
+  .activity-side{position:static}
+  .activity-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+}
 .bar-chart{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));align-items:end;gap: var(--sp-4);height:150px;padding: var(--sp-14) var(--sp-12) var(--sp-8);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius)}
 .bar-col{display:flex;align-items:end;justify-content:center;height:100%;min-width:0}
 .bar-col i{display:block;width:min(18px,70%);min-height:2px;background:var(--accent);border-radius:5px 5px 2px 2px;transition:height var(--motion-slow) var(--ease-out-quint)}
@@ -760,7 +785,27 @@
 .ach-emoji.in-progress{filter:grayscale(.35);transition:filter .4s}
 .ach-emoji.locked{filter:grayscale(1);opacity:.65}
 .ach-emoji.unlocked{filter:none;transition:filter .4s}
+/* Three states read at a glance: an accent edge while a badge is being earned,
+   a success edge once it is yours, a dashed hairline while locked. The grid is
+   tighter than the old 190px so more badges fit above the fold. */
+.ach-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:var(--sp-10)}
+.achievement-card.premium.in-progress{border-style:solid;border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.achievement-card.premium.unlocked{border-color:color-mix(in srgb,var(--success) 40%,var(--line))}
+@media (max-width:520px){.ach-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-8)}}
 @keyframes ach-unlock{0%{transform:scale(1)}30%{transform:scale(1.05)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
 .achievement-card.just-unlocked{animation:ach-unlock 1.5s ease-out;opacity:1;border-style:solid}
 .achievement-card.just-unlocked .ach-emoji{filter:none}
 @media (prefers-reduced-motion:reduce){.achievement-card.just-unlocked{animation:none}.ach-emoji{transition:none}}
+
+/* ---------- narrow phones (360px and below) ----------
+   The topbar's children needed ~387px against a 360px viewport, so
+   `.top-actions` overflowed and dragged the whole shell 5px wide - a horizontal
+   scrollbar on every route. Tighten the chrome rather than let it push the
+   page sideways. */
+@media (max-width:420px){
+  .os-topbar{padding: var(--sp-8) var(--sp-10);gap: var(--sp-8)}
+  .top-actions{gap: var(--sp-4);min-width:0}
+  .icon-btn{width:34px;height:34px;border-radius:9px}
+  .search-trigger{min-width:40px;padding: var(--sp-6) var(--sp-8)}
+  .profile-menu-wrap{flex:none}
+}

@@ -1,145 +1,39 @@
-/* Per-theme atmosphere: which file each theme wants, and how strongly it is
-   tinted.
+/* ============================================================================
+   Per-theme atmospheric backdrops — INTENTIONALLY DISABLED.
 
-   `--wallpaper-position` is the focal point. A portrait crop of a landscape
-   photograph loses whatever is not near the middle, so each theme states where
-   its subject sits.
+   This file used to drive a full-page photographic backdrop behind the whole
+   content area. That was wrong: a landscape photograph behind every route
+   competes with the data, repeats across screens, and turns each page into the
+   same image with different numbers on it.
 
-   Every `--wallpaper` below is generated from `tools/wallpaper-inventory.json`
-   by the fetch pipeline, so a token can never name a file that is not in the
-   repository. To change an asset, change its entry in
-   `tools/wallpaper-plan.json`, re-run `tools/fetch_wallpapers.py`, and this
-   file is rewritten to match. */
+   Zenstra's art direction now puts illustration in exactly one place — the Home
+   welcome section — via `components/Hero/WelcomeArt.tsx`, which renders an
+   inline SVG contained inside that section. There is deliberately no
+   full-surface image layer anywhere in the shell.
 
-[data-theme='midnight'] {
-  --wallpaper: url('/wallpapers/midnight.webp');
-  --wallpaper-position: 50% 42%;
-  --wallpaper-overlay: .66;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #0a1620);
-}
+   What remains here is the token vocabulary plus `none`, so a theme can opt into
+   a backdrop again without re-inventing the plumbing, and so nothing that
+   reads these tokens silently resolves to a missing file.
 
-[data-theme='cyberpunk-2077'] {
-  --wallpaper: url('/wallpapers/cyberpunk-2077.webp');
-  --wallpaper-position: 50% 38%;
-  --wallpaper-overlay: .7;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 88%, #1a0630);
-}
+   The 21 licensed WebP files in `frontend/public/wallpapers/` are kept on disk
+   and fully attributed in `docs/THIRD_PARTY_ASSETS.md`, but they are NOT wired
+   to any token: nothing renders them. Delete them once the licensing position
+   is settled.
+   ========================================================================= */
 
-[data-theme='cyber-lab'] {
-  --wallpaper: url('/wallpapers/cyber-lab.webp');
-  --wallpaper-position: 50% 45%;
-  --wallpaper-overlay: .7;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 90%, #04121a);
-}
-
-[data-theme='ocean'] {
-  --wallpaper: url('/wallpapers/ocean.webp');
+:root,
+[data-theme] {
+  --wallpaper: none;
   --wallpaper-position: 50% 50%;
-  --wallpaper-overlay: .68;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 90%, #041426);
+  --wallpaper-overlay: 0;
+  --wallpaper-tint: transparent;
 }
 
-[data-theme='forest'] {
-  --wallpaper: url('/wallpapers/forest.webp');
-  /* A landscape crop of a canopy loses its centre on a phone, so the portrait
-     variant is swapped in by the mobile rule in wallpaper.css. */
-  --wallpaper-portrait: url('/wallpapers/forest-portrait.webp');
-  --wallpaper-position: 50% 46%;
-  --wallpaper-overlay: .66;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 90%, #06180f);
-}
-
-[data-theme='nature'] {
-  --wallpaper: url('/wallpapers/nature.webp');
-  --wallpaper-portrait: url('/wallpapers/nature-portrait.webp');
-  --wallpaper-position: 50% 48%;
-  --wallpaper-overlay: .64;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #101a08);
-}
-
-[data-theme='frost'] {
-  --wallpaper: url('/wallpapers/frost.webp');
-  --wallpaper-portrait: url('/wallpapers/frost-portrait.webp');
-  --wallpaper-position: 50% 40%;
-  --wallpaper-overlay: .64;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #0b1a26);
-}
-
-[data-theme='academia'] {
-  --wallpaper: url('/wallpapers/academia.webp');
-  --wallpaper-position: 50% 52%;
-  --wallpaper-overlay: .72;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #1a1206);
-}
-
-[data-theme='tokyo-night'] {
-  --wallpaper: url('/wallpapers/tokyo-night.webp');
-  --wallpaper-position: 50% 44%;
-  --wallpaper-overlay: .72;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 90%, #120a20);
-}
-
-[data-theme='cosmic'] {
-  --wallpaper: url('/wallpapers/cosmic.webp');
-  --wallpaper-position: 50% 35%;
-  --wallpaper-overlay: .72;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 88%, #0b0620);
-}
-
-[data-theme='dark-rpg'] {
-  --wallpaper: url('/wallpapers/dark-rpg.webp');
-  --wallpaper-position: 50% 50%;
-  --wallpaper-overlay: .74;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #180a04);
-}
-
-[data-theme='spotify'] {
-  --wallpaper: url('/wallpapers/spotify.webp');
-  --wallpaper-position: 50% 45%;
-  --wallpaper-overlay: .74;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #06140c);
-}
-
-[data-theme='love'] {
-  --wallpaper: url('/wallpapers/love.webp');
-  --wallpaper-position: 50% 48%;
-  --wallpaper-overlay: .72;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #1c0a14);
-}
-
-[data-theme='rose-quartz'] {
-  --wallpaper: url('/wallpapers/rose-quartz.webp');
-  --wallpaper-position: 50% 48%;
-  --wallpaper-overlay: .72;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #1e0d16);
-}
-
-[data-theme='pixel'] {
-  --wallpaper: url('/wallpapers/pixel.webp');
-  --wallpaper-position: 50% 50%;
-  --wallpaper-overlay: .76;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 94%, #0d0618);
-}
-
-[data-theme='duolingo'] {
-  --wallpaper: url('/wallpapers/duolingo.webp');
-  --wallpaper-position: 50% 40%;
-  --wallpaper-overlay: .7;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #0d1a06);
-}
-
-[data-theme='duolingo-dark'] {
-  --wallpaper: url('/wallpapers/duolingo-dark.webp');
-  --wallpaper-position: 50% 40%;
-  --wallpaper-overlay: .7;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #0a1405);
-}
-
-[data-theme='pastel'] {
-  --wallpaper: url('/wallpapers/pastel.webp');
-  --wallpaper-position: 50% 44%;
-  /* Light themes need a lighter tint than the dark set, or the scrim greys the
-     whole page out. */
-  --wallpaper-overlay: .58;
-  --wallpaper-tint: color-mix(in srgb, var(--bg) 84%, #f2e9f7);
-}
+/* Themes whose tints were authored against a backdrop keep the value for
+   reference, but nothing consumes it while --wallpaper is `none`. */
+[data-theme='pastel'] { --wallpaper-tint: color-mix(in srgb, var(--bg) 84%, #f2e9f7); }
+[data-theme='nature'] { --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #101a08); }
+[data-theme='forest'] { --wallpaper-tint: color-mix(in srgb, var(--bg) 90%, #06180f); }
+[data-theme='ocean']  { --wallpaper-tint: color-mix(in srgb, var(--bg) 90%, #041426); }
+[data-theme='frost']  { --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #0b1a26); }
+[data-theme='spotify'] { --wallpaper-tint: color-mix(in srgb, var(--bg) 92%, #06140c); }

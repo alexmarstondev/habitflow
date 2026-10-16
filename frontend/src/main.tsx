@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+﻿import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
@@ -7,7 +7,6 @@ import './themes.css'
 // keep text legible over any photograph. Loaded after themes.css so the tokens
 // resolve, and before os.css so the shell layers can read them.
 import './themes.atmosphere.css'
-import './wallpaper.css'
 import './os.css'
 import './motion.css'
 import './ui.css'

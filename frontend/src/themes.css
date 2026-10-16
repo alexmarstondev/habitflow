@@ -23,10 +23,13 @@
   --muted: #8b8b95;
 
   /* --- accent ---
-     Emerald is the Zentra identity. The previous accent was crimson, which made
-     "brand", "active", "danger" and "live" the same colour on screen: the active
-     nav row, the primary CTA and the focus ring all read as errors. Red is now
-     reserved for --danger only, so a red pixel always means something is wrong. */
+     This is the DEFAULT for a theme that declares nothing of its own, and the
+     base the `:root` shell inherits. It is emerald, not crimson.
+
+     Midnight is a deliberate exception: its own block at the end of this file
+     overrides every value here with crimson. The distinction matters — crimson
+     is Midnight's *identity*, so red pixels there mean "brand", which is why
+     its --danger is pushed to orange instead of sharing the hue. */
   --accent: #10b981;
   --accent-bright: #34d399;
   --accent-soft: rgba(16,185,129,.15);
@@ -37,11 +40,14 @@
      Each domain gets one hue so four rings read as four different things at a
      glance instead of four identical green circles. The accent stays ZENTRA's
      green; these are scoped to their metric, never used for navigation. */
-  --metric-focus: #10b981;
+  /* Focus follows the active theme's accent. It used to be pinned to emerald,
+     so every non-Midnight theme drew its focus metric green regardless of its
+     own identity (the same class of bug as Midnight's old emerald accent). */
+  --metric-focus: var(--accent);
   --metric-habits: #a78bfa;
   --metric-calories: #fb923c;
   --metric-checklist: #38bdf8;
-  --metric-focus-soft: rgba(16, 185, 129, .16);
+  --metric-focus-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --metric-habits-soft: rgba(167, 139, 250, .16);
   --metric-calories-soft: rgba(251, 146, 60, .16);
   --metric-checklist-soft: rgba(56, 189, 248, .16);
@@ -52,16 +58,19 @@
   --danger: #e5484d;
   --info: #4aa8ff;
 
-  /* --- contribution graph --- */
-  --heat-0: #1b1b1e;
-  --heat-1: #2f4a3a;
-  --heat-2: #3f7d5b;
-  --heat-3: #57b98a;
-  --heat-4: #7df0b8;
+  /* --- contribution graph ---
+     Derived from the theme accent so the heatmap belongs to the theme. Themes
+     that want a bespoke scale (Spotify's green, GitHub's classic ramp, …) still
+     override these; the rest no longer fall back to a fixed emerald. */
+  --heat-0: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --heat-1: color-mix(in srgb, var(--accent) 34%, var(--surface));
+  --heat-2: color-mix(in srgb, var(--accent) 56%, var(--surface));
+  --heat-3: color-mix(in srgb, var(--accent) 78%, var(--surface));
+  --heat-4: var(--accent-bright);
   --heat-perfect: #ffd166;
 
   /* --- charts --- */
-  --chart-1: #10b981;
+  --chart-1: var(--accent);
   --chart-2: #38bdf8;
   --chart-3: #fbbf24;
 
@@ -167,28 +176,12 @@
 [data-theme='duolingo'] .page-header h1,
 [data-theme='duolingo'] .dash-hero h1 { text-shadow: 0 2px 0 #dff1d2; }
 
-/* ----------------------------- Midnight (brand) ----------------------------- */
-[data-theme='midnight'] {
-  /* Midnight was carrying the retired crimson brand colour as its accent while
-     its own heat scale below stayed emerald — so the active nav, the FAB and
-     the focus ring all read as errors, and the completion heatmap read as
-     success. One theme, two meanings.
-     The accent now matches this theme's own ramp, and the background is the
-     green-tinted near-black the identity calls for rather than neutral black. */
-  --bg: #07090a;
-  --surface: #0d1211;
-  --surface-2: #121917;
-  --elevated: #18211e;
-  --line: rgba(255,255,255,.08);
-  --line-soft: rgba(255,255,255,.05);
-  --ink: #ffffff;
-  --muted: #8b9490;
-  --accent: #10b981;
-  --accent-bright: #34d399;
-  --accent-soft: rgba(16,185,129,.15);
-  --accent-glow: rgba(16,185,129,.28);
-  --heat-0: #1b1b1e; --heat-1: #2f4a3a; --heat-2: #3f7d5b; --heat-3: #57b98a; --heat-4: #7df0b8;
-}
+/* Midnight's palette lives in ONE place: the block at the end of this file.
+   There used to be a second [data-theme='midnight'] here. Both selectors have
+   identical specificity and `data-theme` is set on <html> — the same element
+   `:root` matches — so source order alone decided which won, and editing this
+   copy changed nothing. That duplicate is why "one theme, two meanings"
+   happened twice. Do not add another. */
 
 [data-theme='night'] {
   --bg:#090d18;--surface:#121a2d;--surface-2:#19243b;--elevated:#22304d;--line:#2b3d60;--line-soft:#1a2843;
@@ -1269,7 +1262,10 @@
 }
 
 [data-theme='midnight'] {
-  --theme-wallpaper: radial-gradient(ellipse at 80% -5%, rgba(16,185,129,.16), transparent 34%), radial-gradient(ellipse at 6% 92%, rgba(52,211,153,.09), transparent 38%), linear-gradient(155deg, #080b0a, #101714);
+  /* Identity layer only — colours live in the single block at the end of this
+     file. Kept here so the font stack and nav-active tint stay together with
+     the other themes' identity blocks. */
+  --theme-wallpaper: radial-gradient(ellipse at 80% -5%, rgba(194,65,58,.15), transparent 34%), radial-gradient(ellipse at 6% 92%, rgba(224,90,79,.08), transparent 38%), linear-gradient(155deg, #09090b, #15111a);
   --theme-pattern: radial-gradient(circle, rgba(255,255,255,.055) 0 1px, transparent 1.6px);
   --theme-card-sheen: linear-gradient(145deg, rgba(255,255,255,.035), transparent 46%);
   --theme-nav-active: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
@@ -1653,22 +1649,57 @@
 [data-theme='academia'] { --color-scheme: light; }
 
 [data-theme='midnight'] {
-  /* Midnight is the default ZENTRA surface, so it follows the brief's palette
-     exactly: near-black with a green cast, even steps, hairline borders. */
-  --bg: #0b0f0d;
-  --surface: #111613;
-  --surface-2: #161d19;
-  --elevated: #1c251f;
-  --line: rgba(255, 255, 255, .09);
-  --line-soft: rgba(255, 255, 255, .055);
-  --ink: #f2f6f3;
-  --muted: #93a09a;
-  --accent: #10b981;
-  --accent-bright: #34d399;
-  --accent-soft: rgba(16, 185, 129, .18);
-  --accent-glow: rgba(16, 185, 129, .3);
-  --theme-wallpaper: radial-gradient(ellipse at 82% -10%, rgba(16, 185, 129, .14), transparent 36%), linear-gradient(145deg, #0b0f0d, #131a16);
-  --theme-pattern: radial-gradient(circle, rgba(220, 235, 255, .08) 0 1px, transparent 1.5px);
+  /* THE single definition of Midnight. See the note at the top of this file:
+     a second [data-theme='midnight'] block elsewhere is silently overridden by
+     source order, because every selector here has the same specificity.
+
+     Identity: near-black and charcoal, restrained crimson (THEME_MATRIX.md —
+     "Charcoal surfaces, restrained red accent"). White/muted-grey type.
+
+     The tokens below are NOT all declared in the `:root` default, and that is
+     the trap. `--metric-focus`, `--chart-1`, `--success` and `--heat-*` are
+     emerald globally and nothing else overrides them, so reverting only
+     --accent would still leave a green focus ring, a green first chart series
+     and a green activity heatmap sitting on a red theme. --success stays green
+     on purpose: it is a state, not an identity, and a green "done" is the
+     clearest signal on the screen.
+
+     --danger is pushed toward orange rather than sharing the crimson hue, so
+     "brand" and "something is wrong" never read as the same pixel. */
+  --bg: #0a0a0c;
+  --surface: #131317;
+  --surface-2: #1a1a20;
+  --elevated: #23232b;
+  --line: rgba(255, 255, 255, .085);
+  --line-soft: rgba(255, 255, 255, .05);
+  --ink: #f4f4f6;
+  --muted: #9a9aa4;
+
+  --accent: #c2413a;
+  --accent-bright: #e05a4f;
+  --accent-soft: rgba(194, 65, 58, .16);
+  --accent-glow: rgba(194, 65, 58, .3);
+  --on-accent: #fff;
+
+  /* Activity heatmap: a restrained red ramp, per THEME_MATRIX.md's
+     "restrained red history heatmap". */
+  --heat-0: #1b1b1e;
+  --heat-1: #3a1f21;
+  --heat-2: #5c2b2b;
+  --heat-3: #8a3a34;
+  --heat-4: #b8524a;
+
+  --metric-focus: #c2413a;
+  --metric-focus-soft: rgba(194, 65, 58, .16);
+  --chart-1: #c2413a;
+
+  /* Errors read orange-red so they are never mistaken for the crimson brand. */
+  --danger: #e8703a;
+  --danger-soft: color-mix(in srgb, var(--danger) 16%, var(--surface));
+  --on-danger: #1a0e06;
+
+  --theme-wallpaper: radial-gradient(ellipse at 82% -10%, rgba(194, 65, 58, .16), transparent 36%), radial-gradient(ellipse at 4% 96%, rgba(224, 90, 79, .07), transparent 40%), linear-gradient(155deg, #08080a, #14101a);
+  --theme-pattern: radial-gradient(circle, rgba(255, 228, 224, .07) 0 1px, transparent 1.6px);
   --theme-card-sheen: linear-gradient(145deg, rgba(255, 255, 255, .035), transparent 48%);
   --radius: 14px;
   --radius-lg: 20px;

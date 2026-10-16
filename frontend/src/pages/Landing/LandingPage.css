@@ -118,7 +118,7 @@
 .lh-brand { display: inline-flex; align-items: center; gap: var(--sp-10); color: var(--ink); text-decoration: none; }
 .lh-brand span { font: 700 15px var(--mono); letter-spacing: 3px; }
 .lh-links { display: flex; gap: var(--sp-20); margin-inline-start: auto; }
-.lh-links a { color: var(--muted); font-size: var(--font-size-label); text-decoration: none; transition: color var(--motion-fast) var(--ease-standard); }
+.lh-links a { display: inline-flex; align-items: center; min-height: 34px; padding-inline: var(--sp-4); color: var(--muted); font-size: var(--font-size-label); text-decoration: none; transition: color var(--motion-fast) var(--ease-standard); }
 .lh-links a:hover { color: var(--ink); }
 
 /* ---- hero ---- */

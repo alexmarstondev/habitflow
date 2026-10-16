@@ -179,7 +179,6 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
   const [achievementCount, setAchievementCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [historyOpen, setHistoryOpen] = useState(false)
   // Stable day keys so period deltas stay pure during render.
   const [weekAgoKey] = useState(() => isoDay(new Date(Date.now() - 7 * 86400000)))
   const [twoWeeksAgoKey] = useState(() => isoDay(new Date(Date.now() - 14 * 86400000)))
@@ -350,46 +349,51 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
           : <span className="progress-trend"><TrendingUp size={14} /> داده‌های ثبت‌شده</span>
       } />
 
-      {/* Current → Trend → Change → History (Section 9.3 template) */}
-      <div className="progress-metric-head">
-        <StatBlock label="مقدار فعلی" value={`${fa(currentValue)}${metricUnit(active)}`} delta={delta}
-          hint={DOMAIN_WINDOW[active]} />
-      </div>
-
-      {hasPoints
-        ? <div className="bklit-chart progress-trend-chart">
-            <AreaChart data={points} xDataKey="date" dateLabels={points.map((point) => point.label)} animationDuration={900}
-              margin={{ top: 24, right: 16, bottom: 24, left: 16 }} style={{ height: 200 }}>
-              <Area dataKey="value" />
-              <XAxis />
-            </AreaChart>
+      {/* Current → Trend → Change → History (Section 9.3 template). On wide
+          screens the trend and its history sit side by side, so the space to
+          the right of the chart carries the record list instead of sitting
+          empty. */}
+      <div className="progress-domain-body">
+        <div className="progress-domain-main">
+          <div className="progress-metric-head">
+            <StatBlock label="مقدار فعلی" value={`${fa(currentValue)}${metricUnit(active)}`} delta={delta}
+              hint={DOMAIN_WINDOW[active]} />
           </div>
-        : <EmptyState
-          title={`${domainLabel} هنوز شروع نشده`}
-          description="وقتی اولین داده‌ی واقعی این حوزه ثبت شود، روند و تاریخچه‌اش اینجا ساخته می‌شود."
-          action={<Button variant="primary" onClick={() => onNavigate?.(DOMAIN_CTA[active].view)}>
-            {DOMAIN_CTA[active].label}
-          </Button>}
-        />}
 
-      {hasPoints && <div className="progress-change-row">
-        <ProgressBar label="پیشرفت همین حوزه نسبت به بیشترین مقدار بازه" value={(() => {
-          const max = Math.max(...points.map((point) => point.value), 1)
-          return percentOf(currentValue, max)
-        })()} showValue />
-        {HAS_WEEK_COMPARISON[active] && <span className="progress-delta-note">
-          {delta === 0 ? 'تغییری نسبت به هفته قبل ثبت نشده' : `${delta > 0 ? 'رشد' : 'کاهش'} ${formatNumber(Math.abs(delta))} ${metricUnit(active).trim()} نسبت به هفته قبل`}
-        </span>}
-      </div>}
+          {hasPoints
+            ? <div className="bklit-chart progress-trend-chart">
+                <AreaChart data={points} xDataKey="date" dateLabels={points.map((point) => point.label)} animationDuration={900}
+                  margin={{ top: 24, right: 16, bottom: 24, left: 16 }} style={{ height: 200 }}>
+                  <Area dataKey="value" />
+                  <XAxis />
+                </AreaChart>
+              </div>
+            : <EmptyState
+              title={`${domainLabel} هنوز شروع نشده`}
+              description="وقتی اولین داده‌ی واقعی این حوزه ثبت شود، روند و تاریخچه‌اش اینجا ساخته می‌شود."
+              action={<Button variant="primary" onClick={() => onNavigate?.(DOMAIN_CTA[active].view)}>
+                {DOMAIN_CTA[active].label}
+              </Button>}
+            />}
 
-      {history.length > 0 && <div className="progress-history">
-        <Button variant="ghost" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen}>
-          {historyOpen ? 'بستن تاریخچه' : `نمایش تاریخچه (${fa(history.length)} رکورد)`}
-        </Button>
-        {historyOpen && <ul className="progress-history-list">
-          {history.slice(0, 25).map((row) => <li key={row.id}><ListRow title={row.title} subtitle={row.subtitle} meta={row.meta} /></li>)}
-        </ul>}
-      </div>}
+          {hasPoints && <div className="progress-change-row">
+            <ProgressBar label="پیشرفت همین حوزه نسبت به بیشترین مقدار بازه" value={(() => {
+              const max = Math.max(...points.map((point) => point.value), 1)
+              return percentOf(currentValue, max)
+            })()} showValue />
+            {HAS_WEEK_COMPARISON[active] && <span className="progress-delta-note">
+              {delta === 0 ? 'تغییری نسبت به هفته قبل ثبت نشده' : `${delta > 0 ? 'رشد' : 'کاهش'} ${formatNumber(Math.abs(delta))} ${metricUnit(active).trim()} نسبت به هفته قبل`}
+            </span>}
+          </div>}
+        </div>
+
+        {history.length > 0 && <aside className="progress-domain-side">
+          <h3 className="progress-history-title">تاریخچه <span>{fa(history.length)}</span></h3>
+          <ul className="progress-history-list">
+            {history.slice(0, 25).map((row) => <li key={row.id}><ListRow title={row.title} subtitle={row.subtitle} meta={row.meta} /></li>)}
+          </ul>
+        </aside>}
+      </div>
     </section>}
 
     {domain === 'xp' && xp && xp.events.length === 0 && <EmptyState title="هنوز رویداد XP ثبت نشده" description="هر امتیاز از یک رویداد مشخص می‌آید؛ با ثبت اولین فوکوس یا عادت اینجا ساخته می‌شود." />}

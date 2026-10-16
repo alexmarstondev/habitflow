@@ -131,12 +131,13 @@ export function LeaderboardPage() {
                 if (!row) return null
                 return (
                   <div key={row.user_id} data-lb={row.user_id} className={`lb-podium__col lb-podium__col--${row.rank}`}>
-                    <Avatar photoUrl={row.photo_url} name={row.name} size={row.rank === 1 ? 72 : 58} ring />
                     <span className="lb-podium__crown">
                       {row.rank === 1 ? <Crown size={20} /> : <Medal size={18} />}
                     </span>
+                    <Avatar photoUrl={row.photo_url} name={row.name} size={row.rank === 1 ? 72 : 58} ring />
                     <b className="lb-podium__name">{row.name}</b>
                     <small className="lb-podium__xp">{xp(row.xp)} امتیاز</small>
+                    <span className="lb-podium__base" aria-hidden="true">{toFaDigits(String(row.rank))}</span>
                   </div>
                 )
               })}

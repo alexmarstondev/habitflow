@@ -80,9 +80,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const appearanceOnly = section === 'appearance'
   const settingsOnly = section !== 'appearance'
 
-  return <div className="page-view">
+  return <div className="page-view settings-view">
     {!section && <header className="page-header">
-      <div><span className="section-label">SYSTEM</span><h1>تنظیمات</h1></div>
+      <div><span className="section-label">SYSTEM</span><h1>تنظیمات</h1><p className="page-sub">حساب، اعلان‌ها، حریم خصوصی و اتصال‌ها — همه در یک جا.</p></div>
     </header>}
 
     {/* ---------- Appearance / Theme Gallery ---------- */}

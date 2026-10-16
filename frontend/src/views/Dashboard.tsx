@@ -8,6 +8,7 @@ import {
 import { qk, useApiQuery, useRefresh } from '../queries'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/ui/Avatar'
+import { WelcomeArt } from '../components/Hero/WelcomeArt'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { DailyReportDialog } from '../components/DailyReportDialog'
 import { SectionHeader } from '../components/ui/SectionHeader'
@@ -410,6 +411,9 @@ function HomeHeader({
   const viewingToday = board.selected_date === board.today
   return (
     <header className="home-header">
+      {/* Artwork is scoped to this header and clipped by it — it is a background
+          layer of the welcome section only, never of the page or the shell. */}
+      <WelcomeArt />
       <button className="home-avatar-action" onClick={() => onNavigate('profile')} aria-label="ویرایش پروفایل و عکس">
         <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={56} ring />
       </button>

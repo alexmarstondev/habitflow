@@ -1,17 +1,17 @@
 /* ===================== FOCUS MODE — immersive Deep Work ===================== */
 .focus-view{display:block}
-.focus-head{margin-bottom: var(--sp-16)}
+.focus-head{margin-bottom: var(--sp-12)}
 
 .focus-stage{
-  display:grid;gap: var(--sp-18);align-items:stretch;
-  grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);
-  margin-bottom: var(--sp-26);
+  display:grid;gap: var(--sp-16);align-items:stretch;
+  grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);
+  margin-bottom: var(--sp-18);
 }
 @media (max-width:880px){.focus-stage{grid-template-columns:1fr}}
 
 .focus-timer-card{
-  position:relative;display:grid;justify-items:center;gap: var(--sp-20);
-  padding: var(--sp-30) var(--sp-28) var(--sp-26);text-align:center;overflow:hidden;
+  position:relative;display:grid;justify-items:center;align-content:center;gap: var(--sp-14);
+  padding: var(--sp-20) var(--sp-20) var(--sp-18);text-align:center;overflow:hidden;
   background:linear-gradient(160deg,color-mix(in srgb,var(--surface) 92%,transparent),color-mix(in srgb,var(--surface-2) 72%,transparent));
   border:1px solid var(--line);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);
@@ -29,7 +29,11 @@
   50%{box-shadow:0 0 56px 8px color-mix(in srgb,var(--accent) 30%,transparent)}
 }
 
-.focus-ring-wrap{position:relative;display:grid;place-items:center;width:min(310px,72vw);aspect-ratio:1;padding: var(--sp-10)}
+/* 310px left the ring floating in a card taller than its contents needed, and
+   pushed the primary controls below the fold on a 900px laptop. 240 keeps the
+   remaining time the loudest element while letting the whole workspace sit in
+   one screen. */
+.focus-ring-wrap{position:relative;display:grid;place-items:center;width:min(240px,58vw);aspect-ratio:1;padding: var(--sp-8)}
 .focus-ring{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .focus-ring-bg{fill:none;stroke:color-mix(in srgb,var(--line) 82%,transparent);stroke-width:9;opacity:0.65}
 .focus-ring-fg{
@@ -40,7 +44,7 @@
 
 .timer-display{
   position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap: var(--sp-4);
-  font-family:var(--font-num);font-weight:600;font-size:clamp(54px,11vw,88px);line-height:1;letter-spacing:3px;
+  font-family:var(--font-num);font-weight:600;font-size:clamp(44px,7.5vw,66px);line-height:1;letter-spacing:2px;
 }
 .timer-display .tick{display:inline-block}
 .timer-display .tick-colon{opacity:.5;animation:colon-blink 2s steps(1) infinite}
@@ -141,23 +145,32 @@
 .focus-note{display:flex;align-items:center;gap: var(--sp-6);margin: 0;color:var(--muted);font-size: var(--font-size-micro-10)}
 
 /* soundscape panel */
-.focus-soundscape{display:grid;gap: var(--sp-14);padding: var(--sp-24);align-content:start;border-radius:var(--radius-lg)}
+.focus-soundscape{display:grid;gap: var(--sp-10);padding: var(--sp-16);align-content:start;border-radius:var(--radius-lg)}
 .fs-head{display:flex;align-items:center;gap: var(--sp-8);font-size: var(--font-size-body);color:var(--ink)}
 .fs-head b{font-family:var(--font-display)}
-.fs-sub{margin: 0;color:var(--muted);font-size: var(--font-size-caption);line-height:1.8}
-.fs-grid{display:grid;grid-template-columns:1fr 1fr;gap: var(--sp-10)}
+/* Two lines is what these actually need; 1.8 line-height and an unconstrained
+   paragraph made the panel taller than the timer it sits beside. */
+.fs-sub{margin: 0;color:var(--muted);font-size: var(--font-size-micro-10);line-height:1.6}
+.fs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap: var(--sp-8)}
 .fs-tile{
-  position:relative;padding: var(--sp-24) var(--sp-10) var(--sp-14);
+  position:relative;padding: var(--sp-12) var(--sp-8) var(--sp-8);
   color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);
-  font-size:var(--font-size-label);overflow:hidden;
+  font-size:var(--font-size-micro-10);overflow:hidden;
   transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard),background-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard);
 }
 .fs-tile-main{display:grid;justify-items:center;gap: var(--sp-8);width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
 .fs-tile-actions{position:absolute;top:6px;inset-inline-start:6px;display:flex;gap:2px;z-index:1}
 .fs-fav,.fs-loop{
+  position:relative;
   display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--muted);background:transparent;
   border:0;border-radius:6px;cursor:pointer;
   transition:color var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard);
+}
+/* 24x24 is a fine pointer target and a cramped thumb target. Widen the drawn
+   button only where a finger is used; otherwise just grow the hit area. */
+@media (pointer:coarse){
+  .fs-fav,.fs-loop{width:32px;height:32px}
+  .fs-fav::after,.fs-loop::after{content:"";position:absolute;inset:-4px}
 }
 .fs-fav:hover,.fs-loop:hover{color:var(--ink);background:color-mix(in srgb, var(--accent) 12%, transparent)}
 .fs-fav.on{color:var(--accent-bright)}
