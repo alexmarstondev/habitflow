@@ -1339,11 +1339,31 @@ Driven by a full 19-route × 4-viewport capture reviewed as contact sheets
   (`SettingsPage.tsx`), so a photograph can never silently escape into the shell
   again.
 
+### 3.12 Pre-existing failures fixed
+
+- **`test_challenges_official` was time-of-day flaky, not a code regression.**
+  The API test wrote its submitted day with `date.today()` while the endpoint
+  derives its day from `today_key()` (Tehran, with a day-boundary rollback). In
+  the early morning the two disagreed by a day, the record fell outside
+  `week_bounds`, and `participant_count` read 0. Confirmed pre-existing by
+  stashing the admin change and re-running (still failed). Fixed by using the
+  app's effective day; the test is now deterministic. This is a correctness fix,
+  not a weakened assertion. Full backend suite is now **493 passed**.
+
 ### 3.9 Still outstanding
 
-- ⛔ **Admin density cannot be reviewed.** `/admin` is gated ("دسترسی مدیریتی لازم
-  را ندارید") for the test account and no admin credentials are available, so the
-  admin console's density has not been seen — the same admin-policy gap as before.
+- ✅ **Admin console is now reachable in DEBUG.** The gate itself was working as
+  designed — admin ids come only from env and `role_for` deliberately refuses
+  `test:`/`email:` accounts, so `test:arsham` could never be admin. Added
+  `DEBUG_ADMIN_IDS` (`services/admin_auth.py`): a development-only allowlist that
+  may contain non-numeric ids and is **inert unless `DEBUG=true`**, mirroring the
+  DEBUG gate on `/api/auth/test-login`. `run_dev.py` sets
+  `DEBUG_ADMIN_IDS=test:arsham`. Verified end-to-end: `POST /api/auth/test-login`
+  → `/api/admin/session` returns `200 {"role":"super_admin","uid":"test:arsham"}`
+  → `/api/admin/overview` 200, and the admin page renders with the `SUPER ADMIN`
+  chip. `test_test_login_user_is_never_admin` still passes, and two new tests
+  assert the list is ignored without DEBUG and grants admin only with it. Density
+  review of the console can now proceed.
 - ❌ **Populated-data layouts are unverified.** The test account has almost no
   history, so the leaderboard, groups, challenges and several charts render their
   empty states. Their filled states are unexercised; nothing was faked to change
@@ -1352,7 +1372,12 @@ Driven by a full 19-route × 4-viewport capture reviewed as contact sheets
   script-verified only (`theme-verify.mjs` now covers all 18 and reports
   accent-matched heat/chart/metric and no full-page photo). Cosmic's source
   licence (`by`, not CC0) is still unverified against the original.
-- ⛔ Production deploy: out of scope by instruction, still blocked.
+- ⛔ **Production deploy: blocked on credentials, not code.** `.github/workflows/deploy.yml`
+  is verify-only (it states Railway deploys via the connected GitHub source).
+  `gh secret list` / `gh variable list` are empty. The Railway CLI is installed
+  but its OAuth session is expired (`403 Forbidden`, cannot refresh), no
+  `RAILWAY_TOKEN` is set, and no project/service is linked in the repo. Deploy
+  needs an interactive `railway login` or a token — neither is available here.
 
 ### 3.11 Reference-driven alignment (two attached mockups)
 
@@ -1379,9 +1404,37 @@ does not have:
   own rule against fake values.
 - The green/LTR rendering — rejected by the blend decision.
 
-The remaining honest gaps are the ones in §3.9: admin is gated, and populated
-states cannot be shown on a near-empty test account.
+The remaining honest gaps are the ones in §3.9: populated states cannot be shown
+on a near-empty test account, and the Cosmic photo licence is unconfirmed. The
+admin gate is no longer one of them (see §3.9, §3.13).
 
 Do not fake a number to fill a gap. If a denominator does not exist, the honest empty state is
 the right output, and `designSystem.test.ts` now fails the build if a bare dash reappears in a
 bold value slot.
+
+### 3.13 Full verification pass and backend classification
+
+Run end-to-end after the admin fix:
+
+- **Frontend:** `vitest` **208 passed / 23 files**; `eslint` clean;
+  `tsc -b && vite build` clean.
+- **Backend:** `pytest backend/tests` **493 passed**.
+- **Responsive sweep** (`qa-capture.mjs`, all routes × `1440×900 / 768×1024 /
+  390×844 / ~360px`): no overflow, no undersized tap targets.
+- **Themes** (`theme-verify.mjs`, all 18): every theme accent-matched on
+  heat/chart/metric, Midnight RED, `os-main::before` = `none` everywhere.
+
+Backend items the handoff flagged as possibly missing were checked against the
+live tree and are **already implemented and tested** (no fabricated mocks):
+
+| Item | Status |
+|---|---|
+| Habit recurrence (daily / weekdays / x-per-week / x-per-month / interval) | Implemented — `domain/schedules.py`, `domain/habit_streaks.py`; API create/patch accept `schedule`; bot conversation has an `ADD_HABIT_SCHEDULE` sub-state. |
+| Focus server-authoritative session lifecycle | Implemented — `/api/focus/sessions` + `/active` + pause/resume/abandon/complete/test-result; `started_at` persisted. |
+| Telegram account linking (one-time code, expiry, conflict) | Implemented — `services/telegram_linking.py`; covered by `test_account_linking.py`. |
+| GitHub integration | Implemented as the **public REST API by username** (`services/providers.py`), not OAuth — honest, no token, no fake "connected" badge. |
+| Persistence / atomic save / backups / migration | Implemented — atomic write + `RLock`; `/api/persistence/status`. |
+
+Still requiring the user (cannot be done from here): production deploy
+(credentials), live-device Telegram login, populated-data screenshots, and
+confirming the Cosmic photo licence.

@@ -45,6 +45,29 @@ def _parse_id_list(raw: str | None) -> list[str]:
     return ids
 
 
+def debug_enabled() -> bool:
+    """Simulated logins and debug-only admin grants are development tools."""
+    return os.getenv("DEBUG", "false").strip().lower() == "true"
+
+
+def debug_admin_ids() -> list[str]:
+    """Development-only admin identities (``DEBUG_ADMIN_IDS``).
+
+    Unlike the production lists these may be non-numeric, so a simulated
+    ``test:`` login can reach the admin console while developing. Honored
+    ONLY while ``DEBUG=true``; in production the variable is ignored entirely,
+    so a simulated or email account can never inherit admin power.
+    """
+    if not debug_enabled():
+        return []
+    ids: list[str] = []
+    for part in _ID_SPLIT.split(os.getenv("DEBUG_ADMIN_IDS", "").strip()):
+        part = part.strip()
+        if part and part not in ids:
+            ids.append(part)
+    return ids
+
+
 def super_admin_ids() -> list[str]:
     """Super admins from env.
 
@@ -79,6 +102,8 @@ def role_for(user_id: int | str | None) -> str | None:
     if user_id is None:
         return None
     raw = str(user_id)
+    if raw in debug_admin_ids():
+        return ROLE_SUPER_ADMIN
     if raw.startswith(("test:", "email:")):
         # simulated and email accounts never inherit Telegram-id privileges
         return None

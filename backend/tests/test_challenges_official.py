@@ -12,8 +12,10 @@ def _week_day(today: date, offset: int) -> str:
     return (progression.week_start(today) + timedelta(days=offset)).isoformat()
 
 
-def _done_user() -> dict:
-    today = date.today()
+def _done_user(today: date | None = None) -> dict:
+    # Default to the app's effective day so callers that also hit the API
+    # (which derives "today" from today_key()) stay inside the same week.
+    today = today or date.today()
     user: dict = {
         "display_name": "کاربر چالش", "xp_total": 0, "xp_events": [], "xp_by_date": {},
         "xp_keys": [], "days": {}, "focus_sessions": [], "habits": [], "badges": [],
@@ -92,11 +94,14 @@ def test_weekly_category_taxonomy_matches_the_spec():
 
 
 def test_api_challenges_ships_computed_categories_and_group_avatars():
-    today = date.today()
+    # The API derives its day from today_key() (Tehran, with a day-boundary
+    # rollback). Using date.today() here failed in the early morning when the
+    # two disagreed by a day and the submitted record fell out of the window.
+    today = date.fromisoformat(habitflow.today_key())
     users = habitflow.data.setdefault("users", {})
     uid = "ch-api-user"
     created = [uid, "ch-api-mate"]
-    users[uid] = _done_user()
+    users[uid] = _done_user(today)
     users[uid]["days"][today.isoformat()] = {"submitted": True, "nutrition": {"entries": [{}]}}
     users["ch-api-mate"] = {"display_name": "هم‌گروهی", "xp_total": 0, "xp_events": [],
                             "xp_by_date": {}, "xp_keys": [], "days": {}, "habits": []}

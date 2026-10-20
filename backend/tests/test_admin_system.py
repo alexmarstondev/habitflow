@@ -21,7 +21,8 @@ from backend.services.admin_auth import (
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     for var in ("SUPER_ADMIN_IDS", "ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID",
-                "ADMIN_SECONDARY_IDS", "ADMIN_IDS_EXTRA", "MODERATOR_IDS"):
+                "ADMIN_SECONDARY_IDS", "ADMIN_IDS_EXTRA", "MODERATOR_IDS",
+                "DEBUG", "DEBUG_ADMIN_IDS"):
         monkeypatch.delenv(var, raising=False)
 
 
@@ -52,6 +53,21 @@ def test_role_hierarchy(monkeypatch):
     assert has_role("3", ROLE_MODERATOR)
     assert not has_role("3", ROLE_ADMIN)
     assert admin_auth.role_for("4") is None
+
+
+def test_debug_admin_ids_ignored_without_debug(monkeypatch):
+    """DEBUG_ADMIN_IDS must be inert unless DEBUG=true."""
+    monkeypatch.delenv("DEBUG", raising=False)
+    monkeypatch.setenv("DEBUG_ADMIN_IDS", "test:arsham")
+    assert admin_auth.role_for("test:arsham") is None
+
+
+def test_debug_admin_ids_grant_admin_in_debug(monkeypatch):
+    monkeypatch.setenv("DEBUG", "true")
+    monkeypatch.setenv("DEBUG_ADMIN_IDS", "test:arsham, 42")
+    assert admin_auth.role_for("test:arsham") == ROLE_SUPER_ADMIN
+    assert admin_auth.role_for("42") == ROLE_SUPER_ADMIN
+    assert admin_auth.role_for("test:someone-else") is None
 
 
 # ---------------------------------------------------------------------------
