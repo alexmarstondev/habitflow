@@ -25,22 +25,22 @@
       <stop offset="0" stop-color="#120b16" />
       <stop offset=".45" stop-color="#1d1019" />
       <stop offset=".78" stop-color="#2a1418" />
-      <stop offset="1" stop-color="#38191a" />
+      <stop offset="1" stop-color="#47201f" />
     </linearGradient>
 
     <radialGradient id="wz-glow" cx=".58" cy=".8" r=".46">
-      <stop offset="0" stop-color="#ff8657" stop-opacity=".5" />
-      <stop offset=".4" stop-color="#c2413a" stop-opacity=".2" />
+      <stop offset="0" stop-color="#ff8657" stop-opacity=".66" />
+      <stop offset=".4" stop-color="#c2413a" stop-opacity=".28" />
       <stop offset="1" stop-color="#c2413a" stop-opacity="0" />
     </radialGradient>
 
     <linearGradient id="wz-ridge4" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3c2430" />
-      <stop offset="1" stop-color="#2a1a24" />
+      <stop offset="0" stop-color="#4d2f3b" />
+      <stop offset="1" stop-color="#37232e" />
     </linearGradient>
     <linearGradient id="wz-ridge3" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2a1a25" />
-      <stop offset="1" stop-color="#1d121b" />
+      <stop offset="0" stop-color="#34212f" />
+      <stop offset="1" stop-color="#28181f" />
     </linearGradient>
     <linearGradient id="wz-ridge2" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#1b1119" />
@@ -53,21 +53,21 @@
 
     <linearGradient id="wz-haze" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#c2413a" stop-opacity="0" />
-      <stop offset=".5" stop-color="#e0705a" stop-opacity=".26" />
+      <stop offset=".5" stop-color="#e0705a" stop-opacity=".34" />
       <stop offset="1" stop-color="#c2413a" stop-opacity="0" />
     </linearGradient>
 
     <!-- Keeps the greeting readable. The UI is RTL, so the copy sits on the
          RIGHT: the heavy scrim belongs on the right edge, not the left. -->
     <linearGradient id="wz-scrim-r" x1="1" y1="0" x2="0" y2="0">
-      <stop offset="0" stop-color="#0a0a0c" stop-opacity=".94" />
-      <stop offset=".34" stop-color="#0a0a0c" stop-opacity=".66" />
-      <stop offset=".62" stop-color="#0a0a0c" stop-opacity=".22" />
+      <stop offset="0" stop-color="#0a0a0c" stop-opacity=".86" />
+      <stop offset=".34" stop-color="#0a0a0c" stop-opacity=".58" />
+      <stop offset=".62" stop-color="#0a0a0c" stop-opacity=".18" />
       <stop offset="1" stop-color="#0a0a0c" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="wz-scrim-b" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#0a0a0c" stop-opacity="0" />
-      <stop offset="1" stop-color="#0a0a0c" stop-opacity=".72" />
+      <stop offset="1" stop-color="#0a0a0c" stop-opacity=".5" />
     </linearGradient>
   </defs>
 
@@ -90,12 +90,12 @@
   </g>
 
   <!-- low sun, just clipped by the farthest ridge -->
-  <circle cx="1004" cy="392" r="46" fill="#ff8f5e" opacity=".22" />
-  <circle cx="1004" cy="392" r="22" fill="#ffc79a" opacity=".3" />
+  <circle cx="1040" cy="322" r="48" fill="#ff8f5e" opacity=".22" />
+  <circle cx="1040" cy="322" r="24" fill="#ffc79a" opacity=".3" />
 
   <!-- ridge 4 — farthest, hazed almost to the sky colour -->
   <path
-    d="M0 392 L186 320 L318 372 L470 292 L604 356 L742 300 L880 366 L1012 318 L1156 380 L1300 330 L1444 388 L1600 336 L1600 560 L0 560 Z"
+    d="M0 360 L170 306 L300 344 L470 246 L620 322 L790 238 L950 318 L1120 250 L1270 330 L1430 268 L1600 320 L1600 560 L0 560 Z"
     fill="url(#wz-ridge4)"
     opacity=".85"
   />
@@ -105,7 +105,7 @@
 
   <!-- ridge 3 -->
   <path
-    d="M0 428 L142 366 L268 414 L404 344 L534 404 L664 358 L792 420 L928 370 L1064 428 L1198 378 L1330 432 L1466 386 L1600 434 L1600 560 L0 560 Z"
+    d="M0 420 L190 336 L340 400 L520 300 L690 378 L860 308 L1030 392 L1200 318 L1370 404 L1520 340 L1600 392 L1600 560 L0 560 Z"
     fill="url(#wz-ridge3)"
   />
 
@@ -113,13 +113,13 @@
 
   <!-- ridge 2 -->
   <path
-    d="M0 466 L128 424 L246 462 L372 410 L494 458 L612 422 L736 470 L860 428 L988 472 L1112 434 L1240 478 L1368 440 L1494 480 L1600 446 L1600 560 L0 560 Z"
+    d="M0 474 L160 414 L310 462 L490 378 L650 452 L820 400 L980 470 L1150 408 L1310 476 L1470 418 L1600 462 L1600 560 L0 560 Z"
     fill="url(#wz-ridge2)"
   />
 
   <!-- ridge 1 — foreground, nearly black -->
   <path
-    d="M0 512 L118 480 L232 508 L348 470 L470 506 L590 478 L712 514 L834 482 L960 516 L1082 486 L1206 518 L1330 490 L1452 522 L1600 492 L1600 560 L0 560 Z"
+    d="M0 524 L150 486 L300 518 L470 470 L630 512 L800 478 L960 522 L1120 486 L1280 524 L1440 490 L1600 518 L1600 560 L0 560 Z"
     fill="url(#wz-ridge1)"
   />
 

@@ -346,8 +346,8 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
         <div className="activity-detail-head"><div><span className="section-label">DAY DETAIL</span><h2>{dayLabel(selected.date)}</h2></div><span className={`activity-status ${selected.perfect ? 'perfect' : selected.submitted ? 'submitted' : ''}`}>{selected.perfect ? 'روز کامل' : selected.submitted ? 'تحویل‌شده' : 'در جریان'}</span></div>
         <div className="activity-detail-grid">
           <div><small>امتیاز فعالیت</small><b>{formatNumber(rowMetric(selected))}</b></div>
-          <div><small>عادت‌ها</small><b>{toFa(String(selected.completed))} / {toFa(String(selected.total_habits))}</b></div>
-          <div><small>چک‌لیست</small><b>{toFa(String(selected.checklist_done))} / {toFa(String(selected.checklist_total))}</b></div>
+          <div><small>عادت‌ها</small><b><bdi dir="ltr">{toFa(String(selected.completed))} / {toFa(String(selected.total_habits))}</bdi></b></div>
+          <div><small>چک‌لیست</small><b><bdi dir="ltr">{toFa(String(selected.checklist_done))} / {toFa(String(selected.checklist_total))}</bdi></b></div>
           <div><small>فوکوس</small><b>{toFa(String(selected.focus_minutes))} دقیقه</b></div>
           <div><small>XP رشد</small><b>{formatNumber(selected.xp)}</b></div>
           <div><small>رویداد خارجی</small><b>{toFa(String(selected.external_events))}</b></div>

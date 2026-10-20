@@ -630,7 +630,7 @@ function AnnouncementsTab() {
       <div key={item.id} className="announcement-row">
         <Globe size={14} />
         <code dir="ltr">{item.id}</code>
-        <small>کاربران: {item.sent_users} ارسال / {item.pending_users} در انتظار · گروه‌ها: {item.sent_groups} / {item.pending_groups}</small>
+        <small>کاربران: {item.sent_users} ارسال / {item.pending_users} در انتظار · گروه‌ها: <bdi dir="ltr">{item.sent_groups} / {item.pending_groups}</bdi></small>
         {item.completed_at ? <i className="chip-on">تکمیل</i> : <i className="chip-soon">در جریان</i>}
       </div>
     ))}

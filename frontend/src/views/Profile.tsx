@@ -355,7 +355,7 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
       <b>{weekly.title}</b>
       <p>{weekly.description}</p>
           <ProgressBar className="progress-line" value={percentOf(weekly.progress, weekly.target)} />
-      <small>{toFaDigits(weekly.progress)} / {toFaDigits(weekly.target)}</small>
+      <small><bdi dir="ltr">{toFaDigits(weekly.progress)} / {toFaDigits(weekly.target)}</bdi></small>
     </section>}
 
     {season && <section className="season-card">

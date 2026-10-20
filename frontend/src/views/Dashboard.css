@@ -1,4 +1,4 @@
-﻿/* ================================================================
+/* ================================================================
    ZENTRA HOME — PRODUCTIVE, APP-LIKE COMPOSITION
    - Real data/DOM preserved.
    - No new theme system.
@@ -42,10 +42,12 @@
   isolation: isolate;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
+  align-items: end;
   gap: 14px 16px;
-  padding: 4px 2px 14px;
+  min-block-size: 232px;
+  padding: 22px 18px 16px;
   border-bottom: 1px solid var(--line-soft);
+  border-radius: 18px;
 }
 
 /* The welcome artwork is a background layer OF THE WELCOME SECTION and nothing
@@ -57,13 +59,13 @@
    mask, which fades the scene out before it reaches the cards below. */
 .welcome-art {
   position: absolute;
-  inset: -28px -32px -430px -32px;
+  inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   border-radius: 18px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 88%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 88%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
 }
 
 /* The hero card must sit above art that overlaps it. */
@@ -90,10 +92,10 @@
      ridges rather than scaled: `slice` keeps the vector at full size and the
      SVG's own focal band decides what survives. */
   .welcome-art {
-    inset: -20px -20px -300px -20px;
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 76%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 76%);
-    opacity: .92;
+    inset: 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
+    opacity: .96;
   }
 }
 
@@ -461,6 +463,38 @@
 
 .hero-stats .statblock-label {
   margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+
+.hero-level {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.hero-level-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.hero-level-head span {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.hero-level-head bdi {
+  color: var(--ink);
+  font-family: var(--font-num);
+}
+
+.hero-level small {
   color: var(--muted);
   font-size: var(--font-size-micro-10);
 }
@@ -1018,8 +1052,9 @@
   }
 
   .home-header {
+    min-block-size: 190px;
     gap: 9px 12px;
-    padding-bottom: 12px;
+    padding: 18px 14px 12px;
   }
 
   .home-avatar-action {

@@ -316,6 +316,7 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
           onContinue={() => runAction(action)}
           busy={completing || reportBusy}
           celebrate={celebrate}
+          level={level}
         />
 
         <div className="home-primary">
@@ -453,7 +454,7 @@ function HomeHeader({
    ✓/○ list and one «ادامه بده» — nothing invented, nothing mocked.
    ------------------------------------------------------------------------- */
 function TodayHero({
-  stats, focusMinutes, submitted, calories, calorieTarget, items, onContinue, busy, celebrate,
+  stats, focusMinutes, submitted, calories, calorieTarget, items, onContinue, busy, celebrate, level,
 }: {
   stats: DashboardResponse['stats']
   focusMinutes: number
@@ -464,6 +465,7 @@ function TodayHero({
   onContinue: () => void
   busy: boolean
   celebrate: boolean
+  level: LevelInfo
 }) {
   // Completed count ticks through the "n / m" line whenever a check-off lands.
   // Passing null leaves the static text alone: the animated writer would
@@ -486,7 +488,7 @@ function TodayHero({
                Rendering `3 / 0` claimed recorded work was unfinishable, so the
                ratio only appears when the day actually has items in it. */
             <p className="hero-completion">
-              <b>{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</b> فعالیت کامل شده
+              <b><bdi dir="ltr">{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</bdi></b> فعالیت کامل شده
             </p>
           )}
           <ProgressBar
@@ -498,14 +500,26 @@ function TodayHero({
             <StatBlock label="تمرکز" value={<>{toFaDigits(String(focusMinutes))} دقیقه</>} />
             {/* A stat only appears when its denominator is real — no "0 / 0". */}
             {stats.total_habits > 0 && (
-              <StatBlock label="عادت‌ها" value={<>{toFaDigits(String(stats.completed_habits))} / {toFaDigits(String(stats.total_habits))}</>} />
+              <StatBlock label="عادت‌ها" value={<bdi dir="ltr">{toFaDigits(String(stats.completed_habits))} / {toFaDigits(String(stats.total_habits))}</bdi>} />
             )}
             {stats.total_checklist > 0 && (
-              <StatBlock label="چک‌لیست" value={<>{toFaDigits(String(stats.completed_checklist))} / {toFaDigits(String(stats.total_checklist))}</>} />
+              <StatBlock label="چک‌لیست" value={<bdi dir="ltr">{toFaDigits(String(stats.completed_checklist))} / {toFaDigits(String(stats.total_checklist))}</bdi>} />
             )}
             {calories !== null && (
-              <StatBlock label="کالری" value={<>{toFaDigits(String(calories))}{calorieTarget > 0 && <> / {toFaDigits(String(calorieTarget))}</>}</>} />
+              <StatBlock label="کالری" value={<bdi dir="ltr">{toFaDigits(String(calories))}{calorieTarget > 0 && ` / ${toFaDigits(String(calorieTarget))}`}</bdi>} />
             )}
+          </div>
+          {/* Real XP state: the level curve lives on the server, so the bar and
+              the "to next level" copy are derived, never estimated here. */}
+          <div className="hero-level">
+            <div className="hero-level-head">
+              <span>امتیاز تجربه</span>
+              <bdi dir="ltr">
+                {toFaDigits(String(level.xp_into_level))} / {toFaDigits(String(level.xp_into_level + level.xp_for_next))} XP
+              </bdi>
+            </div>
+            <ProgressBar value={level.progress} />
+            <small>تا مرحله بعد</small>
           </div>
         </div>
       </div>
