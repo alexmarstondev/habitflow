@@ -4,6 +4,7 @@ import { NAV_ITEMS, type View } from '../lib/nav'
 import { syncProvider } from '../api'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { PERSIAN_LATN } from '../lib/format'
+import { EmptySearchArt } from '../components/Illustrations/EmptySearchArt'
 
 type Command = {
   id: string
@@ -82,7 +83,7 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
         <kbd>ESC</kbd>
       </div>
       <div className="palette-list">
-        {filtered.length === 0 && <div className="palette-empty">چیزی پیدا نشد</div>}
+        {filtered.length === 0 && <div className="palette-empty"><EmptySearchArt /><span>چیزی پیدا نشد</span></div>}
         {filtered.map((command, i) => (
           <button key={command.id}
             className={`palette-item ${i === cursor ? 'active' : ''}`}

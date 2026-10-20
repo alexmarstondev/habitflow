@@ -97,6 +97,14 @@ describe('illustration scope', () => {
     expect(WELCOME_ART).toMatch(/aria-hidden="true"/)
     expect(ARTWORK).toMatch(/role="img"/)
   })
+
+  it('ships a separate light-theme artwork instead of inverting the dark one', () => {
+    const light = read('/src/components/Hero/welcome-mountains-light.svg')
+    expect(light).not.toBe(ARTWORK)
+    expect(light).toMatch(/preserveAspectRatio="xMidYMax slice"/)
+    expect(WELCOME_ART).toMatch(/welcome-mountains-light\.svg\?raw/)
+    expect(WELCOME_ART).toMatch(/kind === 'light'/)
+  })
 })
 
 describe('licence inventory', () => {

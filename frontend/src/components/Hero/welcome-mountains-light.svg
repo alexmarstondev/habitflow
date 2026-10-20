@@ -1,0 +1,91 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 1600 560"
+  preserveAspectRatio="xMidYMax slice"
+  role="img"
+  aria-hidden="true"
+  focusable="false"
+>
+  <defs>
+    <linearGradient id="wzl-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf8f2" />
+      <stop offset=".45" stop-color="#f7f0e7" />
+      <stop offset=".78" stop-color="#f3e6da" />
+      <stop offset="1" stop-color="#efd9ca" />
+    </linearGradient>
+
+    <radialGradient id="wzl-glow" cx=".58" cy=".8" r=".46">
+      <stop offset="0" stop-color="#ffb089" stop-opacity=".38" />
+      <stop offset=".4" stop-color="#c2413a" stop-opacity=".14" />
+      <stop offset="1" stop-color="#c2413a" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="wzl-ridge4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8d8cc" />
+      <stop offset="1" stop-color="#dcc6b7" />
+    </linearGradient>
+    <linearGradient id="wzl-ridge3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9c2b2" />
+      <stop offset="1" stop-color="#c9ab98" />
+    </linearGradient>
+    <linearGradient id="wzl-ridge2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b58f7b" />
+      <stop offset="1" stop-color="#a37d6a" />
+    </linearGradient>
+    <linearGradient id="wzl-ridge1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7c5b4f" />
+      <stop offset="1" stop-color="#684a41" />
+    </linearGradient>
+
+    <linearGradient id="wzl-haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c2413a" stop-opacity="0" />
+      <stop offset=".5" stop-color="#e0705a" stop-opacity=".18" />
+      <stop offset="1" stop-color="#c2413a" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="wzl-scrim-r" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#fbf8f2" stop-opacity=".92" />
+      <stop offset=".34" stop-color="#fbf8f2" stop-opacity=".62" />
+      <stop offset=".62" stop-color="#fbf8f2" stop-opacity=".2" />
+      <stop offset="1" stop-color="#fbf8f2" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="wzl-scrim-b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf8f2" stop-opacity="0" />
+      <stop offset="1" stop-color="#fbf8f2" stop-opacity=".48" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="560" fill="url(#wzl-sky)" />
+  <rect width="1600" height="560" fill="url(#wzl-glow)" />
+
+  <circle cx="1040" cy="322" r="52" fill="#e07a4a" opacity=".24" />
+  <circle cx="1040" cy="322" r="25" fill="#f0a070" opacity=".38" />
+
+  <path
+    d="M0 360 L170 306 L300 344 L470 246 L620 322 L790 238 L950 318 L1120 250 L1270 330 L1430 268 L1600 320 L1600 560 L0 560 Z"
+    fill="url(#wzl-ridge4)"
+    opacity=".9"
+  />
+
+  <rect x="0" y="352" width="1600" height="86" fill="url(#wzl-haze)" />
+
+  <path
+    d="M0 420 L190 336 L340 400 L520 300 L690 378 L860 308 L1030 392 L1200 318 L1370 404 L1520 340 L1600 392 L1600 560 L0 560 Z"
+    fill="url(#wzl-ridge3)"
+  />
+
+  <rect x="0" y="404" width="1600" height="72" fill="url(#wzl-haze)" opacity=".6" />
+
+  <path
+    d="M0 474 L160 414 L310 462 L490 378 L650 452 L820 400 L980 470 L1150 408 L1310 476 L1470 418 L1600 462 L1600 560 L0 560 Z"
+    fill="url(#wzl-ridge2)"
+  />
+
+  <path
+    d="M0 524 L150 486 L300 518 L470 470 L630 512 L800 478 L960 522 L1120 486 L1280 524 L1440 490 L1600 518 L1600 560 L0 560 Z"
+    fill="url(#wzl-ridge1)"
+  />
+
+  <rect width="1600" height="560" fill="url(#wzl-scrim-r)" />
+  <rect width="1600" height="560" fill="url(#wzl-scrim-b)" />
+</svg>

@@ -1438,3 +1438,63 @@ live tree and are **already implemented and tested** (no fabricated mocks):
 Still requiring the user (cannot be done from here): production deploy
 (credentials), live-device Telegram login, populated-data screenshots, and
 confirming the Cosmic photo licence.
+
+### 3.14 Product transformation — Phase Zero and Home groundwork
+
+The 2026-10-21 brief ("ZENTRA — FULL PRODUCT TRANSFORMATION") was started
+without committing, pushing or deploying anything.
+
+- **Phase Zero audit** written to `docs/ZENTRA_PRODUCT_AUDIT.md`: confirmed
+  stack (React 19 + Vite 8 + hand-written token CSS; FastAPI; **JSON file
+  store, no database engine**; no Android/Capacitor shell; no push or service
+  worker), the route map, and a verified/broken/missing/blocked classification.
+- **Home hero restored.** The mountain artwork was anchored 430px below the
+  greeting, so only its dark sky showed. The art now fills the header, the
+  header is 232px tall (190px on phones), the ridge paths were redrawn as
+  large asymmetric peaks, and the scrims were eased so the scene reads as
+  mountains rather than a sawtooth.
+- **RTL fraction bug fixed.** Every `x / y` rendered reversed ("1 / 0")
+  because the slash broke the numeric run inside an RTL paragraph. Home, the
+  Activity day detail, Profile's weekly target, the admin delivery stats and
+  the Focus session detail now isolate fractions in `<bdi dir="ltr">`.
+- **Real XP strip added to Today.** Uses `level.xp_into_level`,
+  `level.xp_for_next` and `level.progress`; it renders the level number only,
+  never the server's English rank title (which `homeHierarchy.test` forbids).
+- Verified: frontend **208 tests / 23 files**, `eslint` clean, `tsc -b &&
+  vite build` clean. No commit, push or deploy was performed.
+
+Known remaining gap: the Android wrapper does not exist, push notifications
+have no implementation, and the Home composition still differs from the
+reference collage (no daily-quest card or progression path yet).
+
+### 3.15 Visual asset audit and theme-aware artwork
+
+Phase 1 of the visual-assets brief was run against the actual repo. The brief
+describes a Persian editorial publication; this product is a habit/focus app,
+so article, category and author assets were marked **N/A** rather than invented.
+The inventory lives in `docs/ZENTRA_VISUAL_ASSET_AUDIT.md`; prompts for the
+raster variants that would need a real image-generation tool live in
+`docs/ZENTRA_IMAGE_GENERATION_PROMPTS.md`.
+
+Shipped in code:
+
+- **Light-theme hero.** `welcome-mountains-light.svg` is a separately
+  art-directed sunrise scene (warm off-white sky, muted clay ridges), not an
+  inversion. `WelcomeArt` selects it from `THEMES[].kind` and swaps on
+  `THEME_CHANGE_EVENT`.
+- **Command Center empty search.** `src/components/Illustrations/empty-search.svg`
+  is inlined so `currentColor` follows the theme; it renders with the existing
+  Persian "چیزی پیدا نشد" message.
+- **Open Graph card.** `public/images/zentra/social/zentra-og-default.png`
+  (1200×630, 151.6 KB) is a real browser-rendered composition using the official
+  wolf mark and real Persian text. `index.html` now carries `og:*` and
+  `twitter:*` tags pointing at it.
+
+No image-generation service exists in this environment, so no raster asset is
+claimed as generated. The OG card was composed as HTML/SVG and captured with
+Edge, not synthesized.
+
+Verified after this pass: frontend **209 tests / 23 files**, `eslint` clean,
+`tsc -b && vite build` clean; light-theme Home and the Command Center empty state
+were inspected in the browser; the OG file is 1200×630 and is copied into
+`dist/`. No push or deploy was performed.
