@@ -30,17 +30,17 @@ import {
 import { percentOf } from '../lib/format'
 
 const TABS = [
-  { key: 'overview', label: 'Overview', icon: Gauge },
-  { key: 'groups', label: 'Groups', icon: Users },
-  { key: 'users', label: 'Users', icon: Users },
-  { key: 'features', label: 'Bot Features', icon: Bot },
-  { key: 'bot', label: 'Bot Live', icon: Bot },
-  { key: 'commands', label: 'Commands', icon: Terminal },
-  { key: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { key: 'reports', label: 'Reports', icon: FileText },
-  { key: 'announcements', label: 'Announcements', icon: Megaphone },
-  { key: 'audit', label: 'Audit Log', icon: ScrollText },
-  { key: 'health', label: 'System Health', icon: ActivityIcon },
+  { key: 'overview', label: 'نمای کلی', icon: Gauge },
+  { key: 'groups', label: 'گروه‌ها', icon: Users },
+  { key: 'users', label: 'کاربران', icon: Users },
+  { key: 'features', label: 'قابلیت‌های ربات', icon: Bot },
+  { key: 'bot', label: 'مدیریت ربات', icon: Bot },
+  { key: 'commands', label: 'فرمان‌ها', icon: Terminal },
+  { key: 'analytics', label: 'تحلیل‌ها', icon: BarChart3 },
+  { key: 'reports', label: 'گزارش‌ها', icon: FileText },
+  { key: 'announcements', label: 'اعلان‌ها', icon: Megaphone },
+  { key: 'audit', label: 'گزارش ممیزی', icon: ScrollText },
+  { key: 'health', label: 'سلامت سیستم', icon: ActivityIcon },
 ] as const
 
 type TabKey = typeof TABS[number]['key']
@@ -101,7 +101,7 @@ export default function AdminPage() {
       className="admin-tabs"
       value={tab}
       onChange={setTab}
-      label="Admin sections"
+      label="بخش‌های پنل مدیریت"
       options={TABS.map(({ key, label, icon: Icon }) => ({ value: key, label: <><Icon size={14} /> {label}</> }))}
     />
 
@@ -191,12 +191,12 @@ function GroupsTab() {
 }
 
 const GROUP_TABS = [
-  { key: 'features', label: 'Features' },
-  { key: 'permissions', label: 'Permissions' },
-  { key: 'schedule', label: 'Schedule' },
-  { key: 'welcome', label: 'Welcome' },
-  { key: 'members', label: 'Members' },
-  { key: 'leaderboard', label: 'Leaderboard' },
+  { key: 'features', label: 'قابلیت‌ها' },
+  { key: 'permissions', label: 'دسترسی‌ها' },
+  { key: 'schedule', label: 'زمان‌بندی' },
+  { key: 'welcome', label: 'خوش‌آمدگویی' },
+  { key: 'members', label: 'اعضا' },
+  { key: 'leaderboard', label: 'جدول امتیازات' },
 ] as const
 
 function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => void }) {
@@ -232,7 +232,7 @@ function GroupEditor({ group, onSaved }: { group: AdminGroup; onSaved: () => voi
       className="group-tabs"
       value={tab}
       onChange={setTab}
-      label="Group settings tabs"
+      label="زبانه‌های تنظیمات گروه"
       options={GROUP_TABS.map(({ key, label }) => ({ value: key, label }))}
     />
 
@@ -646,7 +646,7 @@ function AuditTab() {
   }, [])
   if (!entries) return <PageSkeleton title cards={1} />
   return <section className="settings-card wide">
-    <b>Audit Log <small>(1000 رویداد اخیر نگه داشته می‌شود)</small></b>
+    <b>گزارش ممیزی <small>(1000 رویداد اخیر نگه داشته می‌شود)</small></b>
     {!entries.length ? <EmptyState title="هنوز رویدادی ثبت نشده." /> :
       <ul className="audit-list">
         {entries.map((entry) => (
@@ -681,7 +681,7 @@ function HealthTab() {
       : '—'],
   ]
   return <section className="settings-card wide">
-    <b><ShieldCheck size={14} /> System Health</b>
+    <b><ShieldCheck size={14} /> سلامت سیستم</b>
     <ul className="settings-list">
       {rows.map(([key, value]) => (
         <li key={key}><span>{key}</span><b dir="ltr">{value}</b></li>
