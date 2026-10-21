@@ -1531,3 +1531,42 @@ reward rule, or reset semantics exist. The smallest viable design (server-
 derived quests + idempotent XP bonus via the existing `context_key` ledger) is
 documented in `docs/ZENTRA_HOME_QUEST_GAP.md`. The daily note (`POST /api/notes`,
 returned by the dashboard) also has no web UI yet; noted, not added.
+
+### 3.17 Product-wide audit (Stage 1) and Add-Habit redesign (Stage 2)
+
+**Stage 1 — audit + a11y (`ce80e9f`).** An automated Playwright sweep loaded
+every route (16 in-shell × 1440/1024/390 × both themes = 85 loads, plus
+pre-login login/landing) and measured overflow, accessible names, `dir`, alt
+text and console/network errors; first-folds were reviewed as contact sheets.
+Result: RTL correct everywhere, **zero horizontal overflow**, zero unlabeled
+buttons, zero missing alt. The one real defect class — **15 raw inputs without
+an accessible name** (dialogs/overlays the sweep couldn't see included) — was
+fixed and is now guarded by a source-level invariant in
+`uiInvariants.test.ts`. Full findings: `docs/ZENTRA_AUDIT_REPORT.md`.
+Open P2s: admin tabs are English inside a Persian UI; Focus timer stacked
+digits (verify in Stage 3 before touching).
+
+**Stage 2 — Add Habit redesigned for honesty (uncommitted at time of writing →
+committed with this stage).** The audit found the 4-step wizard collected
+settings the server model does not have (difficulty, XP reward, streak
+protection, accountability, privacy — all silently discarded on submit),
+omitted a schedule type the server does support (`times_per_month`), and
+`GET /api/habits` dropped `description/goal/reminder`, so anything set in the
+wizard was frozen forever. Fixed:
+
+- Wizard is now **3 honest steps** (identity / schedule / goal) whose every
+  field maps 1:1 onto `HabitPayload`; the fake advanced step and the
+  mixed-language label are gone; `times_per_month` added; Escape closes.
+- The primary wizard button is never `type=submit`: advancing a step replaces
+  the node in place and Chrome can activate the replacement (the submit
+  button) inside the same click gesture — a real re-render footgun the E2E
+  caught red-handed. Submission is explicit; Enter still submits.
+- `GET /api/habits` now returns `description/goal/reminder`; the edit card is
+  symmetric with create (all three fields prefill and save via PATCH).
+- Category stays client-side (localStorage) — no category field exists in the
+  model; documented in `Habits.tsx`.
+- Tests: `habitWizard.test.tsx` (5: exact-fields contract, no-fake-settings,
+  times_per_month, weekday gate, Escape) + edit-symmetry test in
+  `habitsCommand.test.tsx`. Full gate: **218 tests / 24 files**, lint, build,
+  backend habit suite (38), and a live E2E (create → server roundtrip → edit
+  prefill/save → toggle → delete) against the running dev backend.

@@ -71,3 +71,46 @@ source invariant covers them.
 - `node …/stage1-sheet.mjs` → 3 contact sheets (dark/light × desktop/mobile)
 - `node …/prelogin-sweep.mjs` → login + landing clean
 - `npx vitest run src/test/uiInvariants.test.ts` → 9/9 pass
+
+---
+
+# Stage 2 — Add Habit redesign
+
+## Audit findings (before)
+
+1. **Step 4 was fake.** The wizard collected difficulty, streak protection, XP
+   reward, accountability and privacy flags — none exist in `HabitPayload` —
+   and `Habits.tsx add()` silently discarded them on submit. Difficulty (step
+   3) was discarded the same way. The controls lied to the user.
+2. **`times_per_month` missing from the wizard** even though
+   `normalize_schedule` (server) and `getScheduleInfo` (client) both support it.
+3. **`GET /api/habits` dropped `description/goal/reminder`** — set in the
+   wizard, stored, but never returned; the edit card could not prefill them and
+   `saveEdit` never sent them, so those fields were write-only, forever.
+4. **No Escape-to-close** on the wizard (backdrop click + ✕ only).
+5. **Mixed-language label** ("همراه accountability").
+
+## Fixed (after)
+
+- 3-step wizard (identity / schedule / goal+confirm); every field maps 1:1
+  onto the server model; fake advanced controls and difficulty removed;
+  `times_per_month` offered; Escape closes.
+- **Submit footgun fixed:** the step-2 "بعدی" button was replaced in place by
+  the step-3 submit button, and Chrome activated the replacement inside the
+  same click gesture — the form submitted one step early (reproduced with
+  event tracing: submitter = the new submit button, no second click). The
+  primary button is now never `type=submit`; submission is an explicit click,
+  Enter still submits via the form handler.
+- Server: `GET /api/habits` returns `description/goal/reminder`; frontend
+  `Habit` type extended; edit card gained the three fields and `saveEdit`
+  PATCHes them (symmetric with create).
+- Category intentionally stays client-side (no model field); noted in code.
+
+## Verification
+
+- `habitWizard.test.tsx` (5 tests) + edit-symmetry test → full frontend gate
+  **218 tests / 24 files, lint, build** all green.
+- Backend habit suite: **38 passed**.
+- Live E2E against the running dev backend (`e2e-habit.mjs`): create via
+  wizard → server roundtrip of description/goal/reminder → edit prefill + save
+  → toggle complete → delete with confirm — all verified.

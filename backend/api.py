@@ -3050,6 +3050,9 @@ def get_habits(user_id: Optional[int] = Query(default=None), authorization: Opti
         "schedule_label": describe_schedule(schedule_of(habit)),
         "icon": habit.get("icon", ""),
         "color": habit.get("color", ""),
+        "description": habit.get("description", ""),
+        "goal": habit.get("goal", ""),
+        "reminder": habit.get("reminder", ""),
     }
         try:
             row["period"] = period_progress(habit, user.get("days", {}), today)

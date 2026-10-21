@@ -64,6 +64,9 @@ export type Habit = {
   streak?: { current: number; best: number }
   icon?: string
   color?: string
+  description?: string
+  goal?: string
+  reminder?: string
 }
 
 export type HabitSchedule = {

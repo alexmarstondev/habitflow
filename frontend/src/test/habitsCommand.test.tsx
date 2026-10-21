@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithQuery as render } from './utils'
 import Habits from '../views/Habits'
 
@@ -9,10 +9,11 @@ vi.mock('../api', async () => {
     ...actual,
     getDashboard: vi.fn(),
     getHabits: vi.fn(),
+    updateHabit: vi.fn(),
   }
 })
 
-import { getDashboard, getHabits } from '../api'
+import { getDashboard, getHabits, updateHabit } from '../api'
 
 /**
  * The Habits page used to be a list of tick boxes with no sense of journey. The
@@ -52,7 +53,7 @@ const DASH = {
 } as never
 
 /** getHabits() answers { habits }, and every habit carries a schedule. */
-type TestHabit = { id: string; name: string; streak?: { current: number; best: number }; completed?: boolean }
+type TestHabit = { id: string; name: string; streak?: { current: number; best: number }; completed?: boolean; description?: string; goal?: string; reminder?: string }
 
 function mockHabits(dashboard: unknown = DASH, habits: TestHabit[] = DASH_HABITS) {
   vi.mocked(getDashboard).mockResolvedValue(dashboard as never)
@@ -144,5 +145,36 @@ describe('Habits command surface', () => {
 
     expect(screen.getByText('همهٔ مأموریت‌ها تمام شد')).toBeInTheDocument()
     expect(screen.getByText('2 از 2 عادت برای امروز انجام شده')).toBeInTheDocument()
+  })
+})
+
+/**
+ * Stage 2: the create flow persists description/goal/reminder, but the edit
+ * card used to expose only name/schedule/icon/color — so anything set in the
+ * wizard was frozen forever. The edit card is now symmetric with create, and
+ * GET /api/habits returns the three fields so the form can prefill them.
+ */
+describe('Habits edit symmetry', () => {
+  it('round-trips description, goal and reminder through the edit card', async () => {
+    mockHabits(DASH, [
+      { id: 'h1', name: 'مطالعه صبحگاهی', description: 'توضیح اولیه', goal: '20 صفحه', reminder: '07:30' },
+      { id: 'h2', name: 'پیاده‌روی', completed: true },
+      { id: 'h3', name: 'نوشتن' },
+    ])
+    vi.mocked(updateHabit).mockResolvedValue({ ok: true, habit: { id: 'h1' } } as never)
+    render(<Habits />)
+    await whenLoaded()
+
+    fireEvent.click(screen.getAllByLabelText('ویرایش')[0])
+    expect(screen.getByLabelText('توضیح عادت')).toHaveValue('توضیح اولیه')
+    expect(screen.getByLabelText('هدف عادت')).toHaveValue('20 صفحه')
+    expect(screen.getByLabelText('یادآور عادت')).toHaveValue('07:30')
+
+    fireEvent.change(screen.getByLabelText('توضیح عادت'), { target: { value: 'توضیح تازه' } })
+    fireEvent.click(screen.getByRole('button', { name: /ذخیره/ }))
+    await vi.waitFor(() => expect(updateHabit).toHaveBeenCalledWith(
+      'h1',
+      expect.objectContaining({ description: 'توضیح تازه', goal: '20 صفحه', reminder: '07:30' }),
+    ))
   })
 })

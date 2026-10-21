@@ -179,11 +179,6 @@ export default function HabitsToday() {
   const [habits, setHabits] = useState<HabitWithSchedule[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [schedule, setSchedule] = useState<HabitSchedule>({ type: 'daily' })
-  const [icon, setIcon] = useState('')
-  const [color, setColor] = useState('')
-  const [category, setCategory] = useState('custom')
   const [categories, setCategories] = useState<CategoryMap>(loadCategories)
   const [filter, setFilter] = useState('all')
   const [justDone, setJustDone] = useState<string | null>(null)
@@ -193,10 +188,12 @@ export default function HabitsToday() {
   const [editIcon, setEditIcon] = useState('')
   const [editColor, setEditColor] = useState('')
   const [editCategory, setEditCategory] = useState('custom')
+  const [editDescription, setEditDescription] = useState('')
+  const [editGoal, setEditGoal] = useState('')
+  const [editReminder, setEditReminder] = useState('')
   const { message: toast, showToast, dismiss } = useToast()
   const { confirm, dialog } = useConfirm()
   const [addError, setAddError] = useState('')
-  const [customCategory, setCustomCategory] = useState('')
 
   function load() {
     getDashboard().then(setDashboard).catch(() => undefined)
@@ -235,12 +232,6 @@ export default function HabitsToday() {
   }, [justDone, dashboard])
 
   function openAddModal() {
-    setName('')
-    setSchedule({ type: 'daily' })
-    setIcon('')
-    setColor('')
-    setCategory('custom')
-    setCustomCategory('')
     setAddError('')
     setAddOpen(true)
   }
@@ -277,37 +268,32 @@ export default function HabitsToday() {
     } finally { setBusy(null) }
   }
 
-  async function add(value?: HabitWizardValue) {
+  async function add(value: HabitWizardValue) {
     if (busy === 'add') return
-    const trimmedName = (value?.name ?? name).trim()
-    const nextSchedule = value?.schedule ?? schedule
-    const nextIcon = value?.icon ?? icon
-    const nextColor = value?.color ?? color
-    const nextCategory = value?.category ?? category
-    const nextCustomCategory = value?.customCategory ?? customCategory
-    const nextExtra = {
-      ...(value?.description ? { description: value.description } : {}),
-      ...(value?.goal ? { goal: value.goal } : {}),
-      ...(value?.reminder ? { reminder: value.reminder } : {}),
-    }
+    const trimmedName = value.name.trim()
     if (!trimmedName) {
       setAddError('برای ساخت عادت، یک نام کوتاه وارد کن.')
       return
     }
-    if (nextSchedule.type === 'weekdays' && !nextSchedule.days_of_week?.length) {
+    if (value.schedule.type === 'weekdays' && !value.schedule.days_of_week?.length) {
       setAddError('حداقل یک روز هفته را انتخاب کن.')
       return
     }
     setBusy('add')
     setAddError('')
     try {
-      const created = await createHabit(trimmedName, nextSchedule, nextIcon || undefined, nextColor || undefined, nextExtra)
+      const created = await createHabit(trimmedName, value.schedule, value.icon || undefined, value.color || undefined, {
+        ...(value.description ? { description: value.description } : {}),
+        ...(value.goal ? { goal: value.goal } : {}),
+        ...(value.reminder ? { reminder: value.reminder } : {}),
+      })
       if (created && created.id) {
-        const nextCategories = { ...loadCategories(), [created.id]: nextCategory === 'custom' && nextCustomCategory.trim() ? `custom:${nextCustomCategory.trim()}` : nextCategory }
+        const nextCategories = { ...loadCategories(), [created.id]: value.category === 'custom' && value.customCategory.trim() ? `custom:${value.customCategory.trim()}` : value.category }
         persistCategories(nextCategories)
         setCategories(nextCategories)
       }
-      setName(''); setSchedule({ type: 'daily' }); setIcon(''); setColor(''); setCategory('custom'); setAddOpen(false); load()
+      setAddOpen(false)
+      load()
     } catch (error) {
       setAddError(apiErrorMessage(error, 'ساخت عادت ناموفق بود.'))
     } finally {
@@ -322,6 +308,9 @@ export default function HabitsToday() {
     setEditIcon(habit.icon ?? '')
     setEditColor(habit.color ?? '')
     setEditCategory(categories[habit.id] ?? 'custom')
+    setEditDescription(habit.description ?? '')
+    setEditGoal(habit.goal ?? '')
+    setEditReminder(habit.reminder ?? '')
   }
 
   async function saveEdit() {
@@ -340,6 +329,7 @@ export default function HabitsToday() {
       await updateHabit(editingId, {
         name: trimmedName, schedule: editSchedule,
         icon: editIcon || undefined, color: editColor || undefined,
+        description: editDescription, goal: editGoal, reminder: editReminder,
       })
       const nextCategories = { ...categories, [editingId]: editCategory }
       persistCategories(nextCategories)
@@ -528,6 +518,11 @@ export default function HabitsToday() {
               <span>رنگ</span><ColorPicker value={editColor} onPick={setEditColor} />
             </div>
             <CategoryPicker value={editCategory} onChange={setEditCategory} />
+            <div className="habit-edit-fields">
+              <label className="habit-edit-field"><span>توضیح</span><input value={editDescription} maxLength={120} onChange={(e) => setEditDescription(e.target.value)} aria-label="توضیح عادت" placeholder="اختیاری" /></label>
+              <label className="habit-edit-field"><span>هدف</span><input value={editGoal} maxLength={80} onChange={(e) => setEditGoal(e.target.value)} aria-label="هدف عادت" placeholder="اختیاری" /></label>
+              <label className="habit-edit-field"><span>یادآور</span><input type="time" value={editReminder} onChange={(e) => setEditReminder(e.target.value)} aria-label="یادآور عادت" /></label>
+            </div>
             <div className="habit-edit-actions">
               <Button variant="primary" className="small" loading={busy === 'edit'} onClick={() => void saveEdit()} icon={<Check size={14} />}>ذخیره</Button>
               <button className="btn small" onClick={() => setEditingId(null)}><X size={14} /> انصراف</button>
