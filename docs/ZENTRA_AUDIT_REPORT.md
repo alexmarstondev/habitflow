@@ -114,3 +114,34 @@ source invariant covers them.
 - Live E2E against the running dev backend (`e2e-habit.mjs`): create via
   wizard → server roundtrip of description/goal/reminder → edit prefill + save
   → toggle complete → delete with confirm — all verified.
+
+---
+
+# Stage 3 — Focus: preserve and improve
+
+## Audit findings
+
+- **Sound engine: solid, kept as-is.** All nine ambience tracks have a
+  browser-generated Web Audio graph (`buildGraph`), so ambience works with no
+  asset files at all; the eight mp3s are a quality upgrade played when
+  available. The service worker caches `mp3/ogg/wav` cache-first, so a track
+  played once works offline afterwards. The empty `url` on the white-noise
+  track is by design (generated-only), not a dead control. No change needed.
+- **Timer face bug (Stage 1 P2, confirmed real).** `.timer-display` was a
+  centered grid, which stacked `mm`, the colon and `ss` on three rows; a
+  per-digit `max-width:42%` then re-broke a first flex attempt. The digits now
+  live in one nowrap, LTR `.timer-digits` row ("25:00" reads as a clock in
+  both directions), with the phase label stacked under it. Verified by
+  screenshot at 1440 and 390.
+- **No radio feature exists.** The brief listed "online radio" among Focus
+  features to preserve; there is no stream player, endpoint or stream URL
+  anywhere in the codebase. Adding one requires a licensed stream source —
+  flagged as a product decision, not invented.
+- Existing focus suites (state machine, draft persistence, review, intent)
+  already cover save/review against mocked APIs and were left untouched.
+
+## Verification
+
+- New structural test in `focus.test.tsx` guards the single-row clock.
+- Full gate: **219 tests / 24 files**, lint, build all green; focus suites
+  (35 tests) pass.

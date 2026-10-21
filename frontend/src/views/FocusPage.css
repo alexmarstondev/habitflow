@@ -43,9 +43,14 @@
 }
 
 .timer-display{
-  position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap: var(--sp-4);
+  /* column flex: digits row on top, phase label and intent stacked under it.
+     The old grid centering stacked mm/colon/ss on three separate rows, and a
+     per-item max-width then re-broke the first flex attempt — the digits now
+     live in their own nowrap, LTR row so "25:00" reads as one clock. */
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap: var(--sp-4);
   font-family:var(--font-num);font-weight:600;font-size:clamp(44px,7.5vw,66px);line-height:1;letter-spacing:2px;
 }
+.timer-digits{display:flex;align-items:baseline;justify-content:center;flex-wrap:nowrap;gap:2px;max-width:96%;overflow:hidden}
 .timer-display .tick{display:inline-block}
 .timer-display .tick-colon{opacity:.5;animation:colon-blink 2s steps(1) infinite}
 /* The session's subject, sitting under the clock inside the ring: it turns the
@@ -305,13 +310,13 @@
 .focus-timer-card.is-study .timer-display small{color:var(--accent-bright)}
 .focus-ring-wrap{overflow:visible;isolation:isolate}
 .timer-display{inset:12%;min-width:0;min-height:0;overflow:hidden;z-index:1}
-.timer-display .tick,.timer-display .tick-colon{font-size:clamp(42px,9vw,78px);max-width:42%;overflow:hidden}
+.timer-display .tick,.timer-display .tick-colon{font-size:clamp(36px,6vw,60px);letter-spacing:1px;overflow:hidden}
 .alarm-picker{display:grid;gap: var(--sp-8);padding-top: var(--sp-8);border-top:1px solid var(--line)}
 .alarm-picker b{font-size: var(--font-size-caption);color:var(--ink)}
 .alarm-options{display:grid;grid-template-columns:repeat(2,1fr);gap: var(--sp-8)}
 .alarm-options button{padding: var(--sp-8);color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font:600 10px var(--font-sans);cursor:pointer}
 .alarm-options button.active{color:var(--on-accent);background:var(--accent);border-color:var(--accent);box-shadow:var(--shadow-button)}
-@media (max-width:560px){.timer-display{inset:14%}.timer-display .tick,.timer-display .tick-colon{font-size:clamp(34px,11vw,58px)}}
+@media (max-width:560px){.timer-display{inset:14%}.timer-display .tick,.timer-display .tick-colon{font-size:clamp(30px,9vw,48px)}}
 
 /* ── Advanced Focus: alarm transport, test entry, part report, study viz ── */
 .alarm-transport{display:flex;align-items:center;gap: var(--sp-8);flex-wrap:wrap}

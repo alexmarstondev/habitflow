@@ -1262,9 +1262,11 @@ const intent = (advanced
               style={{ strokeDashoffset: TIMER_RING_LENGTH * (1 - timerProgress) }} />
           </svg>
           <div className="timer-display" role="timer" aria-live="off">
-            <span key={mm} className="tick num">{mm}</span>
-            <span className="tick-colon">:</span>
-            <span key={ss} className="tick num">{ss}</span>
+            <span className="timer-digits" dir="ltr">
+              <span key={mm} className="tick num">{mm}</span>
+              <span className="tick-colon">:</span>
+              <span key={ss} className="tick num">{ss}</span>
+            </span>
             <small>{displayPhase === 'running' ? 'در حال اجرا' : displayPhase === 'paused' ? 'متوقف' : 'آماده'}</small>
             {/* What this block of time is *for*. A countdown with no subject is
                 the same screen every time, which is why a focus session without

@@ -49,6 +49,19 @@ beforeEach(() => {
 })
 
 describe('Focus state machine', () => {
+  // Stage 1/3: the timer face used to stack mm / colon / ss on three rows (a
+  // grid-centering rule plus a per-digit max-width). The digits now live in
+  // one nowrap, LTR row so the clock reads as a clock.
+  it('keeps the clock on one row: mm, colon and ss inside a single digits wrapper', async () => {
+    render(<FocusPage />)
+    await screen.findByRole('button', { name: /شروع/i })
+    const digits = document.querySelector('.timer-digits')
+    expect(digits).not.toBeNull()
+    expect(digits!.textContent).toMatch(/^\d+:\d+$/)
+    expect(digits!.querySelectorAll('.tick')).toHaveLength(2)
+    expect(digits!.querySelector('.tick-colon')).not.toBeNull()
+  })
+
   it('creates a server session on start, so completion always has something to save', async () => {
     const user = userEvent.setup()
     render(<FocusPage />)

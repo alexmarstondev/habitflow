@@ -1570,3 +1570,17 @@ wizard was frozen forever. Fixed:
   `habitsCommand.test.tsx`. Full gate: **218 tests / 24 files**, lint, build,
   backend habit suite (38), and a live E2E (create → server roundtrip → edit
   prefill/save → toggle → delete) against the running dev backend.
+
+### 3.18 Focus stage — preserve what works, fix the clock
+
+Audit outcome: the ambience engine is genuinely offline-first and was left
+alone — all nine tracks have browser-generated Web Audio graphs (the eight
+mp3s are a quality upgrade, the service worker caches them cache-first after
+first play, and the white-noise track's empty URL is by design). The one real
+defect was the timer face: a centered-grid rule stacked `mm`/colon/`ss` on
+three rows (Stage 1 P2, confirmed). The digits now sit in one nowrap, LTR
+`.timer-digits` row with the phase label under it; verified by screenshot at
+1440 and 390 and guarded by a structural test in `focus.test.tsx`. **No radio
+feature exists** anywhere in the codebase despite the brief listing it —
+adding one needs a licensed stream URL (product decision, not invented).
+Full gate after the stage: **219 tests / 24 files**, lint, build.
