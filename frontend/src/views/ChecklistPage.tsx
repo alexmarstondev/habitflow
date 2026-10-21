@@ -310,6 +310,7 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
         <input
           ref={inputRef}
           className="checklist-add-input"
+          aria-label="افزودن مورد به چک‌لیست"
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') addItem() }}

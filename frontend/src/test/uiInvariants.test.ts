@@ -60,6 +60,25 @@ describe('shared UI invariants', () => {
     expect(matches(/window\.(confirm|alert|prompt)\(/, entries)).toEqual([])
   })
 
+  it('gives every raw input/textarea an accessible name', () => {
+    // A raw `<input` in product code must carry aria-label/aria-labelledby (the
+    // attributes may sit on the following JSX lines, so a short window is
+    // scanned). The labelled `Input`/`TextArea` primitives are excluded by
+    // matching only lowercase tags. A browser sweep (Stage 1) found five
+    // unlabeled inputs on checklist/focus/connections/settings — this keeps
+    // that class of defect out.
+    const offenders: string[] = []
+    for (const [path, content] of productSources) {
+      const lines = content.split(/\r?\n/)
+      lines.forEach((line, index) => {
+        if (!/<(input|textarea)\s/.test(line)) return
+        const window = lines.slice(index, index + 9).join('\n')
+        if (!/aria-(label|labelledby)=|<label/.test(window)) offenders.push(`${path}:${index + 1}`)
+      })
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('defines no @keyframes name twice in the same file', () => {
     // A repeated name inside one file means one of the two bodies is dead: CSS
     // keeps only the last, so the earlier copy is pure confusion. (The same

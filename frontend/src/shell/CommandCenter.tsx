@@ -79,7 +79,7 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
       <div className="palette-input">
         <Search size={16} />
         <input ref={inputRef} value={query} placeholder="جستجوی دستور… (Add habit، Focus، Activity)"
-          onChange={(e) => { setQuery(e.target.value); setCursor(0) }} onKeyDown={onKeyDown} />
+          aria-label="جستجوی دستور" onChange={(e) => { setQuery(e.target.value); setCursor(0) }} onKeyDown={onKeyDown} />
         <kbd>ESC</kbd>
       </div>
       <div className="palette-list">

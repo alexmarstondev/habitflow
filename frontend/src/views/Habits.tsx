@@ -521,7 +521,7 @@ export default function HabitsToday() {
         return editingId === habit.id ? (
           <div key={habit.id} className="habit-card card editing">
             <input value={editName} maxLength={80} onChange={(e) => setEditName(e.target.value)} autoFocus
-              className="habit-edit-name" placeholder="نام عادت" />
+              className="habit-edit-name" aria-label="نام عادت" placeholder="نام عادت" />
             <ScheduleEditor value={editSchedule} onChange={setEditSchedule} />
             <div className="icon-color-row habit-icrow">
               <span>آیکون</span><IconPicker value={editIcon} onPick={setEditIcon} />

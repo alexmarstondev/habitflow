@@ -393,7 +393,7 @@ function WelcomePane({ group, detail, onSaved }: { group: AdminGroup; detail: Gr
     </div>
 
     <textarea className="welcome-editor" rows={5} maxLength={3500} value={text}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => setText(e.target.value)} aria-label="متن پیام خوش‌آمد"
       placeholder={custom ? custom.replace(/<[^>]+>/g, '') : 'متن سفارشی… (خالی = پیش‌فرض Ascend) — HTML مجاز است'} />
 
     <div className="welcome-preview">
@@ -485,7 +485,7 @@ function UsersTab() {
 
   return <section className="settings-card wide">
     <input className="admin-search" placeholder="جستجوی نام، یوزرنیم یا ایمیل…" value={query}
-      onChange={(e) => setQuery(e.target.value)} />
+      aria-label="جستجوی کاربران" onChange={(e) => setQuery(e.target.value)} />
     {!rows ? <PageSkeleton title cards={1} /> : <table className="admin-table">
       <thead><tr><th>کاربر</th><th>نوع</th><th>ایمیل</th><th>Lv</th><th>امتیاز</th><th>Streak</th></tr></thead>
       <tbody>
@@ -825,7 +825,7 @@ function TagEveryoneModal({ chatId, estimated, cooldownSeconds, onClose, onDone 
     <span className="section-label">TAG EVERYONE</span>
     <p>پیام به <b dir="ltr">{estimated}</b> عضو شناخته‌شده ارسال می‌شود. فاصله مجاز بین ارسال‌ها: <b dir="ltr">{cooldownSeconds}s</b>.</p>
     <textarea rows={4} maxLength={3500} value={message} onChange={(e) => setMessage(e.target.value)}
-      placeholder="پیام اختیاری برای گروه…" />
+      aria-label="متن پیام گروهی" placeholder="پیام اختیاری برای گروه…" />
     {result && <Toast tone="ok" className="inline-toast" message={<>
               در صف قرار گرفت · {result.estimated_members} عضو · {result.messages} پیام
             </>} />}

@@ -656,7 +656,8 @@ function DevLogin({ onDone }: { onDone: () => void }) {
     <span className="section-label">DEV LOGIN</span>
     <h1>ورود آزمایشی</h1>
     <form className="test-login-form" onSubmit={submit}>
-      <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} maxLength={64} autoFocus placeholder="arsham" />
+      <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} maxLength={64} autoFocus
+        aria-label="شناسه کاربر آزمایشی" placeholder="arsham" />
       <button type="submit" disabled={busy || !identifier.trim()}>{busy ? '...' : 'ورود'}</button>
     </form>
   </main>

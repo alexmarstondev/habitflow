@@ -171,6 +171,7 @@ export default function ConnectionsPage({ embedded = false }: { embedded?: boole
             <div className="conn-form">
               <input value={usernameInput[info.provider] ?? ''}
                 onChange={(e) => setUsernameInput((m) => ({ ...m, [info.provider]: e.target.value }))}
+                aria-label={`نام کاربری ${info.title}`}
                 placeholder={`نام کاربری ${info.title}`} maxLength={80} />
               <button disabled={busy === `${info.provider}:connect`} onClick={() => void doConnect(info)}>
                 {busy === `${info.provider}:connect` ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />} اتصال
