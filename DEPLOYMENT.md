@@ -45,6 +45,9 @@ VITE_TELEGRAM_BOT_USERNAME=<bot-username-without-@>
 
 # --- Admin access (roles resolve from env ONLY; never hardcode ids) ---
 SUPER_ADMIN_IDS=1538326285
+# email accounts that hold super_admin without a linked Telegram id
+# (comma-separated, matched case-insensitively):
+SUPER_ADMIN_EMAILS=arshamsarlak@gmail.com
 # legacy single-id variables are also honoured as super admins:
 ADMIN_ID=
 ADMIN_CHAT_ID=
@@ -70,7 +73,7 @@ USER_TIMEZONE=Asia/Tehran
 
 ## Admin Control Center & email auth
 
-- The web Admin Control Center appears in the sidebar only for users whose Telegram id resolves to a role via `SUPER_ADMIN_IDS` / `ADMIN_SECONDARY_IDS` / `MODERATOR_IDS`. Roles: **super_admin** (everything incl. global feature switches + test reports), **admin** (group + settings management, retries), **moderator** (read-only overview).
+- The web Admin Control Center appears in the sidebar only for users whose Telegram id resolves to a role via `SUPER_ADMIN_IDS` / `ADMIN_SECONDARY_IDS` / `MODERATOR_IDS`, or whose email account is listed in `SUPER_ADMIN_EMAILS` (no Telegram link required). Roles: **super_admin** (everything incl. global feature switches + test reports), **admin** (group + settings management, retries), **moderator** (read-only overview).
 - Per-group feature toggles (check-in, summary, leaderboard, XP, penalties, welcome…) override global switches; clearing an override inherits again. Every change lands in the Audit Log.
 - Admin reports are multi-destination: each destination keeps its own delivery state (`sent/failed/pending/exhausted`, attempts, error). One failing destination never blocks others; FloodWait is honoured; resends target only non-delivered destinations so no duplicates are produced.
 - Email authentication is independent of Telegram: `/api/auth/register` + `/api/auth/email-login` with PBKDF2-SHA256 hashing, per-IP sliding-window rate limiting, and duplicate-account prevention. Telegram users can attach an email+password to their existing account (Settings → اتصال حساب‌ها), and email users can link their Telegram account through a short-lived code generated inside the authenticated MiniApp (`/api/account/links/code` → merge preview → confirm). Merges are audited and leave a recoverable tombstone instead of deleting anything.

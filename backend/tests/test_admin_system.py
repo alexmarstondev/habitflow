@@ -22,6 +22,7 @@ from backend.services.admin_auth import (
 def _clean_env(monkeypatch):
     for var in ("SUPER_ADMIN_IDS", "ADMIN_IDS", "ADMIN_ID", "ADMIN_CHAT_ID",
                 "ADMIN_SECONDARY_IDS", "ADMIN_IDS_EXTRA", "MODERATOR_IDS",
+                "SUPER_ADMIN_EMAILS",
                 "DEBUG", "DEBUG_ADMIN_IDS"):
         monkeypatch.delenv(var, raising=False)
 
@@ -321,3 +322,47 @@ def test_linked_admin_retains_access_via_email_login(client, monkeypatch):
     overview = client.get("/api/admin/overview")
     assert overview.status_code == 200
     assert "total_users" in overview.json()
+
+
+# ---------------------------------------------------------------------------
+# SUPER_ADMIN_EMAILS — the env-driven path for the owner's own email account
+# ---------------------------------------------------------------------------
+
+def test_email_allowlist_resolves_case_insensitively(monkeypatch):
+    monkeypatch.setenv("SUPER_ADMIN_EMAILS", "ArshamSarlak@Example.com, other@x.com")
+    assert admin_auth.role_for("email:arshamsarlak@example.com") == ROLE_SUPER_ADMIN
+    assert admin_auth.role_for("email:ARSHAMSARLAK@EXAMPLE.COM") == ROLE_SUPER_ADMIN
+    assert admin_auth.role_for("email:stranger@example.com") is None
+
+
+def test_email_allowlist_never_leaks_to_test_accounts(monkeypatch):
+    """A simulated account must not gain power even if its string appears in
+    the email allowlist; entries without '@' are ignored entirely."""
+    monkeypatch.setenv("SUPER_ADMIN_EMAILS", "test:arsham, 42, owner@example.com")
+    assert admin_auth.role_for("test:arsham") is None
+    assert admin_auth.role_for("42") is None
+    assert admin_auth.role_for("email:owner@example.com") == ROLE_SUPER_ADMIN
+
+
+def test_allowlisted_email_reaches_admin_panel_without_linking(client, monkeypatch):
+    monkeypatch.setenv("SUPER_ADMIN_EMAILS", "allowlist-owner@example.com")
+    reg = client.post("/api/auth/register",
+                      json={"email": "allowlist-owner@example.com", "password": "strongpass123"})
+    assert reg.status_code == 200
+    login = client.post("/api/auth/email-login",
+                        json={"email": "allowlist-owner@example.com", "password": "strongpass123"})
+    assert login.status_code == 200
+    overview = client.get("/api/admin/overview")
+    assert overview.status_code == 200
+    assert "total_users" in overview.json()
+
+
+def test_non_allowlisted_email_is_rejected_admin_panel(client, monkeypatch):
+    monkeypatch.setenv("SUPER_ADMIN_EMAILS", "allowlist-owner@example.com")
+    reg = client.post("/api/auth/register",
+                      json={"email": "allowlist-stranger@example.com", "password": "strongpass123"})
+    assert reg.status_code == 200
+    login = client.post("/api/auth/email-login",
+                        json={"email": "allowlist-stranger@example.com", "password": "strongpass123"})
+    assert login.status_code == 200
+    assert client.get("/api/admin/overview").status_code == 403

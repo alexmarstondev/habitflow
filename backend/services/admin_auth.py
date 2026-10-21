@@ -98,15 +98,39 @@ def moderator_ids() -> list[str]:
     return [uid for uid in ids if uid not in known]
 
 
+def super_admin_emails() -> list[str]:
+    """Super-admin email allowlist from env (``SUPER_ADMIN_EMAILS``).
+
+    Comma/semicolon separated, matched case-insensitively against the
+    normalized ``email:<address>`` account key. This is the only path where
+    an email account holds a role without a linked Telegram id — still
+    strictly env-driven (nothing hardcoded), and parts without an ``@`` are
+    ignored so a stray numeric id can never widen the list.
+    """
+    emails: list[str] = []
+    for part in _ID_SPLIT.split(os.getenv("SUPER_ADMIN_EMAILS", "").strip()):
+        part = part.strip().lower()
+        if "@" not in part:
+            continue
+        if part not in emails:
+            emails.append(part)
+    return emails
+
+
 def role_for(user_id: int | str | None) -> str | None:
     if user_id is None:
         return None
     raw = str(user_id)
     if raw in debug_admin_ids():
         return ROLE_SUPER_ADMIN
-    if raw.startswith(("test:", "email:")):
-        # simulated and email accounts never inherit Telegram-id privileges
+    if raw.startswith("test:"):
+        # simulated accounts never inherit privileges of any kind
         return None
+    if raw.startswith("email:"):
+        # Email accounts never inherit Telegram-id privileges; the one
+        # exception is the explicit SUPER_ADMIN_EMAILS allowlist.
+        address = raw[len("email:"):].lower()
+        return ROLE_SUPER_ADMIN if address in set(super_admin_emails()) else None
     try:
         key = str(int(raw))
     except ValueError:
