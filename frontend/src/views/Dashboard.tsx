@@ -363,7 +363,13 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
             ]} />
           </div>
 
-          <QuickActions onNavigate={onNavigate} />
+          <QuickActions
+            onNavigate={onNavigate}
+            focusMinutes={focus.today_minutes}
+            habits={{ done: stats.completed_habits, total: stats.total_habits }}
+            checklist={{ done: stats.completed_checklist, total: stats.total_checklist }}
+            caloriesActive={calories != null}
+          />
         </div>
 
         <div className="home-rail">
@@ -425,26 +431,28 @@ function HomeHeader({
           {jalali && <span className="home-id-date">امروز {jalali}</span>}
         </p>
       </div>
-      <div className="home-chips">
-        <span className="home-chip">سطح {toFaDigits(String(level.level))}</span>
-        {/* The streak used to sit here AND in the Momentum card - the same number
-            twice on one screen. Momentum is its dedicated surface (current, best
-            and the week's consistency), so the chip keeps level only. */}
-        {unread > 0 && (
-          <button className="home-notice" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
-            {toFaDigits(String(unread))} پیام جدید
-          </button>
+      <div className="home-meta">
+        <div className="home-chips">
+          <span className="home-chip">سطح {toFaDigits(String(level.level))}</span>
+          {/* The streak used to sit here AND in the Momentum card - the same number
+              twice on one screen. Momentum is its dedicated surface (current, best
+              and the week's consistency), so the chip keeps level only. */}
+          {unread > 0 && (
+            <button className="home-notice" onClick={onOpenNotifications ?? (() => onNavigate('dashboard'))}>
+              {toFaDigits(String(unread))} پیام جدید
+            </button>
+          )}
+        </div>
+        {onDateChange && (
+          <div className="home-date-nav" aria-label="انتخاب روز">
+            <button aria-label="روز بعد" disabled={board.selected_date >= board.today}
+              onClick={() => onDateChange(shiftDate(board.selected_date, 1))}>›</button>
+            <b>{selectedDateLabel}</b>
+            <button aria-label="روز قبل" disabled={!viewingToday && board.selected_date <= board.today}
+              onClick={() => onDateChange(shiftDate(board.selected_date, -1))}>‹</button>
+          </div>
         )}
       </div>
-      {onDateChange && (
-        <div className="home-date-nav" aria-label="انتخاب روز">
-          <button aria-label="روز بعد" disabled={board.selected_date >= board.today}
-            onClick={() => onDateChange(shiftDate(board.selected_date, 1))}>›</button>
-          <b>{selectedDateLabel}</b>
-          <button aria-label="روز قبل" disabled={!viewingToday && board.selected_date <= board.today}
-            onClick={() => onDateChange(shiftDate(board.selected_date, -1))}>‹</button>
-        </div>
-      )}
     </header>
   )
 }
@@ -596,14 +604,39 @@ function NextActionCard({ action, onRun, busy }: { action: NextAction; onRun: ()
    4 — Quick actions: four destinations, line icons, labels — never emoji,
    never icon-only.
    ------------------------------------------------------------------------- */
-function QuickActions({ onNavigate }: { onNavigate: (view: View) => void }) {
-  // Icon + title + a line saying where the action takes you. The subtitle is what
-  // turns four identical pills into four distinct choices.
+function QuickActions({ onNavigate, focusMinutes, habits, checklist, caloriesActive }: {
+  onNavigate: (view: View) => void
+  focusMinutes: number
+  habits: { done: number; total: number }
+  checklist: { done: number; total: number }
+  caloriesActive: boolean
+}) {
+  // Icon + title + a real line of state. The subtitle is what turns four
+  // identical pills into four distinct choices, and sourcing it from the same
+  // board the rest of Home reads means it can never disagree with the hero.
+  const pendingHabits = habits.total - habits.done
+  const pendingChecklist = checklist.total - checklist.done
   const actions: { view: View; icon: ZentraName; label: string; hint: string }[] = [
-    { view: 'focus', icon: 'focus', label: 'شروع تمرکز', hint: 'حالت تمرکز عمیق' },
-    { view: 'habits', icon: 'habit', label: 'ثبت عادت', hint: 'عادت‌های امروزت' },
-    { view: 'checklist', icon: 'checklist', label: 'چک‌لیست', hint: 'کارهای باقی‌مانده' },
-    { view: 'calories', icon: 'calories', label: 'ثبت وعده', hint: 'پیگیری کالری روز' },
+    {
+      view: 'focus', icon: 'focus', label: 'شروع تمرکز',
+      hint: focusMinutes > 0 ? 'ادامه جلسه امروز' : 'حالت تمرکز عمیق',
+    },
+    {
+      view: 'habits', icon: 'habit', label: 'ثبت عادت',
+      hint: habits.total === 0 ? 'هنوز عادتی نداری'
+        : pendingHabits > 0 ? `${toFaDigits(String(pendingHabits))} عادت مانده`
+          : 'همه انجام شد',
+    },
+    {
+      view: 'checklist', icon: 'checklist', label: 'چک‌لیست',
+      hint: checklist.total === 0 ? 'چک‌لیست خالی است'
+        : pendingChecklist > 0 ? `${toFaDigits(String(pendingChecklist))} کار مانده`
+          : 'همه انجام شد',
+    },
+    {
+      view: 'calories', icon: 'calories', label: 'ثبت وعده',
+      hint: caloriesActive ? 'پیگیری کالری روز' : 'کالری‌شمار فعال نیست',
+    },
   ]
   return (
     <nav className="home-quick" aria-label="دسترسی سریع">

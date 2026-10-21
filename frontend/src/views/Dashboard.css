@@ -41,13 +41,22 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: 14px 16px;
   min-block-size: 232px;
   padding: 22px 18px 16px;
   border-bottom: 1px solid var(--line-soft);
   border-radius: 18px;
+}
+
+/* Level/notice and the day selector are one cluster: two loose chips floating
+   on opposite ends of the masthead read as leftovers rather than controls. */
+.home-meta {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  min-width: 0;
 }
 
 /* The welcome artwork is a background layer OF THE WELCOME SECTION and nothing
@@ -432,15 +441,18 @@
   margin-top: 3px;
 }
 
+/* Flex, not four fixed columns: a day with only two real metrics (no
+   checklist, no calories) used to leave two empty tracks and a lopsided row.
+   Each block now takes an equal share of whatever count actually exists. */
 .hero-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
   gap: 0;
   padding-top: 13px;
   border-top: 1px solid var(--line-soft);
 }
 
 .hero-stats .statblock {
+  flex: 1 1 0;
   min-width: 0;
   padding: 2px 14px;
   background: transparent;
@@ -503,7 +515,9 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* auto-fit: one real item gets the full row instead of a lonely half-width
+     card; four items settle into a balanced two-column list. */
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -980,14 +994,46 @@
 
 /* ---------- responsive ---------- */
 
+/* Wide screens only: the rail stops being a separate column and its cards join
+   the main grid, which lets Recent activity span the page and removes the dead
+   space that appeared under the shorter primary stack. */
+@media (min-width: 1181px) {
+  .home-primary {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+  }
+
+  .home-rail {
+    display: contents;
+  }
+
+  .home-momentum {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
+
+  .home-week {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+  }
+
+  .home-activity {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    align-items: start;
+  }
+
+  .home-activity > .sectionhead {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 1180px) {
   .home-header {
     grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .home-date-nav {
-    grid-column: 2 / -1;
-    justify-self: end;
   }
 
   .home-grid {
@@ -1014,14 +1060,17 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .home-chips {
-    grid-column: 2;
+  .home-meta {
+    grid-column: 1 / -1;
+    justify-items: stretch;
+    width: 100%;
+  }
+
+  .home-meta .home-chips {
     justify-content: flex-start;
   }
 
-  .home-date-nav {
-    grid-column: 1 / -1;
-    justify-self: stretch;
+  .home-meta .home-date-nav {
     width: 100%;
     grid-template-columns: 34px minmax(0, 1fr) 34px;
   }
@@ -1096,6 +1145,7 @@
   }
 
   .hero-stats {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0;
   }
@@ -1158,14 +1208,6 @@
 @media (max-width: 420px) {
   .home-header {
     grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .home-chips {
-    grid-column: 1 / -1;
-  }
-
-  .home-date-nav {
-    grid-column: 1 / -1;
   }
 
   .home-quick button {

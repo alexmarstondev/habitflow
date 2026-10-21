@@ -50,7 +50,7 @@ function mockEmptyHome() {
 }
 
 function renderHome() {
-  return render(<Dashboard onNavigate={() => undefined} loading={false} unread={0} data={BOARD} />)
+  return render(<Dashboard onNavigate={() => undefined} onDateChange={() => undefined} loading={false} unread={0} data={BOARD} />)
 }
 
 /** Wait until the skeleton has been swapped for the real Home. */
@@ -134,6 +134,31 @@ expect(primary!.querySelector('.home-quick')).not.toBeNull()
     }
     // Level renders as a number chip, not as the English rank title.
     expect(await screen.findByText(/سطح/)).toBeInTheDocument()
+  })
+})
+
+describe('Home composition — masthead and live shortcuts', () => {
+  it('keeps the level chip and the day selector in one masthead cluster', async () => {
+    mockEmptyHome()
+    renderHome()
+    await whenLoaded()
+
+    const meta = document.querySelector('.home-header .home-meta')
+    expect(meta).not.toBeNull()
+    expect(meta!.querySelector('.home-chips')).not.toBeNull()
+    expect(meta!.querySelector('.home-date-nav')).not.toBeNull()
+  })
+
+  it('reports the real remaining work inside the quick shortcuts', async () => {
+    mockEmptyHome()
+    renderHome()
+    await whenLoaded()
+
+    // BOARD: 2 habits with 1 done, and a checklist that is fully complete.
+    const quick = document.querySelector('.home-quick')!
+    expect(quick.textContent).toContain('1 عادت مانده')
+    expect(quick.textContent).toContain('همه انجام شد')
+    expect(quick.textContent).toContain('کالری‌شمار فعال نیست')
   })
 })
 

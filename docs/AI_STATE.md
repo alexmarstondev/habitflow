@@ -1498,3 +1498,36 @@ Verified after this pass: frontend **209 tests / 23 files**, `eslint` clean,
 `tsc -b && vite build` clean; light-theme Home and the Command Center empty state
 were inspected in the browser; the OG file is 1200×630 and is copied into
 `dist/`. No push or deploy was performed.
+
+### 3.16 Home composition phase
+
+The Home-composition brief described an editorial publication homepage; this
+product has no article/category model, so the brief's terms were mapped onto the
+real product (hero → Today hero, category navigation → quick actions, recent
+articles → recent activity). The mapping is recorded in
+`docs/ZENTRA_PRODUCT_AUDIT.md §F`; nothing was invented.
+
+Changes (all verified: 211 tests / 23 files, lint, build, screenshots at
+1440/1024/390 in both themes):
+
+- **Masthead cluster.** The level chip, notifications and the day selector now
+  live in one `.home-meta` cluster on the inline-end side of the welcome header
+  instead of two loose chips on opposite ends; mobile stacks it full-width.
+- **Balanced hero stats.** `.hero-stats` became flex with equal shares, so a
+  day with only two real metrics no longer leaves two empty grid tracks.
+- **Hero checklist auto-fit** — one real item takes the full row instead of a
+  lonely half-width card.
+- **Wide layout flattened** (≥1181px): `.home-rail` uses `display: contents` so
+  momentum and the weekly rhythm join the main grid and **Recent activity spans
+  the full width** as a closing band, removing the dead quadrant under the
+  shorter primary column. DOM order and the structural tests are unchanged.
+- **Quick actions report real state** ("1 عادت مانده", "همه انجام شد",
+  "کالری‌شمار فعال نیست"), sourced from the same board the hero reads.
+- Two new tests in `homeHierarchy.test.tsx` guard the masthead cluster and the
+  live shortcut hints.
+
+**Daily quest / progression path:** not built — no quest entity, endpoint,
+reward rule, or reset semantics exist. The smallest viable design (server-
+derived quests + idempotent XP bonus via the existing `context_key` ledger) is
+documented in `docs/ZENTRA_HOME_QUEST_GAP.md`. The daily note (`POST /api/notes`,
+returned by the dashboard) also has no web UI yet; noted, not added.

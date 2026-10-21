@@ -139,3 +139,21 @@ the rendered UI. Nothing below is inferred from a route or button existing.
 5. **Route-by-route polish** against the reference, with real data only.
 6. **Systematic responsive pass** at 1440/1024/768/390/360.
 7. **Full regression + docs**, then explicit blockers.
+
+## F. Home-composition brief vs. this product (scope correction)
+
+The Home-composition brief describes an **editorial publication homepage**
+(featured articles, category navigation, recent articles, publication masthead).
+This product has **no article, category or publication model anywhere** in the
+data store or API — `docs/ZENTRA_VISUAL_ASSET_AUDIT.md` already recorded the
+same mismatch for the asset brief. The brief's intent was mapped onto the real
+product, inventing nothing:
+
+| Brief's term            | Real counterpart on Home                                            |
+| ----------------------- | -------------------------------------------------------------------- |
+| Hero / masthead         | Personal welcome header with the mountain artwork, real greeting, day |
+| Featured content        | The "Today" hero (ring, completion, XP, today's real items)          |
+| Category navigation     | The four quick-action shortcuts (focus/habits/checklist/calories)    |
+| Recent articles         | Recent activity feed (real events only)                              |
+
+No article or "publication" content was added, and none exists to reuse.
