@@ -1584,3 +1584,41 @@ three rows (Stage 1 P2, confirmed). The digits now sit in one nowrap, LTR
 feature exists** anywhere in the codebase despite the brief listing it —
 adding one needs a licensed stream URL (product decision, not invented).
 Full gate after the stage: **219 tests / 24 files**, lint, build.
+
+### 3.19 Admin access — env email allowlist, and the last English tabs (`b5052ca` + follow-up)
+
+**Stage 5 — `SUPER_ADMIN_EMAILS` (`b5052ca`).** The owner's own email account can
+now hold super_admin server-side, without a Telegram link, purely from env:
+
+- `backend/services/admin_auth.py` — `super_admin_emails()` parses
+  `SUPER_ADMIN_EMAILS` (comma/semicolon separated, lowercased; entries without
+  `@` are dropped so a stray numeric id can never widen the list), and
+  `role_for` grants `email:<address>` super_admin only when the address is on that
+  list. `test:` accounts are checked first and still never inherit any privilege —
+  §3.9's blanket "refuses `test:`/`email:`" is now narrowed to: email gets exactly
+  one env-driven exception; test gets none. Numeric-id resolution is untouched
+  (debug → super admin → admin → moderator).
+- 4 new tests in `backend/tests/test_admin_system.py`: case-insensitive matching,
+  `test:`/numeric non-leakage, and two endpoint proofs — allowlisted email reaches
+  `/api/admin/overview` 200 with no Telegram link, a non-allowlisted email gets 403.
+  The endpoint tests use dedicated addresses because every test in a session shares
+  one temp store (a reused address 409s — found the hard way).
+- Docs: `DEPLOYMENT.md` (env example + sidebar-role bullet) and `.env.example` both
+  document the variable.
+
+**The Stage 1 audit's last open P2 — admin tabs were English.** All 11 main tabs and
+all 6 group-editor tabs are Persian now, plus both `SegmentedControl` aria labels
+and the two headings that mirrored tab names (`Audit Log`, `System Health`). Tab
+**keys** stay English, per the audit's suggested default; no test or QA script
+referenced any of the labels.
+
+**Verified:** backend **497 passed / 0 failed / 0 errors**; frontend **219 tests /
+24 files**, `eslint` clean, `tsc -b && vite build` clean. Environment note:
+`.pytest_cache` and `%TEMP%\pytest-of-Arsham` have broken ACLs on this machine
+(even `icacls` is denied), so the backend suite was run with `TEMP` redirected and
+`-o cache_dir=…` — the earlier `PermissionError` errors were that, not code.
+Repair needs an elevated `rmdir /s /q`.
+
+**Exact next step:** the audit's P3s (sparse empty states/charts) are composition
+polish, not defects. Still blocked on humans: production deploy (Railway
+credentials + the §0.5 deploy-job decision) and populated-data screenshots.
