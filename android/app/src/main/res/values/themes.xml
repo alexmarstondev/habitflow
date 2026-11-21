@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Legacy splash (API 24-30): solid brand background with the centred mark. -->
+    <style name="ZentraTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/zentra_bg</item>
+        <item name="android:navigationBarColor">@color/zentra_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/zentra_accent</item>
+    </style>
+</resources>

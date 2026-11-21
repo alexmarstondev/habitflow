@@ -24,6 +24,7 @@ import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
 import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
 import { PERSIAN_LATN, formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import { notifyNative } from '../lib/native'
 import './Dashboard.css'
 
 type Props = {
@@ -188,6 +189,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     })
     try {
       await toggleHabit(nextHabit.id, board.today)
+      notifyNative('habits', 'عادت ثبت شد', nextHabit.name)
       if (document.documentElement.dataset.motion !== 'reduced') {
         setCelebrate(true)
         window.setTimeout(() => setCelebrate(false), 950)
@@ -204,6 +206,45 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       setBoard(prevBoard)
       setActionError('ثبت عادت انجام نشد؛ وضعیت قبلی حفظ شد.')
     } finally { setCompleting(false) }
+  }
+
+  /** Complete a habit directly from Home, without opening the Habits route. */
+  async function toggleOneHabit(habitId: string) {
+    if (completing || !board) return
+    const target = board.habits.find((h) => h.id === habitId)
+    if (!target) return
+    setActionError('')
+    setCompleting(true)
+    const prevBoard = board
+    const nowDone = !target.completed
+    setBoard({
+      ...board,
+      habits: board.habits.map((h) => h.id === habitId ? { ...h, completed: nowDone } : h),
+      stats: {
+        ...board.stats,
+        completed_habits: Math.max(0, board.stats.completed_habits + (nowDone ? 1 : -1)),
+        completed_items: Math.max(0, board.stats.completed_items + (nowDone ? 1 : -1)),
+      },
+    })
+    try {
+      await toggleHabit(habitId, board.today)
+      const fresh = await getDashboard()
+      setBoard(fresh)
+      onDashboardChanged?.(fresh)
+      void refreshOverview()
+      if (nowDone) {
+        notifyNative('habits', 'عادت ثبت شد', target.name)
+        if (document.documentElement.dataset.motion !== 'reduced') {
+          setCelebrate(true)
+          window.setTimeout(() => setCelebrate(false), 950)
+        }
+      }
+    } catch {
+      setBoard(prevBoard)
+      setActionError('ثبت عادت انجام نشد؛ وضعیت قبلی حفظ شد.')
+    } finally {
+      setCompleting(false)
+    }
   }
 
   async function openDailyReport() {
@@ -270,8 +311,10 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
     : 'امروزت رو شروع کن'
 
   // Today's real items — habits first, then checklist — as one ✓/○ list.
-  const heroItems: { key: string; text: string; done: boolean }[] = [
-    ...board.habits.slice(0, 3).map((habit) => ({ key: `h-${habit.id}`, text: habit.name, done: habit.completed ?? false })),
+  const heroItems: { key: string; text: string; done: boolean; habitId?: string }[] = [
+    ...board.habits.slice(0, 3).map((habit) => ({
+      key: `h-${habit.id}`, text: habit.name, done: habit.completed ?? false, habitId: String(habit.id),
+    })),
     ...board.checklist.slice(0, 3).map((item) => ({ key: `c-${item.id}`, text: item.text, done: item.done ?? false })),
   ].slice(0, 5)
 
@@ -313,11 +356,14 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
           calories={calories}
           calorieTarget={calorieTarget}
           items={heroItems}
+          onToggleHabit={(id) => void toggleOneHabit(id)}
           onContinue={() => runAction(action)}
           busy={completing || reportBusy}
           celebrate={celebrate}
           level={level}
         />
+
+        <JourneyCard streak={streak} onNavigate={onNavigate} />
 
         <div className="home-primary">
           <div className="home-today">
@@ -373,6 +419,8 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         </div>
 
         <div className="home-rail">
+          <NextRewardCard level={level} onNavigate={onNavigate} />
+
           <MomentumCard
             streak={streak}
             best={profile.checkin_streak.best}
@@ -418,9 +466,6 @@ function HomeHeader({
   const viewingToday = board.selected_date === board.today
   return (
     <header className="home-header">
-      {/* Artwork is scoped to this header and clipped by it — it is a background
-          layer of the welcome section only, never of the page or the shell. */}
-      <WelcomeArt />
       <button className="home-avatar-action" onClick={() => onNavigate('profile')} aria-label="ویرایش پروفایل و عکس">
         <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={56} ring />
       </button>
@@ -462,15 +507,16 @@ function HomeHeader({
    ✓/○ list and one «ادامه بده» — nothing invented, nothing mocked.
    ------------------------------------------------------------------------- */
 function TodayHero({
-  stats, focusMinutes, submitted, calories, calorieTarget, items, onContinue, busy, celebrate, level,
+  stats, focusMinutes, submitted, calories, calorieTarget, items, onContinue, onToggleHabit, busy, celebrate, level,
 }: {
   stats: DashboardResponse['stats']
   focusMinutes: number
   submitted: boolean
   calories: number | null
   calorieTarget: number
-  items: { key: string; text: string; done: boolean }[]
+  items: { key: string; text: string; done: boolean; habitId?: string }[]
   onContinue: () => void
+  onToggleHabit?: (id: string) => void
   busy: boolean
   celebrate: boolean
   level: LevelInfo
@@ -490,7 +536,7 @@ function TodayHero({
           label={submitted ? 'تحویل شد ✓' : 'در جریان'}
         />
         <div className="hero-copy">
-          <span className="home-label">امروز</span>
+          <span className="home-label">ماموریت امروز</span>
           {stats.total_items > 0 && (
             /* A completed count with no denominator is stale data, not progress.
                Rendering `3 / 0` claimed recorded work was unfinishable, so the
@@ -534,15 +580,27 @@ function TodayHero({
 
       {items.length > 0 && (
         <ul className="hero-checklist">
-          {items.map((item) => (
-            <li key={item.key} className={item.done ? 'is-done' : ''}>
-              <span className="hc-mark" aria-hidden="true">
-                {item.done ? <Check size={14} /> : <Circle size={14} />}
-              </span>
-              <span className="hc-text">{item.text}</span>
-              <span className="hc-state">{item.done ? 'انجام شد' : 'مانده'}</span>
-            </li>
-          ))}
+          {items.map((item) => {
+            const mark = <span className="hc-mark" aria-hidden="true">
+              {item.done ? <Check size={14} /> : <Circle size={14} />}
+            </span>
+            const text = <span className="hc-text">{item.text}</span>
+            const state = <span className="hc-state">{item.done ? 'انجام شد' : 'مانده'}</span>
+            return item.habitId ? (
+              <li key={item.key} className={`is-toggle${item.done ? ' is-done' : ''}`}>
+                <button type="button" className="hc-action" disabled={busy}
+                  onClick={() => onToggleHabit?.(item.habitId!)}
+                  aria-pressed={item.done}
+                  aria-label={`${item.done ? 'لغو تکمیل' : 'تکمیل'} ${item.text}`}>
+                  {mark}{text}{state}
+                </button>
+              </li>
+            ) : (
+              <li key={item.key} className={item.done ? 'is-done' : ''}>
+                {mark}{text}{state}
+              </li>
+            )
+          })}
         </ul>
       )}
 
@@ -550,6 +608,54 @@ function TodayHero({
         onClick={onContinue} disabled={busy}>
         ادامه بده
       </Button>
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   2b — Journey: the single place the mountain artwork lives on Home. It is a
+   contained banner, never a page-wide wallpaper, and every figure is real.
+   ------------------------------------------------------------------------- */
+function JourneyCard({ streak, onNavigate }: {
+  streak: number
+  onNavigate: (view: View) => void
+}) {
+  return (
+    <section className="home-journey" aria-label="مسیر پیشرفت">
+      <div className="journey-art"><WelcomeArt /></div>
+      <div className="journey-copy">
+        <span className="home-label">مسیر تو</span>
+        <h2>هر قدم کوچک، تو را بالاتر می برد.</h2>
+        <p>
+          {streak > 0
+            ? `${toFaDigits(String(streak))} روز پیاپی تا امروز — همین مسیر را ادامه بده.`
+            : 'امروز اولین قدم همین مسیر را شروع کن.'}
+        </p>
+        <Button variant="secondary" className="journey-cta" onClick={() => onNavigate('progress')}>
+          ادامه مسیر
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/* The next level is a real reward: the remaining XP comes from the server's
+   level curve. No invented currency, no fake countdown. */
+function NextRewardCard({ level, onNavigate }: {
+  level: LevelInfo
+  onNavigate: (view: View) => void
+}) {
+  const remaining = Math.max(0, level.xp_for_next - level.xp_into_level)
+  return (
+    <section className="home-reward" aria-label="جایزه بعدی">
+      <span className="reward-icon"><ZentraIcon name="achievement" size={22} /></span>
+      <div className="reward-copy">
+        <span className="home-label">جایزه بعدی</span>
+        <b>مرحلهٔ بعدی</b>
+        <small>{toFaDigits(String(remaining))} XP تا مرحله بعد</small>
+      </div>
+      <button className="reward-link" type="button"
+        onClick={() => onNavigate('achievements')} aria-label="دستاوردها">›</button>
     </section>
   )
 }

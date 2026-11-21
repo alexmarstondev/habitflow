@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ system splash: no custom full-screen image, just brand colours. -->
+    <style name="ZentraTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/zentra_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/zentra_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/zentra_accent</item>
+        <item name="android:statusBarColor">@color/zentra_bg</item>
+        <item name="android:navigationBarColor">@color/zentra_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/zentra_accent</item>
+    </style>
+</resources>

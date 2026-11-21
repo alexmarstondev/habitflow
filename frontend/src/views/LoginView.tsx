@@ -10,6 +10,7 @@ import { qk, useApiQuery } from '../queries'
 import { BrandMark } from '../components/Brand'
 import { Input } from '../components/ui/Input'
 import { applyTheme, getStoredAppearanceMode, getSystemTheme } from '../lib/theme'
+import { startNativeGoogleSignIn } from '../lib/native'
 
 type Mode = 'login' | 'register'
 type LinkState = 'idle' | 'waiting' | 'linked' | 'expired' | 'conflict' | 'error'
@@ -43,6 +44,15 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const pollRef = useRef<number | null>(null)
 
   useEffect(() => () => { if (pollRef.current) window.clearInterval(pollRef.current) }, [])
+
+  // The Android shell reports native sign-in failures back to this screen.
+  useEffect(() => {
+    window.__zentraNativeAuthError = (message: string) => {
+      setError(message || 'ورود با گوگل انجام نشد.')
+      setBusy(false)
+    }
+    return () => { delete window.__zentraNativeAuthError }
+  }, [])
 
   async function beginTelegramConnect() {
     setError('')
@@ -102,6 +112,12 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
 
   async function googleContinue() {
     setError('')
+    // Inside the Android app Google refuses its OAuth page in a WebView, so the
+    // app performs the sign-in natively and reloads us with a session cookie.
+    if (startNativeGoogleSignIn()) {
+      setBusy(true)
+      return
+    }
     try {
       const url = await getGoogleAuthUrl()
       if (!url) {

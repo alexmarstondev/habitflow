@@ -31,6 +31,11 @@ jobs:
 
       - name: Assemble debug APK
         working-directory: android
+        env:
+          # Public web OAuth client ID (repo variable, not a secret). When unset
+          # the APK still builds; native Google sign-in stays disabled and the
+          # in-app login page keeps working.
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
@@ -38,3 +43,21 @@ jobs:
           name: zentra-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Assemble release AAB
+        working-directory: android
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          # Supply these as repository secrets to get a Play-signed bundle.
+          # Without them Gradle still emits an honest unsigned AAB.
+          ZENTRA_KEYSTORE_FILE: ${{ secrets.ZENTRA_KEYSTORE_FILE }}
+          ZENTRA_KEYSTORE_PASSWORD: ${{ secrets.ZENTRA_KEYSTORE_PASSWORD }}
+          ZENTRA_KEY_ALIAS: ${{ secrets.ZENTRA_KEY_ALIAS }}
+          ZENTRA_KEY_PASSWORD: ${{ secrets.ZENTRA_KEY_PASSWORD }}
+        run: gradle bundleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zentra-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn

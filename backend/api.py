@@ -128,6 +128,11 @@ class GuestLoginPayload(BaseModel):
     display_name: str = Field(default="", max_length=60)
 
 
+class GoogleTokenPayload(BaseModel):
+    """A Google ID token minted natively by the Android app (Credential Manager)."""
+    id_token: str = Field(min_length=20, max_length=6000)
+
+
 class ReportPayload(BaseModel):
     """User-submitted feedback / bug report sent to the admin destinations."""
 
@@ -2632,6 +2637,79 @@ def _google_redirect_uri(request: Request) -> str:
     return f"{_google_redirect_base(request)}/api/auth/google/callback"
 
 
+# Native Android sign-in (Credential Manager) hands the server a Google ID
+# token instead of an authorization code. Google's tokeninfo endpoint performs
+# the signature check; we then enforce issuer, audience and expiry ourselves so
+# a token minted for another app can never become a session here.
+GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
+GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+
+
+def _google_allowed_audiences() -> set[str]:
+    """Every client ID allowed to mint a token for this backend.
+
+    The web client and the Android client have different IDs, so both are
+    accepted; comma/space separated values are supported for extra platforms.
+    """
+    raw = " ".join(
+        os.getenv(name, "") for name in ("GOOGLE_CLIENT_ID", "GOOGLE_ANDROID_CLIENT_ID")
+    )
+    return {part for part in raw.replace(",", " ").split() if part}
+
+
+def _verify_google_id_token(id_token: str) -> Optional[dict[str, Any]]:
+    """Return verified claims, or None when the token is invalid/foreign."""
+    if not id_token:
+        return None
+    allowed = _google_allowed_audiences()
+    if not allowed:
+        return None
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            response = client.get(GOOGLE_TOKENINFO_URL, params={"id_token": id_token})
+        if response.status_code != 200:
+            return None
+        claims = response.json()
+    except Exception:
+        return None
+    if not isinstance(claims, dict):
+        return None
+    if str(claims.get("aud") or "") not in allowed:
+        return None
+    if str(claims.get("iss") or "") not in GOOGLE_ISSUERS:
+        return None
+    try:
+        if int(claims.get("exp", 0)) <= int(time()):
+            return None
+    except (TypeError, ValueError):
+        return None
+    if claims.get("email_verified") in (False, "false", "False"):
+        return None
+    return claims
+
+
+def _resolve_google_login_user(sub: str, email: str, display_name: str) -> tuple[str, dict[str, Any]]:
+    """Find or create the canonical account for a verified Google identity.
+
+    Both the browser callback and the native token endpoint go through this, so
+    a user who signs in on Android lands on the same account the web created.
+    """
+    uid = f"google:{sub}"
+    for candidate_uid, candidate in (habitflow.data.get("users") or {}).items():
+        if isinstance(candidate, dict) and (candidate.get("google_auth") or {}).get("sub") == sub:
+            uid = str(candidate_uid)
+            break
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    user["google_auth"] = {"sub": sub, "email": email}
+    user["google_linked"] = True
+    user["display_name"] = display_name
+    if email:
+        user["email"] = email
+    user.setdefault("auth_source", "google")
+    habitflow.save_data(habitflow.data)
+    return uid, user
+
+
 @app.get("/api/auth/google")
 def google_auth_start(request: Request) -> Response:
     """Return the Google authorization URL, or 404 if OAuth is unconfigured."""
@@ -2766,20 +2844,15 @@ def google_auth_callback(request: Request, response: Response,
             acct.merge_accounts(habitflow.data, uid, google_source_uid)
         user["google_auth"] = {"sub": sub, "email": email}
         user["google_linked"] = True
+        user["display_name"] = display_name
+        if email:
+            user["email"] = email
+        user.setdefault("auth_source", "google")
+        habitflow.save_data(habitflow.data)
     else:
         # A previously linked Google identity must resolve to its canonical
-        # Telegram account rather than creating a second Google account.
-        uid = google_uid
-        for candidate_uid, candidate in (habitflow.data.get("users") or {}).items():
-            if isinstance(candidate, dict) and (candidate.get("google_auth") or {}).get("sub") == sub:
-                uid = str(candidate_uid)
-                break
-        user = habitflow.get_user(uid)  # type: ignore[arg-type]
-    user["display_name"] = display_name
-    if email:
-        user["email"] = email
-    user.setdefault("auth_source", "google")
-    habitflow.save_data(habitflow.data)
+        # account rather than creating a second Google account.
+        uid, user = _resolve_google_login_user(sub, email, display_name)
 
     from .services.admin_auth import audit_log
     audit_log(habitflow.data, "account.google", uid, target=uid,
@@ -2791,6 +2864,42 @@ def google_auth_callback(request: Request, response: Response,
     _set_session_cookie(redirect, request, token)
     redirect.delete_cookie(GOOGLE_STATE_COOKIE, path="/")
     return redirect
+
+
+@app.post("/api/auth/google/token")
+def google_token_login(payload: GoogleTokenPayload, request: Request, response: Response) -> dict[str, Any]:
+    """Exchange a natively-minted Google ID token for a browser session.
+
+    The Android app obtains this token through Credential Manager, so no client
+    secret or authorization code ever reaches the device. Signature verification
+    happens at Google; issuer, audience and expiry are enforced here.
+    """
+    if not _google_allowed_audiences():
+        raise HTTPException(status_code=404, detail="ورود با گوگل فعال نیست.")
+    claims = _verify_google_id_token(payload.id_token.strip())
+    if claims is None:
+        raise HTTPException(status_code=401, detail="ورود با گوگل ناموفق بود.")
+    sub = str(claims.get("sub") or "").strip()
+    if not sub:
+        raise HTTPException(status_code=401, detail="ورود با گوگل ناموفق بود.")
+    email = str(claims.get("email") or "").strip()
+    display_name = (
+        str(claims.get("name") or "").strip() or email.split("@", 1)[0] or "کاربر گوگل"
+    )[:80]
+    uid, user = _resolve_google_login_user(sub, email, display_name)
+
+    from .services.admin_auth import audit_log
+
+    audit_log(habitflow.data, "account.google", uid, target=uid,
+              summary="Google token sign-in (native)")
+    habitflow.save_data(habitflow.data)
+
+    token = _create_browser_session(uid)
+    _set_session_cookie(response, request, token)
+    return {
+        "authenticated": True,
+        "user": {"id": uid, "name": habitflow.public_display_name(user)},
+    }
 
 
 # ============================================================

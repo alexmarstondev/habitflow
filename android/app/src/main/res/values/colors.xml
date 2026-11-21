@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zentra_bg">#0A0A0C</color>
+    <color name="zentra_surface">#131317</color>
+    <color name="zentra_accent">#C2413A</color>
+    <color name="zentra_ink">#FFFFFF</color>
+</resources>

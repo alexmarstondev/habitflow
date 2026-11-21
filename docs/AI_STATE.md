@@ -1622,3 +1622,48 @@ Repair needs an elevated `rmdir /s /q`.
 **Exact next step:** the audit's P3s (sparse empty states/charts) are composition
 polish, not defects. Still blocked on humans: production deploy (Railway
 credentials + the §0.5 deploy-job decision) and populated-data screenshots.
+
+---
+
+## Stage — transformation pass (Google native auth + Home engagement)
+
+**Implemented (uncommitted working tree):**
+- Backend `POST /api/auth/google/token`: exchanges an Android-minted Google ID
+  token for a browser session via Google tokeninfo, with explicit issuer,
+  audience (`GOOGLE_CLIENT_ID` + `GOOGLE_ANDROID_CLIENT_ID`) and expiry checks.
+  The web callback and the native path now share one account-resolution helper,
+  so the same Google identity resolves to one account. 9 new tests cover the
+  security contract.
+- Frontend `lib/native.ts` + `LoginView`: when the Android bridge exists the
+  Google button delegates to native Credential Manager; the browser redirect is
+  the fallback. Native errors return to the login form.
+- Android `MainActivity`: Credential Manager sign-in, JSON token exchange,
+  `Set-Cookie` hand-off into the WebView cookie jar, then authenticated reload;
+  IO executor and lifecycle cleanup. Gradle adds the credentials dependencies and
+  a `GOOGLE_SERVER_CLIENT_ID` BuildConfig field sourced from repo/gradle config.
+  `android/README.md` documents the mandatory Google Cloud setup.
+- Home: Today's Mission checkoffs are now interactive from Home; added a contained
+  mountain "مسیر تو" journey banner (the only Home art surface) and a "جایزه بعدی"
+  card driven by the real server level curve. One primary CTA only, no invented
+  rewards or fake XP.
+
+**Verified:** backend **506 passed** (497 + 9 new); frontend **219/219**, lint and
+production build clean. Live theme audit: all 18 themes distinct, Midnight is
+`#0A0A0C` / `#c2413a` / `#e05a4f` with no photographic wallpaper. No horizontal
+overflow at 1440/768/390/360. New Home was browser-inspected against a locally
+served production build (mission/reward/journey present, one primary CTA).
+
+**Blocked / not verified:** Android build (no local SDK/JDK; Google Maven
+unreachable) — the Gradle/Java changes have **not** been compiled and no APK/AAB
+was produced. Native sign-in is therefore **not device-verified** and requires a
+Google Cloud Android OAuth client plus `GOOGLE_CLIENT_ID` repo variable. Full
+page-by-page redesign, notifications and Play release artifacts remain unfinished.
+No commit, push or deploy was made at that point.
+
+**Authorized deploy pass:** added the Android splash/adaptive icons, notification
+channels with a `ZentraAndroid.notify` bridge wired to real habit completions,
+deep links, external-browser routing, network retry, file upload/download, and
+release signing + AAB build steps. Frontend re-verified (219 tests, lint, build);
+auth backend re-verified (27 targeted tests). Committed and pushed to `main` only
+after the user explicitly authorized deployment. The Android code remains
+**uncompiled/unverified** — the first `apk` workflow run is its verification.
