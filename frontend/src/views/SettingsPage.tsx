@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Check, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, User } from 'lucide-react'
+import { Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, User } from 'lucide-react'
 import {
   apiErrorMessage,
-  attachEmail, getLinkStatus,
+  attachEmail, deleteAccount, exportAccountData, getLinkStatus,
   type LinkStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
@@ -36,6 +36,8 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
   const [emailInput, setEmailInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deletePassword, setDeletePassword] = useState('')
   const { message: linkToast, tone: linkToastTone, showToast, dismiss: dismissLinkToast } = useToast()
 
   useEffect(() => {
@@ -69,6 +71,31 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       getLinkStatus().then(setLinkStatus).catch(() => undefined)
     } catch (e) {
       flash('err', apiErrorMessage(e, 'اتصال ناموفق بود.'))
+    }
+  }
+
+  async function downloadData() {
+    try {
+      const data = await exportAccountData()
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `zentra-data-${new Date().toISOString().slice(0, 10)}.json`
+      link.click()
+      URL.revokeObjectURL(url)
+      flash('ok', 'خروجی داده‌های تو دانلود شد.')
+    } catch (error) {
+      flash('err', apiErrorMessage(error, 'خروجی داده‌ها ناموفق بود.'))
+    }
+  }
+
+  async function removeAccount() {
+    try {
+      await deleteAccount(deletePassword)
+      window.location.assign('/#login')
+    } catch (error) {
+      flash('err', apiErrorMessage(error, 'حذف حساب ناموفق بود.'))
     }
   }
 
@@ -177,12 +204,29 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
 
     {/* ---------- Data ---------- */}
     {settingsOnly && show('data') && <section className="settings-card">
-      <b><RefreshCw size={14} /> داده‌ها</b>
+      <b><RefreshCw size={14} /> داده‌ها و حریم خصوصی</b>
       <ul className="settings-list">
-        <li><span>خروجی گرفتن از داده‌ها</span><b>گزارش روزانه</b></li>
-        <li><span>حذف حساب</span><b>پشتیبانی</b></li>
+        <li>
+          <span>خروجی کامل از داده‌های من</span>
+          <Button variant="secondary" onClick={() => void downloadData()}><Download size={14} /> دانلود JSON</Button>
+        </li>
+        <li>
+          <span>حذف دائمی حساب</span>
+          <Button variant="ghost" className="settings-danger" onClick={() => setDeleteOpen((value) => !value)}><Trash2 size={14} /> حذف حساب</Button>
+        </li>
       </ul>
-      <small className="settings-hint">درخواست حذف یا خروجی کامل در این نسخه فعال نیست؛ برای آن باید با پشتیبانی تماس بگیری.</small>
+      {deleteOpen && <div className="delete-confirm">
+        <p>عادت‌ها، تاریخچه، دستاوردها و عضویت‌های تو برای همیشه پاک می‌شوند و قابل بازگشت نیستند.</p>
+        <input type="password" value={deletePassword}
+          onChange={(event) => setDeletePassword(event.target.value)}
+          placeholder="رمز عبور حساب ایمیلی (در صورت وجود)"
+          aria-label="رمز عبور برای تأیید حذف" />
+        <div className="delete-actions">
+          <Button variant="secondary" onClick={() => setDeleteOpen(false)}>لغو</Button>
+          <Button variant="primary" onClick={() => void removeAccount()}>تأیید حذف</Button>
+        </div>
+      </div>}
+      <small className="settings-hint">خروجی شامل نمایه و عضویت‌های گروه توست. حذف حساب فقط داده‌های تو را پاک میکند و روی حساب و گروه‌های کاربران دیگر اثری ندارد.</small>
     </section>}
 
     {/* ---------- Connections: Telegram link / email ---------- */}

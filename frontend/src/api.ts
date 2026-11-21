@@ -268,6 +268,19 @@ export function logout() {
   return request<{ authenticated: false }>('/api/auth/logout', { method: 'POST' })
 }
 
+/** Export only the signed-in user's own data (Play/privacy requirement). */
+export function exportAccountData() {
+  return request<Record<string, unknown>>('/api/account/export')
+}
+
+/** Explicit, re-authenticated account deletion. */
+export function deleteAccount(password = '') {
+  return request<{ deleted: boolean }>('/api/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ confirm: 'DELETE', password }),
+  })
+}
+
 export function guestLogin(displayName = '') {
   return request<{ authenticated: boolean; user: { id: string; name: string; guest: boolean } }>(
     '/api/auth/guest',

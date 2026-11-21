@@ -133,6 +133,12 @@ class GoogleTokenPayload(BaseModel):
     id_token: str = Field(min_length=20, max_length=6000)
 
 
+class DeleteAccountPayload(BaseModel):
+    """Explicit, re-authenticated consent for account deletion."""
+    confirm: str = Field(default="", max_length=32)
+    password: str = Field(default="", max_length=128)
+
+
 class ReportPayload(BaseModel):
     """User-submitted feedback / bug report sent to the admin destinations."""
 
@@ -2900,6 +2906,91 @@ def google_token_login(payload: GoogleTokenPayload, request: Request, response: 
         "authenticated": True,
         "user": {"id": uid, "name": habitflow.public_display_name(user)},
     }
+
+
+# ============================================================
+# DATA EXPORT & ACCOUNT DELETION (Play / privacy requirements)
+# ============================================================
+
+@app.get("/api/account/export")
+def account_export(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Return only the signed-in user's own data, never another user's."""
+    from copy import deepcopy
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    groups: list[dict[str, Any]] = []
+    for group_id, group in (habitflow.data.get("groups") or {}).items():
+        if not isinstance(group, dict):
+            continue
+        members = group.get("members") or {}
+        if not isinstance(members, dict):
+            continue
+        for member_id, membership in members.items():
+            if str(member_id) == str(uid):
+                groups.append({"group_id": str(group_id), "membership": deepcopy(membership)})
+                break
+    return {
+        "exported_at": datetime.utcnow().isoformat(),
+        "user_id": str(uid),
+        "profile": deepcopy(user),
+        "group_memberships": groups,
+    }
+
+
+@app.delete("/api/account")
+def account_delete(
+    payload: DeleteAccountPayload,
+    response: Response,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, bool]:
+    """Delete the authenticated account after explicit, re-authenticated consent.
+
+    Only the user's own record, sessions, pending OAuth states and group
+    memberships are removed. Groups, other users and aggregate reports survive.
+    """
+    from .services import accounts as acct
+    from .services.admin_auth import audit_log
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    if payload.confirm != "DELETE":
+        raise HTTPException(status_code=400, detail="برای حذف حساب، تأیید لازم است.")
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    credentials = user.get("email_auth") or {}
+    if credentials.get("password_hash"):
+        if not payload.password or not acct.verify_password(
+            payload.password, str(credentials["password_hash"])
+        ):
+            raise HTTPException(status_code=403, detail="رمز عبور اشتباه است.")
+
+    # Audit before the user row disappears so the event keeps an actor id.
+    audit_log(habitflow.data, "account.deleted", uid, target=uid,
+              summary="Account deleted by owner")
+    (habitflow.data.get("users") or {}).pop(str(uid), None)
+
+    for digest, row in list(_session_store().items()):
+        if isinstance(row, dict) and str(row.get("user_id")) == str(uid):
+            _session_store().pop(digest, None)
+    states = habitflow.data.get("google_oauth_states") or {}
+    for state, row in list(states.items()):
+        if isinstance(row, dict) and str(row.get("user_id")) == str(uid):
+            states.pop(state, None)
+    for group in (habitflow.data.get("groups") or {}).values():
+        members = group.get("members") if isinstance(group, dict) else None
+        if not isinstance(members, dict):
+            continue
+        for member_id in [key for key in members if str(key) == str(uid)]:
+            members.pop(member_id, None)
+
+    habitflow.save_data(habitflow.data)
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"deleted": True}
 
 
 # ============================================================
