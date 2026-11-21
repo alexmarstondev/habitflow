@@ -1667,3 +1667,35 @@ release signing + AAB build steps. Frontend re-verified (219 tests, lint, build)
 auth backend re-verified (27 targeted tests). Committed and pushed to `main` only
 after the user explicitly authorized deployment. The Android code remains
 **uncompiled/unverified** — the first `apk` workflow run is its verification.
+
+---
+
+## Stage — launch-failure root cause and stability pass
+
+**Evidence gathered (not guesses):** static analysis of two CI APK artifacts
+showed different v2 signing certificates — `deeec7e1…` (run 44897790225) and
+`e80c02a5…` (run 44916714317) — both "CN=Android Debug". Android rejects an APK
+signed with a different key over the same package, so an installed Zentra could
+not be upgraded/launched. The same analysis proved `ic_launcher_round` existed
+only in `mipmap-anydpi-v26` (missing below API 26), and the WebView error handler
+required `failingUrl == web.getUrl()`, false on the very first load — an initial
+network failure therefore produced a blank screen.
+
+**Fixed:** committed a debug-only keystore with a stable debug signingConfig;
+bumped to 1.1 (code 2); added an API<26 round-icon fallback; added a network
+security config (no cleartext/user CAs); rebuilt MainActivity with connectivity
+checks, a 25s load timeout, main-frame error/5xx handling, crash logging, safe
+notification init, validated deep links, and a visible Persian recovery screen
+with retry instead of a blank page.
+
+**Verified:** two independent CI runs (44929717439, 44930509108) now share the
+**same** signing certificate `74a00f15…`; the APK contains the legacy round icon
+and network config; both runs succeeded. Full suites re-run: backend **506
+passed**, frontend **219 passed**, lint and build clean. Live site health, landing
+and assets all 200. New APK on Desktop (3.22 MB).
+
+**Still blocked:** no device/emulator/SDK locally (Java 8 only), so **nothing is
+device-verified** and no logcat was available — the root cause is established from
+artifact evidence, not a captured device stack trace. AAB remains unsigned
+without Play keystore secrets. Remaining routes, scheduled notifications and
+Play store assets are still NOT IMPLEMENTED.
