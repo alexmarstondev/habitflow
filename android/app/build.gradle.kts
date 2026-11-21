@@ -10,8 +10,8 @@ android {
         applicationId = "app.zentra"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         // Public OAuth "Web application" client ID, used as the server client ID
         // for Credential Manager. Override with -PzentraGoogleClientId=... or the
@@ -28,6 +28,16 @@ android {
     }
 
     signingConfigs {
+        // A fixed DEBUG keystore makes every CI build identically signed. Without
+        // this, each GitHub runner generates a new "Android Debug" key and Android
+        // refuses to install the new APK over the previous one. This key is for
+        // debug builds only and is NOT a release credential.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             // Release signing is supplied at build time; no keystore or password
             // is ever committed. When absent, release artifacts are unsigned.
@@ -44,6 +54,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             if (!System.getenv("ZENTRA_KEYSTORE_FILE").isNullOrEmpty()) {

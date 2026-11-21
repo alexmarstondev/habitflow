@@ -38,6 +38,13 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: gradle assembleDebug --no-daemon
 
+      - name: Verify APK integrity
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK"
+          unzip -l "$APK" | grep -q "ic_launcher_round.png"
+          echo "APK signature and legacy icon verified"
+
       - uses: actions/upload-artifact@v4
         with:
           name: zentra-apk

@@ -35,6 +35,21 @@ keytool -list -v -keystore release.keystore -alias zentra
 Register that SHA-1, then build a release bundle (see the main docs for the
 signing environment variables).
 
+## Stability notes
+
+- **Stable debug signature:** `app/debug.keystore` is committed so every CI run
+  produces an identically signed debug APK. Previously each GitHub runner used a
+  different generated "Android Debug" key, so Android refused to install a new
+  build over the old one (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). This key is for
+  **debug builds only** — release signing still uses the secrets described below.
+- **Visible failures:** startup, network loss, first-load errors, HTTP 5xx and a
+  25-second load timeout all show a Persian recovery screen with a retry button.
+  Lifecycle and errors are logged as `Zentra` in logcat.
+- **Legacy icon fallback:** `ic_launcher_round.png` exists for pre-API-26 devices;
+  previously the adaptive vector only existed under `mipmap-anydpi-v26`.
+- **Network security:** cleartext traffic and user CAs are disabled.
+- Version is `1.1` (code 2) so an upgrade over the previous build is accepted.
+
 ## Build
 
 CI: run the `apk` workflow (`.github/workflows/apk.yml`). It produces
