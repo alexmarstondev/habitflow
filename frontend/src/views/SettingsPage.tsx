@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, User } from 'lucide-react'
+import { Bell, Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, User } from 'lucide-react'
 import {
   apiErrorMessage,
   attachEmail, deleteAccount, exportAccountData, getLinkStatus,
   type LinkStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
+import { browserNotificationPermission, requestBrowserNotificationPermission, type BrowserPermission } from '../lib/notify'
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import type { View } from '../lib/nav'
 import { Switch } from '../components/ui/Switch'
@@ -17,6 +18,30 @@ import { useToast } from '../components/ui/useToast'
 import './Profile.css'
 
 type SettingsSection = 'account' | 'security' | 'notifications' | 'privacy' | 'data' | 'appearance'
+
+/**
+ * Real states of the browser permission, and copy that never promises more than
+ * the app can do: reminders are raised only while a Zentra tab is open — there
+ * is no push service behind this, and a denied prompt cannot be re-asked from
+ * script (the browser owns that decision).
+ */
+const permissionLabel: Record<BrowserPermission, string> = {
+  unsupported: 'پشتیبانی نمی‌شود',
+  default: 'در انتظار مجوز',
+  granted: 'فعال',
+  denied: 'رد شده',
+}
+
+const permissionHint: Record<BrowserPermission, string> = {
+  unsupported:
+    'این مرورگر اعلان سیستمی ندارد؛ فقط اعلان‌های درون‌برنامه‌ای نمایش داده می‌شود.',
+  default:
+    'با فعال‌سازی، یادآور عادت‌ها به شکل اعلان سیستمی بالای صفحه نشان داده می‌شود — فقط تا وقتی زنترا در این دستگاه باز است. اعلان در پس‌زمینه یا وقتی برنامه بسته است نداریم.',
+  granted:
+    'یادآور عادت‌ها به شکل اعلان سیستمی نمایش داده می‌شود تا وقتی زنترا باز است؛ ارسال در پس‌زمینه نداریم. اعلان‌های درون‌برنامه‌ای همیشه فعال‌اند.',
+  denied:
+    'مرورگر مجوز را رد کرده و دیگر از این سایت درخواستی نمی‌پذیرد. برای فعال‌سازی، مجوز اعلان این سایت را از تنظیم اعلان‌های مرورگرت روشن کن؛ اعلان‌های درون‌برنامه‌ای همچنان کار می‌کنند.',
+}
 
 type SettingsPageProps = {
   collapsed: boolean
@@ -38,6 +63,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const [passwordInput, setPasswordInput] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
+  const [permission, setPermission] = useState<BrowserPermission>(() => browserNotificationPermission())
   const { message: linkToast, tone: linkToastTone, showToast, dismiss: dismissLinkToast } = useToast()
 
   useEffect(() => {
@@ -53,6 +79,22 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   function toggleSound(checked: boolean) {
     setUiSoundEnabled(checked)
     setUiSound(checked)
+  }
+
+  /**
+   * Request the browser permission for system notifications. The returned state
+   * is the truth (a browser may resolve without prompting), and the reminder
+   * scheduler is told to re-check immediately so the feature the user just
+   * enabled works without waiting for the next poll.
+   */
+  async function askPermission() {
+    const next = await requestBrowserNotificationPermission()
+    setPermission(next)
+    window.dispatchEvent(new Event('zentra:permission'))
+    if (next === 'granted') flash('ok', 'اعلان سیستمی فعال شد؛ یادآورها همین‌جا نمایش داده می‌شوند.')
+    else if (next === 'denied') flash('err', 'مرورگر مجوز را رد کرد. مسیر فعال‌سازی در تنظیمات خود مرورگر است.')
+    else if (next === 'unsupported') flash('err', 'این مرورگر اعلان سیستمی ندارد.')
+    // 'default' means the browser stayed silent: no toast, no claim either way.
   }
 
   function flash(kind: 'ok' | 'err', text: string) {
@@ -209,9 +251,14 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <b><Info size={14} /> اعلان‌ها</b>
       <ul className="settings-list">
         <li><span>اعلان‌های داخل برنامه</span><b>فعال</b></li>
+        <li>
+          <span>یادآور عادت‌ها (اعلان سیستمی)</span>
+          <b dir="ltr">{permissionLabel[permission]}</b>
+          {permission === 'default' && <Button variant="secondary" onClick={() => void askPermission()}><Bell size={14} /> فعال‌سازی</Button>}
+        </li>
         <li><span>گزارش روزانه</span><b>در گزارش روز</b></li>
       </ul>
-      <small className="settings-hint">این نسخه اعلان‌های درون‌برنامه‌ای را نشان می‌دهد؛ ارسال پیام بیرونی تنظیم جداگانه‌ای ندارد.</small>
+      <small className="settings-hint">{permissionHint[permission]}</small>
     </section>}
 
     {/* ---------- Privacy ---------- */}

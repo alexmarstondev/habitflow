@@ -24,6 +24,7 @@ import { THEMES, applyAppearanceMode, applyTheme, applyReduceMotion, getReduceMo
 import { Switch } from './components/ui/Switch'
 import { PageSkeleton } from './components/ui/PageSkeleton'
 import { updateWithViewTransition } from './lib/viewTransition'
+import { useReminders } from './lib/useReminders'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -122,6 +123,10 @@ const activeNav = navOwner(view)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
   const [guestMode, setGuestMode] = useState(false)
+  // System reminders for habit `reminder` times, only for a signed-in session —
+  // and only actually polling once the browser permission is granted (see
+  // lib/useReminders.ts for the delivery model and its limits).
+  useReminders(browserAuth === 'authenticated')
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
     localStorage.getItem('hf_onboarded') === '1')
   const [onboardingResolved, setOnboardingResolved] = useState(false)
