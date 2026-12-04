@@ -1814,8 +1814,9 @@ the desktop window is not visible — fall back to DOM/computed-style checks.
 ### E. Ordered next steps (resume here)
 
 1. Keep the local stack up (§B) — restart it first after any server restart.
-2. Remaining brief items: scheduled notifications + permission UX, performance
-   profiling, release artifacts/store assets, fresh-account empty-state audit.
+2. Remaining brief items after §F/§G: release artifacts / Play store assets, a
+   real-admin admin QA pass, and — only if you want it built — web notification
+   permission + scheduled delivery (currently NOT IMPLEMENTED, §G).
 3. Commit/push only with explicit user authorization (current tree is clean, so
    this means new work, not the existing `4d464aa`).
 4. Re-verify live (`/api/health`, assets, export/delete) only if Railway access is
@@ -1856,3 +1857,28 @@ their target view. Caveat: `serve_local.py` does **not gzip**, so these byte cou
 are uncompressed local numbers; the production bundle itself is 483 kB / **157.85 kB
 gzip** per the build output. **Not** measured: real-device perf, Lighthouse/CLS,
 cold-cache mobile — no device available.
+
+### G. Notification/scheduling status — what actually exists (2026-12-04)
+
+Audited rather than assumed:
+
+- **Web/browser permission UX: NOT IMPLEMENTED.** No `Notification.*`,
+  `requestPermission` or web-push subscription anywhere in `frontend/src`. The
+  browser exposes the API; the app never calls it, so no permission prompt exists.
+- **Settings UI is honest about it:** `تنظیمات → اعلان‌ها` reads
+  "اعلان‌های داخل برنامه فعال" with the disclosure *"این نسخه اعلان‌های
+  درون‌برنامه‌ای را نشان می‌دهد؛ ارسال پیام بیرونی تنظیم جداگانه‌ای ندارد."*
+  No outbound toggle is offered (correct — the channel is not wired).
+- **Backend scheduler exists but is Telegram-only:** `services/scheduler_engine.py`
+  drains an outbox on a one-minute tick (`main.py` group engine + past-day
+  catch-up), and `GET /api/admin/bot` reports
+  `scheduler: {"engine": "minute-tick", "active": bot_started}`. Locally it is
+  **inactive** (no bot token here; a token shared in chat was invalid — **rotate it**).
+- **Habit `reminder` field** exists end-to-end (`HabitPayload.reminder`, prefilled
+  in the edit card) but nothing delivers a web notification from it.
+- **Android notification channels** were built in an earlier stage; still
+  **uncompiled locally / device-unverified** (CI-only), gated on Firebase config.
+
+Therefore the brief's "scheduled notifications + permission request" item is
+**NOT IMPLEMENTED for web** and **BLOCKED for Android** (Firebase) — not shipped,
+not claimed. Nothing was added to fake it.
