@@ -4,7 +4,7 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-11-28 · Milestone: **production-readiness verification pass** ·
+> Last updated: 2026-12-04 · Milestone: **production-readiness verification pass** ·
 > Status: **local verification complete, deploy blocked on Railway** ·
 > Repo: **clean tree on `main` @ `4d464aa`, identical to `origin/main`** (nothing
 > uncommitted, nothing to restore). Your `stash@{0}` ("unrelated backend WIP (not mine)")
@@ -1820,3 +1820,39 @@ the desktop window is not visible — fall back to DOM/computed-style checks.
    this means new work, not the existing `4d464aa`).
 4. Re-verify live (`/api/health`, assets, export/delete) only if Railway access is
    restored; until then report deploy as **BLOCKED**, never as done.
+
+### F. Fresh-account empty-state audit + performance profile (2026-12-04, same session)
+
+**Method:** registered a genuinely empty account through the real endpoint
+(`empty@zentra.test` / `empty-password-123`, dashboard all zeros), logged in through
+the **real login form** in the production build, then swept the shell. Navigation is
+`history.pushState` + `popstate` (custom router in `App.tsx` — `location.hash`
+changes do **nothing**; a harness that sets the hash silently measures Home
+repeatedly, which was caught and corrected here).
+
+**Result — all 18 in-shell routes + landing, empty account:**
+
+- **Honest empty states everywhere, no fabricated data:** Home (weekly rhythm +
+  activity feed empty copy), `هنوز عادتی نساخته‌ای`, `چک‌لیست خالی است`,
+  `هنوز جلسه‌ای ثبت نشده`, `/progress` "نمای کلی هنوز شروع نشده",
+  `/activity` "رویدادی در این بازه نیست", `/analytics` "برای این حوزه داده‌ای ثبت
+  نشده" + the explicit "هیچ عدد ساختگی نمایش داده نمی‌شود", `/groups`,
+  `/profile` (locked achievements), `/calories` → setup wizard step 1 of 4.
+- **No `undefined` / `NaN` / `[object Object]` on any route.**
+- **No stuck skeletons:** `/habits /calories /calendar /progress /activity` showed
+  loading skeletons at 800 ms and all resolved with real content by ~3 s.
+- **`/admin`** still gates: `دسترسی مدیریتی لازم را ندارید.`
+- **`/leaderboard`** lists the other real local account — real data from the same
+  local DB, not invented rows.
+- **Overflow: `scrollWidth − clientWidth = 0` on every route at 360 and 768** for
+  the empty account too (flagged `.os-shell/.os-main` nodes are full-width/RTL
+  shell geometry, same explained class as before).
+
+**Performance profile (production build served at 4173, empty account):**
+16 requests, **~1.35 MB total** over the wire (JS ~1.02 MB in 8 requests,
+CSS ~259 KB in 2, fonts ~137 KB in 5), first paint **172 ms**; route transitions
+21 ms (cached data) to 349 ms (view including a real stats fetch) — all reached
+their target view. Caveat: `serve_local.py` does **not gzip**, so these byte counts
+are uncompressed local numbers; the production bundle itself is 483 kB / **157.85 kB
+gzip** per the build output. **Not** measured: real-device perf, Lighthouse/CLS,
+cold-cache mobile — no device available.
