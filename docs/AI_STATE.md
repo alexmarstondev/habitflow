@@ -1882,3 +1882,30 @@ Audited rather than assumed:
 Therefore the brief's "scheduled notifications + permission request" item is
 **NOT IMPLEMENTED for web** and **BLOCKED for Android** (Firebase) — not shipped,
 not claimed. Nothing was added to fake it.
+
+### H. Admin QA with a real admin account — VERIFIED locally (2026-12-04)
+
+Method: local backend restarted with `SUPER_ADMIN_EMAILS=qa@zentra.test` (the
+env-driven allowlist from stage §3.19), then both API and UI exercised:
+
+- **API:** allowlisted account → `GET /api/admin/overview` **200** (real numbers:
+  `total_users 2`, `email_users 2`), `/api/admin/bot` 200, `/api/admin/audit-log`
+  200 (real `account.register` entries with timestamps).
+  Second, non-allowlisted account → **403** `دسترسی مدیریتی لازم را ندارید.`
+- **UI `/admin`:** SUPER ADMIN shell with **11 Persian tabs** (نمای کلی، گروه‌ها،
+  کاربران، قابلیت‌های ربات، مدیریت ربات، فرمان‌ها، تحلیل‌ها، گزارش‌ها، اعلان‌ها،
+  گزارش ممیزی، سلامت سیستم — the earlier English-tab P2 is confirmed fixed).
+  - **کاربران:** real table of both local users (level/XP/streak: 20 · 9,528 and
+    1 · 0).
+  - **گزارش ممیزی:** real audit events (`account.register`, actor, ISO time).
+  - **سلامت سیستم:** Bot **Stopped**, Scheduler **Inactive**, Persistence **Ok**,
+    data size 316 KB, users/habits 2/6 — honest negatives, no invented health.
+  - **تحلیل‌ها:** true zeros for a new install.
+  - No `undefined`/`NaN` on any tab.
+- After verification the backend was restarted **without** the allowlist and the
+  default denial re-checked (403), so the local stack is back to its default
+  privilege configuration.
+
+Status: admin QA moves from *NOT VERIFIED* to **VERIFIED (local, env-allowlisted
+account)**. It is still not verified on production (deploy blocked) and the
+allowlist behaviour on a real deployment needs a real owner email in Railway env.
