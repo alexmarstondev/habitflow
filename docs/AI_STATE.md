@@ -4,20 +4,22 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-12-04 · Milestone: **production-readiness verification pass** ·
-> Status: **local verification complete, deploy blocked on Railway** ·
-> Repo: **clean tree on `main` @ `4d464aa`, identical to `origin/main`** (nothing
+> Last updated: 2026-12-04 · Milestone: **production-readiness + design overhaul** ·
+> Status: **theme-system rethink DONE; local verification complete, deploy blocked on
+> Railway** ·
+> Repo: **clean tree on `main` @ `dd87b8e`, identical to `origin/main`** (nothing
 > uncommitted, nothing to restore). Your `stash@{0}` ("unrelated backend WIP (not mine)")
 > is untouched and is NOT mine.
 >
-> ⚠️ **RESUME HERE (2026-11-28).** The bottom section *"Stage — local production
-> verification + token-safe resume record"* is the most current state. Read it first:
-> it contains the exact local-stack restart commands, the verified results
-> (20 routes × 4 viewports, 18-theme audit, account export/delete, nutrition), the
-> honest BLOCKED list, and the ordered next steps.
+> ⚠️ **RESUME HERE.** Read the two bottom sections in order: *"Stage — local production
+> verification + token-safe resume record"* (§A–§I: restart commands, verified results,
+> honest BLOCKED list) and then *"Stage — theme-system rethink"* (§J, the newest step).
 >
 > **Gates on this exact commit:** frontend `eslint` clean · production build clean ·
-> **219/219** frontend tests · **512** backend tests. Production
+> **226/226** frontend tests (`vitest run --maxWorkers=2`; the default parallel pool is
+> flaky on this loaded machine — different focus tests time out each run and all pass in
+> isolation, so a red full run must be re-checked with `--maxWorkers=2` before believing
+> it) · **512** backend tests. Production
 > `https://zentraa.up.railway.app` is **404 (Application not found)** — blocked, not
 > deployable from this machine (Railway OAuth 403, no `RAILWAY_TOKEN`).
 >
@@ -1818,8 +1820,8 @@ the desktop window is not visible — fall back to DOM/computed-style checks.
    Play listing assets/legal (blocked on account/assets decision), and — only if you
    want it built — web notification permission + scheduled delivery (currently NOT
    IMPLEMENTED, §G). CI action-version upgrades are a small maintenance TODO.
-3. Commit/push only with explicit user authorization (current tree is clean, so
-   this means new work, not the existing `4d464aa`).
+3. Commit/push every step (already authorized by the user); the tree must be left
+   clean after each push. Current HEAD is recorded at the top of this file.
 4. Re-verify live (`/api/health`, assets, export/delete) only if Railway access is
    restored; until then report deploy as **BLOCKED**, never as done.
 
@@ -1939,3 +1941,82 @@ allowlist behaviour on a real deployment needs a real owner email in Railway env
 
 Status: release artifacts = **BUILT + SIGNATURE-VERIFIED (debug APK)**, **BLOCKED
 (signed AAB)**. Nothing device-tested: no device/emulator exists here.
+
+---
+
+## Stage — theme-system rethink (2026-12-04, commit `dd87b8e`)
+
+**Why:** the appearance gallery sold palettes it did not render — a stock photograph
+covered the colour — the names borrowed third-party product names (Spotify/Duolingo/
+Cyberpunk 2077/Tokyo Night), a `premium` tag gated nothing, `emoji` was dead weight
+(one entry empty), and `love` promised "جزئیات قلبی" that no code draws. The user
+authorized a full rethink of this system.
+
+### What changed (all user-facing names are original Persian)
+
+| Theme id (unchanged) | Old label | New label |
+|---|---|---|
+| `cyberpunk-2077` | سایبرپانک 2077 | **ولتاز** |
+| `midnight` | نیمه‌شب | نیمه‌شب (unchanged — brand) |
+| `spotify` | اسپاتیفای تاریک | **ریتم** |
+| `duolingo` | دولینگو | **سیب سبز** |
+| `duolingo-dark` | دولینگو تاریک | **زیتون** |
+| `tokyo-night` | شب توکیو | **شب‌شهر** |
+| `pixel` | پیکسل کوئست | **پیکسل** |
+| `pastel` | شکوفهٔ پاستلی | **شکوفه** |
+| `rose-quartz` | رز کوارتز | **یاس** |
+| `love` | عشق | **مهربانی** (hint no longer claims heart details that don't exist) |
+| `cosmic` | کهکشانی | **کهکشان** |
+| `academia` | آکادمیا | **کتابخانه** |
+| `cyber-lab` | آزمایشگاه سایبری | **آزمایشگاه** |
+| `dark-rpg` | نقش‌آفرینی تاریک | **حماسه** |
+| `ocean`/`forest`/`nature`/`frost` | unchanged | unchanged |
+
+- **ids deliberately NOT renamed.** They are written to `localStorage`
+  (`zentra_theme_v3`), matched by CSS `[data-theme='…']` selectors, the `uiSound.ts`
+  map, `wallpaper-manifest.json`, `index.html`'s pre-paint bootstrap and the landing
+  Rewards section; renaming would orphan every saved choice. The stable-id rule is now
+  documented in the `ThemeMeta` type. Trademark exposure lives in *copy*, which is
+  fully fixed; internal keys keep their legacy strings.
+- `ThemeMeta` fields `emoji`, `category`, `concept` **removed** — nothing rendered
+  `emoji`, and `category === 'premium'` fed a `ویژه ·` badge that gated no feature.
+- **Gallery:** grouped into **DARK (11) / LIGHT (7)** with header rows; the preview is
+  a miniature app shell (rail + panel + meter + CTA) painted from that theme's own
+  four swatch tokens, so the card literally shows what the app will paint. Swatch
+  titles are Persian (پس‌زمینه/سطح/رنگ تأکید/متن).
+- **Photographs render nowhere now.** `tp-photo`/`tp-scrim` deleted; the licensed 21
+  WebP stay on disk with their licence inventory (`docs/THIRD_PARTY_ASSETS.md`
+  already says "retained but NOT in use"). `wallpaperSystem.test.ts` tightened from
+  "one allowed consumer" to **zero loads allowed** (`src=` / `url()` to
+  `/wallpapers/` — prose mentioning the folder still passes).
+
+### New guard: `frontend/src/test/themeContract.test.ts` (7 assertions)
+
+18 distinct themes · unique Persian labels with no Latin letters · no third-party
+product names in label/hint · every palette signature distinct · **Midnight =
+`#0a0a0c / #131317 / #c2413a / #ffffff` and its accent is not green-dominant** ·
+preview driven by `meta.swatch` with no photo · gallery grouped 11/7.
+
+### Verification (local only — production deploy still BLOCKED)
+
+- Gates: `eslint` clean · `npm run build` clean · **226/226** tests
+  (`npx vitest run --maxWorkers=2`; default parallel pool is flaky on this machine —
+  see header note) · backend 512 unchanged (not touched).
+- **Live browser, production build at `http://127.0.0.1:4173/appearance`:**
+  `groups: ["DARK | تاریک | 11 تم", "LIGHT | روشن | 7 تم"]`, `count: 18`,
+  `stages: 18`, `imgs: 0`, `tp-photo: 0`, `theme-card-concept: 0`,
+  `overflow: 0`, **no console errors**, Midnight preview `rgb(10,10,12)` with CTA
+  `rgb(194,65,58)` (= `#0a0a0c` / `#c2413a`). All 18 labels listed by the DOM sweep
+  are the new Persian names above.
+- Pushed: `2c31d55..dd87b8e main -> main`.
+
+**Classification:** theme naming/gallery/photos = **VERIFIED (local)**. Still not
+device-verified (no device exists here) and not seen on production (deploy BLOCKED).
+
+### Next steps (after §J)
+
+1. Rest of the "make it feel finished" pass: web notification permission + scheduled
+   delivery (NOT IMPLEMENTED, §G), daily-note UI (`POST /api/notes` has no web UI),
+   route-by-route polish — each as its own commit + push.
+2. Play listing assets as labelled drafts (headless-Edge render, like the OG card).
+3. Re-verify only if Railway access returns; until then report deploy **BLOCKED**.
