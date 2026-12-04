@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, Circle } from 'lucide-react'
 import {
-  getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, toggleHabit,
+  getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, saveNote, toggleHabit,
   type ActivityEvent, type ActivityRow, type DailyReportResponse,
   type DashboardResponse, type LevelInfo,
 } from '../api'
@@ -430,6 +430,8 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
 
           <WeeklyRhythm week={week} />
 
+          <DailyNoteCard key={board.selected_date} date={board.selected_date} initial={board.note} />
+
           <RecentActivity groups={groups} today={board.today} onNavigate={onNavigate} />
         </div>
       </div>
@@ -823,6 +825,78 @@ function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
           <span>با انجام یک عادت، یک تست یا یک جلسه تمرکز، ریتم هفته از همین‌جا شکل می‌گیرد.</span>
         </div>
       )}
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   6b — Daily note. The backend has stored `day.note` all along (the Telegram
+   flow asks for it, the daily report prints it) and `api.ts` had a `saveNote`
+   wrapper with zero call sites, so the field was invisible from the web — a
+   feature that existed everywhere except the screen people actually use.
+
+   Saving is explicit (a button, never an invisible debounce) and a failure says
+   so in place: text is never reported as stored while it is not.
+   ------------------------------------------------------------------------- */
+function DailyNoteCard({ date, initial }: { date: string; initial: string }) {
+  const [text, setText] = useState(initial)
+  const [saved, setSaved] = useState(initial)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+  // Changing the viewed day remounts this card through its `key` (see the call
+  // site), so there is no effect resetting state mid-typing — the editor is
+  // seeded once, at mount, from the day it belongs to.
+
+  const dirty = text !== saved
+
+  async function save() {
+    if (!dirty || status === 'saving') return
+    setStatus('saving')
+    try {
+      const result = await saveNote(date, text.trim())
+      setText(result.note)
+      setSaved(result.note)
+      setStatus('saved')
+    } catch {
+      // No toast that vanishes, no optimistic "saved" — the failure sits next to
+      // the button with the text intact so it can be retried.
+      setStatus('error')
+    }
+  }
+
+  return (
+    <section className="home-note" aria-label="یادداشت روز">
+      <div className="home-note-head">
+        <span className="home-label">یادداشت روز</span>
+        {status === 'saving' && <small>در حال ذخیره…</small>}
+        {status === 'saved' && !dirty && <small className="home-note-saved">ذخیره شد</small>}
+      </div>
+      <textarea
+        className="home-note-input"
+        value={text}
+        rows={3}
+        maxLength={500}
+        aria-label={`یادداشت ${date}`}
+        placeholder="امروز چه گذشت؟ یک خط هم که شده بنویس…"
+        onChange={(event) => {
+          setText(event.target.value)
+          if (status === 'error') setStatus('idle')
+        }}
+      />
+      <div className="home-note-actions">
+        <Button
+          variant="secondary"
+          disabled={!dirty}
+          loading={status === 'saving'}
+          onClick={() => void save()}
+        >
+          ذخیره
+        </Button>
+        {status === 'error' && (
+          <span className="home-note-error" role="alert">ذخیره نشد؛ متن پیش توست و دوباره می‌توانی تلاش کنی.</span>
+        )}
+        {dirty && status !== 'error' && <span className="home-note-hint">تغییرات هنوز ذخیره نشده</span>}
+      </div>
     </section>
   )
 }

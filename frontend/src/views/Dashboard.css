@@ -691,12 +691,86 @@
 
 .home-momentum,
 .home-week,
+.home-note,
 .home-activity {
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 2%, transparent);
+}
+
+/* ---------- Daily note ---------- */
+
+.home-note {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+.home-note-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-note-head small {
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+
+.home-note-head .home-note-saved {
+  color: var(--success);
+}
+
+/* A real writing surface: the note is the user's own words, so it takes a line
+   height and a width you can actually write a sentence in. */
+.home-note-input {
+  width: 100%;
+  min-height: 78px;
+  padding: 12px 13px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  line-height: 1.8;
+  text-align: start;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+.home-note-input::placeholder {
+  color: var(--muted);
+}
+
+.home-note-input:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.home-note-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-10);
+  flex-wrap: wrap;
+}
+
+.home-note-hint,
+.home-note-error {
+  font-size: var(--font-size-micro-10);
+  line-height: 1.6;
+}
+
+.home-note-hint {
+  color: var(--muted);
+}
+
+/* Failure sits beside the button with the text untouched, so nothing claims to
+   be stored while it is not. */
+.home-note-error {
+  color: var(--danger);
 }
 
 .home-momentum {
@@ -1019,9 +1093,15 @@
     align-self: start;
   }
 
+  .home-note {
+    grid-column: 2;
+    grid-row: 4;
+    align-self: start;
+  }
+
   .home-activity {
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 5;
     grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
     align-items: start;
   }
