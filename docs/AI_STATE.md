@@ -7,17 +7,17 @@
 > Last updated: 2026-12-04 · Milestone: **production-readiness + design overhaul** ·
 > Status: **theme-system rethink DONE; local verification complete, deploy blocked on
 > Railway** ·
-> Repo: **clean tree on `main` @ `a2d9316`, identical to `origin/main`** (nothing
+> Repo: **clean tree on `main` @ `35d79bd`, identical to `origin/main`** (nothing
 > uncommitted, nothing to restore). Your `stash@{0}` ("unrelated backend WIP (not mine)")
 > is untouched and is NOT mine.
 >
 > ⚠️ **RESUME HERE.** Read the bottom sections in order: *"Stage — local production
 > verification + token-safe resume record"* (§A–§I: restart commands, verified results,
-> honest BLOCKED list), then *"Stage — theme-system rethink"* (§J), then *"Stage — web
-> habit reminders"* (§K).
+> honest BLOCKED list), then *"Stage — theme-system rethink"* (§J), *"Stage — web habit
+> reminders"* (§K), then *"Stage — daily note UI"* (§L, the newest step).
 >
 > **Gates on this exact commit:** frontend `eslint` clean · production build clean ·
-> **240/240** frontend tests (`vitest run --maxWorkers=2`; the default parallel pool is
+> **244/244** frontend tests (`vitest run --maxWorkers=2`; the default parallel pool is
 > flaky on this loaded machine — different focus tests time out each run and all pass in
 > isolation, so a red full run must be re-checked with `--maxWorkers=2` before believing
 > it) · **512** backend tests. Production
@@ -2079,4 +2079,52 @@ and the Settings copy is written to match reality rather than ambition.
 
 1. Daily-note UI — `POST /api/notes` has no web surface yet.
 2. Route-by-route polish sweep, then Play listing assets as labelled drafts.
+3. Re-verify only if Railway access returns; until then report deploy **BLOCKED**.
+
+---
+
+## Stage — daily note UI on Home (2026-12-04, commit `35d79bd`, §L)
+
+Step 2 of the "make it feel finished" pass.
+
+**The gap:** `day.note` is stored by the backend, asked for by the Telegram flow
+(`ask_daily_note` / `receive_daily_note`), printed in the daily report
+(`services/daily_reports.py`), returned by `GET /api/dashboard` — and `api.ts`
+had a `saveNote`/`getNotes` pair with **zero call sites**. The web had no way to
+write the one field that holds the day in the user's own words.
+
+**Built:**
+
+- `DailyNoteCard` in the Home rail (between ریتم هفته and فعالیت‌های اخیر):
+  seeded from the day being viewed, a real writing surface (500 chars, 3 rows),
+  and an **explicit save button** — no invisible debounce that could store half
+  a sentence. States: «تغییرات هنوز ذخیره نشده» / «در حال ذخیره…» /
+  «ذخیره شد» / inline `role="alert"` «ذخیره نشد؛ متن پیش توست…».
+- Failure never optimistically reports success and never discards the text.
+- Day change remounts the card via `key={board.selected_date}` (the
+  `react-hooks/set-state-in-effect` lint rule caught the naive effect; the key
+  form is also correct React).
+- Wide-screen grid: `.home-note` got its own row so `.home-activity` moving from
+  row 4 → 5 keeps the full-width placement.
+
+### Verification
+
+- Gates: `eslint` clean · build clean (**244/244** tests, `--maxWorkers=2`).
+- 4 new tests (`dailyNote.test.tsx`): prefill, save posts the viewed date +
+  text, failure keeps text with no false «ذخیره شد», and no premature save
+  claim while untouched.
+- **Live, production build:** card renders with placeholder, save disabled until
+  dirty → typed → saved → «ذخیره شد» → `GET /api/notes?date=2026-12-04`
+  returned the persisted text (200) → **restored the QA account's note to `""`**
+  and reloaded to confirm the empty state again. Screenshot captured.
+
+### Classification
+
+Daily-note UI: **VERIFIED (local, unit + live round-trip)** — not device-tested,
+not seen on production (deploy **BLOCKED**).
+
+### Next steps (after §L)
+
+1. Route-by-route polish sweep (the "unfinished feel" pass), one commit per route.
+2. Play listing assets as labelled drafts (headless-Edge render, as with the OG card).
 3. Re-verify only if Railway access returns; until then report deploy **BLOCKED**.
