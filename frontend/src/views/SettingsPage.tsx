@@ -124,14 +124,35 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
          <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={16} /> تاریک</button>
          <button type="button" role="radio" aria-checked={appearanceMode === 'system'} className={appearanceMode === 'system' ? 'active' : ''} onClick={() => onAppearanceModeChange('system')}><Monitor size={16} /> سیستم</button>
        </div>
-       <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
-        {THEMES.map((meta) => (
+        {/* Grouped into two families so eighteen palettes read as a choice, not a
+            wall. The preview below is drawn from this theme's own four tokens, so
+            the card shows exactly what the app will paint — no stock photograph
+            standing in for a palette. */}
+        {(['dark', 'light'] as const).map((kind) => {
+          const group = THEMES.filter((meta) => meta.kind === kind)
+          return <div className="theme-group" key={kind}>
+        <div className="theme-group-head">
+          <span className="section-label">{kind === 'dark' ? 'DARK' : 'LIGHT'}</span>
+          <b>{kind === 'dark' ? 'تاریک' : 'روشن'}</b>
+          <small>{group.length} تم</small>
+        </div>
+        <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
+        {group.map((meta) => (
           <button key={meta.id} role="radio" aria-checked={theme === meta.id} data-theme-preview={meta.id}
              className={`theme-card ${theme === meta.id ? 'active' : ''}`}
              onClick={() => onThemeChange(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
-              <img className="tp-photo" src={`/wallpapers/${meta.id}.webp`} alt="" loading="lazy" decoding="async" />
-              <span className="tp-scrim" />
+              <span className="tp-stage">
+                <span className="tp-rail" style={{ background: meta.swatch.surface }} />
+                <span className="tp-panel" style={{ background: meta.swatch.surface }}>
+                  <em className="tp-line" style={{ background: meta.swatch.ink, opacity: 0.55 }} />
+                  <em className="tp-line tp-line--short" style={{ background: meta.swatch.ink, opacity: 0.28 }} />
+                  <i className="tp-meter" style={{ background: meta.swatch.ink, opacity: 0.14 }}>
+                    <u style={{ background: meta.swatch.accent }} />
+                  </i>
+                  <span className="tp-cta" style={{ background: meta.swatch.accent, color: meta.swatch.bg }} />
+                </span>
+              </span>
               <span className="tp-accent" style={{ background: meta.swatch.accent }} />
             </span>
             <div className="theme-card-info">
@@ -140,18 +161,19 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
                 <small>{meta.kind === 'dark' ? 'تاریک' : 'روشن'}</small>
               </div>
               <span className="theme-card-hint">{meta.hint}</span>
-              <small className="theme-card-concept">{meta.category === 'premium' ? `ویژه · ${meta.concept}` : meta.concept}</small>
               <div className="theme-swatches">
-                <span style={{ background: meta.swatch.bg }} title="Background" />
-                <span style={{ background: meta.swatch.surface }} title="Surface" />
-                <span style={{ background: meta.swatch.accent }} title="Accent" />
-                <span style={{ background: meta.swatch.ink }} title="Text" />
+                <span style={{ background: meta.swatch.bg }} title="پس‌زمینه" />
+                <span style={{ background: meta.swatch.surface }} title="سطح" />
+                <span style={{ background: meta.swatch.accent }} title="رنگ تأکید" />
+                <span style={{ background: meta.swatch.ink }} title="متن" />
               </div>
             </div>
             {theme === meta.id && <Check size={14} className="theme-check" />}
           </button>
         ))}
-      </div>
+        </div>
+          </div>
+        })}
       <div className="toggle-row motion-row">
         <Switch label="کاهش حرکت و انیمیشن" checked={reducedMotion}
           onChange={toggleMotion} />

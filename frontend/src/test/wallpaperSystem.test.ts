@@ -8,9 +8,10 @@
  * mode is silent — a stray full-page backdrop looks like a deliberate choice in
  * a screenshot, and nothing else in the suite would object.
  *
- * The licensed photographs in `public/wallpapers/` appear in exactly one place —
- * as the preview thumbnail on each theme card in the Appearance gallery — and
- * never as a backdrop. They keep their licence inventory; see
+ * The licensed photographs in `public/wallpapers/` are retained for their
+ * attribution but are rendered nowhere: the Appearance gallery used to mount
+ * them as card thumbnails, which meant the card showed a photograph instead of
+ * the palette it was supposed to preview. See
  * `docs/THIRD_PARTY_ASSETS.md`.
  */
 
@@ -45,13 +46,17 @@ describe('illustration scope', () => {
     expect(urls).toEqual([])
   })
 
-  it('uses the photographs only as theme previews, never as a backdrop', () => {
-    // One allowed consumer: the Appearance gallery's card thumbnails. A second
-    // consumer means a photograph has escaped into the shell again.
-    const consumers = files.filter(
-      (file) => !file.includes('/test/') && /["'`]\/wallpapers\//.test(read(file)),
-    )
-    expect(consumers).toEqual(['/src/views/SettingsPage.tsx'])
+  it('renders no photograph anywhere in the interface', () => {
+    // The single allowed consumer used to be the theme card thumbnail. Removing
+    // it is what lets the preview show the palette; a photograph coming back
+    // means someone is again standing stock imagery in for a colour decision.
+    // Prose that merely names the folder (the atmosphere sheet's licence note)
+    // is not a load — only `src=` and `url()` can fetch a file.
+    const consumers = files.filter((file) => {
+      if (file.includes('/test/')) return false
+      return /(src=["'`]|url\()\s*[^)"`]*\/wallpapers\//.test(read(file))
+    })
+    expect(consumers).toEqual([])
   })
 
   it('mounts the artwork in exactly one component', () => {

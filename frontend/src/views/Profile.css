@@ -224,15 +224,8 @@
   line-height: 1.5;
 }
 
-/* Even card heights: the hint and concept clamp to a fixed number of lines so
-   eighteen cards form a predictable grid instead of a ragged one. */
-.theme-card-concept {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 1.4em;
-}
+/* Even card heights: the hint clamps to a fixed number of lines so eighteen
+   cards form a predictable grid instead of a ragged one. */
 
 .theme-gallery .theme-card.active .theme-card-title small {
   color: var(--on-accent);

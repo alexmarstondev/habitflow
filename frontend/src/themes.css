@@ -1250,7 +1250,6 @@
 [data-theme] .side-item.active { color: var(--ink); background: var(--theme-nav-active); }
 [data-theme] .range-tabs > button.active,
 [data-theme] .preset-tab.active { color: var(--theme-button-label); background: var(--theme-highlight-strong); }
-[data-theme] .theme-card-concept { color: var(--accent-bright); }
 
 @keyframes theme-drift {
   from { transform: translate3d(-2%, -1%, 0) scale(1); }
