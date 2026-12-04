@@ -4,18 +4,25 @@
 > document and before trusting any conversation memory. It is updated and committed with every
 > milestone. If it disagrees with your own recollection of the conversation, the file wins.
 >
-> Last updated: 2026-10-08 · Milestone: **v2 redesign — complete-design migration** ·
-> Status: **in progress** · All 29 numbered milestones are closed (28 complete, 29 blocked on
-> Railway infrastructure). The remaining work is the page-by-page Zentra v2 redesign described
-> in `docs/REDESIGN_AUDIT.md`.
+> Last updated: 2026-11-28 · Milestone: **production-readiness verification pass** ·
+> Status: **local verification complete, deploy blocked on Railway** ·
+> Repo: **clean tree on `main` @ `4d464aa`, identical to `origin/main`** (nothing
+> uncommitted, nothing to restore). Your `stash@{0}` ("unrelated backend WIP (not mine)")
+> is untouched and is NOT mine.
 >
-> **Design system + all five flagship pages are done.** Frontend: **194 tests**, build and lint
-> clean, 102-combination responsive sweep ALL CLEAN.
+> ⚠️ **RESUME HERE (2026-11-28).** The bottom section *"Stage — local production
+> verification + token-safe resume record"* is the most current state. Read it first:
+> it contains the exact local-stack restart commands, the verified results
+> (20 routes × 4 viewports, 18-theme audit, account export/delete, nutrition), the
+> honest BLOCKED list, and the ordered next steps.
 >
-> ⚠️ **Working tree is behind `origin/main` by design.** The Focus redesign and
-> the shell redesign are both committed and pushed. Remaining redesign work is
-> listed in §3.3 and is **not** started: wallpapers, the page-by-page
-> application of the reference design, and mobile visual QA.
+> **Gates on this exact commit:** frontend `eslint` clean · production build clean ·
+> **219/219** frontend tests · **512** backend tests. Production
+> `https://zentraa.up.railway.app` is **404 (Application not found)** — blocked, not
+> deployable from this machine (Railway OAuth 403, no `RAILWAY_TOKEN`).
+>
+> **This section supersedes the older note below it** (which described a tree held
+> behind `origin/main`; the tree is now clean and current).
 >
 > | Commit | What changed |
 > |---|---|
@@ -1699,3 +1706,117 @@ device-verified** and no logcat was available — the root cause is established 
 artifact evidence, not a captured device stack trace. AAB remains unsigned
 without Play keystore secrets. Remaining routes, scheduled notifications and
 Play store assets are still NOT IMPLEMENTED.
+
+---
+
+## Stage — local production verification + token-safe resume record (2026-11-28)
+
+**Purpose:** this section exists so a brand-new session (e.g. after token exhaustion)
+can resume exactly where the previous one stopped, without re-deriving anything.
+
+### A. Exact repository state
+
+| Item | Value |
+|---|---|
+| Branch | `main` |
+| HEAD | `4d464aa` `feat(account): data export and re-authenticated account deletion` |
+| Working tree | **clean** (no uncommitted edits; a time-aware greeting edit was made, reverted on request, then reverted again — the tree is at HEAD) |
+| `origin/main` | equal to HEAD (pushed earlier; nothing new pushed since) |
+| `stash@{0}` | `On feature/profile-progress-polish: unrelated backend WIP (not mine)` — **user's, untouched** |
+| Unpushed/uncommitted work | none |
+
+### B. How to bring the local stack back up (it dies on every server restart)
+
+Ports 8000 (backend) and 4173 (static+proxy) must both be listening.
+
+1. **Backend** (isolated QA data, never the repo):
+   ```powershell
+   cd C:\Users\Arsham\Projects\habitflow
+   $env:HABITFLOW_DATA_DIR="C:\Users\Arsham\AppData\Local\Temp\opencode\zdata"
+   $env:BOT_USERNAME="zentra_qa_bot"; $env:ALLOW_NEW_DATA="true"
+   python -c "import uvicorn; uvicorn.run('backend.api:app', host='127.0.0.1', port=8000, log_level='warning')"
+   ```
+2. **Frontend as served in production form** (dist + `/api` proxy — the dev server
+   is NOT a substitute: `App.tsx` renders only a `DevLogin` test form under
+   `import.meta.env.DEV`, so real auth UI requires this):
+   ```powershell
+   python C:\Users\Arsham\AppData\Local\Temp\opencode\serve_local.py   # http://127.0.0.1:4173
+   ```
+3. Health check: `curl http://127.0.0.1:8000/api/health` → `{"status":"ok"}`;
+   `curl http://127.0.0.1:4173/api/health` → ok (proxied); `/` and `/landing` → 200.
+4. If port 8000 says "only one usage of each socket address" — a previous backend
+   instance (e.g. PID from an earlier shell) is already serving; check with
+   `Get-NetTCPConnection -LocalPort 8000 -State Listen` before killing anything.
+
+**Seeded QA account (local only, temp dir, never shipped):** `qa@zentra.test` /
+`qa-password-123` — 6 habits, checklist, 61 focus sessions (re-dated so "today"
+is honest), nutrition profile+targets, 90-day history, 9,528 XP, 6 achievements.
+
+**Helper scripts** (all in `C:\Users\Arsham\AppData\Local\Temp\opencode\`, outside
+the repo): `seed_zentra.py` (`call()` HTTP helper + credentials), `history_seed.py`,
+`fix_focus_dates.py`, `nutrition_setup.py`, `check_local.py`, `serve_local.py`
+(dist→4173 proxy to 127.0.0.1:8000), `serve_zentra.py` (older variant, points at
+dead production — do not use).
+
+### C. What was verified in a real browser this stage (all against the local stack)
+
+- **20 routes × 4 viewports** (1440×900, 768×1024, 390×844, 360×740) via a
+  same-origin iframe harness: `scrollWidth − clientWidth = 0` **everywhere**, no
+  overflowing element, **no console errors**. Flags were explained, not suppressed:
+  RTL left-side scrollbar, intentional `overflow-x:auto` scrollers, deliberately
+  clipped SVG decoration.
+- **18/18 themes distinct** by live computed CSS vars; **Midnight = `#0a0a0c` bg /
+  `#131317` surface / `#c2413a` accent / `#e05a4f` bright**, green only in
+  `--success`. Theme previews render inside cards; no photographic wallpaper;
+  mountain art only in the Home `JourneyCard`.
+- **Account export:** Settings → Download JSON produced a real
+  `zentra-data-2026-11-28.json` (287,044 bytes), own data only.
+- **Delete flow:** confirmation panel appears; **wrong password →
+  `رمز عبور اشتباه است.`, account intact** (export still 200 afterwards). The real
+  delete was never executed. Panel copy: irreversible warning, `لغو` / `تأیید حذف`,
+  password input labeled `رمز عبور برای تأیید حذف`.
+- **Nutrition:** `PUT /api/nutrition/profile` + `PUT /api/nutrition/targets` →
+  `/calories` shows real targets, macro bars, insight sentence, Iranian food search
+  and logging (no setup wizard).
+- **Admin:** non-admin gets `دسترسی مدیریتی لازم را ندارید.` — its single console
+  error is that expected 403, not a crash.
+- **Auth gating:** prod build shows real login (email/Telegram/guest); Google
+  button correctly hidden because `GOOGLE_CLIENT_ID` is unset.
+- **Final gates after everything:** frontend `eslint` clean · build clean ·
+  **219/219** · backend **512 passed** (run with `TEMP`/`TMP` redirected to
+  `AppData\Local\Temp\opencode\pt` and `-o cache_dir=` because the default pytest
+  cache/TEMP dirs have broken ACLs on this machine).
+
+Screenshots (`browser.screenshot`) fail with *"Screenshot needs a visible tab"* when
+the desktop window is not visible — fall back to DOM/computed-style checks.
+
+### D. Honest classification of the whole brief right now
+
+- **VERIFIED (local, real backend, real data):** all 20 routes' design/layout at 4
+  viewports; 18 themes; Home; Habits/Checklist/Focus/Calories/Calendar/Progress/
+  Activity/Analytics/Profile/Leaderboard/Challenges/Achievements/Groups/Connections/
+  Settings/Appearance/Admin/Landing content; account export; delete wrong-password
+  path; footer `تقدیم به M 💜` exactly; RTL Persian + English numerals; all gates.
+- **FIXED BUT NOT DEVICE-VERIFIED:** Android launch/signing/recovery fixes
+  (`74a00f15…` cert consistent across CI runs 44929717439/44930509108), notification
+  channels, deep links — compiled only by CI, never run on a device.
+- **BLOCKED:** production deploy (Railway 404 `Application not found` on `/`,
+  `/landing`, `/api/health`; CLI OAuth refresh HTTP 403; no `RAILWAY_TOKEN`;
+  Cloudflare blocks this IP from railway.com); native Google Sign-In end-to-end
+  (needs `GOOGLE_CLIENT_ID` + Android OAuth client `app.zentra` + SHA-1); signed
+  AAB (no `ZENTRA_KEYSTORE_*`); push (no Firebase config); Telegram end-to-end
+  (bot token invalid/shared-in-chat — **rotate it**); PostgreSQL migration (JSON
+  store still used); live screenshot diff vs mockup.
+- **NOT IMPLEMENTED / NOT VERIFIED:** scheduled reminders/permissions;
+  performance profiling; Play listing assets/legal; admin QA with a real admin
+  account; empty-state audit on a fresh empty account.
+
+### E. Ordered next steps (resume here)
+
+1. Keep the local stack up (§B) — restart it first after any server restart.
+2. Remaining brief items: scheduled notifications + permission UX, performance
+   profiling, release artifacts/store assets, fresh-account empty-state audit.
+3. Commit/push only with explicit user authorization (current tree is clean, so
+   this means new work, not the existing `4d464aa`).
+4. Re-verify live (`/api/health`, assets, export/delete) only if Railway access is
+   restored; until then report deploy as **BLOCKED**, never as done.
