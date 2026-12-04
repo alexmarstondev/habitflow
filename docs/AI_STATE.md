@@ -1814,9 +1814,10 @@ the desktop window is not visible — fall back to DOM/computed-style checks.
 ### E. Ordered next steps (resume here)
 
 1. Keep the local stack up (§B) — restart it first after any server restart.
-2. Remaining brief items after §F/§G: release artifacts / Play store assets, a
-   real-admin admin QA pass, and — only if you want it built — web notification
-   permission + scheduled delivery (currently NOT IMPLEMENTED, §G).
+2. Remaining brief items after §F–§I: a real-admin pass **on production** (blocked),
+   Play listing assets/legal (blocked on account/assets decision), and — only if you
+   want it built — web notification permission + scheduled delivery (currently NOT
+   IMPLEMENTED, §G). CI action-version upgrades are a small maintenance TODO.
 3. Commit/push only with explicit user authorization (current tree is clean, so
    this means new work, not the existing `4d464aa`).
 4. Re-verify live (`/api/health`, assets, export/delete) only if Railway access is
@@ -1909,3 +1910,32 @@ env-driven allowlist from stage §3.19), then both API and UI exercised:
 Status: admin QA moves from *NOT VERIFIED* to **VERIFIED (local, env-allowlisted
 account)**. It is still not verified on production (deploy blocked) and the
 allowlist behaviour on a real deployment needs a real owner email in Railway env.
+
+### I. Release artifacts rebuilt from the pushed state (2026-12-04)
+
+- Pushed every state-doc step to GitHub: `4d464aa..aa1c20b main -> main`
+  (4 commits, all `docs(AI_STATE.md)` only — no source changed). `origin/main` ==
+  local HEAD, tree clean.
+- CI `ci` run **47352654629** on that push: **success**.
+- Dispatched `apk` run **47352779835** from `aa1c20b`: **build job green in 3m49s**,
+  produced artifacts `zentra-apk` + `zentra-aab`.
+- **Independent local verification of the downloaded `app-debug.apk` (3,223,545 B)**
+  with a Python APK-signing-block parser (keytool reports "not a signed jar" because
+  the APK uses scheme v2/v3, which CI checks with `apksigner`):
+  - v2 signer certificate SHA-256 =
+    `74:a0:0f:15:c1:1a:9e:8e:07:49:b3:08:cb:47:ab:3c:…` — **same cert as the
+    previous two CI runs**, so the upgrade-blocking signing mismatch from the
+    launch-failure stage has not regressed.
+  - 103 entries; **legacy `ic_launcher_round.png` present**; **network security
+    config present**.
+- **`app-release.aab` (2,358,474 B) is UNSIGNED** — `gh secret list` and
+  `gh variable list` are both empty, so no `ZENTRA_KEYSTORE_*` and no
+  `GOOGLE_CLIENT_ID` exist. This matches the workflow's documented behaviour
+  (Gradle emits an honest unsigned AAB) and is **BLOCKED on Play keystore secrets**,
+  not claimed as releasable.
+- Warnings only (not failures): `actions/checkout@v4`, `setup-java@v4`,
+  `upload-artifact@v4`, `setup-gradle@v4` target deprecated Node 20 runners —
+  a future maintenance item, not a defect.
+
+Status: release artifacts = **BUILT + SIGNATURE-VERIFIED (debug APK)**, **BLOCKED
+(signed AAB)**. Nothing device-tested: no device/emulator exists here.
