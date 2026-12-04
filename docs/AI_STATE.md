@@ -7,16 +7,17 @@
 > Last updated: 2026-12-04 · Milestone: **production-readiness + design overhaul** ·
 > Status: **theme-system rethink DONE; local verification complete, deploy blocked on
 > Railway** ·
-> Repo: **clean tree on `main` @ `dd87b8e`, identical to `origin/main`** (nothing
+> Repo: **clean tree on `main` @ `a2d9316`, identical to `origin/main`** (nothing
 > uncommitted, nothing to restore). Your `stash@{0}` ("unrelated backend WIP (not mine)")
 > is untouched and is NOT mine.
 >
-> ⚠️ **RESUME HERE.** Read the two bottom sections in order: *"Stage — local production
+> ⚠️ **RESUME HERE.** Read the bottom sections in order: *"Stage — local production
 > verification + token-safe resume record"* (§A–§I: restart commands, verified results,
-> honest BLOCKED list) and then *"Stage — theme-system rethink"* (§J, the newest step).
+> honest BLOCKED list), then *"Stage — theme-system rethink"* (§J), then *"Stage — web
+> habit reminders"* (§K).
 >
 > **Gates on this exact commit:** frontend `eslint` clean · production build clean ·
-> **226/226** frontend tests (`vitest run --maxWorkers=2`; the default parallel pool is
+> **240/240** frontend tests (`vitest run --maxWorkers=2`; the default parallel pool is
 > flaky on this loaded machine — different focus tests time out each run and all pass in
 > isolation, so a red full run must be re-checked with `--maxWorkers=2` before believing
 > it) · **512** backend tests. Production
@@ -1817,9 +1818,10 @@ the desktop window is not visible — fall back to DOM/computed-style checks.
 
 1. Keep the local stack up (§B) — restart it first after any server restart.
 2. Remaining brief items after §F–§I: a real-admin pass **on production** (blocked),
-   Play listing assets/legal (blocked on account/assets decision), and — only if you
-   want it built — web notification permission + scheduled delivery (currently NOT
-   IMPLEMENTED, §G). CI action-version upgrades are a small maintenance TODO.
+   Play listing assets/legal (blocked on account/assets decision), the daily-note
+   UI (§K next steps) and route-by-route polish. Web reminders shipped in §K;
+   push/background delivery stays NOT IMPLEMENTED on purpose. CI action-version
+   upgrades are a small maintenance TODO.
 3. Commit/push every step (already authorized by the user); the tree must be left
    clean after each push. Current HEAD is recorded at the top of this file.
 4. Re-verify live (`/api/health`, assets, export/delete) only if Railway access is
@@ -1861,30 +1863,35 @@ are uncompressed local numbers; the production bundle itself is 483 kB / **157.8
 gzip** per the build output. **Not** measured: real-device perf, Lighthouse/CLS,
 cold-cache mobile — no device available.
 
-### G. Notification/scheduling status — what actually exists (2026-12-04)
+### G. Notification/scheduling status — what actually exists (2026-12-04, §G updated after §K)
 
 Audited rather than assumed:
 
-- **Web/browser permission UX: NOT IMPLEMENTED.** No `Notification.*`,
-  `requestPermission` or web-push subscription anywhere in `frontend/src`. The
-  browser exposes the API; the app never calls it, so no permission prompt exists.
-- **Settings UI is honest about it:** `تنظیمات → اعلان‌ها` reads
-  "اعلان‌های داخل برنامه فعال" with the disclosure *"این نسخه اعلان‌های
-  درون‌برنامه‌ای را نشان می‌دهد؛ ارسال پیام بیرونی تنظیم جداگانه‌ای ندارد."*
-  No outbound toggle is offered (correct — the channel is not wired).
+- **Web system notifications: SHIPPED in §K** (`lib/notify.ts`,
+  `lib/reminders.ts`, `lib/useReminders.ts`, Settings row). Reminder times now
+  raise a real browser notification — **only while a Zentra tab is open**, only
+  for a habit with a valid `HH:MM` that is not yet done and is scheduled today,
+  once per habit per local day. No push service, no background delivery, and the
+  Settings copy says exactly that.
+- **Web background/push delivery: NOT IMPLEMENTED** (deliberately): no push
+  subscription, no server push, no persistent worker. Claims would be false.
+- **In-app notification inbox:** active (`GET /api/notifications`, bell badge,
+  mark-read/dismiss) — unchanged, always on regardless of permission.
 - **Backend scheduler exists but is Telegram-only:** `services/scheduler_engine.py`
   drains an outbox on a one-minute tick (`main.py` group engine + past-day
   catch-up), and `GET /api/admin/bot` reports
   `scheduler: {"engine": "minute-tick", "active": bot_started}`. Locally it is
   **inactive** (no bot token here; a token shared in chat was invalid — **rotate it**).
-- **Habit `reminder` field** exists end-to-end (`HabitPayload.reminder`, prefilled
-  in the edit card) but nothing delivers a web notification from it.
+- **Habit `reminder` field** now has a web consumer (§K) instead of being stored
+  and ignored.
 - **Android notification channels** were built in an earlier stage; still
   **uncompiled locally / device-unverified** (CI-only), gated on Firebase config.
 
-Therefore the brief's "scheduled notifications + permission request" item is
-**NOT IMPLEMENTED for web** and **BLOCKED for Android** (Firebase) — not shipped,
-not claimed. Nothing was added to fake it.
+Status: in-app **SHIPPED** · web system reminders **SHIPPED + locally verified
+(denied state live; granted/default covered by unit tests only — the in-app
+browser has notifications denied, so no granted-path live proof exists here)** ·
+background/push **NOT IMPLEMENTED (and not claimed)** · Telegram **BLOCKED on a
+valid token** · Android **BLOCKED on Firebase, device-unverified**.
 
 ### H. Admin QA with a real admin account — VERIFIED locally (2026-12-04)
 
@@ -2019,4 +2026,57 @@ device-verified (no device exists here) and not seen on production (deploy BLOCK
    delivery (NOT IMPLEMENTED, §G), daily-note UI (`POST /api/notes` has no web UI),
    route-by-route polish — each as its own commit + push.
 2. Play listing assets as labelled drafts (headless-Edge render, like the OG card).
+3. Re-verify only if Railway access returns; until then report deploy **BLOCKED**.
+
+---
+
+## Stage — web habit reminders (2026-12-04, commit `a2d9316`, §K)
+
+Step 1 of the "make it feel finished" pass, and the item §G previously recorded
+honestly as NOT IMPLEMENTED: the `reminder` field existed end-to-end and the web
+delivered nothing from it.
+
+### What was built
+
+| File | Role |
+|---|---|
+| `frontend/src/lib/reminders.ts` | Pure rules: `normalizeReminder` (only a real `HH:MM`, never a default), `dueReminders` (5-minute window absorbs polling jitter; skips `completed` and `due_today === false`), local-day `firedKey`/`hasFired`/`markFired`/`pruneFired` — injectable store, no browser APIs |
+| `frontend/src/lib/notify.ts` | Permission truth (`unsupported/default/granted/denied`), `requestBrowserNotificationPermission` that returns whatever the browser answered (it never re-prompts after a denial), `showBrowserNotification` service-worker-first (mobile Chrome needs it) → constructor fallback → **returns false when nothing was shown**, so a failed delivery never burns the once-a-day key |
+| `frontend/src/lib/useReminders.ts` | 60 s interval + `visibilitychange` + `zentra:permission`; polls `GET /api/habits` **only while permission is granted** (zero requests otherwise), reads `period.done_today` / `period.due_today` |
+| `SettingsPage` notifications section | Real permission row replaces the static claim: «در انتظار مجوز / فعال / رد شده / پشتیبانی نمی‌شود», a grant button **only** in `default` (a denied prompt cannot be raised again from script), and copy that states plainly: shown only while Zentra is open on this device, no background delivery, in-app notifications always on |
+| `App.tsx` | Mounts `useReminders(browserAuth === 'authenticated')` with the delivery model in the comment |
+
+**Not built, deliberately:** push subscriptions, background/periodic delivery,
+server-sent web push. Any of those would require infra this repo does not have,
+and the Settings copy is written to match reality rather than ambition.
+
+### Verification
+
+- **Gates:** `eslint` clean · `tsc -b && vite build` clean (484.87 kB / 158.45 kB
+  gzip, +0.6 kB gzip for the feature) · **240/240** frontend tests
+  (`--maxWorkers=2`) · backend untouched (still 512).
+- **14 new tests** in `src/test/notifications.test.tsx`: timing inside/outside the
+  window, invalid/empty reminders, completed & not-scheduled-today exclusions,
+  local-day dedupe + prune, permission mapping, no re-prompt after denial,
+  no show without grant, constructor success, honest `false` when the browser
+  refuses, and the Settings row/grant/hint copy (asserting the hint does **not**
+  claim background delivery).
+- **Live browser (production build, `http://127.0.0.1:4173/settings`):** the section
+  renders «یادآور عادت‌ها (اعلان سیستمی)» with state **«رد شده»** — this in-app
+  browser has notifications denied, and the UI shows the truth plus the correct
+  guidance, with no unusable button. Screenshot captured.
+
+### Classification
+
+- Feature code + rules + copy: **VERIFIED (local, unit + live denied-state UI)**.
+- The **granted** path is verified by unit tests only — no live browser here can
+  be granted permission, so this is **FIXED BUT NOT DEVICE-VERIFIED**, not
+  "tested on device".
+- Background delivery: **NOT IMPLEMENTED (by design, not claimed)**.
+- Production: **BLOCKED** (Railway 404), unchanged.
+
+### Next steps (after §K)
+
+1. Daily-note UI — `POST /api/notes` has no web surface yet.
+2. Route-by-route polish sweep, then Play listing assets as labelled drafts.
 3. Re-verify only if Railway access returns; until then report deploy **BLOCKED**.
