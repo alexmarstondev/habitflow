@@ -3,87 +3,48 @@
    theme gallery, quick appearance menu, graph upgrades
    ============================================================ */
 
-/* ---------- Login page — premium landing ---------- */
-.welcome-page {
+/* ---------- Sign-in — Discord-style centered auth canvas ---------- */
+.signin {
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
-  padding: 24px clamp(20px, 5vw, 80px);
+  padding: 20px clamp(16px, 4vw, 40px) 32px;
   color: var(--ink);
-  background: radial-gradient(ellipse at 20% 20%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%), var(--bg);
+  background:
+    radial-gradient(ellipse at 78% 8%, color-mix(in srgb, var(--accent-bright) 15%, transparent), transparent 46%),
+    radial-gradient(ellipse at 12% 86%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 48%),
+    var(--bg);
 }
-.welcome-header, .welcome-hero, .welcome-features, .welcome-footer {
+.signin-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: min(100%, 1120px);
   margin-inline: auto;
 }
-.welcome-header, .welcome-brand {
-  display: flex;
+.signin-brand {
+  display: inline-flex;
   align-items: center;
-  gap: var(--sp-12);
+  gap: var(--sp-8);
+  color: var(--ink);
+  font: 800 14px var(--font-display);
+  letter-spacing: 3px;
+  text-decoration: none;
 }
-.welcome-header { justify-content: space-between; }
-.welcome-brand { font-size: var(--font-size-metric); }
-.welcome-actions { display: flex; align-items: center; gap: var(--sp-10); }
-.welcome-page .btn { min-height: 48px; }
-.welcome-hero {
+.signin-theme { min-width: 44px; padding-inline: 12px; }
+.signin-shell {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  align-items: center;
-  gap: clamp(24px, 6vw, 88px);
-  padding-block: clamp(48px, 8vw, 112px);
+  justify-items: center;
+  align-content: center;
+  gap: var(--sp-16);
+  flex: 1;
+  padding-block: clamp(24px, 6vh, 72px);
 }
-.welcome-copy h1 {
-  margin-block: var(--sp-20);
-  font-size: clamp(34px, 4.5vw, 58px);
-  line-height: 1.5;
-}
-.welcome-copy h1 em { color: var(--accent-bright); font-style: normal; }
-.welcome-copy p, .welcome-features p {
-  color: var(--muted);
-  line-height: 2;
-  margin-block: var(--sp-16) var(--sp-24);
-}
-.welcome-start { width: min(100%, 320px); }
-.welcome-more { display: block; width: fit-content; margin-top: var(--sp-20); color: var(--ink); text-underline-offset: 6px; }
-.welcome-journey {
-  padding: clamp(20px, 4vw, 40px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  animation: auth-panel-in .4s ease-out both;
-}
-.welcome-seal { display: grid; place-items: center; padding-block: var(--sp-12) var(--sp-32); }
-.welcome-journey ol { display: grid; gap: var(--sp-16); list-style: none; padding: 0; margin: 0; }
-.welcome-journey li { display: flex; align-items: center; gap: var(--sp-16); padding: var(--sp-16); background: var(--surface-2); border-radius: var(--radius-sm); line-height: 1.7; }
-.welcome-journey svg, .welcome-feature-grid svg { color: var(--accent-bright); flex-shrink: 0; }
-.welcome-features { padding-block: var(--sp-24) var(--sp-48); scroll-margin-top: var(--sp-24); }
-.welcome-features h2 { text-align: center; line-height: 1.7; margin-bottom: var(--sp-32); }
-.welcome-feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-24); }
-.welcome-feature-grid article { padding: var(--sp-28); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
-.welcome-feature-grid h3 { font-size: var(--font-size-h2); line-height: 1.8; }
-.welcome-feature-grid p { margin-bottom: 0; font-size: var(--font-size-body); }
-.welcome-footer { padding-block: var(--sp-32); border-top: 1px solid var(--line); text-align: center; }
-.welcome-footer p { line-height: 1.8; }
-.welcome-page :focus-visible { outline: 3px solid var(--accent-bright); outline-offset: 5px; }
-@media (max-width: 880px) {
-  .welcome-hero { grid-template-columns: minmax(0, 1fr); }
-  .welcome-feature-grid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-16); }
-  .welcome-journey { width: min(100%, 480px); justify-self: center; }
-  .welcome-copy { text-align: center; }
-  .welcome-more { margin-inline: auto; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .welcome-journey, .signin-card { animation: none; }
-}
-[data-motion='reduced'] .welcome-journey,
-[data-motion='reduced'] .signin-card { animation: none; }
-
-/* Sign-in sits in the welcome shell: one form card beside the same journey
-   card, so opening the app and signing in are one design language. */
 .signin-card {
   display: grid;
   gap: var(--sp-14);
-  width: min(100%, 560px);
-  padding: clamp(20px, 4vw, 32px);
+  width: min(100%, 460px);
+  padding: clamp(22px, 4vw, 34px);
   text-align: start;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -91,11 +52,13 @@
   box-shadow: var(--shadow-card);
   animation: auth-panel-in 0.4s var(--ease-out-quint) both;
 }
-.signin-card .btn { min-height: 48px; }
+.signin-card h1 { margin: 0; font-size: clamp(24px, 3.4vw, 30px); line-height: 1.4; }
+.signin-sub { margin: 0 0 var(--sp-4); color: var(--muted); line-height: 1.9; }
+.signin-card .btn { min-height: 46px; }
 .signin-card .auth-form input { min-width: 0; width: 100%; font-size: var(--font-size-h3); }
-/* The heading is a label here, not the hero: smaller than the welcome h1 so
-   the accent line never breaks with an orphaned word above the form. */
-.signin-page .welcome-copy h1 { font-size: clamp(30px, 3.6vw, 46px); line-height: 1.6; }
+.signin-note { margin: 0; color: var(--muted); font-size: var(--font-size-micro-10); letter-spacing: .4px; }
+@media (prefers-reduced-motion: reduce) { .signin-card { animation: none; } }
+[data-motion='reduced'] .signin-card { animation: none; }
 .habit-activity-card{display:grid;gap: var(--sp-16);margin-top: var(--sp-28);padding: var(--sp-20);background:var(--surface);border:1px solid var(--line-soft);border-radius:18px}
 .habit-activity-card .section-head{margin-bottom: 0}
 .habit-activity-card .section-head>small{color:var(--muted);font-size: var(--font-size-micro-10)}

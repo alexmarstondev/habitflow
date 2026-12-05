@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, ChartNoAxesCombined, Check, ClipboardCheck, ExternalLink, Lock, Moon, Sun, Timer } from 'lucide-react'
+import { ArrowLeftRight, Check, ExternalLink, Lock, Moon, Sun } from 'lucide-react'
 import {
   apiErrorMessage,
   getAuthModes, getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
@@ -150,29 +150,22 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
     }
   }
 
-  return <main className="welcome-page signin-page" dir="rtl">
-    <header className="welcome-header">
-      <div className="welcome-brand"><BrandMark size={40} /><b>Zentra</b></div>
-      <nav className="welcome-actions" aria-label="ورود و معرفی">
-        <button className="btn ghost" type="button" onClick={toggleLoginTheme}>
-          {loginTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          <span className="sr-only">{loginTheme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}</span>
-        </button>
-        <a className="btn ghost" href="#welcome">معرفی زنترا</a>
-      </nav>
+  return <main className="signin" dir="rtl">
+    <header className="signin-top">
+      <a className="signin-brand" href="#welcome" aria-label="زنترا ZENTRA">
+        <BrandMark size={30} /><span>ZENTRA</span>
+      </a>
+      <button className="btn ghost signin-theme" type="button" onClick={toggleLoginTheme}>
+        {loginTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        <span className="sr-only">{loginTheme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}</span>
+      </button>
     </header>
 
-    <section className="welcome-hero" aria-labelledby="signin-title">
-      <div className="welcome-copy">
+    <section className="signin-shell" aria-labelledby="signin-title">
+      <div className="signin-card">
         <span className="section-label">{mode === 'login' ? 'ورود به حساب' : 'ساخت حساب جدید'}</span>
-        <h1 id="signin-title">
-          {mode === 'login'
-            ? <>خوش برگشتی<br /><em>مسیرت ادامه دارد.</em></>
-            : <>بیایید شروع کنیم<br /><em>به خودت نزدیک‌تر.</em></>}
-        </h1>
-        <p>تمرکز، عادت و پیشرفتت را در یک جا نگه دار.</p>
-
-        <div className="signin-card">
+        <h1 id="signin-title">{mode === 'login' ? 'خوش برگشتی.' : 'حساب بساز.'}</h1>
+        <p className="signin-sub">{mode === 'login' ? 'مسیرت از همین‌جا ادامه دارد.' : 'یک دقیقه وقت، یک شروع تازه.'}</p>
           <button type="button" className="btn telegram-btn" onClick={() => void beginTelegramConnect()}
             disabled={linkState === 'waiting'}>
             ادامه با تلگرام <ExternalLink size={14} />
@@ -275,17 +268,8 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
           <p className="auth-footnote">
             <Lock size={14} /> نشست امن؛ هر وقت خواستی از حساب خارج می‌شوی — با ایمیل، گوگل یا تلگرام.
           </p>
-        </div>
       </div>
-
-      <div className="welcome-journey" aria-label="مسیر زنترا: انتخاب عادت، تمرکز و مرور پیشرفت">
-        <div className="welcome-seal"><BrandMark size={112} /></div>
-        <ol>
-          <li><ClipboardCheck size={24} aria-hidden="true" /><span>یک عادت کوچک انتخاب کن</span></li>
-          <li><Timer size={24} aria-hidden="true" /><span>برای امروزت وقت بگذار</span></li>
-          <li><ChartNoAxesCombined size={24} aria-hidden="true" /><span>پیشرفتت را مرور کن</span></li>
-        </ol>
-      </div>
+      <p className="signin-note">زنترا · دفتر روزانهٔ شخصی</p>
     </section>
   </main>
 }
