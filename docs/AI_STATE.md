@@ -2196,3 +2196,137 @@ against whatever is behind:
 3. Play listing assets as labelled drafts; then route-by-route polish.
 4. Re-verify production only if Railway access returns; keep reporting deploy
    BLOCKED; never claim device verification.
+
+## N. Theme-wide contrast + label-in-name completion (commits 5dacf0d, 84a1063)
+
+Follow-up to §M: the accessibility metric is **Lighthouse a11y/BP/SEO per route,
+per theme** — a theme passes only when every route is clean under it.
+
+### Theme token fixes (root causes, not per-element patches)
+
+| theme | token | was | now | why |
+|---|---|---|---|---|
+| frost (یخ‌زده) | `--muted` | `#648098` (4.13:1 on its own `--surface-2`) | `#52708a` | every route failed |
+| tokyo-night (شب‌شهر) | `--muted` | `#7a82a0` (4.04:1 on `--elevated`) | `#868eae` | every route failed |
+| love (مهربانی) | `--muted` | `#8f6876` (4.43:1 on surface-2) | `#86606e` | borderline |
+| nature (باغ) | `.side-item kbd` | `opacity:.7` (alpha composites below 4.5:1) | solid `--ink` | 16 routes flagged |
+
+Rule reinforced: **never alpha-dim text; mix toward `var(--ink)` at the point of
+use** (badges 45/55, accent text 45/55, muted text 60/40, theme-card hint 70/30).
+
+Other contrast fixes: `.statblock-delta` up/down, challenge `.reward`/
+`.challenge-cat`, calendar `.habit-select`, food-result meta, meal header/add/
+entry calories, telegram invite CTA (tinted surface + ink instead of
+white-on-accent), calendar day `%` chip (solid surface chip — cyber-lab's bright
+success fill measured 1.28:1 for bare muted text).
+
+### Label in name (WCAG 2.5.3 — axe `label-content-name-mismatch`)
+
+Two identity buttons carried an `aria-label` that did **not** contain their
+visible text (avatar initials `کآ`, first name, `سطح 20`, level emoji). The rule
+fires on any widget with `aria-label`, so the durable fix is **name from
+content**:
+
+- `.sidebar-identity` (expanded + collapsed) and the topbar avatar button lost
+  their `aria-label`; an `.sr-only` "پروفایل" prefix keeps the purpose in the name.
+- `IconButton.label` is now optional — required only when content does not name
+  the control; `Avatar` gained a `decorative` prop for the inside-a-labelled-
+  control case.
+- `.sr-only` moved from the route-scoped charts stylesheet into
+  `design-system.css` (it must exist on every route).
+- `84a1063`: `.guest-banner` (button accent-on-tinted 1.78–4.3:1 → 45/55,
+  span 4.48 → 60/40) and `.home-avatar-action` (aria-label could not contain the
+  visible initials → name from content with sr-only prefix).
+
+Root-causing note: the failing audit is theme-dependent (pixel theme's font
+changes axe's visible-text computation), and both engines (Lighthouse's bundled
+axe and axe 4.10.2) were satisfied only by content-based naming — label-string
+patching could not be guaranteed across versions.
+
+### Verification
+
+- Lighthouse **a11y 1.0 / BP 1.0 / SEO 1.0, zero failures** on all 17 routes under
+  **pixel, academia, midnight**; full 17-route sweeps also clean for duolingo,
+  pastel, rose-quartz, nature, frost, love, ocean, forest, cosmic, tokyo-night,
+  cyber-lab, dark-rpg (spotify, duolingo-dark, cyberpunk-2077 clean in their sweeps).
+- `84a1063` re-checked on `/`, `/profile`, `/analytics`, `/progress` under frost,
+  duolingo, academia, pastel, rose-quartz, nature, love, midnight **with the
+  guest banner visible**.
+- Gates: lint clean, build clean, **244/244** tests.
+
+### Classification
+
+- All items above: **VERIFIED (local, production build via serve_local.py)** —
+  not device-tested; production deploy **BLOCKED** (Railway 404 / OAuth 403).
+
+---
+
+## O. 24/7 radio + cozy home + sidebar name fix (commits de98705, 1ca399b)
+
+Research first: SomaFM's public `channels.json` (51 channels) was fetched and
+**26+ stream URLs HTTP-verified 200**; now-playing JSON
+(`https://somafm.com/songs/<id>.json`) verified with `Access-Control-Allow-Origin: *`.
+Lofi Girl's own stream was deliberately NOT used (licensing).
+
+### Radio (de98705)
+
+- `frontend/src/lib/radio.ts` — 16 curated stations (Persian titles/genres/
+  descriptions, typographic marks `♫ ♬ ✦ …`, never pictographic emoji), derived
+  stream URLs, prefs with corrupt→default / out-of-range→clamp-to-0..1 loading,
+  `fetchNowPlaying` that returns `null` instead of ever throwing, and a DOM
+  CustomEvent bus (`zentra:radio:state` / `zentra:radio:command`, commands
+  toggle/play/pause/status) so the shell player is the single `<audio>`.
+- `components/radio/RadioPlayer.tsx` + `radio.css` — fixed bottom bar (desktop
+  66px, opaque `var(--surface)` for deterministic contrast; mobile floating pill
+  above the bottom nav): transport, station-panel popover, volume/mute persisted,
+  60s now-playing poll while playing, **inline playback errors — never hidden**,
+  no autoplay ever. Station art = `linear-gradient(135deg, var(--accent),
+  var(--accent-bright))` (TS hex budget guard).
+- Guests are locked out (matches the guest banner's promise).
+- **Root fix:** `.os-shell` boot animation used `animation: … both`; Chrome fills
+  the `to{transform:none}` keyframe as an identity matrix, which made the shell
+  the containing block for **every** `position:fixed` descendant (radio bar,
+  backdrops, FAB, mobile nav) — they anchored to the 2400px shell instead of the
+  viewport, so audits never saw the bar. Now no fill-mode; `transform:none`.
+
+### Cozy home (1ca399b)
+
+- Live radio strip above the grid (art, station, now-playing line, 24/7 badge,
+  one-tap play through the event bus); `RadioPlayer` broadcasts every state change
+  so Home and the bar never disagree.
+- Daily Persian couplet card (`HOME_VERSES`, public-domain canon: Saadi, Hadi,
+  Hafez, Ferdowsi, Molavi) rotated by calendar day — index computed at module
+  load (the suite forbids impure calls in render).
+- Greeting header band tightened 232px → 172px so the screen reads dense.
+- **Sidebar a11y root fix:** collapsed `.side-item` buttons had **no accessible
+  name** (icon only, label unmounted, tooltip only on hover) → Lighthouse
+  `button-name` 0.94. The label now stays in the DOM as `.sr-only` text when
+  collapsed — name always comes from content.
+
+### Verification
+
+- Real playback in the browser (Groove Salad streaming, real now-playing track
+  "Klangstein — Comet" fetched live); later the whole machine's external
+  network dropped (even google.com failed from the tab) — that outage was
+  environmental, not app-side.
+- Lighthouse **a11y/BP/SEO 1.0, zero failures** on `/`, `/habits`, `/focus`,
+  `/calendar`, `/appearance`, `/calories` with the bar in-viewport, and on `/` +
+  `/focus` in **both collapsed and expanded sidebar states** after the fix.
+- Gates: lint clean, build clean, **256/256** tests (12 new radio tests;
+  `focusRedesign` flakes once under parallel load, passes 2× in isolation).
+
+### Classification
+
+- Radio, home cards, sidebar fix: **VERIFIED (local, production build via
+  serve_local.py)** — production build served at `http://127.0.0.1:4173`.
+  Not device-tested; production deploy **BLOCKED** (Railway 404 / OAuth 403).
+
+### Next steps (after O)
+
+1. Welcome/landing premium pass + Spotify-cozy polish, route-by-route.
+2. Windows app: Electron (`desktop/`, serves `frontend/dist`, `/api` proxy,
+   NSIS) + always-on-top radio overlay window; web gets a floating mini overlay
+   first.
+3. Re-verify production only if Railway access returns; keep deploy BLOCKED;
+   never claim device verification; final report classifies every item
+   VERIFIED / FIXED BUT NOT DEVICE-VERIFIED / BLOCKED / NOT IMPLEMENTED.
