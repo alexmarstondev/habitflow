@@ -520,9 +520,10 @@ const activeNav = navOwner(view)
         {/* Rightmost slot in RTL now belongs to ME — the profile avatar,
             not the brand mark (Section 9.14: identity leads the top bar). */}
         <div className="profile-menu-wrap">
-          <IconButton label="پروفایل" className="top-profile" onClick={() => { setProfileMenuOpen((open) => !open); setThemeMenuOpen(false) }}>
+          <IconButton className="top-profile" title="پروفایل" onClick={() => { setProfileMenuOpen((open) => !open); setThemeMenuOpen(false) }}>
+            <span className="sr-only">پروفایل</span>
             <Avatar photoUrl={identity?.photoUrl} icon={identity?.avatarIcon}
-              name={identity?.name || 'کاربر'} size={26} ring />
+              name={identity?.name || 'کاربر'} size={26} ring decorative />
           </IconButton>
           {profileMenuOpen && <>
             <button className="menu-backdrop" aria-label="بستن" onClick={() => setProfileMenuOpen(false)} />

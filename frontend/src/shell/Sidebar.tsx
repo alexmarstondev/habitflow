@@ -65,15 +65,17 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Identity, then navigation. One click to the profile either way. */}
+      {/* Identity, then navigation. One click to the profile either way.
+          No aria-label: the name comes from content (sr-only prefix + the
+          visible name/level) so label-in-name can never split on it. */}
       {!collapsed && firstName ? (
         <button
           type="button"
           className="sidebar-identity"
           onClick={() => onNavigate('profile')}
-          aria-label={`پروفایل ${displayName}`}
         >
-          <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={36} ring />
+          <span className="sr-only">پروفایل</span>
+          <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={36} ring decorative />
           <span className="si-copy">
             <b>{firstName}</b>
             <small>
@@ -87,10 +89,10 @@ export function Sidebar({
           type="button"
           className="sidebar-identity is-collapsed"
           onClick={() => onNavigate('profile')}
-          aria-label="پروفایل"
           data-tooltip={firstName || 'پروفایل'}
         >
-          <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={34} />
+          <span className="sr-only">پروفایل</span>
+          <Avatar photoUrl={photoUrl} icon={avatarIcon} name={displayName || 'کاربر'} size={34} decorative />
         </button>
       ) : null}
 

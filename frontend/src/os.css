@@ -79,7 +79,8 @@
 /* Shortcut hints read at full strength in the ink colour rather than muted-at-
    half-opacity: muted@50% measured 2.4:1 against the active nav background,
    which Lighthouse flags as a contrast failure. */
-.side-item kbd{margin-inline-start:auto;color:var(--ink);opacity:.7;font-family:var(--mono);font-size: var(--font-size-micro-9)}
+/* Solid ink — an alpha opacity here composited the hint below 4.5:1 on tinted sidebars. */
+.side-item kbd{margin-inline-start:auto;color:var(--ink);font-family:var(--mono);font-size: var(--font-size-micro-9)}
 .sidebar.collapsed .side-item{justify-content:center;padding: var(--sp-10) 0}
 .sidebar.collapsed .side-item[data-tooltip]:hover::after{content:attr(data-tooltip);position:fixed;inset-inline-end:62px;z-index:60;padding: var(--sp-4) var(--sp-10);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size: var(--font-size-caption);white-space:nowrap;box-shadow:0 6px 22px rgba(0,0,0,.5)}
 .sidebar-foot{display:flex;align-items:center;justify-content:center;gap: var(--sp-8);margin-top: auto;padding-top: var(--sp-12);border-top:1px solid var(--line-soft);color:var(--muted);font-size: var(--font-size-micro-10)}
@@ -339,7 +340,7 @@
 .challenge-card :is(h2,h3){margin: var(--sp-2) 0 var(--sp-4);font-size: var(--font-size-h3-plus)}
 .challenge-card>p{margin: 0 0 var(--sp-10);color:var(--muted);font-size: var(--font-size-label)}
 .challenge-meta{display:flex;justify-content:space-between;margin-top: var(--sp-8);color:var(--muted);font-size: var(--font-size-caption)}
-.challenge-meta .reward{color:color-mix(in srgb,var(--accent-bright) 60%,var(--ink));font-weight:700}
+.challenge-meta .reward{color:color-mix(in srgb,var(--accent-bright) 45%,var(--ink));font-weight:700}
 .season-card.big{max-width:620px}
 .season-top-listed{display:grid;gap: var(--sp-6);margin: var(--sp-8) 0;padding: 0;list-style:none}
 .season-top-listed li{display:flex;align-items:center;gap: var(--sp-10);padding: var(--sp-8) var(--sp-12);background:var(--surface-2);border-radius:9px;font-size: var(--font-size-label)}

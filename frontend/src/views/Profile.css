@@ -219,7 +219,8 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 0;
-  color: var(--muted);
+  /* Cards are accent-tinted: pull muted toward ink so the 10px hint clears 4.5:1. */
+  color: color-mix(in srgb, var(--muted) 70%, var(--ink));
   font-size: var(--font-size-micro-10);
   line-height: 1.5;
 }

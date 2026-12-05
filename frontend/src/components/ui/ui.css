@@ -97,8 +97,9 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .statblock-value.is-empty{font-size: var(--font-size-caption);font-weight:600;color:var(--muted)}
 .stat-empty{font-size: var(--font-size-micro-10);font-weight:600;letter-spacing:0;color:var(--muted)}
 .statblock-delta{display:inline-flex;align-items:center;gap: var(--sp-4);font-size: var(--font-size-micro-10);font-variant-numeric:tabular-nums}
-.statblock-delta.up{color:var(--success)}
-.statblock-delta.down{color:var(--danger)}
+/* Delta text is 10px — mix toward --ink so both tones clear 4.5:1 on light surfaces. */
+.statblock-delta.up{color:color-mix(in srgb,var(--success) 45%,var(--ink))}
+.statblock-delta.down{color:color-mix(in srgb,var(--danger) 45%,var(--ink))}
 .statblock-hint{color:var(--muted);font-size: var(--font-size-micro-10)}
 
 /* Badge ------------------------------------------------------------------ */

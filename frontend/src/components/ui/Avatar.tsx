@@ -14,6 +14,7 @@ export function Avatar({
   size = 64,
   className = '',
   ring = false,
+  decorative = false,
 }: {
   photoUrl?: string | null
   icon?: string | null
@@ -21,6 +22,9 @@ export function Avatar({
   size?: number
   className?: string
   ring?: boolean
+  /** The surrounding button already carries the accessible name — hide the
+   *  initials/photo text so label-content-name-mismatch can't split on it. */
+  decorative?: boolean
 }) {
   const [failed, setFailed] = useState(false)
   // IMPORTANT: never fall back to the current Telegram user's photo.
@@ -31,13 +35,15 @@ export function Avatar({
     height: size,
     fontSize: Math.round(size * 0.38),
   } as CSSProperties
+  const hidden = decorative ? 'true' : undefined
 
   if (src) {
     return (
       <img
         className={`avatar ${ring ? 'avatar--ring' : ''} ${className}`}
         src={src}
-        alt={name}
+        alt={decorative ? '' : name}
+        aria-hidden={hidden}
         width={size}
         height={size}
         style={style}
@@ -50,7 +56,8 @@ export function Avatar({
     <span
       className={`avatar avatar--initials ${ring ? 'avatar--ring' : ''} ${className}`}
       style={style}
-      aria-label={name}
+      aria-label={decorative ? undefined : name}
+      aria-hidden={hidden}
       role="img"
     >
       {icon || initialsOf(name)}

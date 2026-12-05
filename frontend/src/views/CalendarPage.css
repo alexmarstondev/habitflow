@@ -44,6 +44,9 @@
 /* Section 9.13 — compact day-cell indicators (focus tick, checklist %, calorie status) */
 .calendar-day i.calendar-day-meta{position:absolute;left:0;right:0;top:auto;bottom:2px;display:flex;align-items:center;justify-content:center;gap:2px;background:transparent;opacity:1;border-radius:inherit;pointer-events:none;z-index:1}
 .calendar-day i.calendar-day-meta em{font-style:normal;font-size:7px;line-height:1;color:var(--muted);display:inline-flex;align-items:center}
+/* The % sits on completion-level fills (incl. bright success fills): a solid
+   surface chip keeps it at the theme's ink-on-surface contrast everywhere. */
+.calendar-day i.calendar-day-meta .meta-check{color:var(--ink);background:var(--surface);border-radius:4px;padding:0 2px}
 .calendar-day i.calendar-day-meta .meta-focus{color:var(--red-bright);display:inline-flex}
 .calendar-day i.calendar-day-meta .meta-cal{width:5px;height:5px;border-radius:50%}
 .calendar-day i.calendar-day-meta .meta-cal.ok{background:var(--success)}
