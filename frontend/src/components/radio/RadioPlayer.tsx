@@ -154,6 +154,11 @@ export function RadioPlayer() {
     }
   }, [playing, prefs.stationId, loadNowPlaying])
 
+  // Broadcast every state change so Home/overlay cards stay in sync.
+  useEffect(() => {
+    emitRadioState({ stationId: prefs.stationId, playing, track, loading: trackLoading })
+  }, [prefs.stationId, playing, track, trackLoading])
+
   // Volume/mute follow the persisted preference from the very first play.
   useEffect(() => {
     const audio = audioRef.current

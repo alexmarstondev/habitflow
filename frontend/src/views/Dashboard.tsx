@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Circle } from 'lucide-react'
+import { Check, Circle, Pause, Play } from 'lucide-react'
 import {
   getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, saveNote, toggleHabit,
   type ActivityEvent, type ActivityRow, type DailyReportResponse,
@@ -24,6 +24,14 @@ import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
 import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
 import { PERSIAN_LATN, formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import {
+  RADIO_STATE_EVENT,
+  describeTrack,
+  emitRadioCommand,
+  loadRadioPrefs,
+  stationById,
+  type RadioStateEventDetail,
+} from '../lib/radio'
 import { notifyNative } from '../lib/native'
 import './Dashboard.css'
 
@@ -37,6 +45,8 @@ type Props = {
   onAddHabit?: () => void
   onOpenNotifications?: () => void
   onDashboardChanged?: (data: DashboardResponse) => void
+  /** Guests get the radio card stripped — the guest banner promises no extras. */
+  guestMode?: boolean
 }
 
 function shiftDate(date: string, amount: number): string {
@@ -127,7 +137,7 @@ function dayLabel(dateKey: string, today: string): string {
   return value.toLocaleDateString(PERSIAN_LATN, { month: 'long', day: 'numeric' })
 }
 
-export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onOpenNotifications, onDashboardChanged }: Props) {
+export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onOpenNotifications, onDashboardChanged, guestMode = false }: Props) {
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [actionError, setActionError] = useState('')
   const [completing, setCompleting] = useState(false)
@@ -345,6 +355,8 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         onDateChange={onDateChange}
       />
 
+      {!guestMode && <HomeRadioCard />}
+
       <div className="home-grid">
         {/* The hero is the screen's one dominant surface, so it spans the full
             width instead of being boxed into a column. Everything else reads as
@@ -427,6 +439,8 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
             weekly={weeklyAverage}
             hasWeekData={week.length > 0}
           />
+
+          <HomeCozyCard />
 
           <WeeklyRhythm week={week} />
 
@@ -951,6 +965,80 @@ function RecentActivity({ groups, today, onNavigate }: {
             </ol>
           </div>
         ))}
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   Home — live radio strip: what's on right now, one tap drives the shared
+   shell player (no second audio element anywhere on the page).
+   ------------------------------------------------------------------------- */
+function HomeRadioCard() {
+  const [prefs] = useState(() => loadRadioPrefs())
+  const [state, setState] = useState<RadioStateEventDetail | null>(null)
+
+  useEffect(() => {
+    const onState = (event: Event) => setState((event as CustomEvent<RadioStateEventDetail>).detail)
+    window.addEventListener(RADIO_STATE_EVENT, onState)
+    emitRadioCommand({ type: 'status' })
+    return () => window.removeEventListener(RADIO_STATE_EVENT, onState)
+  }, [])
+
+  const station = stationById(state?.stationId ?? prefs.stationId)
+  const playing = state?.playing ?? false
+  const trackLine = state?.track ? describeTrack(state.track) : null
+  const line = trackLine ?? (playing ? 'پخش زندهٔ ایستگاه در جریان است' : `${station.genre} · پخش ۲۴ ساعته`)
+
+  return (
+    <section className="home-radio" aria-label="رادیوی زنترا">
+      <span className="home-label">رادیو زنترا</span>
+      <div className="home-radio-body">
+        <span className="rp-art" aria-hidden="true">{station.mark}</span>
+        <div className="home-radio-copy">
+          <b>{station.title}</b>
+          <small>{state?.loading ? 'در حال دریافت…' : line}</small>
+        </div>
+        <span className="home-radio-live" aria-hidden="true"><i />۲۴ ساعته</span>
+        <button
+          className="rp-play"
+          aria-label={playing ? 'توقف پخش رادیو' : 'پخش رادیوی ۲۴ ساعته'}
+          aria-pressed={playing}
+          onClick={() => emitRadioCommand({ type: 'toggle' })}
+        >
+          {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   Home — the day's verse: a couplet from the public-domain Persian canon,
+   rotated deterministically by the calendar day. Real literature with real
+   attribution — never generated filler.
+   ------------------------------------------------------------------------- */
+const HOME_VERSES: { text: string; by: string }[] = [
+  { text: 'بنی‌آدم اعضای یک پیکرند / که در آفرینش ز یک گوهرند', by: 'سعدی' },
+  { text: 'بیا تا قدر یکدیگر بدانیم / که تا ناگه ز یکدیگر نمانیم', by: 'مولانا' },
+  { text: 'الا یا ایها الساقی ادر کأساً و ناولها / که عشق آسان نمود اول ولی افتاد مشکل‌ها', by: 'حافظ' },
+  { text: 'عبادت به جز خدمت خلق نیست / به تسبیح و سجاده و دلق نیست', by: 'سعدی' },
+  { text: 'میازار موری که دانه‌کش است / که جان دارد و جان شیرین خوش است', by: 'فردوسی' },
+  { text: 'اگر آن ترک شیرازی به دست آرد دل ما را / به خال هندویش بخشم سمرقند و بخارا را', by: 'حافظ' },
+]
+
+// Resolved once at module load (never inside render — the suite forbids
+// impure calls there); one verse per calendar day.
+const HOME_VERSE_INDEX = Math.floor(Date.now() / 86_400_000) % HOME_VERSES.length
+
+function HomeCozyCard() {
+  const verse = HOME_VERSES[HOME_VERSE_INDEX]
+  return (
+    <section className="home-cozy" aria-label="مصرع امروز">
+      <span className="home-label">یک مصرع برای امروز</span>
+      <blockquote>
+        <p>{verse.text}</p>
+        <footer>— {verse.by}</footer>
+      </blockquote>
     </section>
   )
 }

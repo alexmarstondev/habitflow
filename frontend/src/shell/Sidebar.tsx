@@ -130,7 +130,10 @@ export function Sidebar({
                     />
                   )}
                   <ZentraIcon name={icon} size={17} />
-                  {!collapsed && <span>{label}</span>}
+                  {/* The label stays in the DOM even when the rail collapses
+                      (as screen-reader-only text) — otherwise icon-only buttons
+                      have NO accessible name at all (Lighthouse button-name). */}
+                  <span className={collapsed ? 'sr-only' : undefined}>{label}</span>
                   {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
                 </button>
               )

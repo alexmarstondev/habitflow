@@ -461,6 +461,7 @@ const activeNav = navOwner(view)
     }
     switch (view) {
       case 'dashboard': return <Dashboard onNavigate={navigate} data={dashboard} loading={loading} unread={unread}
+        guestMode={guestMode}
         selectedDate={selectedDate} onDateChange={setSelectedDate} onAddHabit={() => setAddOpen(true)}
         onOpenNotifications={() => setNotifOpen(true)} onDashboardChanged={setDashboard} />
       case 'habits': return <HabitsToday />
