@@ -56,6 +56,7 @@ export function Rewards({ onEnter }: { onEnter: () => void }) {
                 style={{
                   background: `linear-gradient(135deg, ${meta.swatch.bg} 0 46%, ${meta.swatch.surface} 47% 100%)`,
                   borderColor: meta.swatch.accent,
+                  color: meta.swatch.ink,
                 }}
               >
                 <i style={{ background: meta.swatch.accent }} />

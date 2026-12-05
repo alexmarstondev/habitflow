@@ -48,21 +48,34 @@
 .lh-section {
   width: min(100% - 40px, 1080px);
   margin: 0 auto;
-  padding: clamp(56px, 9vw, 96px) 0 0;
+  /* Denser rhythm: the old 96px top padding stacked onto tall grids and the
+     reveal gap read as dead space between sections. */
+  padding: clamp(44px, 6.5vw, 76px) 0 0;
   scroll-margin-top: 84px;
 }
-.lh-head { display: grid; gap: var(--sp-8); max-width: 640px; margin-bottom: var(--sp-36); }
+.lh-head { display: grid; gap: var(--sp-8); max-width: 640px; margin-bottom: var(--sp-30, 30px); }
 .lh-head h2 { margin: 0; font-size: clamp(24px, 4vw, 34px); font-weight: 700; line-height: 1.35; }
 .lh-head p { margin: 0; color: var(--muted); font-size: var(--font-size-label); line-height: 1.9; }
 
 .lh-card {
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--sp-8);
   padding: var(--sp-20);
-  background: var(--surface);
+  /* A whisper of accent at the top edge keeps dark cards from reading as flat
+     grey boxes — depth without any photographic texture. */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)), var(--surface) 55%);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
+  transition: transform var(--motion-med, .3s) var(--ease-standard),
+    border-color var(--motion-med, .3s) var(--ease-standard),
+    box-shadow var(--motion-med, .3s) var(--ease-standard);
+}
+.lh-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  box-shadow: 0 26px 48px -34px color-mix(in srgb, var(--accent-glow) 60%, transparent);
 }
 .lh-card b { font-size: var(--font-size-label); font-weight: 700; }
 .lh-card p { margin: 0; color: var(--muted); font-size: var(--font-size-label); line-height: 1.9; }
@@ -225,9 +238,12 @@
 .lh-spark polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .lh-mock__foot small { color: var(--muted); font-size: var(--font-size-micro-9, 9px); }
 
-/* ---- story + tools ---- */
-.lh-pains { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-16); }
-.lh-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-16); }
+/* ---- story + tools ----
+   auto-fit + a content-sized minimum: three-up on wide screens, and at mid
+   widths (tablet/small laptop) the row refills instead of orphaning one card
+   into its own row with a void beside it. */
+.lh-pains,
+.lh-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 264px), 1fr)); gap: var(--sp-16); }
 .lh-tool__icon {
   display: grid;
   place-items: center;
@@ -286,17 +302,37 @@
   border-radius: var(--radius);
 }
 .lh-streak { font: 700 34px var(--font-num); }
-.lh-themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-16); }
+.lh-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); gap: var(--sp-16); }
 .lh-theme-card { display: grid; gap: var(--sp-8); }
 .lh-theme-card b { font-size: var(--font-size-label); }
 .lh-theme-card small { color: var(--muted); font-size: var(--font-size-micro-10); }
 .lh-theme-swatch {
   position: relative;
   display: block;
-  height: 74px;
+  height: 84px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
+  transition: transform var(--motion-med, .3s) var(--ease-standard),
+    box-shadow var(--motion-med, .3s) var(--ease-standard);
+}
+/* Decorative "UI" lines inside each preview — the swatch shows what a themed
+   screen actually feels like (header + body copy), using the theme's own ink
+   colour from the component. Shapes, never text: no contrast obligation. */
+.lh-theme-swatch::before,
+.lh-theme-swatch::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 12px;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 75%, transparent);
+}
+.lh-theme-swatch::before { top: 13px; width: 54%; }
+.lh-theme-swatch::after { top: 27px; width: 34%; background: color-mix(in srgb, currentColor 40%, transparent); }
+.lh-theme-card:hover .lh-theme-swatch {
+  transform: translateY(-3px);
+  box-shadow: 0 20px 40px -30px color-mix(in srgb, var(--accent-glow) 55%, transparent);
 }
 .lh-theme-swatch i {
   position: absolute;
@@ -320,7 +356,7 @@
   border: 1px solid var(--line);
   border-radius: calc(var(--radius-lg) + 6px);
 }
-.lh-closing h2 { margin: 0; font-size: clamp(24px, 4vw, 36px); }
+.lh-closing h2 { margin: 0; color: var(--ink); font-size: clamp(24px, 4vw, 36px); }
 .lh-closing p { margin: 0; color: var(--muted); font-size: var(--font-size-label); line-height: 1.9; }
 .lh-foot {
   display: flex;
@@ -396,12 +432,16 @@
 @media (prefers-reduced-motion: reduce) {
   .lh-mask > span { animation: none; transform: none; }
   .lh-cta:hover { transform: none; }
+  .lh-card:hover,
+  .lh-theme-card:hover .lh-theme-swatch { transform: none; }
   .lh-page::before { animation: none; }
   .lh-page.is-ready .lh-section,
   .lh-page.is-ready .lh-closing { opacity: 1; transform: none; transition: none; }
 }
 [data-motion='reduced'] .lh-mask > span { animation: none; transform: none; }
 [data-motion='reduced'] .lh-cta:hover { transform: none; }
+[data-motion='reduced'] .lh-card:hover,
+[data-motion='reduced'] .lh-theme-card:hover .lh-theme-swatch { transform: none; }
 [data-motion='reduced'] .lh-page::before { animation: none; }
 [data-motion='reduced'] .lh-page.is-ready .lh-section,
 [data-motion='reduced'] .lh-page.is-ready .lh-closing { opacity: 1; transform: none; transition: none; }
@@ -409,15 +449,14 @@
 /* ---- responsive ---- */
 @media (max-width: 960px) {
   .lh-hero { grid-template-columns: 1fr; }
-  .lh-pains, .lh-tools { grid-template-columns: 1fr 1fr; }
-  .lh-rewards { grid-template-columns: 1fr; }
-  .lh-themes { grid-template-columns: repeat(3, 1fr); }
+  .lh-rewards { grid-template-columns: 1fr 1fr; }
+  .lh-rewards > .lh-level { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
   .lh-links { display: none; }
   .lh-demos { grid-template-columns: 1fr; }
-  .lh-pains, .lh-tools { grid-template-columns: 1fr; }
-  .lh-themes { grid-template-columns: repeat(2, 1fr); }
+  .lh-pains, .lh-tools, .lh-rewards { grid-template-columns: 1fr; }
+  .lh-rewards > .lh-level { grid-column: auto; }
   .lh-heat { grid-template-columns: repeat(14, 1fr); }
   .lh-mock__hero { flex-direction: column; align-items: flex-start; }
 }
