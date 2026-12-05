@@ -1,0 +1,308 @@
+/**
+ * ZENTRA desktop shell (Windows-first, works on macOS/Linux too).
+ *
+ * What it does:
+ *  1. Serves the built web app (frontend/dist) from 127.0.0.1 on an ephemeral
+ *     port — the exact same bundle the web app ships, no second UI codebase.
+ *  2. Proxies every /api request to the backend (default
+ *     http://127.0.0.1:8000, override with ZENTRA_API_BASE) — the desktop
+ *     equivalent of tools/serve_local.py, so no CORS setup is needed.
+ *  3. Opens the app in a normal BrowserWindow (min 1000x680, 1280x800 default).
+ *
+ * Security: loopback-only server, contextIsolation on, sandbox on, no node
+ * integration in the page, single-instance lock.
+ */
+'use strict'
+
+const { app, BrowserWindow, ipcMain, shell } = require('electron')
+const http = require('node:http')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const API_BASE = (process.env.ZENTRA_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+// Packaged builds ship their own copy (copied by copy-dist.js before
+// electron-builder runs — builder cannot reach ../ paths); dev runs use the
+// real build output next to the desktop folder.
+const PACKAGED_DIST = path.join(__dirname, 'dist')
+const DIST_DIR = fs.existsSync(PACKAGED_DIST)
+  ? PACKAGED_DIST
+  : path.resolve(__dirname, '..', 'frontend', 'dist')
+const OVERLAY_HASH = '#overlay'
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+}
+
+function sendFile(res, filePath) {
+  fs.readFile(filePath, (err, body) => {
+    if (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('static read failed')
+      return
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+    })
+    res.end(body)
+  })
+}
+
+/** Proxy /api/* to the backend, streaming the response straight through. */
+function proxyApi(req, res) {
+  const target = new URL(req.url, API_BASE)
+  const upstream = http.request(
+    target,
+    {
+      method: req.method,
+      headers: { ...req.headers, host: target.host },
+    },
+    (up) => {
+      res.writeHead(up.statusCode || 502, up.headers)
+      up.pipe(res)
+    },
+  )
+  upstream.on('error', () => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' })
+    }
+    res.end(JSON.stringify({
+      detail: `backend unreachable at ${API_BASE} — start the API server first`,
+    }))
+  })
+  req.pipe(upstream)
+}
+
+function createServer() {
+  return http.createServer((req, res) => {
+    const url = (req.url || '/').split('?')[0]
+    if (url === '/api' || url.startsWith('/api/')) {
+      proxyApi(req, res)
+      return
+    }
+    const rel = decodeURIComponent(url === '/' ? '/index.html' : url)
+    const resolved = path.resolve(DIST_DIR, '.' + rel)
+    // Path traversal guard: stay inside dist.
+    if (!resolved.startsWith(DIST_DIR)) {
+      res.writeHead(403).end('forbidden')
+      return
+    }
+    fs.stat(resolved, (err, stat) => {
+      if (!err && stat.isFile()) {
+        sendFile(res, resolved)
+        return
+      }
+      // SPA fallback: unknown extension-less routes get the app shell.
+      if (!path.extname(resolved)) {
+        sendFile(res, path.join(DIST_DIR, 'index.html'))
+        return
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('not found')
+    })
+  })
+}
+
+let mainWindow = null
+let overlayWindow = null
+
+/**
+ * Optional QA hook: ZENTRA_CAPTURE=<png path> saves a screenshot of each
+ * window shortly after it finishes loading, so the desktop build can be
+ * verified without a human staring at it. Never set in normal use.
+ */
+function captureOnLoad(win, file) {
+  if (!file) return
+  win.webContents.on('did-finish-load', () => {
+    const timer = setTimeout(async () => {
+      try {
+        if (win.isDestroyed()) return
+        const image = await win.webContents.capturePage()
+        fs.writeFileSync(file, image.toPNG())
+        console.log(`[zentra-desktop] captured ${file}`)
+      } catch (err) {
+        console.error('[zentra-desktop] capture failed:', err.message)
+      }
+    }, 2500)
+    win.once('closed', () => clearTimeout(timer))
+  })
+}
+
+function createMainWindow(baseURL) {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 1000,
+    minHeight: 680,
+    show: false,
+    backgroundColor: '#0a0a0c',
+    title: 'Zentra',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  })
+  mainWindow.once('ready-to-show', () => mainWindow.show())
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // External links (docs, SomaFM pages…) open in the default browser.
+    void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.on('closed', () => { mainWindow = null })
+  captureOnLoad(mainWindow, process.env.ZENTRA_CAPTURE)
+  void mainWindow.loadURL(baseURL)
+}
+
+/**
+ * The overlay: a small always-on-top companion window (Discord-overlay style)
+ * that mirrors the radio player. It loads the same bundle at #overlay and
+ * talks to the main window over IPC (relay below), so it stays in sync.
+ */
+function createOverlayWindow(baseURL) {
+  overlayWindow = new BrowserWindow({
+    width: 360,
+    height: 132,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    frame: false,
+    transparent: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  })
+  overlayWindow.setAlwaysOnTop(true, 'floating')
+  overlayWindow.once('ready-to-show', () => {
+    if (!overlayWindow) return
+    const area = screenWorkArea()
+    overlayWindow.setPosition(
+      Math.round(area.x + area.width - overlayWindow.getBounds().width - 20),
+      Math.round(area.y + area.height - overlayWindow.getBounds().height - 20),
+    )
+    overlayWindow.show()
+  })
+  overlayWindow.on('closed', () => { overlayWindow = null })
+  captureOnLoad(overlayWindow, process.env.ZENTRA_CAPTURE_OVERLAY)
+  void overlayWindow.loadURL(baseURL + OVERLAY_HASH)
+
+  // ZENTRA_OVERLAY=1 (dev/QA): push one realistic state through the REAL
+  // channel from the main window's renderer, so the whole pipe — renderer
+  // ipcRenderer.send -> main relay -> overlay preload -> card UI — is
+  // exercised end to end and can be screenshotted.
+  if (process.env.ZENTRA_OVERLAY && mainWindow) {
+    const probe = {
+      stationId: 'groovesalad',
+      playing: true,
+      loading: false,
+      track: { title: 'Lava', artist: 'Puff Dragon', album: 'Sazanami' },
+    }
+    overlayWindow.webContents.on('did-finish-load', () => {
+      const timer = setTimeout(() => {
+        if (!mainWindow || mainWindow.isDestroyed()) return
+        void mainWindow.webContents
+          .executeJavaScript(`window.zentraDesktop?.pushRadioState(${JSON.stringify(probe)})`)
+          .catch((err) => console.error('[zentra-desktop] probe failed:', err.message))
+      }, 900)
+      overlayWindow.once('closed', () => clearTimeout(timer))
+    })
+  }
+}
+
+function screenWorkArea() {
+  const { screen } = require('electron')
+  const primary = screen.getPrimaryDisplay()
+  return primary.workArea
+}
+
+function relay(channel, from) {
+  ipcMain.on(channel, (event, payload) => {
+    const source = from === 'main' ? mainWindow : overlayWindow
+    const target = from === 'main' ? overlayWindow : mainWindow
+    if (event.sender !== (source && source.webContents)) return
+    if (target && !target.isDestroyed()) target.webContents.send(channel, payload)
+  })
+}
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.focus()
+    }
+  })
+
+  app.whenReady().then(() => {
+    if (!fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
+      console.error('[zentra-desktop] frontend/dist not found — run `npm run build` in frontend/ first.')
+      app.quit()
+      return
+    }
+    const server = createServer()
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      const baseURL = `http://127.0.0.1:${port}/`
+      console.log(`[zentra-desktop] serving ${DIST_DIR}`)
+      console.log(`[zentra-desktop] backend ${API_BASE}`)
+      console.log(`[zentra-desktop] READY ${baseURL}`)
+      createMainWindow(baseURL)
+      // Radio state/commands flow between the app window and the overlay.
+      relay('zentra:radio-state', 'main')
+      relay('zentra:radio-command', 'overlay')
+      ipcMain.on('zentra:overlay-open', (event) => {
+        if (event.sender !== (mainWindow && mainWindow.webContents)) return
+        if (overlayWindow) {
+          overlayWindow.close()
+          return
+        }
+        createOverlayWindow(baseURL)
+      })
+      ipcMain.on('zentra:overlay-close', (event) => {
+        if (event.sender !== (overlayWindow && overlayWindow.webContents)) return
+        if (overlayWindow) overlayWindow.close()
+      })
+      // ZENTRA_OVERLAY=1 opens the overlay at startup (dev/QA convenience —
+      // normally the user opens it from the player bar).
+      if (process.env.ZENTRA_OVERLAY) createOverlayWindow(baseURL)
+    })
+    server.on('error', (err) => {
+      console.error('[zentra-desktop] server failed:', err.message)
+      app.quit()
+    })
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0 && mainWindow === null) app.quit()
+  })
+}

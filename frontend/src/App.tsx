@@ -18,6 +18,7 @@ import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/Hab
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
 import { RadioPlayer } from './components/radio/RadioPlayer'
+import { RadioOverlay } from './components/radio/RadioOverlay'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { retryPendingFocusSaves } from './lib/focusRecovery'
@@ -100,10 +101,14 @@ function App() {
 // The bottom bar shares the sidebar's owner rule (merged challenges/achievements).
 const activeNav = navOwner(view)
   const [loginRequested, setLoginRequested] = useState(() => window.location.hash === '#login')
+  const [overlayMode, setOverlayMode] = useState(() => window.location.hash === '#overlay')
   const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined)
 
   useEffect(() => {
-    const syncAuthPage = () => setLoginRequested(window.location.hash === '#login')
+    const syncAuthPage = () => {
+      setLoginRequested(window.location.hash === '#login')
+      setOverlayMode(window.location.hash === '#overlay')
+    }
     window.addEventListener('hashchange', syncAuthPage)
     return () => window.removeEventListener('hashchange', syncAuthPage)
   }, [])
@@ -420,6 +425,9 @@ const activeNav = navOwner(view)
   }
 
   // ---- auth gates ----
+  // The desktop shell's always-on-top overlay window loads this same bundle
+  // at #overlay: no shell, no auth, just the mirrored radio card.
+  if (overlayMode) return <RadioOverlay />
   // /landing is the public marketing page: it renders before any gate so an
   // anonymous visitor never sees a spinner. `#login` (the page's own CTA)
   // falls through to the normal login flow below.

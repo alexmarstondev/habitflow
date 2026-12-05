@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ListMusic, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { ListMusic, Pause, PictureInPicture2, Play, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import {
   RADIO_COMMAND_EVENT,
   RADIO_STATIONS,
@@ -16,6 +16,9 @@ import {
 import './radio.css'
 
 const NOW_PLAYING_POLL_MS = 60_000
+
+/** True only inside the Electron shell — the bridge is injected by preload. */
+const hasDesktopBridge = typeof window !== 'undefined' && Boolean(window.zentraDesktop)
 
 /**
  * The 24/7 radio bar. One shared <audio> element for the whole shell,
@@ -44,7 +47,11 @@ export function RadioPlayer() {
 
   const broadcast = useCallback(
     (playingNow: boolean, current: NowPlayingTrack | null, loading: boolean, stationId: string) => {
-      emitRadioState({ stationId, playing: playingNow, track: current, loading })
+      const detail = { stationId, playing: playingNow, track: current, loading }
+      emitRadioState(detail)
+      // Desktop shell: mirror the same payload to the always-on-top overlay
+      // window (no-op on the web — the bridge only exists inside Electron).
+      window.zentraDesktop?.pushRadioState(detail)
     },
     [],
   )
@@ -129,19 +136,29 @@ export function RadioPlayer() {
     else void startPlayback()
   }, [pausePlayback, startPlayback])
 
-  // Commands from anywhere else in the app (Home card, overlay, desktop shell).
-  useEffect(() => {
-    const onCommand = (event: Event) => {
-      const command = (event as CustomEvent<RadioCommand>).detail
+  // One command vocabulary for every source: the Home card (DOM event) and
+  // the desktop overlay window (IPC) both end up here.
+  const handleCommand = useCallback(
+    (command?: RadioCommand | null) => {
       if (!command) return
       if (command.type === 'toggle') toggle()
       else if (command.type === 'pause') pausePlayback()
       else if (command.type === 'play') void startPlayback(command.stationId)
-      else if (command.type === 'status') broadcast(playingRef.current, null, false, prefs.stationId)
-    }
+      else if (command.type === 'status') broadcast(playingRef.current, track, false, prefs.stationId)
+    },
+    [broadcast, pausePlayback, prefs.stationId, startPlayback, toggle, track],
+  )
+
+  // Commands from anywhere else in the app (Home card, overlay, desktop shell).
+  useEffect(() => {
+    const onCommand = (event: Event) => handleCommand((event as CustomEvent<RadioCommand>).detail)
     window.addEventListener(RADIO_COMMAND_EVENT, onCommand)
-    return () => window.removeEventListener(RADIO_COMMAND_EVENT, onCommand)
-  }, [broadcast, pausePlayback, prefs.stationId, startPlayback, toggle])
+    const offDesktop = window.zentraDesktop?.onRadioCommand(handleCommand)
+    return () => {
+      window.removeEventListener(RADIO_COMMAND_EVENT, onCommand)
+      offDesktop?.()
+    }
+  }, [handleCommand])
 
   // Now-playing ticker: only while audio is actually running.
   useEffect(() => {
@@ -301,6 +318,15 @@ export function RadioPlayer() {
             <ListMusic size={15} aria-hidden="true" />
             <span>ایستگاه‌ها</span>
           </button>
+          {hasDesktopBridge && (
+            <button
+              className="rp-skip rp-overlay-btn"
+              aria-label="پنجرهٔ شناور رادیو"
+              onClick={() => window.zentraDesktop?.toggleOverlay()}
+            >
+              <PictureInPicture2 size={15} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </section>
     </>

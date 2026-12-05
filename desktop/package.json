@@ -1,0 +1,40 @@
+{
+  "name": "zentra-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zentra Windows/desktop shell — runs the built web app locally with an /api proxy",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "prebuild": "node copy-dist.js",
+    "pack": "node copy-dist.js && electron-builder --win nsis --x64",
+    "pack:portable": "node copy-dist.js && electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.zentra.app",
+    "productName": "Zentra",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "dist/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Zentra-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Zentra"
+    }
+  }
+}
