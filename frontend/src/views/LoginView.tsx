@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ExternalLink, Lock, Moon, Sun } from 'lucide-react'
+import { ArrowLeftRight, ChartNoAxesCombined, Check, ClipboardCheck, ExternalLink, Lock, Moon, Sun, Timer } from 'lucide-react'
 import {
   apiErrorMessage,
   getAuthModes, getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
@@ -150,149 +150,143 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
     }
   }
 
-  return <main className="auth-page" dir="rtl">
-    <button className="login-theme-toggle" type="button" onClick={toggleLoginTheme}
-      aria-label={loginTheme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}>
-      {loginTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-    </button>
-    <div className="auth-visual">
-      <div className="auth-brand">
-        <BrandMark size={44} />
-        <b>Zentra</b>
-      </div>
-      {/* One short, human sentence — not a marketing paragraph (Section 9.15). */}
-      <p className="auth-tagline">تمرکز، عادت و پیشرفتت را در یک جا نگه دار.</p>
-      {/* Static product preview — the real UI, not a hero gradient (Section 9.15). */}
-      <div className="auth-product-preview" aria-hidden="true">
-        <div className="preview-topline"><span>امروز، شنبه</span><b>72% روز</b></div>
-        <div className="preview-progress"><i /></div>
-        <div className="preview-habit-row">
-          <span className="preview-check">✓</span>
-          <div><b>مرور درس</b><small>25 دقیقه تمرکز</small></div>
-          <strong>12 روز</strong>
-        </div>
-        <div className="preview-habit-row">
-          <span className="preview-check">✓</span>
-          <div><b>ورزش صبحگاهی</b><small>30 دقیقه دویدن</small></div>
-          <strong>8 روز</strong>
-        </div>
-        <div className="preview-habit-row">
-          <span className="preview-check empty" />
-          <div><b>مطالعهٔ شب</b><small>15 صفحه</small></div>
-          <strong>4 روز</strong>
-        </div>
-      </div>
-    </div>
+  return <main className="welcome-page signin-page" dir="rtl">
+    <header className="welcome-header">
+      <div className="welcome-brand"><BrandMark size={40} /><b>Zentra</b></div>
+      <nav className="welcome-actions" aria-label="ورود و معرفی">
+        <button className="btn ghost" type="button" onClick={toggleLoginTheme}>
+          {loginTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          <span className="sr-only">{loginTheme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}</span>
+        </button>
+        <a className="btn ghost" href="#welcome">معرفی زنترا</a>
+      </nav>
+    </header>
 
-    <div className="auth-panel">
-      <a className="auth-back" href="#welcome">بازگشت به معرفی زنترا</a>
-      <div className="auth-mobile-brand"><BrandMark size={40} /><b>Zentra</b></div>
-      <span className="section-label">{mode === 'login' ? 'WELCOME BACK' : 'CREATE ACCOUNT'}</span>
-      <h1>{mode === 'login' ? 'ورود به زنترا' : 'ساخت حساب جدید'}</h1>
+    <section className="welcome-hero" aria-labelledby="signin-title">
+      <div className="welcome-copy">
+        <span className="section-label">{mode === 'login' ? 'ورود به حساب' : 'ساخت حساب جدید'}</span>
+        <h1 id="signin-title">
+          {mode === 'login'
+            ? <>خوش برگشتی<br /><em>مسیرت ادامه دارد.</em></>
+            : <>بیایید شروع کنیم<br /><em>به خودت نزدیک‌تر.</em></>}
+        </h1>
+        <p>تمرکز، عادت و پیشرفتت را در یک جا نگه دار.</p>
 
-      <button type="button" className="btn telegram-btn" onClick={() => void beginTelegramConnect()}
-        disabled={linkState === 'waiting'}>
-        ادامه با تلگرام <ExternalLink size={14} />
-      </button>
-
-      {/* Only auth methods the backend actually supports are listed (Section 9.15). */}
-      {authModes?.google && <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
-        <GoogleG /> ادامه با گوگل
-      </button>}
-
-      {linkState === 'waiting' && link && (
-        <div className="tg-link-panel" role="status">
-          <b>اتصال تلگرام در انتظار تأیید…</b>
-          <ol>
-            <li>تلگرام باز شد؟ روی <b>Start</b> بزن تا کد مصرف شود.</li>
-            {!link.deep_link && <li>این کد را در ربات بفرست:</li>}
-          </ol>
-          {!link.deep_link && <code className="tg-code">{link.code}</code>}
-          <a className="btn small" href={link.deep_link ?? '#'} target="_blank" rel="noreferrer">
-            باز کردن دوبارهٔ تلگرام <ExternalLink size={14} />
-          </a>
-          <small>کد 10 دقیقه اعتبار دارد و فقط یک‌بار قابل استفاده است.</small>
-        </div>
-      )}
-      {linkState === 'linked' && (
-        <div className="tg-link-panel ok" role="status">
-          <Check size={16} /> تلگرام با موفقیت وصل شد! در حال ورود…
-        </div>
-      )}
-      {(linkState === 'expired' || linkState === 'conflict' || linkState === 'error') && (
-        <div className="tg-link-panel err">
-          {linkState === 'expired' && <>کد منقضی شد — دوباره تلاش کن.</>}
-          {linkState === 'conflict' && <>این تلگرام به حساب دیگری متصل است.</>}
-          {linkState === 'error' && <>اتصال برقرار نشد.</>}
-          <button type="button" className="btn small" onClick={() => void beginTelegramConnect()}>
-            تلاش دوباره
+        <div className="signin-card">
+          <button type="button" className="btn telegram-btn" onClick={() => void beginTelegramConnect()}
+            disabled={linkState === 'waiting'}>
+            ادامه با تلگرام <ExternalLink size={14} />
           </button>
-        </div>
-      )}
 
-      <div className="auth-divider"><span>یا با ایمیل</span></div>
+          {/* Only auth methods the backend actually supports are listed (Section 9.15). */}
+          {authModes?.google && <button type="button" className="btn google-btn" onClick={() => void googleContinue()}>
+            <GoogleG /> ادامه با گوگل
+          </button>}
 
-      {error && <p className="auth-error" role="alert">{error}</p>}
-
-<form className="auth-form" onSubmit={submit} aria-busy={busy}>
-          {mode === 'register' && (
-            <Input
-              label="نام نمایشی"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={80}
-              placeholder="مثلاً آرشام"
-              autoComplete="off"
-              name="hf_display_off"
-              autoFocus
-            />
+          {linkState === 'waiting' && link && (
+            <div className="tg-link-panel" role="status">
+              <b>اتصال تلگرام در انتظار تأیید…</b>
+              <ol>
+                <li>تلگرام باز شد؟ روی <b>Start</b> بزن تا کد مصرف شود.</li>
+                {!link.deep_link && <li>این کد را در ربات بفرست:</li>}
+              </ol>
+              {!link.deep_link && <code className="tg-code">{link.code}</code>}
+              <a className="btn small" href={link.deep_link ?? '#'} target="_blank" rel="noreferrer">
+                باز کردن دوبارهٔ تلگرام <ExternalLink size={14} />
+              </a>
+              <small>کد 10 دقیقه اعتبار دارد و فقط یک‌بار قابل استفاده است.</small>
+            </div>
           )}
-          <Input
-            type="email"
-            label="ایمیل"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            autoComplete="email"
-            maxLength={254}
-            dir="ltr"
-            autoFocus={mode === 'login'}
-          />
-          <Input
-            type="password"
-            label="رمز عبور"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={mode === 'register' ? 'حداقل 8 کاراکتر' : '••••••••'}
-            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-            dir="ltr"
-            minLength={mode === 'register' ? 8 : undefined}
-          />
+          {linkState === 'linked' && (
+            <div className="tg-link-panel ok" role="status">
+              <Check size={16} /> تلگرام با موفقیت وصل شد! در حال ورود…
+            </div>
+          )}
+          {(linkState === 'expired' || linkState === 'conflict' || linkState === 'error') && (
+            <div className="tg-link-panel err">
+              {linkState === 'expired' && <>کد منقضی شد — دوباره تلاش کن.</>}
+              {linkState === 'conflict' && <>این تلگرام به حساب دیگری متصل است.</>}
+              {linkState === 'error' && <>اتصال برقرار نشد.</>}
+              <button type="button" className="btn small" onClick={() => void beginTelegramConnect()}>
+                تلاش دوباره
+              </button>
+            </div>
+          )}
 
-          <button type="submit" className="btn primary auth-submit" disabled={busy}>
-            {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={16} />
+          <div className="auth-divider"><span>یا با ایمیل</span></div>
+
+          {error && <p className="auth-error" role="alert">{error}</p>}
+
+          <form className="auth-form" onSubmit={submit} aria-busy={busy}>
+            {mode === 'register' && (
+              <Input
+                label="نام نمایشی"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={80}
+                placeholder="مثلاً آرشام"
+                autoComplete="off"
+                name="hf_display_off"
+                autoFocus
+              />
+            )}
+            <Input
+              type="email"
+              label="ایمیل"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              maxLength={254}
+              dir="ltr"
+              autoFocus={mode === 'login'}
+            />
+            <Input
+              type="password"
+              label="رمز عبور"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={mode === 'register' ? 'حداقل 8 کاراکتر' : '••••••••'}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              dir="ltr"
+              minLength={mode === 'register' ? 8 : undefined}
+            />
+
+            <button type="submit" className="btn primary auth-submit" disabled={busy}>
+              {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={16} />
+            </button>
+          </form>
+
+          <p className="auth-switch">
+            {mode === 'login' ? 'حساب نداری؟' : 'قبلاً ثبت‌نام کرده‌ای؟'}
+            <button type="button" className="btn ghost auth-switch-btn"
+              onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
+              {mode === 'login' ? 'ساخت حساب' : 'ورود'}
+            </button>
+          </p>
+
+          <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
+            ادامه بدون ورود (مهمان)
           </button>
-        </form>
 
-        <p className="auth-switch">
-          {mode === 'login' ? 'حساب نداری؟' : 'قبلاً ثبت‌نام کرده‌ای؟'}
-          <button type="button" className="btn ghost auth-switch-btn"
-            onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
-            {mode === 'login' ? 'ساخت حساب' : 'ورود'}
-          </button>
-        </p>
+          {/* Reassurance footer (Clerk-style) — plain text, no fabricated links. */}
+          <p className="auth-footnote">
+            <Lock size={14} /> نشست امن؛ هر وقت خواستی از حساب خارج می‌شوی — با ایمیل، گوگل یا تلگرام.
+          </p>
+        </div>
+      </div>
 
-      <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
-        ادامه بدون ورود (مهمان)
-      </button>
-
-      {/* Reassurance footer (Clerk-style) — plain text, no fabricated links. */}
-      <p className="auth-footnote">
-        <Lock size={14} /> نشست امن؛ هر وقت خواستی از حساب خارج می‌شوی — با ایمیل، گوگل یا تلگرام.
-      </p>
-    </div>
+      <div className="welcome-journey" aria-label="مسیر زنترا: انتخاب عادت، تمرکز و مرور پیشرفت">
+        <div className="welcome-seal"><BrandMark size={112} /></div>
+        <ol>
+          <li><ClipboardCheck size={24} aria-hidden="true" /><span>یک عادت کوچک انتخاب کن</span></li>
+          <li><Timer size={24} aria-hidden="true" /><span>برای امروزت وقت بگذار</span></li>
+          <li><ChartNoAxesCombined size={24} aria-hidden="true" /><span>پیشرفتت را مرور کن</span></li>
+        </ol>
+      </div>
+    </section>
   </main>
 }
 

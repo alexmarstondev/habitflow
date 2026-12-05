@@ -720,27 +720,6 @@
   border-color: #d3e8c8;
   box-shadow: 0 4px 0 #d3e8c8, 0 14px 28px -22px rgba(49, 112, 20, .4);
 }
-[data-theme='duolingo'] .auth-page {
-  background: #f7fbf4;
-}
-[data-theme='duolingo'] .auth-visual {
-  background:
-    radial-gradient(circle at 15% 20%, rgba(28, 176, 246, .16), transparent 26%),
-    radial-gradient(circle at 80% 75%, rgba(255, 200, 0, .17), transparent 24%),
-    #f7fbf4;
-}
-[data-theme='duolingo'] .auth-panel {
-  background: #ffffff;
-  border-inline-start-color: #d3e8c8;
-}
-[data-theme='duolingo'] .auth-panel h1,
-[data-theme='duolingo'] .auth-hero-copy h2 {
-  color: #23314d;
-}
-[data-theme='duolingo'] .auth-visual .auth-brand {
-  border-color: #d3e8c8;
-  box-shadow: 0 4px 0 #d3e8c8;
-}
 [data-theme='duolingo'] .habit-create-modal {
   border-color: #d3e8c8;
   box-shadow: 0 7px 0 #d3e8c8, 0 30px 60px -28px rgba(49, 112, 20, .45);
