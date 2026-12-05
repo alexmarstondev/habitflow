@@ -2128,3 +2128,71 @@ not seen on production (deploy **BLOCKED**).
 1. Route-by-route polish sweep (the "unfinished feel" pass), one commit per route.
 2. Play listing assets as labelled drafts (headless-Edge render, as with the OG card).
 3. Re-verify only if Railway access returns; until then report deploy **BLOCKED**.
+## M. Accessibility pass — Lighthouse 1.0 + light-theme contrast (commit 7440265)
+
+The polish pass is scored with the Lighthouse audit (desktop form factor, a11y /
+best-practices / seo categories only — no performance score from this tool).
+Before this step several routes failed real audits; every finding was fixed in
+code, none were suppressed or hidden.
+
+### What was fixed
+
+- **Target sizes**: `--heat-cell-size` 13px → **20px** (20px + 4px gap = 24px
+  WCAG 2.5.8 pointer pitch); the `max-width:560px` 10px override was removed, so
+  phones scroll the heatmap instead of shrinking targets.
+- **Dimmed-card rule**: whole-card alpha `opacity` blends text below 4.5:1, so dim
+  values were capped at **.85** (`.conn-card.upcoming`, `.goal-card.done`,
+  `.achievement-card`, `.habit-card.is-locked`) and secondary text inside those
+  cards switched to `var(--ink)`.
+- **Heading order**: featured challenge renders `<h2>` (page h1 → h2 → h3, no skips).
+- **ARIA**: `.metric-empty` gets `role="img"`; bell `IconButton` label includes the
+  unread count; habit card `aria-label` removed (visible name is the accessible
+  name); landing brand `aria-label="زنترا ZENTRA"`; calories results
+  `role="listbox"` → `role="group"` with `aria-current` instead of `option/aria-selected`.
+- **Obscured text**: focus soundscape `.fs-tile` rebuilt as a grid so the action row
+  no longer absolutely overlays the tile body (was 17.9px overlap).
+- **Low-contrast text**: `.home-week-peak` (1.07:1), sidebar `kbd` (2.4:1),
+  `.nav-group-title`, `.stat-empty`, `.habit-index`, `.lb-badge` (2.77:1),
+  `.habit-sched` (4.29:1) — opacity hacks removed or tokens darkened.
+- **Shell boot animation** is transform-only (`translateY`) so sampling never
+  composite-blends text colors.
+
+### Light-theme contrast rule (adopted)
+
+Bright accent tones as 10–11px text on tinted surfaces fail 4.5:1 in the light
+themes (duolingo green, academia brown, pastel rose). The fix is a **color-mix
+toward `var(--ink)`** at the point of use — never alpha, since alpha composites
+against whatever is behind:
+
+- Badge tones: `color: color-mix(in srgb, var(--tone) 45%, var(--ink))`
+  (accent / success / warning / danger) — verified 4.5:1+ on tinted badges.
+- `.challenge-meta .reward`, `.challenge-cat`, `.habit-select`,
+  `.food-result-copy small`, `.meal-panel header span`, `.meal-add`,
+  `.meal-entry-calories` — mixed 60/40 toward `--ink` (reward/meal still need 45/55
+  in duolingo; see Next steps).
+
+### Verification
+
+- **Lighthouse a11y = 1.0, BP = 1.0, SEO = 1.0** on **all 17 authenticated routes**
+  under **academia (light)** and under **midnight (dark)**; `/landing` 1.0 too.
+- duolingo + pastel sweeps found residual contrast fails (see Next steps) — they
+  are open, not suppressed.
+- Gates: eslint clean, build clean, **244/244** tests (`--maxWorkers=2`); backend
+  untouched.
+
+### Classification
+
+- Accessibility fixes + academia/midnight sweeps: **VERIFIED (local, production
+  build via serve_local.py)** — not device-tested; production deploy **BLOCKED**.
+- duolingo/pastel residual contrast items: **NOT YET FIXED** (in progress at push time).
+
+### Next steps (after M)
+
+1. Finish the light-theme sweep: `.statblock-delta` (danger text, 3.3:1),
+   `.challenge-meta .reward` / `.meal-add` need 45/55 mixes (60/40 still 3.95:1 in
+   duolingo), `.telegram-invite-card a` white-on-accent 3.77:1 in pastel.
+2. Sweep remaining light themes (rose-quartz, nature, frost) + one dark
+   non-midnight theme across all routes.
+3. Play listing assets as labelled drafts; then route-by-route polish.
+4. Re-verify production only if Railway access returns; keep reporting deploy
+   BLOCKED; never claim device verification.
