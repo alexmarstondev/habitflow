@@ -436,7 +436,7 @@
   .sidebar{display:none}
   .mobile-only{display:flex}
   .bottom-nav{display:flex !important}
-  .os-shell{flex-direction:column;padding-bottom: var(--sp-78)}
+  .os-shell{flex-direction:column;padding-bottom: calc(var(--sp-78) + 58px)}
   .os-content{padding: var(--sp-20) var(--sp-16) var(--sp-60)}
   .os-topbar{padding: var(--sp-12) var(--sp-16)}
   .search-trigger span{display:none}
@@ -523,7 +523,12 @@
    text that measures 6:1 at rest measures ~3.9:1 while the 0.45s fade runs —
    Lighthouse samples that window and reports a contrast failure that no user
    ever sees at rest. Transform keeps the entrance; the honest colours stay. */
-.os-shell{animation:shellFade .45s var(--ease-standard) both}
+/* No fill mode: after the boot animation finishes, `transform` must revert to
+   `none` — Chrome fills a `to{transform:none}` keyframe as an identity matrix,
+   and ANY computed transform makes .os-shell the containing block for every
+   position:fixed descendant (radio bar, backdrops, FAB, mobile nav), pinning
+   them to the bottom of the full-height shell instead of the viewport. */
+.os-shell{animation:shellFade .45s var(--ease-standard)}
 @keyframes shellFade{from{transform:translateY(7px)}to{transform:none}}
 [data-motion="reduced"] .os-shell,[data-motion="reduced"] .page-view{animation:none}
 

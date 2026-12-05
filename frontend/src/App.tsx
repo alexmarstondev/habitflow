@@ -17,6 +17,7 @@ import { HABIT_CATEGORIES } from './lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
+import { RadioPlayer } from './components/radio/RadioPlayer'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { retryPendingFocusSaves } from './lib/focusRecovery'
@@ -604,6 +605,11 @@ const activeNav = navOwner(view)
       </main>
       <FocusWidget onNavigate={navigate} />
     </div>
+
+    {/* The shell's boot animation used to leave an identity transform behind
+        (see .os-shell in os.css), which captured this fixed bar — fixed at the
+        root now. Guests stay locked out, matching the guest banner's promise. */}
+    {!guestMode && <RadioPlayer />}
 
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 
