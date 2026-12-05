@@ -50,7 +50,9 @@
 
 .habit-cards{display:grid;gap: var(--sp-12);max-width:760px;margin: 0 auto}
 .habit-card{display:grid;grid-template-columns:46px 1fr auto;gap: var(--sp-14);align-items:center;padding: var(--sp-16) var(--sp-18);cursor:pointer;text-align:right}
-.habit-card.is-locked{opacity:.62;cursor:not-allowed}
+/* Same dimming rule as .conn-card.upcoming / .achievement-card: an alpha dim
+   blends text toward the page background, so it stops at .85. */
+.habit-card.is-locked{opacity:.85;cursor:not-allowed}
 .habit-card.is-done .habit-name{color:var(--muted)}
 .habit-card.is-done .habit-check{background:linear-gradient(180deg,var(--accent-bright),var(--accent));border-color:transparent;color:var(--on-accent);box-shadow:0 6px 14px -8px var(--accent-glow)}
 
@@ -61,9 +63,12 @@
 .habit-top{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-6);min-width:0}
 .habit-glyph{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line-soft)}
 .habit-name{margin: 0;font-size: var(--font-size-body-plus);font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.habit-index{flex:none;font-size: var(--font-size-caption);color:var(--muted);opacity:.7}
+.habit-index{flex:none;font-size: var(--font-size-caption);color:var(--muted)}
 .habit-meta{display:flex;flex-wrap:wrap;align-items:center;gap: var(--sp-8);margin-top: var(--sp-8)}
-.habit-sched{padding: var(--sp-4) var(--sp-10);border-radius:99px;background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--accent-bright);font-size: var(--font-size-caption);font-weight:600}
+/* accent-bright on a 12%-accent tint measured 4.29:1 (Lighthouse). The tint is
+   the design, so the label takes the ink colour instead — 14:1 on the same
+   chip, in every theme. */
+.habit-sched{padding: var(--sp-4) var(--sp-10);border-radius:99px;background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--ink);font-size: var(--font-size-caption);font-weight:600}
 .habit-streak{font-size: var(--font-size-caption);color:var(--muted)}
 .habit-streak.muted{opacity:.6}
 .habit-period{font-size: var(--font-size-caption);color:var(--ink);background:var(--surface-2);padding: var(--sp-4) var(--sp-8);border-radius:99px;border:1px solid var(--line)}

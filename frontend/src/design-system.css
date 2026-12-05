@@ -98,7 +98,12 @@
      label columns above them. Three sheets used to write 12px/13px literals
      independently and drifted: the label row ended up 1px narrower per column,
      i.e. 53px of misalignment by the end of the year. */
-  --heat-cell-size: 13px;
+  /* 20px cell + the 4px grid gap = a 24px pitch: WCAG 2.5.8's spacing exception
+     (Lighthouse's target-size audit) requires each interactive cell to keep a
+     24px circle clear of its neighbours. 13px cells measured 13×13 with a 10px
+     safe space and failed. Narrow screens scroll the card instead of shrinking
+     the cells below a touchable size. */
+  --heat-cell-size: 20px;
 
   /* --- focus ---
      The one focus indicator the whole app shares. --ring stays the source

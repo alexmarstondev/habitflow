@@ -43,11 +43,13 @@
 /* Group titles are structure, not content: quiet, uppercase, and given real
    breathing room so the groups read as separate without borders. */
 .nav-group + .nav-group{margin-top: var(--sp-14)}
+/* Full-opacity muted, not muted-at-half: the half-opacity blend measured ~2.5:1
+   on dark themes. Section labels must clear 4.5:1 like any other small text. */
 .nav-group-title{
   display:block;margin: var(--sp-2) 0 var(--sp-6);
   padding-inline-start: var(--sp-12);
   color:var(--muted);font:600 var(--font-size-micro-9)/1 var(--mono);
-  letter-spacing:1.2px;opacity:.55;
+  letter-spacing:1.2px;
 }
 /* ---------- cyber card + glow utilities ---------- */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-card)}
@@ -74,7 +76,10 @@
 .sidebar.collapsed .side-item{justify-content:center;padding-inline:0}
 .sidebar.collapsed .side-item-active{border-inline-start-width:0;border-bottom:2px solid var(--accent-bright)}
 .side-item svg{width:18px;height:18px}
-.side-item kbd{margin-inline-start:auto;color:var(--muted);opacity:.5;font-family:var(--mono);font-size: var(--font-size-micro-9)}
+/* Shortcut hints read at full strength in the ink colour rather than muted-at-
+   half-opacity: muted@50% measured 2.4:1 against the active nav background,
+   which Lighthouse flags as a contrast failure. */
+.side-item kbd{margin-inline-start:auto;color:var(--ink);opacity:.7;font-family:var(--mono);font-size: var(--font-size-micro-9)}
 .sidebar.collapsed .side-item{justify-content:center;padding: var(--sp-10) 0}
 .sidebar.collapsed .side-item[data-tooltip]:hover::after{content:attr(data-tooltip);position:fixed;inset-inline-end:62px;z-index:60;padding: var(--sp-4) var(--sp-10);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size: var(--font-size-caption);white-space:nowrap;box-shadow:0 6px 22px rgba(0,0,0,.5)}
 .sidebar-foot{display:flex;align-items:center;justify-content:center;gap: var(--sp-8);margin-top: auto;padding-top: var(--sp-12);border-top:1px solid var(--line-soft);color:var(--muted);font-size: var(--font-size-micro-10)}
@@ -231,7 +236,7 @@
 /* ---------- goals ---------- */
 .goal-list{display:grid;gap: var(--sp-12)}
 .goal-card{padding: var(--sp-18);background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-card)}
-.goal-card.done{opacity:.65}
+.goal-card.done{opacity:.85}
 .goal-top{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-10);margin-bottom: var(--sp-4)}
 .goal-top b{font-size: var(--font-size-body)}
 .goal-top button{color:var(--muted);background:none;border:0;cursor:pointer}
@@ -288,7 +293,21 @@
 .conn-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap: var(--sp-14)}
 .conn-card{display:grid;gap: var(--sp-8);align-content:start;padding: var(--sp-20);background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-card)}
 .conn-card.connected{border-color:var(--accent-soft)}
-.conn-card.upcoming{opacity:.72}
+/* Dimmed cards keep their TEXT at full strength. `opacity` on the card blends
+   everything toward the page background, and muted captions are the ones that
+   break: .conn-card.upcoming at .72 measured 3.95:1 (Lighthouse colour-contrast),
+   and on light themes even .85 leaves muted captions under 4.5:1. So the dim
+   stops at .85 (still visibly receded) and secondary text inside a dimmed card
+   switches to --ink, which survives any dim on either theme polarity. */
+.conn-card.upcoming{opacity:.85}
+.conn-card.upcoming p,
+.conn-card.upcoming .chip-soon,
+.conn-card.upcoming .conn-note,
+.conn-card.upcoming .conn-snapshot small,
+.goal-card.done p,
+.goal-card.done .goal-meta,
+.goal-card.done .goal-cat,
+.goal-card.done .goal-top button{color:var(--ink)}
 .telegram-card{background:linear-gradient(150deg,var(--surface),color-mix(in srgb,var(--info) 7%,var(--surface)))}
 .conn-head{display:flex;align-items:center;gap: var(--sp-8)}
 .conn-emoji{font-size: var(--font-size-metric-plus)}
@@ -317,10 +336,10 @@
 .challenge-card.done{border-color:var(--success)}
 .challenge-head{display:flex;align-items:center;justify-content:space-between;margin-bottom: var(--sp-8)}
 .challenge-done{color:var(--success);font-size: var(--font-size-caption);font-weight:800;font-style:normal}
-.challenge-card h3{margin: var(--sp-2) 0 var(--sp-4);font-size: var(--font-size-h3-plus)}
+.challenge-card :is(h2,h3){margin: var(--sp-2) 0 var(--sp-4);font-size: var(--font-size-h3-plus)}
 .challenge-card>p{margin: 0 0 var(--sp-10);color:var(--muted);font-size: var(--font-size-label)}
 .challenge-meta{display:flex;justify-content:space-between;margin-top: var(--sp-8);color:var(--muted);font-size: var(--font-size-caption)}
-.challenge-meta .reward{color:var(--accent-bright);font-weight:700}
+.challenge-meta .reward{color:color-mix(in srgb,var(--accent-bright) 60%,var(--ink));font-weight:700}
 .season-card.big{max-width:620px}
 .season-top-listed{display:grid;gap: var(--sp-6);margin: var(--sp-8) 0;padding: 0;list-style:none}
 .season-top-listed li{display:flex;align-items:center;gap: var(--sp-10);padding: var(--sp-8) var(--sp-12);background:var(--surface-2);border-radius:9px;font-size: var(--font-size-label)}
@@ -498,8 +517,13 @@
 .account-row b{font-size: var(--font-size-secondary);font-weight:600}
 
 /* ---- shell entrance + page transition (coherent motion) ---- */
+/* The boot animation moves the shell, it does not dip it to opacity:0. A
+   partial-opacity shell blends every colour toward the page background, so
+   text that measures 6:1 at rest measures ~3.9:1 while the 0.45s fade runs —
+   Lighthouse samples that window and reports a contrast failure that no user
+   ever sees at rest. Transform keeps the entrance; the honest colours stay. */
 .os-shell{animation:shellFade .45s var(--ease-standard) both}
-@keyframes shellFade{from{opacity:0}to{opacity:1}}
+@keyframes shellFade{from{transform:translateY(7px)}to{transform:none}}
 [data-motion="reduced"] .os-shell,[data-motion="reduced"] .page-view{animation:none}
 
 @media (max-width:680px){
@@ -606,7 +630,6 @@
   color:var(--muted);
   font-size: var(--font-size-micro-10);
   letter-spacing:1.2px;
-  opacity:.72;
 }
 .side-item{
   min-height:38px;
@@ -781,7 +804,7 @@
 .ach-progress-track{position:relative;display:flex;align-items:center;height:8px;margin-top: var(--sp-12);background:var(--surface-2);border-radius:99px;overflow:visible}.ach-progress-track i{display:block;height:100%;background:var(--accent);border-radius:inherit}.ach-progress-track small{position:absolute;inset-inline-end:0;bottom:10px;color:var(--muted);font-size: var(--font-size-micro-9)}
 @media (max-width:520px){.ach-summary{padding: var(--sp-14)}.ach-summary-ring svg{width:68px;height:68px}.ach-summary>div:last-child p{font-size: var(--font-size-micro-10)}}
 
-.challenge-cat{display:inline-flex;align-items:center;padding:2px var(--sp-8);border-radius:999px;background:var(--bg);color:var(--muted);font-size:var(--font-size-caption);font-style:normal}
+.challenge-cat{display:inline-flex;align-items:center;padding:2px var(--sp-8);border-radius:999px;background:var(--bg);color:color-mix(in srgb,var(--muted) 65%,var(--ink));font-size:var(--font-size-caption);font-style:normal}
 .challenge-avatars{display:flex;gap:var(--sp-4);margin-top:var(--sp-8)}
 .challenge-avatars .avatar{border:2px solid var(--surface)}
 

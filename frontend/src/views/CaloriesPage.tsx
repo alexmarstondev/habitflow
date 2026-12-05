@@ -311,10 +311,15 @@ export default function CaloriesPage() {
         <div className="nutrition-add-head"><div><span className="section-label">QUICK ADD</span><h2>چی خوردی؟</h2></div><div className="nutrition-add-actions"><Button variant="ghost" onClick={() => setCustomOpen(true)} icon={<Plus size={14} />}>غذای سفارشی</Button><SegmentedControl label="وعده" value={meal} onChange={setMeal} options={meals.map(({ key, label }) => ({ value: key, label }))} /></div></div>
         <div className="nutrition-food-filters"><SegmentedControl label="فیلتر غذاها" value={foodFilter} onChange={setFoodFilter} options={[{ value: 'all', label: 'همه' }, { value: 'favorites', label: 'محبوب‌ها' }, { value: 'recent', label: 'اخیر' }]} /></div>
       <div className="food-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جستجوی فارسی؛ مثلاً قورمه، کباب یا ماست" aria-label="جستجوی غذا" /></div>
-      <div className="food-results" role="listbox" aria-label="نتایج غذا">
+      {/* role="group" + buttons: listbox demanded option children, and the rows
+          hold two controls each (select + favourite), so "option" could never be
+          valid here. Lighthouse flagged the old markup with
+          aria-required-children. */}
+      <div className="food-results" role="group" aria-label="نتایج غذا">
          {visibleFoods.length === 0 && <div className="nutrition-no-result">{query ? 'غذایی با این نام پیدا نشد.' : foodFilter === 'favorites' ? 'هنوز غذای محبوبی نداری.' : foodFilter === 'recent' ? 'هنوز غذای اخیری ثبت نکردی.' : 'غذایی برای نمایش نیست.'}</div>}
           {visibleFoods.map((food) => <div key={food.id} className={`food-result ${selected?.id === food.id ? 'active' : ''}`}>
-           <button type="button" className="food-result-select" onClick={() => chooseFood(food)} role="option" aria-selected={selected?.id === food.id}>
+           <button type="button" className="food-result-select" onClick={() => chooseFood(food)}
+             aria-current={selected?.id === food.id ? 'true' : undefined}>
              <span className="food-result-copy"><b>{food.name}</b><small>{food.category} · {food.portion}</small></span>
              <span className="food-result-macros"><b>{faNumber(food.calories)}</b><small>کالری</small></span>
            </button>

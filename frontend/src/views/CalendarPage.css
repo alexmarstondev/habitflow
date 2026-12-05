@@ -10,7 +10,7 @@
 .calendar-period{display:flex;align-items:center;gap: var(--sp-12);margin-inline-end:auto}
 .calendar-period button{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:50%;color:var(--ink);background:var(--surface);cursor:pointer}
 .calendar-period strong{min-width:145px;text-align:center;font:700 17px var(--font-display)}
-.habit-select{display:flex;align-items:center;gap: var(--sp-8);color:var(--muted);font-size: var(--font-size-secondary)}
+.habit-select{display:flex;align-items:center;gap: var(--sp-8);color:color-mix(in srgb,var(--muted) 60%,var(--ink));font-size: var(--font-size-secondary)}
 .calendar-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap: var(--sp-18);align-items:start}
 .calendar-stage,.calendar-detail{border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-card)}
 .calendar-stage{padding: var(--sp-20)}

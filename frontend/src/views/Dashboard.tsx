@@ -684,7 +684,10 @@ function MetricRings({ rings }: { rings: MetricRing[] }) {
       {rings.map((ring) => (
         <div key={ring.key} className={`metric-card is-${ring.key}`}>
           {ring.value == null
-            ? <div className="metric-empty" aria-label={`${ring.label}: هنوز داده‌ای ثبت نشده`} />
+            /* role="img" because aria-label is prohibited on a bare div — the
+               same shape ProgressRing uses, so the empty state is announced
+               instead of being an unnamed node. */
+            ? <div className="metric-empty" role="img" aria-label={`${ring.label}: هنوز داده‌ای ثبت نشده`} />
             : <ProgressRing value={ring.value} size={78} label={ring.label} />}
           <div className="metric-copy">
             <b>{ring.label}</b>

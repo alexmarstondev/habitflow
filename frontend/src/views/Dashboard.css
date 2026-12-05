@@ -855,7 +855,10 @@
 }
 
 .home-week-peak {
-  color: var(--muted);
+  /* Inside `.bklit-chart`, shadcn's scope redefines --muted as a SURFACE, so a
+     plain var(--muted) here resolved to #1a1a20 on #131317 (1.07:1). The scope
+     exports --muted-text for app text that sits inside a chart. */
+  color: var(--muted-text);
   font-size: var(--font-size-micro-10);
   text-align: start;
 }

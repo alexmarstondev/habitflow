@@ -179,7 +179,7 @@
 .habit-activity-row{display:grid;gap: var(--sp-8)}
 .habit-activity-heading{display:flex;align-items:center;gap: var(--sp-8);font-size: var(--font-size-label)}
 .habit-activity-heading b{flex:1;color:var(--ink)}
-.habit-activity-heading>span:last-child{color:var(--habit-color);font:11px var(--mono)}
+.habit-activity-heading>span:last-child{color:var(--ink);font:11px var(--mono)}
 .habit-color-dot{width:9px;height:9px;background:var(--habit-color);border-radius:50%;box-shadow:0 0 10px color-mix(in srgb,var(--habit-color) 55%,transparent)}
 .habit-month-grid{display:grid;grid-template-columns:repeat(31,minmax(6px,1fr));gap: var(--sp-4)}
 .habit-90-grid{grid-template-columns:repeat(30,minmax(5px,1fr))}

@@ -120,7 +120,10 @@ function ChallengeCard({ challenge: c, featured = false }: { challenge: Challeng
       {c.status === 'ended' && <i className="chip-off">پایان‌یافته</i>}
       {featured && c.status !== 'completed' && <i className="chip-on">چالش این هفته</i>}
     </div>
-    <h3>{c.title}</h3>
+    {/* The featured card sits ABOVE the first section heading, so it carries the
+        h2 level: an h3 here made the page read h1 → h3 → h2 (Lighthouse
+        heading-order). Every other card stays an h3 under its section's h2. */}
+    {featured ? <h2>{c.title}</h2> : <h3>{c.title}</h3>}
     <p>{c.description}</p>
     {/* The goal is part of the card, not hidden in a tooltip (Section 9.10). */}
     {c.goal && <small className="challenge-goal">هدف: {c.goal}</small>}

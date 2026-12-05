@@ -578,7 +578,8 @@ const activeNav = navOwner(view)
               </div>
             </>}
           </div>
-          <IconButton label="اعلان‌ها" onClick={() => { setNotifOpen((o) => !o); refreshUnread() }}>
+          <IconButton label={unread > 0 ? `اعلان‌ها، ${unread} خوانده‌نشده` : 'اعلان‌ها'}
+            onClick={() => { setNotifOpen((o) => !o); refreshUnread() }}>
             <Bell size={16} />
             {unread > 0 && <i className="badge-dot">{unread}</i>}
           </IconButton>

@@ -158,13 +158,20 @@
 .fs-sub{margin: 0;color:var(--muted);font-size: var(--font-size-micro-10);line-height:1.6}
 .fs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap: var(--sp-8)}
 .fs-tile{
-  position:relative;padding: var(--sp-12) var(--sp-8) var(--sp-8);
+  /* Grid rather than an absolutely-positioned action strip: the strip sat on top
+     of .fs-tile-main and left only a 17.9px sliver of it clickable (Lighthouse
+     target-size, "partially obscured"). In flow, both controls keep their full
+     hit area. */
+  position:relative;display:grid;gap: var(--sp-4);
+  padding: var(--sp-8);
   color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);
   font-size:var(--font-size-micro-10);overflow:hidden;
   transition:transform var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard),background-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard);
 }
-.fs-tile-main{display:grid;justify-items:center;gap: var(--sp-8);width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
-.fs-tile-actions{position:absolute;top:6px;inset-inline-start:6px;display:flex;gap:2px;z-index:1}
+.fs-tile-main{position:relative;display:grid;justify-items:center;gap: var(--sp-8);width:100%;padding: var(--sp-4) 0 0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+/* The equaliser anchors to the button, not the tile, now that the action strip
+   no longer occupies the tile's top edge. */
+.fs-tile-actions{display:flex;gap:2px;z-index:1}
 .fs-fav,.fs-loop{
   position:relative;
   display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--muted);background:transparent;
@@ -214,7 +221,7 @@
   .focus-note{max-width:100%;font-size: var(--font-size-micro-9);line-height:1.7;text-align:center}
   .focus-soundscape{min-width:0;width:100%;box-sizing:border-box;padding: var(--sp-14)}
   .fs-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap: var(--sp-8)}
-  .fs-tile{min-width:0;padding: var(--sp-24) var(--sp-6) var(--sp-12);font-size: var(--font-size-micro-10)}
+  .fs-tile{min-width:0;padding: var(--sp-12) var(--sp-6);font-size: var(--font-size-micro-10)}
   .fs-volume{width:100%;box-sizing:border-box}
   .focus-history-head{align-items:flex-start;gap: var(--sp-10)}.focus-history-head .btn{padding: var(--sp-8) var(--sp-10)}
   .focus-row{grid-template-columns:auto 1fr auto;gap: var(--sp-8);padding: var(--sp-12) var(--sp-10)}.focus-row .difficulty-dot{grid-column:2}.focus-row>i:last-child{grid-column:3;grid-row:1}

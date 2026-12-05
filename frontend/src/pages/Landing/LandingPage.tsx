@@ -47,7 +47,10 @@ export default function LandingPage() {
   return (
     <div className="lh-page" dir="rtl" ref={pageRef}>
       <header className="lh-nav">
-        <a className="lh-brand" href="/landing" aria-label="زنترا">
+        {/* The visible wordmark is "ZENTRA"; the Persian label alone left the
+            visible text outside the accessible name (Lighthouse
+            label-content-name-mismatch), so the name carries both. */}
+        <a className="lh-brand" href="/landing" aria-label="زنترا ZENTRA">
           <BrandMark size={30} />
           <span>ZENTRA</span>
         </a>

@@ -535,7 +535,9 @@ export default function HabitsToday() {
             role="button"
             tabIndex={isToday && busy !== habit.id ? 0 : -1}
             aria-disabled={!isToday || busy === habit.id}
-            aria-label={`${habit.name} — ${completed ? 'انجام‌شده' : 'در انتظار'}`}
+            // No aria-label: the card's own visible text (name, schedule, counts)
+            // IS the accessible name — a label overrode it and left visible words
+            // outside the name (Lighthouse label-content-name-mismatch).
             onClick={() => void toggle(habit.id)}
             onKeyDown={(e) => {
               if ((e.key === 'Enter' || e.key === ' ') && isToday && busy !== habit.id) {

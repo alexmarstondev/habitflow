@@ -1,4 +1,4 @@
-/* Shared UI primitives. Theme tokens only — no hardcoded colors, no new radii. */
+﻿/* Shared UI primitives. Theme tokens only — no hardcoded colors, no new radii. */
 
 .btn.block{width:100%;display:inline-flex;align-items:center;justify-content:center;gap: var(--sp-8)}
 .btn.primary{color:var(--on-accent)}
@@ -95,7 +95,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .statblock-value{font-size: var(--font-size-h1);font-variant-numeric:tabular-nums;line-height:1.2}
 /* A missing metric states itself in words, quietly — never a bare dash that reads as a failed render. */
 .statblock-value.is-empty{font-size: var(--font-size-caption);font-weight:600;color:var(--muted)}
-.stat-empty{font-size: var(--font-size-micro-10);font-weight:600;letter-spacing:0;color:var(--muted);opacity:.8}
+.stat-empty{font-size: var(--font-size-micro-10);font-weight:600;letter-spacing:0;color:var(--muted)}
 .statblock-delta{display:inline-flex;align-items:center;gap: var(--sp-4);font-size: var(--font-size-micro-10);font-variant-numeric:tabular-nums}
 .statblock-delta.up{color:var(--success)}
 .statblock-delta.down{color:var(--danger)}
@@ -103,10 +103,12 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 
 /* Badge ------------------------------------------------------------------ */
 .badge{display:inline-flex;align-items:center;gap: var(--sp-4);padding: var(--sp-2) var(--sp-8);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface-2);color:var(--muted);font-size: var(--font-size-micro-10)}
-.badge-accent{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
-.badge-success{border-color:color-mix(in srgb,var(--success) 45%,var(--line));color:var(--success);background:color-mix(in srgb,var(--success) 12%,var(--surface))}
-.badge-warning{border-color:color-mix(in srgb,var(--warning) 45%,var(--line));color:var(--warning);background:color-mix(in srgb,var(--warning) 12%,var(--surface))}
-.badge-danger{border-color:color-mix(in srgb,var(--danger) 45%,var(--line));color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--surface))}
+/* Tone text is mixed toward --ink so small badge labels stay >= 4.5:1 in both
+   light themes (bright success/warning on tinted backgrounds) and dark ones. */
+.badge-accent{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:color-mix(in srgb,var(--accent) 45%,var(--ink));background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.badge-success{border-color:color-mix(in srgb,var(--success) 45%,var(--line));color:color-mix(in srgb,var(--success) 45%,var(--ink));background:color-mix(in srgb,var(--success) 12%,var(--surface))}
+.badge-warning{border-color:color-mix(in srgb,var(--warning) 45%,var(--line));color:color-mix(in srgb,var(--warning) 45%,var(--ink));background:color-mix(in srgb,var(--warning) 12%,var(--surface))}
+.badge-danger{border-color:color-mix(in srgb,var(--danger) 45%,var(--line));color:color-mix(in srgb,var(--danger) 45%,var(--ink));background:color-mix(in srgb,var(--danger) 12%,var(--surface))}
 
 /* List row --------------------------------------------------------------- */
 .listrow{display:flex;align-items:center;gap: var(--sp-10);width:100%;padding: var(--sp-10) var(--sp-12);background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius-sm);text-align:start}
