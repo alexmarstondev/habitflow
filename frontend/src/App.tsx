@@ -3,7 +3,7 @@ import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X, Zap } fr
 import { MotionConfig } from 'motion/react'
 import {
   apiErrorMessage,
-  createHabit, getAdminSession, getDashboard, getMe, getSession, logout,
+  createHabit, getAdminSession, getDashboard, getMe, getSession, guestLogin, logout,
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar } from './shell/Sidebar'
@@ -275,9 +275,28 @@ const activeNav = navOwner(view)
       const timeout = window.setTimeout(() => {
         if (!cancelled) setBrowserAuth('unauthenticated')
       }, 6000)
+      const enter = (session: { user?: { guest?: boolean } }) => {
+        if (cancelled) return
+        setGuestMode(Boolean(session.user?.guest))
+        setBrowserAuth('authenticated')
+        void load()
+      }
       void getSession()
-        .then((session) => { if (!cancelled) { setGuestMode(Boolean(session.user?.guest)); setBrowserAuth('authenticated'); void load() } })
-        .catch(() => { if (!cancelled) setBrowserAuth('unauthenticated') })
+        .then(enter)
+        .catch(() => {
+          if (cancelled) return
+          // The desktop shell opens straight into the app as a guest — no
+          // sign-in wall on launch. An explicit #login request (the welcome
+          // page's CTA, the guest banner) still shows the login screen, and
+          // accounts stay required for the features the backend gates.
+          if (window.zentraDesktop && window.location.hash !== '#login') {
+            void guestLogin('کاربر دسکتاپ').then(enter).catch(() => {
+              if (!cancelled) setBrowserAuth('unauthenticated')
+            })
+          } else {
+            setBrowserAuth('unauthenticated')
+          }
+        })
         .finally(() => window.clearTimeout(timeout))
       return () => { cancelled = true; window.clearTimeout(timeout) }
     }
@@ -473,6 +492,9 @@ const activeNav = navOwner(view)
   const currentView = () => {
     if (guestMode && view !== 'dashboard' && view !== 'focus') {
       return <GuestLockedView view={view} onLogin={() => {
+        // #login survives the reload, so the desktop shell's auto-guest entry
+        // (which skips that hash) shows the login screen instead of looping.
+        window.location.hash = 'login'
         void logout().then(() => window.location.reload())
       }} />
     }
@@ -616,7 +638,7 @@ const activeNav = navOwner(view)
 
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={16} /></button>}
 
-      {guestMode && <div className="guest-banner"><span>حالت آزمایشی فعال است؛ Focus آزاد است و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
+      {guestMode && <div className="guest-banner"><span>حالت آزمایشی فعال است؛ Focus آزاد است و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { window.location.hash = 'login'; void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
       <main className={`os-content ${guestMode ? 'guest-mode' : ''}`}>
         <div key={view} className="view-enter">
           <Suspense fallback={<PageSkeleton title stats />}>{currentView()}</Suspense>
