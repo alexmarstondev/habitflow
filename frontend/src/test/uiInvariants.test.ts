@@ -104,7 +104,6 @@ describe('shared UI invariants', () => {
     const allowed: Record<string, RegExp> = {
       '/src/lib/theme.ts': /emoji:/,
       '/src/shell/Sidebar.tsx': /تقدیم به M/,
-      '/src/views/WelcomePage.tsx': /تقدیم به M/,
       '/src/views/Profile.tsx': /AVATAR_ICON_CHOICES/,
     }
     const emoji = /[\u{1F300}-\u{1FAFF}]/u

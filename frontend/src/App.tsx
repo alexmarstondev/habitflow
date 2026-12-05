@@ -448,24 +448,19 @@ const activeNav = navOwner(view)
   // The desktop shell's always-on-top overlay window loads this same bundle
   // at #overlay: no shell, no auth, just the mirrored radio card.
   if (overlayMode) return <RadioOverlay />
-  // /landing is the welcome page — the public front door. It renders before
-  // any gate so an anonymous visitor never sees a spinner. `#login` (the
-  // page's own CTA) falls through to the normal login flow below. The long
-  // marketing tour lives at /about and stays linked from the welcome header.
+  // The marketing tour is the public front door — main and only. It renders
+  // before any gate so an anonymous visitor never sees a spinner. `#login`
+  // (the page's own CTA) falls through to the normal login flow below.
   if (view === 'landing' && !loginRequested) return <Suspense fallback={<LoadingScreen label="زنترا" />}>
-    <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} onExplore={() => navigate('about')} />
+    <LandingPage />
   </Suspense>
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
     if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
     if (!loginRequested) {
-      // /about is the long public marketing tour; every other anonymous
-      // route lands on the welcome front door.
-      if (view === 'about') return <Suspense fallback={<LoadingScreen label="زنترا" />}>
-        <LandingPage />
-      </Suspense>
+      // One public page: the tour. Every anonymous route lands on it.
       return <Suspense fallback={<LoadingScreen label="زنترا" />}>
-        <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} onExplore={() => navigate('about')} />
+        <LandingPage />
       </Suspense>
     }
     return import.meta.env.DEV
@@ -517,7 +512,7 @@ const activeNav = navOwner(view)
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
-      case 'landing': return <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} onExplore={() => navigate('about')} />
+      case 'landing':
       case 'about': return <LandingPage />
       // The real calorie tracker - onboarding gate, ring, food search with
       // favourites/recent, custom foods, per-meal editing. It was fully built and
@@ -684,7 +679,6 @@ const activeNav = navOwner(view)
   </div></MotionConfig>
 }
 
-const WelcomePage = lazy(() => import('./views/WelcomePage'))
 const LoginView = lazy(() => import('./views/LoginView'))
 const LandingPage = lazy(() => import('./pages/Landing/LandingPage'))
 
