@@ -515,8 +515,10 @@
 .more-themes-link{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top: var(--sp-10);padding: var(--sp-10) var(--sp-4);color:var(--accent-bright);background:transparent;border:0;border-top:1px solid var(--line-soft);font-size: var(--font-size-caption);font-weight:700;cursor:pointer}
 .login-theme-toggle{position:fixed;top:22px;inset-inline-start:22px;z-index:5;display:grid;place-items:center;width:42px;height:42px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:50%;box-shadow:var(--shadow-card);cursor:pointer}
 @media (max-width:680px){.quick-theme-menu{position:fixed;top:62px;inset-inline:10px;width:auto;max-height:calc(100dvh - 78px);overflow:auto}.quick-theme-grid{grid-template-columns:1fr 1fr}.theme-copy small{font-size: var(--font-size-micro)}}
-.guest-banner{display:flex;align-items:center;justify-content:center;gap: var(--sp-12);padding: var(--sp-8) var(--sp-16);color:var(--muted);background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-bottom:1px solid var(--line);font-size: var(--font-size-caption)}
-.guest-banner button{padding: var(--sp-4) var(--sp-10);color:var(--accent-bright);background:transparent;border:1px solid var(--accent-soft);border-radius:999px;font-size: var(--font-size-micro-10);font-weight:700;cursor:pointer}
+/* Both texts sit on an accent-tinted strip: mixed toward --ink so every
+   theme keeps >= 4.5:1 (raw accent-bright measured 1.78–4.3 in light themes). */
+.guest-banner{display:flex;align-items:center;justify-content:center;gap: var(--sp-12);padding: var(--sp-8) var(--sp-16);color:color-mix(in srgb,var(--muted) 60%,var(--ink));background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-bottom:1px solid var(--line);font-size: var(--font-size-caption)}
+.guest-banner button{padding: var(--sp-4) var(--sp-10);color:color-mix(in srgb,var(--accent-bright) 45%,var(--ink));background:transparent;border:1px solid var(--accent-soft);border-radius:999px;font-size: var(--font-size-micro-10);font-weight:700;cursor:pointer}
 .reduce-motion-row{display:flex;align-items:center;justify-content:space-between;margin-top: var(--sp-12);padding-top: var(--sp-12);border-top:1px solid var(--line-soft);color:var(--muted);font-size: var(--font-size-caption)}
 
 /* ---------- Theme gallery (Settings) ---------- */

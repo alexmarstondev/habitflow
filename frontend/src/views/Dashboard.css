@@ -416,7 +416,8 @@
   align-items: center;
   width: fit-content;
   min-height: 22px;
-  color: var(--accent-bright);
+  /* 10px accent text: mixed toward ink so light themes stay >= 4.5:1 on white. */
+  color: color-mix(in srgb, var(--accent-bright) 45%, var(--ink));
   font-size: 10px;
   font-weight: 760;
   letter-spacing: .14em;
@@ -906,7 +907,7 @@
 
 .dash-link {
   padding: 5px 8px;
-  color: var(--accent-bright);
+  color: color-mix(in srgb, var(--accent-bright) 45%, var(--ink));
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);

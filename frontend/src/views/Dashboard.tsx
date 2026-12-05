@@ -468,7 +468,10 @@ function HomeHeader({
   const viewingToday = board.selected_date === board.today
   return (
     <header className="home-header">
-      <button className="home-avatar-action" onClick={() => onNavigate('profile')} aria-label="ویرایش پروفایل و عکس">
+      {/* Name comes from content (sr-only + the avatar), never an aria-label
+          that can't contain the visible initials — keeps WCAG 2.5.3 intact. */}
+      <button className="home-avatar-action" onClick={() => onNavigate('profile')}>
+        <span className="sr-only">ویرایش پروفایل و عکس</span>
         <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={56} ring />
       </button>
       <div className="home-id">
