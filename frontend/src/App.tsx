@@ -43,6 +43,7 @@ const VIEW_BY_PATH: Record<string, View> = {
   progress: 'progress',
   calories: 'calories',
   landing: 'landing',
+  about: 'about',
 }
 function viewFromPath(): View {
   const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
@@ -428,18 +429,26 @@ const activeNav = navOwner(view)
   // The desktop shell's always-on-top overlay window loads this same bundle
   // at #overlay: no shell, no auth, just the mirrored radio card.
   if (overlayMode) return <RadioOverlay />
-  // /landing is the public marketing page: it renders before any gate so an
-  // anonymous visitor never sees a spinner. `#login` (the page's own CTA)
-  // falls through to the normal login flow below.
+  // /landing is the welcome page — the public front door. It renders before
+  // any gate so an anonymous visitor never sees a spinner. `#login` (the
+  // page's own CTA) falls through to the normal login flow below. The long
+  // marketing tour lives at /about and stays linked from the welcome header.
   if (view === 'landing' && !loginRequested) return <Suspense fallback={<LoadingScreen label="زنترا" />}>
-    <LandingPage />
+    <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} onExplore={() => navigate('about')} />
   </Suspense>
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
     if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
-    if (!loginRequested) return <Suspense fallback={<LoadingScreen label="زنترا" />}>
-      <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} />
-    </Suspense>
+    if (!loginRequested) {
+      // /about is the long public marketing tour; every other anonymous
+      // route lands on the welcome front door.
+      if (view === 'about') return <Suspense fallback={<LoadingScreen label="زنترا" />}>
+        <LandingPage />
+      </Suspense>
+      return <Suspense fallback={<LoadingScreen label="زنترا" />}>
+        <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} onExplore={() => navigate('about')} />
+      </Suspense>
+    }
     return import.meta.env.DEV
       ? <DevLogin onDone={() => { setBrowserAuth('authenticated'); void load() }} />
       : <LazyLogin onDone={() => {
@@ -486,7 +495,8 @@ const activeNav = navOwner(view)
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
-      case 'landing': return <LandingPage />
+      case 'landing': return <WelcomePage theme={theme} onContinue={() => { window.location.hash = 'login' }} onExplore={() => navigate('about')} />
+      case 'about': return <LandingPage />
       // The real calorie tracker - onboarding gate, ring, food search with
       // favourites/recent, custom foods, per-meal editing. It was fully built and
       // fully backed by /api/nutrition/*, but the route pointed at a "coming soon"

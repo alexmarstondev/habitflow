@@ -11,13 +11,18 @@ const features = [
 type WelcomePageProps = {
   theme: ThemeId
   onContinue: () => void
+  /** Opens the long marketing tour at /about (the welcome page is the door). */
+  onExplore?: () => void
 }
 
-export default function WelcomePage({ theme, onContinue }: WelcomePageProps) {
+export default function WelcomePage({ theme, onContinue, onExplore }: WelcomePageProps) {
   return <main className="welcome-page" dir="rtl" data-theme={theme}>
     <header className="welcome-header">
       <div className="welcome-brand"><BrandMark size={40} /><b>Zentra</b></div>
-      <button type="button" className="btn" onClick={onContinue}>ورود به حساب</button>
+      <nav className="welcome-actions" aria-label="ورود و معرفی">
+        {onExplore && <button type="button" className="btn ghost" onClick={onExplore}>امکانات بیشتر</button>}
+        <button type="button" className="btn" onClick={onContinue}>ورود به حساب</button>
+      </nav>
     </header>
     <section className="welcome-hero" aria-labelledby="welcome-title">
       <div className="welcome-copy">

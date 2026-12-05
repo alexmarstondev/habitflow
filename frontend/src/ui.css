@@ -21,6 +21,7 @@
 }
 .welcome-header { justify-content: space-between; }
 .welcome-brand { font-size: var(--font-size-metric); }
+.welcome-actions { display: flex; align-items: center; gap: var(--sp-10); }
 .welcome-page .btn { min-height: 48px; }
 .welcome-hero {
   display: grid;
