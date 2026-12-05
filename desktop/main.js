@@ -14,7 +14,7 @@
  */
 'use strict'
 
-const { app, BrowserWindow, ipcMain, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, Tray, Menu, globalShortcut, nativeImage } = require('electron')
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -121,6 +121,94 @@ function createServer() {
 
 let mainWindow = null
 let overlayWindow = null
+let tray = null
+let appQuitting = false
+
+/* ------------------------------------------------------------------
+   Opening screen (Discord-style): a frameless branded splash that
+   paints instantly while the real window boots, then hands over.
+   ------------------------------------------------------------------ */
+const SPLASH_HTML = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
+  html,body{margin:0;height:100%}
+  body{display:grid;place-content:center;gap:14px;text-align:center;
+    background:radial-gradient(ellipse at 50% 0%,#1b1216 0%,#0a0a0c 70%);
+    color:#f5f5f5;font:600 13px/1.6 system-ui,"Segoe UI",sans-serif;user-select:none}
+  b{font-size:30px;font-weight:800;letter-spacing:7px}
+  i{display:block;width:8px;height:8px;margin:2px auto 0;border-radius:50%;background:#e05a4f}
+  .bar{width:190px;height:4px;border-radius:4px;background:#1a1a20;overflow:hidden}
+  .bar span{display:block;height:100%;width:40%;border-radius:4px;
+    background:linear-gradient(90deg,#c2413a,#e05a4f);animation:run 1.1s ease-in-out infinite}
+  @keyframes run{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+  small{color:#8a8a93;font-size:11px;letter-spacing:1px}
+</style></head><body>
+  <i></i><b>ZENTRA</b><div class="bar"><span></span></div>
+  <small>در حال آماده‌سازی…</small>
+</body></html>`
+
+function createSplash() {
+  const splash = new BrowserWindow({
+    width: 420,
+    height: 240,
+    frame: false,
+    resizable: false,
+    movable: false,
+    show: false,
+    center: true,
+    backgroundColor: '#0a0a0c',
+    webPreferences: { sandbox: true },
+  })
+  splash.once('ready-to-show', () => splash.show())
+  void splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(SPLASH_HTML))
+  return splash
+}
+
+/* Window size/position memory — the small thing users notice missing. */
+const WINDOW_STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json')
+function loadWindowState() {
+  try {
+    const state = JSON.parse(fs.readFileSync(WINDOW_STATE_FILE(), 'utf8'))
+    if (Number.isFinite(state.width) && Number.isFinite(state.height)) return state
+  } catch { /* first run or unreadable — defaults below */ }
+  return { width: 1280, height: 800, x: undefined, y: undefined }
+}
+function saveWindowState(win) {
+  try {
+    if (!win || win.isDestroyed() || win.isMinimized() || !win.isVisible()) return
+    const b = win.getBounds()
+    fs.writeFileSync(WINDOW_STATE_FILE(), JSON.stringify({ width: b.width, height: b.height, x: b.x, y: b.y }))
+  } catch { /* never let bookkeeping break shutdown */ }
+}
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isVisible()) mainWindow.focus()
+  else mainWindow.show()
+}
+
+/* ------------------------------------------------------------------
+   Tray: the app lives there when the window is closed. Radio
+   transport is wired straight to the shell player over IPC.
+   ------------------------------------------------------------------ */
+function createTray() {
+  const icon = nativeImage.createFromPath(path.join(DIST_DIR, 'logo-512.png'))
+  tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon)
+  tray.setToolTip('Zentra')
+  const send = (command) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('zentra:radio-command', command)
+    }
+  }
+  const menu = Menu.buildFromTemplate([
+    { label: 'باز کردن Zentra', click: showMainWindow },
+    { type: 'separator' },
+    { label: 'پخش / توقف رادیو', click: () => send({ type: 'toggle' }) },
+    { label: 'ایستگاه بعدی', click: () => send({ type: 'next' }) },
+    { type: 'separator' },
+    { label: 'خروج کامل', click: () => { appQuitting = true; app.quit() } },
+  ])
+  tray.setContextMenu(menu)
+  tray.on('double-click', showMainWindow)
+}
 
 /**
  * Optional QA hook: ZENTRA_CAPTURE=<png path> saves a screenshot of each
@@ -144,10 +232,13 @@ function captureOnLoad(win, file) {
   })
 }
 
-function createMainWindow(baseURL) {
+function createMainWindow(baseURL, splash) {
+  const state = loadWindowState()
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: state.width,
+    height: state.height,
+    x: state.x,
+    y: state.y,
     minWidth: 1000,
     minHeight: 680,
     show: false,
@@ -161,11 +252,23 @@ function createMainWindow(baseURL) {
       spellcheck: false,
     },
   })
-  mainWindow.once('ready-to-show', () => mainWindow.show())
+  mainWindow.once('ready-to-show', () => {
+    if (splash && !splash.isDestroyed()) splash.close()
+    if (mainWindow) mainWindow.show()
+  })
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     // External links (docs, SomaFM pages…) open in the default browser.
     void shell.openExternal(url)
     return { action: 'deny' }
+  })
+  mainWindow.on('close', (event) => {
+    // Closing the window hides it to the tray instead of quitting —
+    // the radio keeps its state, exactly like a music app.
+    if (!appQuitting && process.platform !== 'darwin') {
+      event.preventDefault()
+      saveWindowState(mainWindow)
+      mainWindow.hide()
+    }
   })
   mainWindow.on('closed', () => { mainWindow = null })
   captureOnLoad(mainWindow, process.env.ZENTRA_CAPTURE)
@@ -266,6 +369,7 @@ if (!gotLock) {
       app.quit()
       return
     }
+    const splash = createSplash()
     const server = createServer()
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address()
@@ -273,7 +377,13 @@ if (!gotLock) {
       console.log(`[zentra-desktop] serving ${DIST_DIR}`)
       console.log(`[zentra-desktop] backend ${API_BASE}`)
       console.log(`[zentra-desktop] READY ${baseURL}`)
-      createMainWindow(baseURL)
+      createMainWindow(baseURL, splash)
+      createTray()
+      // Ctrl/Cmd+Q quits for real (the window close button only hides).
+      globalShortcut.register('CommandOrControl+Q', () => {
+        appQuitting = true
+        app.quit()
+      })
       // Radio state/commands flow between the app window and the overlay.
       relay('zentra:radio-state', 'main')
       relay('zentra:radio-command', 'overlay')
@@ -300,9 +410,14 @@ if (!gotLock) {
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
+    // The tray keeps the app alive on Windows/Linux; only a real quit
+    // (tray menu / Ctrl+Q) exits. macOS convention: stay in the dock.
+    if (process.platform === 'darwin') return
+    if (appQuitting) app.quit()
   })
+  app.on('before-quit', () => { appQuitting = true })
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0 && mainWindow === null) app.quit()
+    if (mainWindow === null && BrowserWindow.getAllWindows().length === 0) app.quit()
+    else showMainWindow()
   })
 }

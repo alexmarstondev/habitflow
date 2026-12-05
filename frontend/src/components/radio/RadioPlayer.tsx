@@ -144,9 +144,10 @@ export function RadioPlayer() {
       if (command.type === 'toggle') toggle()
       else if (command.type === 'pause') pausePlayback()
       else if (command.type === 'play') void startPlayback(command.stationId)
+      else if (command.type === 'next') cycleStation(1)
       else if (command.type === 'status') broadcast(playingRef.current, track, false, prefs.stationId)
     },
-    [broadcast, pausePlayback, prefs.stationId, startPlayback, toggle, track],
+    [broadcast, cycleStation, pausePlayback, prefs.stationId, startPlayback, toggle, track],
   )
 
   // Commands from anywhere else in the app (Home card, overlay, desktop shell).

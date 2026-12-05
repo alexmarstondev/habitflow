@@ -187,6 +187,7 @@ export type RadioCommand =
   | { type: 'toggle' }
   | { type: 'play'; stationId?: string }
   | { type: 'pause' }
+  | { type: 'next' }
   /** Ask the player to re-broadcast its current state (for late subscribers). */
   | { type: 'status' }
 
