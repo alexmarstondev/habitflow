@@ -31,6 +31,13 @@ import './App.css'
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
 const TELEGRAM_AUTH_ERROR = 'اتصال به حساب تلگرام انجام نشد. لطفاً صفحه را از داخل ربات زنترا باز کنید.'
 
+// Mode rows reuse the canonical dark/light theme swatches — no new hexes here
+// (Section 7 hex budget) and the colours always match the themes themselves.
+const MODE_SWATCH = {
+  dark: THEMES.find((item) => item.id === 'midnight')?.swatch,
+  light: THEMES.find((item) => item.id === 'duolingo')?.swatch,
+}
+
 // Lightweight URL <-> view sync so direct links and refreshes land on the
 // right screen (the backend SPA fallback always serves index.html).
 const VIEW_BY_PATH: Record<string, View> = {
@@ -588,19 +595,38 @@ const activeNav = navOwner(view)
                      <span className="theme-copy"><b>سیستم</b><small>هماهنگ با دستگاه</small></span>
                      {appearanceMode === 'system' && <Check size={14} />}
                    </button>
-                   {THEMES.filter((meta) => meta.id === 'midnight' || meta.id === 'duolingo').map((meta) => (
-                     <button key={meta.id} role="menuitemradio" aria-checked={appearanceMode === meta.kind}
-                       className={appearanceMode === meta.kind ? 'active' : ''} title={meta.label}
+                   <button role="menuitemradio" aria-checked={appearanceMode === 'dark'}
+                     className={appearanceMode === 'dark' ? 'active' : ''} title="حالت تاریک"
+                     onClick={() => pickAppearanceMode('dark')}>
+                     <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${MODE_SWATCH.dark?.bg} 0 42%, ${MODE_SWATCH.dark?.accent} 43% 100%)` }} />
+                     <span className="theme-copy"><b>تاریک</b><small>تیره و آرام</small></span>
+                     {appearanceMode === 'dark' && <Check size={14} />}
+                   </button>
+                   <button role="menuitemradio" aria-checked={appearanceMode === 'light'}
+                     className={appearanceMode === 'light' ? 'active' : ''} title="حالت روشن"
+                     onClick={() => pickAppearanceMode('light')}>
+                     <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${MODE_SWATCH.light?.bg} 0 42%, ${MODE_SWATCH.light?.accent} 43% 100%)` }} />
+                     <span className="theme-copy"><b>روشن</b><small>روشن و خوانا</small></span>
+                     {appearanceMode === 'light' && <Check size={14} />}
+                   </button>
+                 </div>
+                 {/* Every theme one tap away: a dot grid beats three mystery
+                     rows — the palette lives in the menu itself. Hint rides on
+                     title, name on aria-label. */}
+                 <div className="quick-theme-dots" role="radiogroup" aria-label="تم‌های زنترا">
+                   {THEMES.map((meta) => (
+                     <button key={meta.id} role="menuitemradio" aria-checked={theme === meta.id}
+                       className={`qt-dot${theme === meta.id ? ' active' : ''}`}
+                       aria-label={meta.label} title={`${meta.label} — ${meta.hint}`}
                        onClick={() => pickTheme(meta.id)}>
-                       <span className="theme-swatch" style={{ background: `linear-gradient(135deg, ${meta.swatch.accent} 0 42%, ${meta.swatch.surface} 43% 100%)` }} />
-                       <span className="theme-copy"><b>{meta.id === 'midnight' ? 'حالت تاریک' : 'حالت روشن'}</b><small>{meta.id === 'midnight' ? 'تم پیش‌فرض زنترا' : 'روشن و پرانرژی'}</small></span>
-                       {appearanceMode === meta.kind && <Check size={14} />}
+                       <span className="qt-dot-fill" style={{ background: `linear-gradient(135deg, ${meta.swatch.accent} 0 50%, ${meta.swatch.surface} 51% 100%)` }} />
+                       {theme === meta.id && <Check size={13} />}
                      </button>
                    ))}
                  </div>
-                <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('settings') }}>
-                  تم‌های بیشتر <span>←</span>
-                </button>
+                 <button className="more-themes-link" onClick={() => { setThemeMenuOpen(false); navigate('appearance') }}>
+                   همهٔ تم‌ها و ظاهر <span>←</span>
+                 </button>
                 <div className="reduce-motion-row">
                   <Switch label="کاهش انیمیشن‌ها" checked={reducedMotion} onChange={(on) => { applyReduceMotion(on); setReducedMotion(on) }} />
                 </div>

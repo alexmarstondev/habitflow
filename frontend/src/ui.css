@@ -290,7 +290,7 @@
 .theme-menu-heading b{display:block;color:var(--ink);font-size: var(--font-size-body)}
 .theme-menu-heading small{display:block;margin-top: var(--sp-4);color:var(--muted);font-size: var(--font-size-micro-10)}
 .theme-current-dot{width:18px;height:18px;border-radius:50%;border:3px solid var(--surface-2);box-shadow:0 0 0 1px var(--line),0 0 16px var(--accent-glow)}
-.quick-theme-grid{display:grid;grid-template-columns:1fr 1fr;gap: var(--sp-8)}
+.quick-theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap: var(--sp-8)}
 .quick-theme-grid button{display:flex;align-items:center;gap: var(--sp-8);min-width:0;padding: var(--sp-8);color:var(--muted);background:var(--surface-2);border:1px solid transparent;border-radius:12px;font-size: var(--font-size-caption);text-align:start;cursor:pointer;transition:transform .15s ease,border-color .15s ease,background .15s ease}
 .quick-theme-grid button:hover{color:var(--ink);border-color:var(--accent);transform:translateY(-1px)}
 .quick-theme-grid button.active{color:var(--ink);border-color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent)}
@@ -299,8 +299,18 @@
 .theme-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-size: var(--font-size-micro-10)}
 .theme-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size: var(--font-size-micro)}
 .quick-theme-grid button>svg{margin-inline-start:auto;flex:none;color:var(--accent-bright)}
+/* Compact mode row: the hint lines only survive in the full appearance page. */
+.quick-theme-grid .theme-copy small{display:none}
+.quick-theme-grid .theme-copy b{white-space:nowrap}
+/* All 18 themes as one tap-able dot grid. */
+.quick-theme-dots{display:grid;grid-template-columns:repeat(6,1fr);gap: var(--sp-8);margin-top: var(--sp-14)}
+.qt-dot{position:relative;display:grid;place-items:center;aspect-ratio:1;padding:0;background:transparent;border:1px solid var(--line);border-radius:50%;cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.qt-dot-fill{width:64%;height:64%;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line-soft)}
+.qt-dot:hover{border-color:var(--accent);transform:translateY(-1px)}
+.qt-dot.active{border-color:var(--accent-bright);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.qt-dot > svg{position:absolute;padding:1px;background:var(--surface);border-radius:50%;color:var(--accent-bright)}
 .more-themes-link{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top: var(--sp-10);padding: var(--sp-10) var(--sp-4);color:var(--accent-bright);background:transparent;border:0;border-top:1px solid var(--line-soft);font-size: var(--font-size-caption);font-weight:700;cursor:pointer}
-@media (max-width:680px){.quick-theme-menu{position:fixed;top:62px;inset-inline:10px;width:auto;max-height:calc(100dvh - 78px);overflow:auto}.quick-theme-grid{grid-template-columns:1fr 1fr}.theme-copy small{font-size: var(--font-size-micro)}}
+@media (max-width:680px){.quick-theme-menu{position:fixed;top:62px;inset-inline:10px;width:auto;max-height:calc(100dvh - 78px);overflow:auto}.quick-theme-grid{grid-template-columns:repeat(3,1fr)}.theme-copy small{font-size: var(--font-size-micro)}}
 /* Both texts sit on an accent-tinted strip: mixed toward --ink so every
    theme keeps >= 4.5:1 (raw accent-bright measured 1.78–4.3 in light themes). */
 .guest-banner{display:flex;align-items:center;justify-content:center;gap: var(--sp-12);padding: var(--sp-8) var(--sp-16);color:color-mix(in srgb,var(--muted) 60%,var(--ink));background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-bottom:1px solid var(--line);font-size: var(--font-size-caption)}
