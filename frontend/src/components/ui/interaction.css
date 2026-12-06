@@ -227,23 +227,46 @@
 }
 
 /* --- theme change: one-shot accent bloom --------------------------------
-   The recolour above stays subtle; this is the moment that says "the theme
-   just changed". Mounted by theme.ts after the swap, so --accent is already
-   the NEW theme's colour; timer-removed in JS, no listeners here.
-   Reduced motion: never mounted (theme.ts gate) and collapsed to 1ms by the
-   global block below anyway. */
+   Delicate by design: a soft radial wash of the NEW theme's accent plus one
+   thin expanding ring — light, not a full-screen colour slam. Mounted by
+   theme.ts after the swap, so --accent is already the new colour;
+   timer-removed in JS, no listeners here. Reduced motion: never mounted
+   (theme.ts gate) and collapsed to 1ms by the global block below anyway. */
 .theme-sweep {
   position: fixed;
   inset: 0;
   z-index: 2147483000;
   pointer-events: none;
-  background: var(--accent);
-  animation: theme-sweep 700ms cubic-bezier(.65, 0, .35, 1) forwards;
+  background: radial-gradient(circle at 50% 42%,
+    color-mix(in srgb, var(--accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 7%, transparent) 38%,
+    transparent 68%);
+  animation: theme-sweep 700ms cubic-bezier(.22, 1, .36, 1) forwards;
 }
 @keyframes theme-sweep {
-  0%   { clip-path: circle(0% at 50% 42%); opacity: .92; }
-  55%  { clip-path: circle(150% at 50% 42%); opacity: .92; }
-  100% { clip-path: circle(150% at 50% 42%); opacity: 0; }
+  0%   { opacity: 0; }
+  18%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* The ripple: one hairline ring carrying the moment outward. */
+.theme-sweep::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 14vmax;
+  height: 14vmax;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent-bright) 85%, transparent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 40%, transparent),
+    inset 0 0 26px color-mix(in srgb, var(--accent) 26%, transparent);
+  animation: theme-sweep-ring 700ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes theme-sweep-ring {
+  0%   { scale: .25; opacity: 0; }
+  14%  { opacity: 1; }
+  100% { scale: 7; opacity: 0; }
 }
 
 /* --- one authoritative reduced-motion block ------------------------------ */
