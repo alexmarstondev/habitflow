@@ -10,6 +10,10 @@ import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/Ha
  * what the API persists (name/schedule/icon/color/description/goal/reminder),
  * offer every schedule the server normalizes (including times_per_month), and
  * refuse a weekday rhythm with no days chosen.
+ *
+ * The wizard is now one screen (no step tour): the same guarantees are pinned
+ * against the single form — validity lives on the submit button instead of a
+ * "next" button.
  */
 
 const CATEGORIES = [
@@ -24,18 +28,14 @@ function setup(overrides: Partial<Parameters<typeof HabitWizard>[0]> = {}) {
   return { onSubmit, onClose }
 }
 
-function goToStep(step: 2 | 3) {
-  if (step >= 2) {
-    fireEvent.change(screen.getByPlaceholderText('مثلاً 20 دقیقه مطالعه…'), { target: { value: 'مطالعه' } })
-    fireEvent.click(screen.getByRole('button', { name: /بعدی/ }))
-  }
-  if (step >= 3) fireEvent.click(screen.getByRole('button', { name: /بعدی/ }))
+function typeName(name: string) {
+  fireEvent.change(screen.getByPlaceholderText('مثلاً 20 دقیقه مطالعه…'), { target: { value: name } })
 }
 
 describe('HabitWizard', () => {
   it('submits exactly the fields the server persists — and offers no fake settings', () => {
     const { onSubmit } = setup()
-    goToStep(3)
+    typeName('مطالعه')
     fireEvent.change(screen.getByPlaceholderText('مثلاً 20 صفحه یا 30 دقیقه…'), { target: { value: 'یک جلسه' } })
     fireEvent.click(screen.getByRole('button', { name: /ساخت عادت/ }))
 
@@ -49,34 +49,34 @@ describe('HabitWizard', () => {
     expect(value.schedule).toEqual({ type: 'daily' })
   })
 
-  it('never shows settings the model cannot store', () => {
+  it('never shows settings the model cannot store — or a step tour', () => {
     setup()
-    expect(screen.getByText('1 از 3')).toBeInTheDocument()
     expect(screen.queryByText('تنظیمات پیشرفته')).toBeNull()
     expect(screen.queryByText('امتیاز رشد')).toBeNull()
     expect(screen.queryByText('محافظت از زنجیره')).toBeNull()
     expect(screen.queryByText('سطح سختی')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'مراحل ساخت عادت' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /بعدی/ })).toBeNull()
   })
 
   it('offers the monthly rhythm the server actually normalizes', () => {
     const { onSubmit } = setup()
-    goToStep(2)
+    typeName('ورزش')
     fireEvent.click(screen.getByRole('button', { name: /چند بار در ماه/ }))
     // The summary shows in both the insights rail and the live preview card.
     expect(screen.getAllByText('8 بار در ماه').length).toBeGreaterThanOrEqual(2)
-    fireEvent.click(screen.getByRole('button', { name: /بعدی/ }))
     fireEvent.click(screen.getByRole('button', { name: /ساخت عادت/ }))
     expect(onSubmit.mock.calls[0][0].schedule).toEqual({ type: 'times_per_month', target_count: 8 })
   })
 
-  it('refuses to continue past the schedule step with no weekday chosen', () => {
+  it('refuses to submit a weekday rhythm with no day chosen', () => {
     setup()
-    goToStep(2)
+    typeName('شنا')
     fireEvent.click(screen.getByRole('button', { name: /روزهای مشخص/ }))
-    expect(screen.getByRole('button', { name: /بعدی/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /ساخت عادت/ })).toBeDisabled()
     const weekdays = screen.getByRole('group', { name: 'روزهای هفته' })
     fireEvent.click(within(weekdays).getByRole('button', { name: 'ش شنبه' }))
-    expect(screen.getByRole('button', { name: /بعدی/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /ساخت عادت/ })).toBeEnabled()
   })
 
   it('closes on Escape like every other overlay in the app', () => {
