@@ -76,11 +76,6 @@
 .sidebar.collapsed .side-item{justify-content:center;padding-inline:0}
 .sidebar.collapsed .side-item-active{border-inline-start-width:0;border-bottom:2px solid var(--accent-bright)}
 .side-item svg{width:18px;height:18px}
-/* Shortcut hints read at full strength in the ink colour rather than muted-at-
-   half-opacity: muted@50% measured 2.4:1 against the active nav background,
-   which Lighthouse flags as a contrast failure. */
-/* Solid ink — an alpha opacity here composited the hint below 4.5:1 on tinted sidebars. */
-.side-item kbd{margin-inline-start:auto;color:var(--ink);font-family:var(--mono);font-size: var(--font-size-micro-9)}
 .sidebar.collapsed .side-item{justify-content:center;padding: var(--sp-10) 0}
 .sidebar.collapsed .side-item[data-tooltip]:hover::after{content:attr(data-tooltip);position:fixed;inset-inline-end:62px;z-index:60;padding: var(--sp-4) var(--sp-10);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size: var(--font-size-caption);white-space:nowrap;box-shadow:0 6px 22px rgba(0,0,0,.5)}
 .sidebar-foot{display:flex;align-items:center;justify-content:center;gap: var(--sp-8);margin-top: auto;padding-top: var(--sp-12);border-top:1px solid var(--line-soft);color:var(--muted);font-size: var(--font-size-micro-10)}
@@ -621,13 +616,6 @@
 .sidebar-identity .si-copy b{overflow:hidden;font-size: var(--font-size-secondary);font-weight:700;text-overflow:ellipsis;white-space:nowrap}
 .sidebar-identity .si-copy small{color:var(--muted);font-size: var(--font-size-micro-9);letter-spacing:.4px}
 .sidebar-identity .si-emoji{margin-inline-start:auto;font-size: var(--font-size-h3);font-style:normal}
-/* "Where am I" lives in the sidebar itself, so the nav never has to be read
-   twice to know which page is open. */
-.sidebar-current{
-  display:grid;gap:2px;margin: 0 0 var(--sp-8);padding-inline-start: var(--sp-12);
-}
-.sidebar-current .sc-label{color:var(--muted);font-size: var(--font-size-micro-9);letter-spacing:.6px}
-.sidebar-current b{color:var(--ink);font-size: var(--font-size-secondary);font-weight:600}
 .sidebar-identity.is-collapsed{justify-content:center;padding: var(--sp-6);margin-bottom: var(--sp-6)}
 .sidebar-nav{gap: var(--sp-18);padding-top: var(--sp-6)}
 .nav-group{gap: var(--sp-4)}
@@ -696,14 +684,6 @@
 }
 .add-btn:hover{background:var(--accent-bright);transform:translateY(-1px)}
 .add-btn:active{transform:scale(.98)}
-/* Profile shortcut: the avatar itself, not a second text button. */
-.icon-btn.top-profile{
-  border-radius:var(--radius-pill);
-  border-color:var(--line);
-  overflow:hidden;
-}
-.icon-btn.top-profile .avatar{transition:transform var(--motion-fast) var(--ease-standard)}
-.icon-btn.top-profile:hover .avatar{transform:scale(1.06)}
 .os-content{width:min(100%,1320px);max-width:1320px;padding:30px clamp(18px,3vw,40px) 96px}
 .card,.dash-level,.dash-today,.dash-week,.goal-card,.account-card,.challenge-card,.settings-card,.conn-card{
   background:var(--surface);
@@ -839,5 +819,4 @@
   .top-actions{gap: var(--sp-4);min-width:0}
   .icon-btn{width:34px;height:34px;border-radius:9px}
   .search-trigger{min-width:40px;padding: var(--sp-6) var(--sp-8)}
-  .profile-menu-wrap{flex:none}
 }

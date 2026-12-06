@@ -13,10 +13,8 @@ import { NAV_SECTIONS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
  * - One active indicator that *moves* between items (Motion's shared-layout
  *   `layoutId`) instead of a hard border on whichever button happens to be
  *   active. Moving is what makes the nav feel like one surface.
- * - A "current page" label in the header, so the sidebar always says where you
- *   are without you having to track the highlight yourself.
- * - Group titles are quiet and only appear when they carry information; the
- *   account section no longer repeats destinations.
+ * - Group titles are quiet and only carry information; the account section
+ *   no longer repeats destinations.
  * - Collapsed state is a first-class layout, not a hidden-label state.
  */
 type SidebarProps = {
@@ -45,9 +43,6 @@ export function Sidebar({
 
   const displayName = (name ?? '').trim()
   const firstName = displayName ? displayName.split(/\s+/)[0] : ''
-  const currentLabel = sections
-    .flatMap((section) => section.items)
-    .find((item) => item.view === active)?.label
 
   return (
     <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="ناوبری اصلی">
@@ -96,20 +91,13 @@ export function Sidebar({
         </button>
       ) : null}
 
-      {!collapsed && currentLabel && (
-        <p className="sidebar-current">
-          <span className="sc-label">صفحهٔ فعلی</span>
-          <b>{currentLabel}</b>
-        </p>
-      )}
-
       <nav className="sidebar-nav">
         {sections.map((section, idx) => (
           <div className="nav-group" key={section.title ?? `sec-${idx}`}>
             {section.title && !collapsed && (
               <div className="nav-group-title">{section.title}</div>
             )}
-            {section.items.map(({ view: key, icon, label, shortcut }) => {
+            {section.items.map(({ view: key, icon, label }) => {
               const isActive = active === key
               return (
                 <button
@@ -134,7 +122,6 @@ export function Sidebar({
                       (as screen-reader-only text) — otherwise icon-only buttons
                       have NO accessible name at all (Lighthouse button-name). */}
                   <span className={collapsed ? 'sr-only' : undefined}>{label}</span>
-                  {!collapsed && shortcut && <kbd>{shortcut}</kbd>}
                 </button>
               )
             })}

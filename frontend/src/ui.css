@@ -283,15 +283,7 @@
 
 /* ---------- Quick appearance menu ---------- */
 .theme-menu-wrap{position:relative}
-/* Account menu on the topbar avatar (directive 11): Profile / Settings /
-   Appearance only. Connections stays in the sidebar under its own heading so
-   the same destination never appears in two unrelated places. */
-.profile-menu-wrap{position:relative}
-.profile-menu{position:absolute;top:48px;inset-inline-start:0;z-index:49;min-width:190px;box-sizing:border-box;padding: var(--sp-6);background:var(--elevated);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-3);animation:viewIn .2s ease}
-.profile-menu button{display:flex;align-items:center;gap: var(--sp-10);width:100%;padding: var(--sp-10) var(--sp-12);color:var(--ink);background:transparent;border:0;border-radius:11px;font:inherit;font-size: var(--font-size-label);text-align:start;cursor:pointer}
-.profile-menu button:hover{background:var(--surface-2)}
-.profile-menu button svg{flex:none;color:var(--muted)}
-.profile-menu button:hover svg{color:var(--accent-bright)}
+/* Menus ------------------------------------------------------------------ */
 .menu-backdrop{position:fixed;inset:0;z-index:48;background:transparent;border:0;cursor:default}
 .quick-theme-menu{position:absolute;top:48px;inset-inline-end:0;z-index:49;width:min(360px,calc(100vw - 24px));box-sizing:border-box;padding: var(--sp-14);background:var(--elevated);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-3);animation:viewIn .2s ease}
 .theme-menu-heading{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-12);padding: var(--sp-2) var(--sp-4) var(--sp-12);margin-bottom: var(--sp-10);border-bottom:1px solid var(--line-soft)}
