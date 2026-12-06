@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import SiteRoute from '../pages/Landing/SitePages'
 
 /**
@@ -13,9 +11,13 @@ import SiteRoute from '../pages/Landing/SitePages'
  *    button, no silent submission.
  */
 
-const desktopPkg = JSON.parse(
-  readFileSync(resolve(__dirname, '../../../desktop/package.json'), 'utf8')
-) as { version: string }
+// The desktop package.json is the source of truth for the installer's
+// version. Read through import.meta.glob so the app's typecheck (browser
+// types only, no node typings) still covers this file.
+const desktopModules = import.meta.glob<{ version: string }>(
+  '../../../desktop/package.json', { eager: true, import: 'default' }
+)
+const desktopPkg = Object.values(desktopModules)[0]
 
 describe('public site pages', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -35,8 +37,9 @@ describe('public site pages', () => {
   })
 
   it('advertises the exact version of the desktop installer', () => {
+    expect(desktopPkg?.version, 'desktop/package.json must be reachable').toMatch(/^\d+\.\d+\.\d+/)
     render(<SiteRoute view="download" />)
-    expect(screen.getByText(desktopPkg.version)).toBeTruthy()
+    expect(screen.getByText(desktopPkg!.version)).toBeTruthy()
   })
 
   it('keeps the feedback submit disabled until there is text, then opens a pre-filled issue', () => {
