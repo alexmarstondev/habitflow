@@ -44,12 +44,19 @@ const VIEW_BY_PATH: Record<string, View> = {
   calories: 'calories',
   landing: 'landing',
   about: 'about',
+  features: 'features',
+  download: 'download',
+  feedback: 'feedback',
 }
 function viewFromPath(): View {
   const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
   return VIEW_BY_PATH[p] ?? 'dashboard'
 }
 function pathForView(view: View): string { return view === 'dashboard' ? '/' : '/' + view }
+
+/** The public site's pages: rendered outside the app shell, like `landing`. */
+const SITE_VIEWS: View[] = ['landing', 'features', 'download', 'about', 'feedback']
+const isSiteView = (view: View): boolean => SITE_VIEWS.includes(view)
 
 // Sidebar kbd hints ("G D", "G S", …) map through this for the g-chord handler.
 const SHORTCUT_VIEWS: Record<string, View> = {
@@ -450,15 +457,17 @@ const activeNav = navOwner(view)
   if (overlayMode) return <RadioOverlay />
   // The marketing tour is the public front door — main and only. It renders
   // before any gate so an anonymous visitor never sees a spinner. `#login`
-  // (the page's own CTA) falls through to the normal login flow below.
-  if (view === 'landing' && !loginRequested) return <Suspense fallback={<LoadingScreen label="زنترا" />}>
-    <LandingPage />
+  // (the page's own CTA) falls through to the normal login flow below. The
+  // inner site pages (Features/Download/About/Feedback) ride the same gate.
+  if (isSiteView(view) && !loginRequested) return <Suspense fallback={<LoadingScreen label="زنترا" />}>
+    {view === 'landing' ? <LandingPage /> : <SiteRoute view={view} />}
   </Suspense>
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
     if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
     if (!loginRequested) {
-      // One public page: the tour. Every anonymous route lands on it.
+      // The tour is the fallback for any anonymous path that isn't one of the
+      // site's own pages, so a mistyped URL still lands somewhere real.
       return <Suspense fallback={<LoadingScreen label="زنترا" />}>
         <LandingPage />
       </Suspense>
@@ -485,7 +494,9 @@ const activeNav = navOwner(view)
   </main>
 
   const currentView = () => {
-    if (guestMode && view !== 'dashboard' && view !== 'focus') {
+    // The public site pages stay open to guests too — they are the front door,
+    // not app data.
+    if (guestMode && !isSiteView(view) && view !== 'dashboard' && view !== 'focus') {
       return <GuestLockedView view={view} onLogin={() => {
         // #login survives the reload, so the desktop shell's auto-guest entry
         // (which skips that hash) shows the login screen instead of looping.
@@ -512,8 +523,11 @@ const activeNav = navOwner(view)
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
-      case 'landing':
-      case 'about': return <LandingPage />
+      case 'landing': return <LandingPage />
+      case 'features':
+      case 'download':
+      case 'about':
+      case 'feedback': return <SiteRoute view={view} />
       // The real calorie tracker - onboarding gate, ring, food search with
       // favourites/recent, custom foods, per-meal editing. It was fully built and
       // fully backed by /api/nutrition/*, but the route pointed at a "coming soon"
@@ -681,6 +695,7 @@ const activeNav = navOwner(view)
 
 const LoginView = lazy(() => import('./views/LoginView'))
 const LandingPage = lazy(() => import('./pages/Landing/LandingPage'))
+const SiteRoute = lazy(() => import('./pages/Landing/SitePages'))
 
 function LazyLogin({ onDone }: { onDone: () => void }) {
   return <Suspense fallback={

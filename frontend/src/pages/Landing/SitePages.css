@@ -1,0 +1,90 @@
+/* ==========================================================================
+   Inner pages of the public site (Features / Download / About / Feedback).
+   Extends LandingPage.css — same atoms, tokens only (no literal colours).
+   ========================================================================== */
+
+/* ---- centered page head above every subpage ---- */
+.lh-pagehead {
+  width: min(100% - 40px, 780px);
+  margin: 0 auto;
+  padding: clamp(40px, 6vw, 76px) 0 0;
+  display: grid;
+  gap: var(--sp-12, 12px);
+  justify-items: start;
+}
+.lh-pagehead h1 {
+  margin: 0;
+  font-size: clamp(30px, 4.6vw, 52px);
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.4px;
+}
+.lh-pagehead p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: var(--font-size-h3, 16px);
+  line-height: 2;
+}
+
+/* ---- spec row on Download: four facts, one glance ---- */
+.lh-spec { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lh-spec .lh-card { gap: var(--sp-4, 4px); }
+.lh-spec .lh-card b { font-size: var(--font-size-h3, 16px); }
+
+@media (max-width: 900px) {
+  .lh-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .lh-spec { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- callout notes: honest disclosures, never fine print ---- */
+.lh-note {
+  display: grid;
+  gap: var(--sp-4, 4px);
+  margin-top: var(--sp-16, 16px);
+  padding: var(--sp-16, 16px) var(--sp-20, 20px);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  border-radius: var(--radius-lg, 18px);
+}
+.lh-note b { font-family: var(--font-display); font-size: var(--font-size-label); }
+.lh-note p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  line-height: 1.95;
+}
+
+/* ---- About: running prose between the head and the principles ---- */
+.lh-prose {
+  display: grid;
+  gap: var(--sp-12, 12px);
+  max-width: 760px;
+  margin-bottom: var(--sp-24, 24px);
+}
+.lh-prose p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-h3, 16px);
+  line-height: 2.1;
+}
+
+/* ---- Feedback: the issue form ---- */
+.lh-form {
+  display: grid;
+  gap: var(--sp-16, 16px);
+  max-width: 640px;
+}
+.lh-form .field-input { resize: vertical; min-height: 120px; }
+
+/* ---- channel cards link out ---- */
+.lh-card__link {
+  justify-self: start;
+  color: var(--accent-bright);
+  font-size: var(--font-size-label);
+  font-weight: 700;
+  text-decoration: none;
+}
+.lh-card__link:hover { text-decoration: underline; }

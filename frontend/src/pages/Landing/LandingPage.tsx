@@ -1,23 +1,16 @@
 import { useLayoutEffect, useRef } from 'react'
-import {
-  Apple, ArrowLeft, CalendarCheck, Download, Flame, ListChecks, Play, Radio,
-  Repeat, Timer, TrendingUp, Trophy,
-} from 'lucide-react'
+import { Apple, ArrowLeft, Download, Flame, Play, Radio, Repeat, Timer, Trophy } from 'lucide-react'
+import { SiteFoot, SiteNav } from './SiteChrome'
+import { enterApp, DOWNLOAD_URL, TOOLS, type SiteLink } from './siteData'
 import { BrandMark } from '../../components/Brand'
 import './LandingPage.css'
 
-/** Every CTA on the public page funnels into the existing sign-in flow. */
-const enterApp = () => { window.location.hash = 'login' }
-/** Published Windows builds live on GitHub Releases. */
-const DOWNLOAD_URL = 'https://github.com/arshamsarlak-web/habitflow/releases'
-
-const TOOLS = [
-  { icon: Repeat, title: 'عادت‌ها', body: 'استریک، یادآور و ریتم روزانه با آیکون و رنگ دلخواه خودت.' },
-  { icon: ListChecks, title: 'چک‌لیست', body: 'کارهای امروز در یک فهرست کوتاه؛ تیک بزن و برو سراغ بعدی.' },
-  { icon: Timer, title: 'تمرکز', body: 'تایمر پومودورو با گزارش دقیقه‌ها و اتصال به عادت‌ها.' },
-  { icon: Apple, title: 'تغذیه', body: 'وعده‌ها، درشت‌مغذی‌ها و کالری روزانه بدون محاسبهٔ دستی.' },
-  { icon: CalendarCheck, title: 'برنامه‌ریز', body: 'روز و هفته‌ات را خودت بچین؛ کارهای انجام‌نشده به فردا می‌روند.' },
-  { icon: TrendingUp, title: 'گزارش‌ها', body: 'روند هفتگی، تحلیل و مقایسه با هفتهٔ قبل از دادهٔ خودت.' },
+/** Section anchors that only exist on this page; everything else links out. */
+const LANDING_LINKS: SiteLink[] = [
+  { href: '#tools', label: 'امکانات' },
+  { href: '#how', label: 'چطور کار می‌کند' },
+  { href: '#faq', label: 'سؤال‌ها' },
+  { href: '/about', label: 'درباره' },
 ]
 
 const STEPS = [
@@ -67,23 +60,7 @@ export default function LandingPage() {
 
   return (
     <div className="lh-page" dir="rtl" ref={pageRef}>
-      <header className="lh-nav">
-        <a className="lh-brand" href="/" aria-label="زنترا ZENTRA">
-          <BrandMark size={30} />
-          <span>ZENTRA</span>
-        </a>
-        <nav className="lh-links" aria-label="بخش‌های صفحه">
-          <a href="#tools">امکانات</a>
-          <a href="#how">چطور کار می‌کند</a>
-          <a href="#faq">سؤال‌ها</a>
-        </nav>
-        <div className="lh-nav__actions">
-          <button className="lh-cta lh-cta--ghost" onClick={enterApp}>ورود</button>
-          <a className="lh-cta lh-cta--sm lh-cta--bright" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
-            <Download size={15} /> دانلود
-          </a>
-        </div>
-      </header>
+      <SiteNav links={LANDING_LINKS} />
 
       <main>
         {/* ---- hero ---- */}
@@ -231,15 +208,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="lh-foot">
-        <div className="lh-foot__brand"><BrandMark size={26} /><b>ZENTRA</b></div>
-        <nav className="lh-foot__links" aria-label="پیوندهای پاورقی">
-          <a href="#tools">امکانات</a>
-          <a href="#faq">سؤال‌ها</a>
-          <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer">انتشارها</a>
-        </nav>
-        <small>© ۱۴۰۴ زنترا · دفتر روزانهٔ شخصی</small>
-      </footer>
+      <SiteFoot />
     </div>
   )
 }

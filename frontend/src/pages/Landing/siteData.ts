@@ -1,0 +1,50 @@
+import {
+  Apple, CalendarCheck, ListChecks, Repeat, Timer, TrendingUp,
+} from 'lucide-react'
+
+/**
+ * Shared, component-free data for the public site. Kept out of the component
+ * files so each of those stays a single fast-refresh boundary.
+ */
+
+/** Every CTA on the public page funnels into the existing sign-in flow. */
+export const enterApp = () => { window.location.hash = 'login' }
+
+/** Published Windows builds live on GitHub Releases. */
+export const DOWNLOAD_URL = 'https://github.com/arshamsarlak-web/habitflow/releases'
+export const REPO_URL = 'https://github.com/arshamsarlak-web/habitflow'
+export const ISSUES_URL = `${REPO_URL}/issues`
+
+export type SiteLink = { href: string; label: string }
+
+/** Links shared by every footer. */
+export const FOOT_LINKS: SiteLink[] = [
+  { href: '/features', label: 'امکانات' },
+  { href: '/download', label: 'دانلود' },
+  { href: '/about', label: 'درباره' },
+  { href: '/feedback', label: 'بازخورد' },
+]
+
+/** The everyday toolkit, used by the home tour and the Features page alike. */
+export const TOOLS = [
+  { icon: Repeat, title: 'عادت‌ها', body: 'استریک، یادآور و ریتم روزانه با آیکون و رنگ دلخواه خودت.' },
+  { icon: ListChecks, title: 'چک‌لیست', body: 'کارهای امروز در یک فهرست کوتاه؛ تیک بزن و برو سراغ بعدی.' },
+  { icon: Timer, title: 'تمرکز', body: 'تایمر پومودورو با گزارش دقیقه‌ها و اتصال به عادت‌ها.' },
+  { icon: Apple, title: 'تغذیه', body: 'وعده‌ها، درشت‌مغذی‌ها و کالری روزانه بدون محاسبهٔ دستی.' },
+  { icon: CalendarCheck, title: 'برنامه‌ریز', body: 'روز و هفته‌ات را خودت بچین؛ کارهای انجام‌نشده به فردا می‌روند.' },
+  { icon: TrendingUp, title: 'گزارش‌ها', body: 'روند هفتگی، تحلیل و مقایسه با هفتهٔ قبل از دادهٔ خودت.' },
+]
+
+/**
+ * In-app navigation for site links: push the path and let App's existing
+ * popstate listener re-resolve the view, so moving between public pages never
+ * reloads the bundle. `href` stays a real path — opened in a new tab, or with
+ * JS off, it still lands on the right page.
+ */
+export function siteNavigate(href: string) {
+  if (window.location.pathname !== href) {
+    window.history.pushState(null, '', href)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    window.scrollTo(0, 0)
+  }
+}

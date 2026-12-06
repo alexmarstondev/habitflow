@@ -5,6 +5,10 @@ export type View =
   | 'challenges' | 'achievements' | 'focus' | 'connections'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'appearance' | 'leaderboard' | 'admin'
   | 'progress' | 'calories' | 'landing' | 'about'
+  // The public site's own pages (Features / Download / Feedback). They render
+  // outside the app shell, like `landing`, but are distinct destinations so
+  // each one has a shareable URL.
+  | 'features' | 'download' | 'feedback'
 
 export type NavItem = { view: View; icon: ZentraName; label: string; shortcut?: string }
 export type NavSection = { title?: string; view?: View; items: NavItem[] }
