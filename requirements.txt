@@ -4,4 +4,6 @@ python-telegram-bot[job-queue]==22.8
 uvicorn==0.52.3
 jdatetime==5.2.0
 tzdata==2025.2
+# Used unconditionally by backend/api.py (FastAPI TestClient + webhook checks).
+httpx==0.28.1
 pytest==8.3.4
