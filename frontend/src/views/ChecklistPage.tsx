@@ -30,16 +30,19 @@ function localIsoDate(): string {
 }
 
 function displayDate(date: string | undefined): { title: string; detail: string } {
-  if (!date) return { title: 'امروز', detail: '' }
+  const longDate = (iso: string) => new Intl.DateTimeFormat(PERSIAN_LATN, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(iso))
+  // Every branch must produce a Persian long date: an empty detail made the
+  // header fall back to the raw ISO `day` from the API (2026-12-07).
+  if (!date) return { title: 'امروز', detail: longDate(localIsoDate()) }
   const today = localIsoDate()
   const yesterday = addDays(today, -1)
   const tomorrow = addDays(today, 1)
-  if (date === today) return { title: 'امروز', detail: new Intl.DateTimeFormat(PERSIAN_LATN, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)) }
-  if (date === yesterday) return { title: 'دیروز', detail: '' }
-  if (date === tomorrow) return { title: 'فردا', detail: '' }
+  if (date === today) return { title: 'امروز', detail: longDate(date) }
+  if (date === yesterday) return { title: 'دیروز', detail: longDate(date) }
+  if (date === tomorrow) return { title: 'فردا', detail: longDate(date) }
   return {
     title: new Intl.DateTimeFormat(PERSIAN_LATN, { weekday: 'long' }).format(parseDay(date)),
-    detail: new Intl.DateTimeFormat(PERSIAN_LATN, { year: 'numeric', month: 'long', day: 'numeric' }).format(parseDay(date)),
+    detail: longDate(date),
   }
 }
 
@@ -227,6 +230,30 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
         />
       )}
 
+      {/* Quick add — first, because adding a task is the one action this page
+          exists for; it used to sit below the list where it read as an
+          afterthought. */}
+      <div className="checklist-add-row">
+        <input
+          ref={inputRef}
+          className="checklist-add-input"
+          aria-label="افزودن مورد به چک‌لیست"
+          value={newText}
+          onChange={(e) => setNewText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') addItem() }}
+          placeholder="وظیفه‌ای برای امروز داری؟ بنویس و Enter بزن…"
+          maxLength={200}
+          disabled={submitted}
+        />
+        <button
+          className="btn primary"
+          onClick={() => addItem()}
+          disabled={!newText.trim() || busy || submitted}
+        >
+          {busy ? '…' : <><Plus size={16} /> افزودن</>}
+        </button>
+      </div>
+
       {/* Items */}
       <div className="checklist-items" ref={listRef}>
         {items.length === 0 && !busy && (
@@ -303,28 +330,6 @@ export default function ChecklistPage({ selectedDate, onDateChange }: { selected
             </div>
           </div>
         ))}
-      </div>
-
-      {/* Add new item */}
-      <div className="checklist-add-row">
-        <input
-          ref={inputRef}
-          className="checklist-add-input"
-          aria-label="افزودن مورد به چک‌لیست"
-          value={newText}
-          onChange={(e) => setNewText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') addItem() }}
-          placeholder="وظیفه جدید اضافه کن…"
-          maxLength={200}
-          disabled={submitted}
-        />
-        <button
-          className="btn primary"
-          onClick={() => addItem()}
-          disabled={!newText.trim() || busy || submitted}
-        >
-          {busy ? '…' : <><Plus size={16} /> افزودن</>}
-        </button>
       </div>
 
       {pendingDelete && <Modal open onClose={() => setPendingDelete(null)} title="حذف مورد چک‌لیست">
