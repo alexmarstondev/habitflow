@@ -23,7 +23,7 @@ import { LineChart } from '../components/ui/charts/line-chart'
 import { Line } from '../components/ui/charts/line'
 import { XAxis } from '../components/ui/charts/x-axis'
 import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
-import { PERSIAN_LATN, formatNumber, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import { PERSIAN_LATN, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
 import {
   RADIO_STATE_EVENT,
   describeTrack,
@@ -167,9 +167,9 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const boardPercent = board && board.stats.total_items > 0
     ? percentOf(board.stats.completed_items, board.stats.total_items)
     : null
-  useCountThrough(boardPercent, '.home-status-pct', (v) => toFaDigits(String(Math.round(v))))
   // …and the hero ring's centre number ticks alongside it (the arc itself is
-  // CSS-transitioned in motion.css).
+  // CSS-transitioned in motion.css). The ring is the ONE place a percentage
+  // appears — the header, the bar and the counts report different things.
   useCountThrough(boardPercent, '.home-hero .ring strong', (v) => `${toFaDigits(String(Math.round(v)))}%`)
 
   const [lastSynced, setLastSynced] = useState(data)
@@ -315,11 +315,6 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
     pendingChecklist,
   })
 
-  const todayPercent = percentOf(stats.completed_items, stats.total_items)
-  const statusLine: ReactNode = stats.total_items > 0
-    ? <span>امروز <b className="home-status-pct">{toFaDigits(String(todayPercent))}</b>% پیش رفتی</span>
-    : 'امروزت رو شروع کن'
-
   // Today's real items — habits first, then checklist — as one ✓/○ list.
   const heroItems: { key: string; text: string; done: boolean; habitId?: string }[] = [
     ...board.habits.slice(0, 3).map((habit) => ({
@@ -344,7 +339,6 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         profile={profile}
         firstName={firstName}
         jalali={jalali}
-        statusLine={statusLine}
         level={level}
         streak={streak}
         unread={unread}
@@ -354,8 +348,6 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         onOpenNotifications={onOpenNotifications}
         onDateChange={onDateChange}
       />
-
-      {!guestMode && <HomeRadioCard />}
 
       <div className="home-grid">
         {/* The hero is the screen's one dominant surface, so it spans the full
@@ -375,51 +367,10 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
           level={level}
         />
 
-        <JourneyCard streak={streak} onNavigate={onNavigate} />
-
+        {/* Primary: the decision (one CTA) and the four doors. Everything
+            that reports a number lives in the hero above or the rail beside. */}
         <div className="home-primary">
-          <div className="home-today">
-            <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
-
-            <MetricRings rings={[
-              {
-                key: 'focus',
-                label: 'تمرکز',
-                // A 60-minute day is the reference target; without a session yet
-                // the honest answer is "nothing logged", not 0 of 60.
-                value: focus.today_minutes > 0 ? percentOf(focus.today_minutes, 60) : null,
-                caption: focus.today_minutes > 0
-                  ? `${toFaDigits(String(focus.today_minutes))} از 60 دقیقه`
-                  : 'هنوز ثبت نشده',
-              },
-              {
-                key: 'habits',
-                label: 'عادت‌ها',
-                value: stats.total_habits > 0 ? percentOf(stats.completed_habits, stats.total_habits) : null,
-                caption: stats.total_habits > 0
-                  ? `${toFaDigits(String(stats.completed_habits))} از ${toFaDigits(String(stats.total_habits))}`
-                  : 'هنوز عادتی نداری',
-              },
-              {
-                key: 'calories',
-                label: 'کالری',
-                value: calories != null && calorieTarget > 0 ? percentOf(calories, calorieTarget) : null,
-                caption: calories != null && calorieTarget > 0
-                  ? `${formatNumber(calories)} از ${formatNumber(calorieTarget)}`
-                  : 'کالری‌شمار فعال نیست',
-              },
-              {
-                key: 'checklist',
-                label: 'چک‌لیست',
-                value: board.checklist.length > 0
-                  ? percentOf(board.checklist.filter((item) => item.done).length, board.checklist.length)
-                  : null,
-                caption: board.checklist.length > 0
-                  ? `${toFaDigits(String(board.checklist.filter((item) => item.done).length))} از ${toFaDigits(String(board.checklist.length))}`
-                  : 'چک‌لیست خالی است',
-              },
-            ]} />
-          </div>
+          <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
 
           <QuickActions
             onNavigate={onNavigate}
@@ -431,8 +382,6 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         </div>
 
         <div className="home-rail">
-          <NextRewardCard level={level} onNavigate={onNavigate} />
-
           <MomentumCard
             streak={streak}
             best={profile.checkin_streak.best}
@@ -440,13 +389,15 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
             hasWeekData={week.length > 0}
           />
 
-          <HomeCozyCard />
-
           <WeeklyRhythm week={week} />
 
           <DailyNoteCard key={board.selected_date} date={board.selected_date} initial={board.note} />
 
           <RecentActivity groups={groups} today={board.today} onNavigate={onNavigate} />
+
+          {/* Radio sits last: it is the one feature with nowhere else to live,
+              but it must never outrank today's work. */}
+          {!guestMode && <HomeRadioCard />}
         </div>
       </div>
 
@@ -463,13 +414,12 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
    no level titles, no stock copy — name, numbers and the day selector only.
    ------------------------------------------------------------------------- */
 function HomeHeader({
-  profile, firstName, jalali, statusLine, level, unread, board,
+  profile, firstName, jalali, level, unread, board,
   selectedDateLabel, onNavigate, onOpenNotifications, onDateChange,
 }: {
   profile: { display_name: string; photo_url?: string | null; avatar_icon?: string | null }
   firstName: string
   jalali: string
-  statusLine: ReactNode
   level: LevelInfo
   streak: number
   unread: number
@@ -482,6 +432,10 @@ function HomeHeader({
   const viewingToday = board.selected_date === board.today
   return (
     <header className="home-header">
+      {/* The masthead owns the mountain artwork (the one place it exists) and
+          the greeting above it: content is lifted with z-index, the art is
+          masked so it fades out before the cards below. */}
+      <WelcomeArt />
       {/* Name comes from content (sr-only + the avatar), never an aria-label
           that can't contain the visible initials — keeps WCAG 2.5.3 intact. */}
       <button className="home-avatar-action" onClick={() => onNavigate('profile')}>
@@ -491,8 +445,12 @@ function HomeHeader({
       <div className="home-id">
         <h1>{firstName ? `خوش آمدی، ${firstName}` : 'خوش آمدی'}</h1>
         <p>
-          {statusLine}
-          {jalali && <span className="home-id-date">امروز {jalali}</span>}
+          {/* The date, never the progress: the hero ring already reports how
+              far today has come, and two percentages on one screen disagree
+              the moment either of them lags behind. */}
+          {viewingToday
+            ? (jalali && <span className="home-id-date">امروز {jalali}</span>)
+            : <span className="home-id-date">مرور {selectedDateLabel}</span>}
         </p>
       </div>
       <div className="home-meta">
@@ -567,7 +525,6 @@ function TodayHero({
           <ProgressBar
             label="پیشرفت امروز"
             value={percentOf(stats.completed_items, stats.total_items)}
-            showValue
           />
           <div className="hero-stats">
             <StatBlock label="تمرکز" value={<>{toFaDigits(String(focusMinutes))} دقیقه</>} />
@@ -632,89 +589,8 @@ function TodayHero({
 }
 
 /* -------------------------------------------------------------------------
-   2b — Journey: the single place the mountain artwork lives on Home. It is a
-   contained banner, never a page-wide wallpaper, and every figure is real.
-   ------------------------------------------------------------------------- */
-function JourneyCard({ streak, onNavigate }: {
-  streak: number
-  onNavigate: (view: View) => void
-}) {
-  return (
-    <section className="home-journey" aria-label="مسیر پیشرفت">
-      <div className="journey-art"><WelcomeArt /></div>
-      <div className="journey-copy">
-        <span className="home-label">مسیر تو</span>
-        <h2>هر قدم کوچک، تو را بالاتر می برد.</h2>
-        <p>
-          {streak > 0
-            ? `${toFaDigits(String(streak))} روز پیاپی تا امروز — همین مسیر را ادامه بده.`
-            : 'امروز اولین قدم همین مسیر را شروع کن.'}
-        </p>
-        <Button variant="secondary" className="journey-cta" onClick={() => onNavigate('progress')}>
-          ادامه مسیر
-        </Button>
-      </div>
-    </section>
-  )
-}
-
-/* The next level is a real reward: the remaining XP comes from the server's
-   level curve. No invented currency, no fake countdown. */
-function NextRewardCard({ level, onNavigate }: {
-  level: LevelInfo
-  onNavigate: (view: View) => void
-}) {
-  const remaining = Math.max(0, level.xp_for_next - level.xp_into_level)
-  return (
-    <section className="home-reward" aria-label="جایزه بعدی">
-      <span className="reward-icon"><ZentraIcon name="achievement" size={22} /></span>
-      <div className="reward-copy">
-        <span className="home-label">جایزه بعدی</span>
-        <b>مرحلهٔ بعدی</b>
-        <small>{toFaDigits(String(remaining))} XP تا مرحله بعد</small>
-      </div>
-      <button className="reward-link" type="button"
-        onClick={() => onNavigate('achievements')} aria-label="دستاوردها">›</button>
-    </section>
-  )
-}
-
-/* -------------------------------------------------------------------------
    3 — Next action: exactly one primary CTA, derived from real state.
    ------------------------------------------------------------------------- */
-/* -------------------------------------------------------------------------
-   Today's score — four rings, one hue each. Four identical green circles read as
-   one number repeated; giving each domain its own colour is what makes the row
-   scannable. Every figure is real data, and a metric with no denominator yet is
-   reported as "not started" rather than drawn as 0%.
-   ------------------------------------------------------------------------- */
-type MetricRing = {
-  key: 'focus' | 'habits' | 'calories' | 'checklist'
-  label: string
-  value: number | null
-  caption: string
-}
-
-function MetricRings({ rings }: { rings: MetricRing[] }) {
-  return (
-    <div className="home-metrics">
-      {rings.map((ring) => (
-        <div key={ring.key} className={`metric-card is-${ring.key}`}>
-          {ring.value == null
-            /* role="img" because aria-label is prohibited on a bare div — the
-               same shape ProgressRing uses, so the empty state is announced
-               instead of being an unnamed node. */
-            ? <div className="metric-empty" role="img" aria-label={`${ring.label}: هنوز داده‌ای ثبت نشده`} />
-            : <ProgressRing value={ring.value} size={78} label={ring.label} />}
-          <div className="metric-copy">
-            <b>{ring.label}</b>
-            <small>{ring.caption}</small>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
 
 function NextActionCard({ action, onRun, busy }: { action: NextAction; onRun: () => void; busy: boolean }) {
   return (
@@ -1008,37 +884,6 @@ function HomeRadioCard() {
           {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
         </button>
       </div>
-    </section>
-  )
-}
-
-/* -------------------------------------------------------------------------
-   Home — the day's verse: a couplet from the public-domain Persian canon,
-   rotated deterministically by the calendar day. Real literature with real
-   attribution — never generated filler.
-   ------------------------------------------------------------------------- */
-const HOME_VERSES: { text: string; by: string }[] = [
-  { text: 'بنی‌آدم اعضای یک پیکرند / که در آفرینش ز یک گوهرند', by: 'سعدی' },
-  { text: 'بیا تا قدر یکدیگر بدانیم / که تا ناگه ز یکدیگر نمانیم', by: 'مولانا' },
-  { text: 'الا یا ایها الساقی ادر کأساً و ناولها / که عشق آسان نمود اول ولی افتاد مشکل‌ها', by: 'حافظ' },
-  { text: 'عبادت به جز خدمت خلق نیست / به تسبیح و سجاده و دلق نیست', by: 'سعدی' },
-  { text: 'میازار موری که دانه‌کش است / که جان دارد و جان شیرین خوش است', by: 'فردوسی' },
-  { text: 'اگر آن ترک شیرازی به دست آرد دل ما را / به خال هندویش بخشم سمرقند و بخارا را', by: 'حافظ' },
-]
-
-// Resolved once at module load (never inside render — the suite forbids
-// impure calls there); one verse per calendar day.
-const HOME_VERSE_INDEX = Math.floor(Date.now() / 86_400_000) % HOME_VERSES.length
-
-function HomeCozyCard() {
-  const verse = HOME_VERSES[HOME_VERSE_INDEX]
-  return (
-    <section className="home-cozy" aria-label="مصرع امروز">
-      <span className="home-label">یک مصرع برای امروز</span>
-      <blockquote>
-        <p>{verse.text}</p>
-        <footer>— {verse.by}</footer>
-      </blockquote>
     </section>
   )
 }
