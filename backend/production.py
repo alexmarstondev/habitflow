@@ -90,8 +90,11 @@ def bot_thread_main() -> None:
 
 def run_http_server() -> None:
     port = int(os.getenv("PORT", "8000"))
-    logger.info("[HTTP] Starting HTTP server on 0.0.0.0:%s", port)
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+    # The desktop bundle sets HOST=127.0.0.1 so local data never leaves the
+    # machine; server deployments keep the historical 0.0.0.0 default.
+    host = os.getenv("HOST", "0.0.0.0")
+    logger.info("[HTTP] Starting HTTP server on %s:%s", host, port)
+    uvicorn.run(app, host=host, port=port, log_level="info")
 
 
 def main() -> None:

@@ -79,7 +79,11 @@ ALLOW_NEW_DATA = os.getenv(
     "HABITFLOW_ALLOW_NEW_DATA",
     "false" if DATA_DIR == Path("/data") else "true",
 ).lower() == "true"
-LOG_FILE = BASE_DIR / "habitflow.log"
+# The log lives next to the code by default (dev/tests). The desktop bundle
+# points it elsewhere via HABITFLOW_LOG_FILE — it must NEVER be written inside
+# DATA_DIR, because load_data() treats a non-empty data directory as a safety
+# violation and refuses to run.
+LOG_FILE = Path(os.getenv("HABITFLOW_LOG_FILE", str(BASE_DIR / "habitflow.log")))
 DATA_LOCK = threading.RLock()
 LAST_SAVE_AT: Optional[str] = None
 LAST_BACKUP_AT: Optional[str] = None

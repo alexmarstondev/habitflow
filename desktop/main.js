@@ -2,24 +2,31 @@
  * ZENTRA desktop shell (Windows-first, works on macOS/Linux too).
  *
  * What it does:
- *  1. Serves the built web app (frontend/dist) from 127.0.0.1 on an ephemeral
+ *  1. Starts the bundled backend (backend-dist/zentra-backend.exe — a
+ *     PyInstaller build of the FastAPI app) against a persistent data folder
+ *     in userData, and waits for its health check, so users never install
+ *     Python. Set ZENTRA_API_BASE to point at an external backend instead
+ *     (dev/QA), which skips the spawn entirely.
+ *  2. Serves the built web app (frontend/dist) from 127.0.0.1 on an ephemeral
  *     port — the exact same bundle the web app ships, no second UI codebase.
- *  2. Proxies every /api request to the backend (default
- *     http://127.0.0.1:8000, override with ZENTRA_API_BASE) — the desktop
- *     equivalent of tools/serve_local.py, so no CORS setup is needed.
- *  3. Opens the app in a normal BrowserWindow (min 1000x680, 1280x800 default).
+ *  3. Proxies every /api request to that backend — the desktop equivalent of
+ *     tools/serve_local.py, so no CORS setup is needed.
+ *  4. Opens the app in a normal BrowserWindow (min 1000x680, 1280x800 default).
  *
- * Security: loopback-only server, contextIsolation on, sandbox on, no node
- * integration in the page, single-instance lock.
+ * Security: loopback-only server and loopback-only backend, contextIsolation
+ * on, sandbox on, no node integration in the page, single-instance lock.
  */
 'use strict'
 
-const { app, BrowserWindow, ipcMain, shell, Tray, Menu, globalShortcut, nativeImage } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, shell, Tray, Menu, globalShortcut, nativeImage } = require('electron')
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawn } = require('node:child_process')
 
-const API_BASE = (process.env.ZENTRA_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+// Externally managed backend (dev/QA); otherwise we run the bundled one.
+const EXTERNAL_API = process.env.ZENTRA_API_BASE ? process.env.ZENTRA_API_BASE.replace(/\/+$/, '') : null
+let apiBase = EXTERNAL_API || 'http://127.0.0.1:8000'
 // Packaged builds ship their own copy (copied by copy-dist.js before
 // electron-builder runs — builder cannot reach ../ paths); dev runs use the
 // real build output next to the desktop folder.
@@ -66,7 +73,7 @@ function sendFile(res, filePath) {
 
 /** Proxy /api/* to the backend, streaming the response straight through. */
 function proxyApi(req, res) {
-  const target = new URL(req.url, API_BASE)
+  const target = new URL(req.url, apiBase)
   const upstream = http.request(
     target,
     {
@@ -83,7 +90,7 @@ function proxyApi(req, res) {
       res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' })
     }
     res.end(JSON.stringify({
-      detail: `backend unreachable at ${API_BASE} — start the API server first`,
+      detail: `backend unreachable at ${apiBase} — the local service may be restarting`,
     }))
   })
   req.pipe(upstream)
@@ -117,6 +124,218 @@ function createServer() {
       res.end('not found')
     })
   })
+}
+
+/* ------------------------------------------------------------------
+   Bundled backend lifecycle.
+
+   Packaged builds ship the FastAPI app as backend/zentra-backend.exe
+   (PyInstaller one-file, extraResources in package.json). We spawn it
+   against a persistent data folder in userData, wait for /api/health,
+   and restart it if it dies — so the whole product runs offline with no
+   Python install. ZENTRA_API_BASE skips all of this (external backend).
+   ------------------------------------------------------------------ */
+const net = require('node:net')
+const { spawnSync } = require('node:child_process')
+
+let backendProcess = null
+let backendStopping = false
+let backendRetries = 0
+
+/**
+ * If Electron was force-killed (or crashed), the bundled backend can survive
+ * as an orphan and write to the same data file as the next instance — that is
+ * a real lost-update risk. The inner one-file PID is not the PID we spawned,
+ * so we reap by executable name; the single-instance lock guarantees any
+ * zentra-backend.exe belongs to us, and the image name never matches a
+ * developer's `uvicorn` process.
+ */
+function reapOrphanBackend() {
+  if (process.platform !== 'win32') return
+  const found = spawnSync('tasklist', ['/FI', 'IMAGENAME eq zentra-backend.exe', '/FO', 'CSV', '/NH'], {
+    windowsHide: true,
+    encoding: 'utf8',
+  })
+  if (found.status !== 0 || !found.stdout.includes('zentra-backend.exe')) return
+  console.log('[zentra-desktop] reaping orphaned backend process(es)')
+  spawnSync('taskkill', ['/IM', 'zentra-backend.exe', '/F'], { windowsHide: true })
+}
+
+function bundledBackendPath() {
+  const base = app.isPackaged ? process.resourcesPath : __dirname
+  return path.join(base, 'backend-dist', process.platform === 'win32' ? 'zentra-backend.exe' : 'zentra-backend')
+}
+
+/** Ask the OS for a free loopback port, then release it for the backend. */
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer()
+    probe.unref()
+    probe.on('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address()
+      probe.close(() => resolve(port))
+    })
+  })
+}
+
+function backendHealth(port, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/api/health', timeout: timeoutMs }, (res) => {
+      res.resume()
+      resolve(res.statusCode === 200)
+    })
+    req.on('error', () => resolve(false))
+    req.on('timeout', () => { req.destroy(); resolve(false) })
+  })
+}
+
+async function waitForBackend(port, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await backendHealth(port)) return true
+    if (backendProcess && backendProcess.exitCode !== null) return false
+    await new Promise((r) => setTimeout(r, 400))
+  }
+  return false
+}
+
+/**
+ * Start the bundled backend. Resolves with the port on success; rejects with
+ * a user-readable message (including backend stderr) on failure.
+ */
+async function startBackend() {
+  const exe = bundledBackendPath()
+  if (!fs.existsSync(exe)) {
+    throw new Error(`backend executable missing: ${exe}`)
+  }
+  backendStopping = false
+  const port = await getFreePort()
+  const dataDir = path.join(app.getPath('userData'), 'data')
+  fs.mkdirSync(dataDir, { recursive: true })
+  reapOrphanBackend()
+
+  const env = {
+    ...process.env,
+    PORT: String(port),
+    HOST: '127.0.0.1',
+    HABITFLOW_DATA_DIR: dataDir,
+    // Keep the log out of the data dir — the store treats a non-empty data
+    // directory as a safety violation. userData/logs survives restarts.
+    HABITFLOW_LOG_FILE: path.join(app.getPath('userData'), 'logs', 'zentra.log'),
+    // No bot token in the desktop bundle; Telegram polling stays off.
+    BOT_TOKEN: '',
+    PYTHONUTF8: '1',
+  }
+  const logs = []
+  const remember = (chunk) => {
+    const text = String(chunk)
+    logs.push(text)
+    if (logs.length > 60) logs.shift()
+    process.stdout.write(`[zentra-backend] ${text}`)
+  }
+
+  console.log(`[zentra-desktop] starting backend ${exe} on 127.0.0.1:${port} (data: ${dataDir})`)
+  backendProcess = spawn(exe, [], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+  backendProcess.stdout.on('data', remember)
+  backendProcess.stderr.on('data', remember)
+  try {
+    fs.writeFileSync(
+      path.join(app.getPath('userData'), 'zentra-backend.pid'),
+      JSON.stringify({ pid: backendProcess.pid, port, startedAt: new Date().toISOString() }),
+    )
+  } catch (err) {
+    console.error('[zentra-desktop] could not record backend pid:', err.message)
+  }
+
+  backendProcess.on('error', (err) => {
+    console.error('[zentra-desktop] backend spawn failed:', err.message)
+  })
+  backendProcess.on('exit', (code, signal) => {
+    const wasStopping = backendStopping
+    backendProcess = null
+    if (wasStopping) return
+    console.error(`[zentra-desktop] backend exited unexpectedly (code=${code} signal=${signal})`)
+    if (backendRetries < 3) {
+      backendRetries += 1
+      const delay = 500 * backendRetries
+      console.log(`[zentra-desktop] restarting backend (attempt ${backendRetries}/3) in ${delay}ms`)
+      setTimeout(() => {
+        if (backendStopping) return
+        startBackend().catch((err) => reportBackendFailure(err))
+      }, delay)
+    } else {
+      reportBackendFailure(new Error(
+        `backend kept crashing (last exit code ${code})\n\n${logs.slice(-20).join('')}`,
+      ))
+    }
+  })
+
+  const healthy = await waitForBackend(port, 45000)
+  if (!healthy) {
+    const detail = logs.slice(-20).join('')
+    stopBackend()
+    throw new Error(`backend did not become healthy on 127.0.0.1:${port}\n\n${detail}`)
+  }
+
+  apiBase = `http://127.0.0.1:${port}`
+  backendRetries = 0
+  console.log(`[zentra-desktop] backend healthy at ${apiBase}`)
+  return apiBase
+}
+
+/** Last-resort, user-visible failure path — never swallowed. */
+function reportBackendFailure(err) {
+  console.error('[zentra-desktop] backend failure:', err.message)
+  if (app.isQuittingDialogShown) return
+  app.isQuittingDialogShown = true
+  void dialog.showMessageBox({
+    type: 'error',
+    title: 'Zentra — خطای سرویس محلی',
+    message: 'سرویس محلی زنترا راه‌اندازی نشد.',
+    detail: String(err.message || err).slice(0, 3000),
+    buttons: ['خروج', 'تلاش دوباره'],
+    defaultId: 1,
+    cancelId: 0,
+  }).then((result) => {
+    app.isQuittingDialogShown = false
+    if (result.response === 1) {
+      backendRetries = 0
+      startBackend().catch((e) => reportBackendFailure(e))
+    } else {
+      app.quit()
+    }
+  })
+}
+
+/**
+ * Kill a spawned process and its children. On Windows, PyInstaller one-file
+ * apps run as bootloader -> inner interpreter: killing only the parent leaves
+ * the real backend orphaned and writing to the data file, so we must take
+ * down the whole tree.
+ */
+function killProcessTree(pid) {
+  if (!pid) return
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true })
+    return
+  }
+  try { process.kill(pid) } catch { /* already gone */ }
+}
+
+function stopBackend() {
+  backendStopping = true
+  if (backendProcess && backendProcess.exitCode === null) {
+    try {
+      killProcessTree(backendProcess.pid)
+    } catch (err) {
+      console.error('[zentra-desktop] backend kill failed:', err.message)
+    }
+  }
+  backendProcess = null
+  try {
+    fs.rmSync(path.join(app.getPath('userData'), 'zentra-backend.pid'), { force: true })
+  } catch { /* nothing recorded */ }
 }
 
 let mainWindow = null
@@ -363,19 +582,37 @@ if (!gotLock) {
     }
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     if (!fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
       console.error('[zentra-desktop] frontend/dist not found — run `npm run build` in frontend/ first.')
       app.quit()
       return
     }
     const splash = createSplash()
+
+    if (EXTERNAL_API) {
+      // Dev/QA: an explicitly configured external backend, no spawn.
+      console.log(`[zentra-desktop] using external backend ${apiBase}`)
+    } else if (app.isPackaged || process.env.ZENTRA_BUNDLED_BACKEND === '1') {
+      try {
+        await startBackend()
+      } catch (err) {
+        if (splash && !splash.isDestroyed()) splash.close()
+        reportBackendFailure(err)
+        return
+      }
+    } else {
+      // Dev without configuration keeps the historical workflow: an
+      // external API server on :8000 (backend/main.py or uvicorn).
+      console.log(`[zentra-desktop] dev mode — expecting external backend at ${apiBase}`)
+    }
+
     const server = createServer()
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address()
       const baseURL = `http://127.0.0.1:${port}/`
       console.log(`[zentra-desktop] serving ${DIST_DIR}`)
-      console.log(`[zentra-desktop] backend ${API_BASE}`)
+      console.log(`[zentra-desktop] backend ${apiBase}`)
       console.log(`[zentra-desktop] READY ${baseURL}`)
       createMainWindow(baseURL, splash)
       createTray()
@@ -402,6 +639,17 @@ if (!gotLock) {
       // ZENTRA_OVERLAY=1 opens the overlay at startup (dev/QA convenience —
       // normally the user opens it from the player bar).
       if (process.env.ZENTRA_OVERLAY) createOverlayWindow(baseURL)
+      // ZENTRA_QUIT_AFTER_MS=<ms> (dev/QA): quit gracefully after a delay so
+      // the full shutdown path (window close, before-quit, backend stop) can
+      // be exercised without a human. Never set in normal use.
+      const quitAfter = Number(process.env.ZENTRA_QUIT_AFTER_MS)
+      if (Number.isFinite(quitAfter) && quitAfter > 0) {
+        setTimeout(() => {
+          console.log('[zentra-desktop] QA timer: graceful quit')
+          appQuitting = true
+          app.quit()
+        }, quitAfter)
+      }
     })
     server.on('error', (err) => {
       console.error('[zentra-desktop] server failed:', err.message)
@@ -415,7 +663,10 @@ if (!gotLock) {
     if (process.platform === 'darwin') return
     if (appQuitting) app.quit()
   })
-  app.on('before-quit', () => { appQuitting = true })
+  app.on('before-quit', () => {
+    appQuitting = true
+    stopBackend()
+  })
   app.on('activate', () => {
     if (mainWindow === null && BrowserWindow.getAllWindows().length === 0) app.quit()
     else showMainWindow()

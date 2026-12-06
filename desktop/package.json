@@ -1,6 +1,6 @@
 {
   "name": "zentra-desktop",
-  "version": "1.0.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "description": "Zentra Windows/desktop shell — runs the built web app locally with an /api proxy",
   "main": "main.js",
@@ -24,6 +24,15 @@
       "main.js",
       "preload.js",
       "dist/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "backend-dist",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "win": {
       "target": [
