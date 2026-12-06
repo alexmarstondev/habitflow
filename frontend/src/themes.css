@@ -375,7 +375,7 @@
   --on-accent:#241b3d;--success:#68e0a0;--warning:#ff9966;--danger:#ff6b81;--info:#6edbff;
   --heat-0:#30234e;--heat-1:#594518;--heat-2:#a8751c;--heat-3:#d6a62f;--heat-4:#ffe27a;
   --chart-1:#ffcc4d;--chart-2:#68e0a0;--chart-3:#c59cff;--radius:5px;--radius-lg:7px;--radius-sm:3px;
-  --font-sans:'Courier New',monospace;--font-display:'Courier New',monospace;
+  --font-sans:'Courier New','Vazirmatn',monospace;--font-display:'Courier New','Vazirmatn',monospace;
 }
 [data-theme='pixel'] .card,[data-theme='pixel'] .btn,[data-theme='pixel'] button,
 [data-theme='pixel'] input{border-radius:var(--radius)!important}

@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Estedad:wght@400;500;600;700;800&family=Vazirmatn:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=DM+Mono:wght@400;500&family=Rajdhani:wght@500;600;700&display=swap');
+/* Local bundles first: the desktop app is offline-first, and the old Google
+   Fonts stream silently degraded to system fonts without a network. */
+@import './fonts.css';
 
 :root {
   --font-body: var(--font-sans);
