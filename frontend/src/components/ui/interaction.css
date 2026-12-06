@@ -226,6 +226,26 @@
     box-shadow 220ms ease;
 }
 
+/* --- theme change: one-shot accent bloom --------------------------------
+   The recolour above stays subtle; this is the moment that says "the theme
+   just changed". Mounted by theme.ts after the swap, so --accent is already
+   the NEW theme's colour; timer-removed in JS, no listeners here.
+   Reduced motion: never mounted (theme.ts gate) and collapsed to 1ms by the
+   global block below anyway. */
+.theme-sweep {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background: var(--accent);
+  animation: theme-sweep 700ms cubic-bezier(.65, 0, .35, 1) forwards;
+}
+@keyframes theme-sweep {
+  0%   { clip-path: circle(0% at 50% 42%); opacity: .92; }
+  55%  { clip-path: circle(150% at 50% 42%); opacity: .92; }
+  100% { clip-path: circle(150% at 50% 42%); opacity: 0; }
+}
+
 /* --- one authoritative reduced-motion block ------------------------------ */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

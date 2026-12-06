@@ -97,6 +97,7 @@ function writeStorage(key: string, value: string): void {
 }
 
 const THEME_TRANSITION_MS = 240
+const THEME_SWEEP_MS = 700
 /** The very first paint must not ease in from the stylesheet defaults. */
 let themeSeen = false
 
@@ -124,6 +125,17 @@ function transitionToTheme(theme: ThemeId): void {
   void root.getBoundingClientRect()
   apply()
   window.setTimeout(() => root.classList.remove('theme-transition'), THEME_TRANSITION_MS)
+
+  // One-shot accent bloom: the NEW theme's accent washes out from the centre
+  // and dissolves, so a theme change always announces itself. Mounted after
+  // apply() so var(--accent) is already the new colour; removal is timer-driven
+  // (animationend does not fire in jsdom) and stacking sweeps are dropped.
+  document.querySelectorAll('.theme-sweep').forEach((node) => node.remove())
+  const sweep = document.createElement('div')
+  sweep.className = 'theme-sweep'
+  sweep.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(sweep)
+  window.setTimeout(() => sweep.remove(), THEME_SWEEP_MS)
 }
 
 export function getStoredTheme(): ThemeId {
