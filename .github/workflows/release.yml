@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
     env:
       # Tests and the backend boot must never touch a shared data file.
-      HABITFLOW_DATA_DIR: ${{ runner.temp }}\zdata-ci
+      HABITFLOW_DATA_DIR: ${{ github.workspace }}\zdata-ci
       BOT_TOKEN: ""
     steps:
       - uses: actions/checkout@v4
