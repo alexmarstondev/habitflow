@@ -2330,3 +2330,65 @@ Lofi Girl's own stream was deliberately NOT used (licensing).
 3. Re-verify production only if Railway access returns; keep deploy BLOCKED;
    never claim device verification; final report classifies every item
    VERIFIED / FIXED BUT NOT DEVICE-VERIFIED / BLOCKED / NOT IMPLEMENTED.
+
+## P. Alpha release mission — status (2026-12-06, آذر ۱۴۰۵)
+
+Mission: a polished, stable, publicly downloadable Windows Alpha plus a
+professional website. Work resumed from §O; every change keeps the repo green
+(lint / build / vitest / pytest) and honest (no fake data, no premature
+claims).
+
+### Delivered (pushed commits)
+
+| Commit | What |
+| --- | --- |
+| `5d1c2be` | Website homepage rebuilt from scratch (`LandingPage.tsx`, old `sections/` deleted) |
+| `69e7b3e` | Sign-in rebuilt as a Discord-style centered auth canvas |
+| `f5d8aa4` | Single front door: `/`, `/landing`, unknown anonymous routes → LandingPage |
+| `1867912` | Offline desktop: FastAPI backend bundled via PyInstaller one-file |
+| `7ea6abd` | Packaged-path fix + file logging (`userData/logs`) |
+| `0aa54b8` | Official icon assets (`desktop/build/icon.ico`) |
+| `e3d2f16` | In-app Home Page: 13 surfaces → one calm daily overview (−375 lines) |
+| `5923d4b` | Site pages: Features / Download / About / Feedback + shared chrome |
+| `f6d8e79`, `5eea920`, `fc9c36d` | GitHub Actions `release.yml` (gates → bundle → NSIS → SHA-256 → opt-in publish) |
+| `fe7e5c9` | Docs: README, INSTALL, ALPHA_NOTES, KNOWN_ISSUES, RELEASE, QA_MATRIX |
+
+### Key decisions
+
+- **Repo is PUBLIC** (owner-approved visibility flip) — releases and Issues
+  are reachable by the public; the Download button points at
+  `…/habitflow/releases`.
+- **Publishing is never implicit**: `release.yml` builds on `workflow_dispatch`
+  or a `v*` tag; the GitHub Release is created only with `publish=true` or a
+  tag push, and only with explicit approval.
+- Version source of truth = `desktop/package.json` (`0.1.0-alpha.N`); a vitest
+  guard fails if the site's Download page drifts (read via `import.meta.glob`
+  because CI typechecks with browser types only).
+- `requirements.txt` now declares `httpx` (already imported by `api.py`).
+
+### Verification snapshot (detail: `docs/QA_MATRIX.md`)
+
+- Browser-VERIFIED: homepage, sign-in, Home redesign, 4 site pages, SPA
+  navigation, feedback form, anonymous front door — desktop + 390 px,
+  midnight + light themes, 0 px overflow.
+- Packaged-VERIFIED: offline boot 8.6 s, guest CRUD persistence, crash restart
+  ~1 s, orphan reap, clean quit, file logs; installer 129.8 MB with icon.
+- CI: frontend gates green on runner; full release run builds installer +
+  SHA-256 as artifact.
+
+### Blocked (unchanged)
+
+Railway production deploy (OAuth 403 / no `RAILWAY_TOKEN`); Telegram
+end-to-end (rotate the invalid token); code signing (SmartScreen documented
+instead); Android device verification + signed AAB + Google sign-in +
+Firebase; `websearch` quota (402).
+
+### Next steps (after P)
+
+1. Explicit approval → publish `v0.1.0-alpha.1` release, then anonymous
+   download end-to-end + checksum check.
+2. New features: Daily Planner, Goals, Weekly Review, Life Areas.
+3. Deferred: Android widget completion, global `Ctrl+Shift+Z`, autostart,
+   media keys; PostgreSQL migration.
+4. Final report: classify every item VERIFIED / FIXED BUT NOT
+   DEVICE-VERIFIED / BLOCKED / NOT IMPLEMENTED.
