@@ -32,7 +32,7 @@ Last updated: 2026-12-06 (آذر ۱۴۰۵).
 | Crash restart (3 attempts) | killed backend mid-run | VERIFIED (restarted in ~1 s, attempt 1/3) |
 | Orphan reaping / full kill-tree on quit | `taskkill /IM` + `/T /F`; process count after quit | VERIFIED (0 Zentra, 0 backend after graceful quit) |
 | File logging (`userData/logs`) | `zentra.log`, `zentra-desktop.log` (1 MB cap) | VERIFIED |
-| Clean-install path (fresh machine state) | installer run with default settings | FIXED BUT NOT DEVICE-VERIFIED — installer itself was exercised on this machine, not a pristine VM |
+| Clean-install path (fresh machine state) | ran `Zentra-Setup-0.1.0-alpha.1.exe /S`, booted the installed copy, health 200 in 6 s, quit, checked processes + userData | VERIFIED on this machine (not a pristine VM — documented as the remaining gap) |
 | SmartScreen behaviour | cannot be forced without a signed/unsigned pair | DOCUMENTED in `docs/INSTALL.md` (not code-signed) |
 
 ## 3. Public website (browser QA)
@@ -53,8 +53,8 @@ Last updated: 2026-12-06 (آذر ۱۴۰۵).
 | Check | Method | Result |
 | --- | --- | --- |
 | Repo public (downloads/issues reachable) | `gh repo view --json visibility` | VERIFIED (`PUBLIC`) |
-| GitHub Actions workflow parses & runs | `gh workflow run release.yml -f publish=false` | VERIFIED (frontend gates green on runner; see run for full status) |
-| Artifact upload without publishing | same run, `publish=false` | see current run |
+| GitHub Actions workflow parses & runs | `gh workflow run release.yml -f publish=false` | VERIFIED (run 47685052884, conclusion=success: frontend gates, backend pytest, PyInstaller, NSIS pack, version guard, SHA-256) |
+| Artifact upload without publishing | same run, `publish=false` | VERIFIED (`zentra-windows-installer`, 106.5 MB, no release created) |
 | Published release end-to-end (anonymous download) | pending approval — requires an actual release | BLOCKED (awaiting explicit approval to publish) |
 
 ## 5. Blocked / deferred (summary)
