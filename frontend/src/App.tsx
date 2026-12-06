@@ -506,7 +506,6 @@ const activeNav = navOwner(view)
     }
     switch (view) {
       case 'dashboard': return <Dashboard onNavigate={navigate} data={dashboard} loading={loading} unread={unread}
-        guestMode={guestMode}
         selectedDate={selectedDate} onDateChange={setSelectedDate} onAddHabit={() => setAddOpen(true)}
         onOpenNotifications={() => setNotifOpen(true)} onDashboardChanged={setDashboard} />
       case 'habits': return <HabitsToday />
@@ -647,7 +646,7 @@ const activeNav = navOwner(view)
 
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={16} /></button>}
 
-      {guestMode && <div className="guest-banner"><span>حالت آزمایشی فعال است؛ Focus آزاد است و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { window.location.hash = 'login'; void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
+      {guestMode && <div className="guest-banner"><span>حالت مهمان فعال است؛ تمرکز و رادیو آزادند و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { window.location.hash = 'login'; void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
       <main className={`os-content ${guestMode ? 'guest-mode' : ''}`}>
         <div key={view} className="view-enter">
           <Suspense fallback={<PageSkeleton title stats />}>{currentView()}</Suspense>
@@ -656,10 +655,11 @@ const activeNav = navOwner(view)
       <FocusWidget onNavigate={navigate} />
     </div>
 
-    {/* The shell's boot animation used to leave an identity transform behind
-        (see .os-shell in os.css), which captured this fixed bar — fixed at the
-        root now. Guests stay locked out, matching the guest banner's promise. */}
-    {!guestMode && <RadioPlayer />}
+    {/* Fixed at the root: the shell's boot animation used to leave an identity
+        transform behind (see .os-shell in os.css), which captured this bar.
+        Guests get the radio too — it is a public stream, and the desktop shell
+        opens as a guest, so gating it hid the feature entirely. */}
+    <RadioPlayer />
 
     {!onboardingDone && onboardingResolved && <Onboarding onDone={finishOnboarding} />}
 

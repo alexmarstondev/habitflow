@@ -45,8 +45,6 @@ type Props = {
   onAddHabit?: () => void
   onOpenNotifications?: () => void
   onDashboardChanged?: (data: DashboardResponse) => void
-  /** Guests get the radio card stripped — the guest banner promises no extras. */
-  guestMode?: boolean
 }
 
 function shiftDate(date: string, amount: number): string {
@@ -137,7 +135,7 @@ function dayLabel(dateKey: string, today: string): string {
   return value.toLocaleDateString(PERSIAN_LATN, { month: 'long', day: 'numeric' })
 }
 
-export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onOpenNotifications, onDashboardChanged, guestMode = false }: Props) {
+export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onOpenNotifications, onDashboardChanged }: Props) {
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [actionError, setActionError] = useState('')
   const [completing, setCompleting] = useState(false)
@@ -396,8 +394,10 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
           <RecentActivity groups={groups} today={board.today} onNavigate={onNavigate} />
 
           {/* Radio sits last: it is the one feature with nowhere else to live,
-              but it must never outrank today's work. */}
-          {!guestMode && <HomeRadioCard />}
+              but it must never outrank today's work. Shown to guests as well —
+              the desktop shell opens as a guest, so hiding it hid the radio
+              from the app's default audience entirely. */}
+          <HomeRadioCard />
         </div>
       </div>
 
