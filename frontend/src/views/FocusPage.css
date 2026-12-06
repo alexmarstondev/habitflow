@@ -153,6 +153,22 @@
 .focus-soundscape{display:grid;gap: var(--sp-10);padding: var(--sp-16);align-content:start;border-radius:var(--radius-lg)}
 .fs-head{display:flex;align-items:center;gap: var(--sp-8);font-size: var(--font-size-body);color:var(--ink)}
 .fs-head b{font-family:var(--font-display)}
+/* 24/7 radio, part of the soundscape panel. */
+.fs-radio{display:grid;gap: var(--sp-8);padding-bottom: var(--sp-10);border-bottom:1px solid var(--line-soft)}
+.fs-radio-head{display:flex;align-items:center;gap: var(--sp-6);color:var(--ink);font-size: var(--font-size-caption);font-weight:700}
+.fs-radio-head svg{color:var(--accent-bright)}
+.fs-radio-live{display:inline-flex;align-items:center;gap:5px;margin-inline-start:auto;color:var(--muted);font-size: var(--font-size-micro-9);font-weight:700;letter-spacing:.06em}
+.fs-radio-live i{width:6px;height:6px;border-radius:50%;background:var(--accent-bright);box-shadow:0 0 8px color-mix(in srgb, var(--accent) 60%, transparent)}
+.fs-radio-stations{display:flex;flex-wrap:wrap;gap: 6px}
+.fs-radio-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-pill);font-size: var(--font-size-micro-10);font-weight:700;cursor:pointer;transition:color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard)}
+.fs-radio-chip:hover{color:var(--ink);border-color:color-mix(in srgb, var(--accent) 45%, var(--line))}
+.fs-radio-chip.active{color:var(--ink);background:color-mix(in srgb, var(--accent) 14%, var(--surface-2));border-color:color-mix(in srgb, var(--accent-bright) 60%, transparent)}
+.fs-radio-mark{font-size: var(--font-size-micro-10);line-height:1}
+.fs-radio-bar{display:flex;align-items:center;gap: var(--sp-8);padding: 6px 8px;background:var(--surface-2);border:1px solid var(--line);border-radius: var(--radius-sm)}
+.fs-radio-bar .rp-play{width:34px;height:34px;flex:none}
+.fs-radio-copy{display:grid;gap:1px;flex:1;min-width:0}
+.fs-radio-copy b{color:var(--ink);font-size: var(--font-size-caption);font-weight:800}
+.fs-radio-copy small{color:var(--muted);font-size: var(--font-size-micro-9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap: var(--sp-8)}
 .fs-tile{
   /* Grid rather than an absolutely-positioned action strip: the strip sat on top

@@ -38,6 +38,7 @@ import { useConfirm } from '../components/ui/ConfirmDialog'
 import { Modal } from '../components/ui/Modal'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { DailyReportDialog } from '../components/DailyReportDialog'
+import { RadioSection } from '../components/radio/RadioSection'
 import './FocusPage.css'
 import { Slider } from '../components/ui/Slider'
 
@@ -1353,6 +1354,9 @@ const intent = (advanced
 
       <aside className="focus-soundscape glass">
         <div className="fs-head"><Waves size={16} /> <b>محیط صوتی</b></div>
+        {/* The 24/7 radios belong to the soundscape: same ear, same panel —
+            tiles for generated ambience below, live stations above. */}
+        <RadioSection />
         {/* Phase 19 asks for a category-filterable ambience grid. Nine tracks in
             one flat list is a wall to scan, so they are grouped by what a listener
             is actually choosing between rather than by the internal enum. */}
