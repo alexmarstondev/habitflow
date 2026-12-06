@@ -36,6 +36,42 @@ const DIST_DIR = fs.existsSync(PACKAGED_DIST)
   : path.resolve(__dirname, '..', 'frontend', 'dist')
 const OVERLAY_HASH = '#overlay'
 
+/* ------------------------------------------------------------------
+   Desktop log file. Packaged Electron writes nothing to stdout, so without
+   this a startup failure is invisible — and alpha users need a file they
+   can attach to a bug report.
+   ------------------------------------------------------------------ */
+const LOG_DIR = (() => {
+  try {
+    return path.join(app.getPath('userData'), 'logs')
+  } catch {
+    return path.join(process.cwd(), 'zentra-logs')
+  }
+})()
+const LOG_FILE = path.join(LOG_DIR, 'zentra-desktop.log')
+
+function fileLog(level, text) {
+  try {
+    fs.mkdirSync(LOG_DIR, { recursive: true })
+    const line = `[${new Date().toISOString()}] [${level}] ${text}`
+    // Keep the file bounded so a crash loop cannot fill the disk.
+    const stat = fs.existsSync(LOG_FILE) ? fs.statSync(LOG_FILE) : null
+    if (stat && stat.size > 1024 * 1024) fs.rmSync(LOG_FILE, { force: true })
+    fs.appendFileSync(LOG_FILE, line + '\n')
+  } catch { /* logging must never break the app */ }
+}
+
+const _consoleLog = console.log.bind(console)
+const _consoleError = console.error.bind(console)
+console.log = (...args) => { _consoleLog(...args); fileLog('INFO', args.map(String).join(' ')) }
+console.error = (...args) => { _consoleError(...args); fileLog('ERROR', args.map(String).join(' ')) }
+process.on('uncaughtException', (err) => {
+  fileLog('FATAL', `uncaughtException: ${err && err.stack ? err.stack : err}`)
+})
+process.on('unhandledRejection', (reason) => {
+  fileLog('FATAL', `unhandledRejection: ${reason && reason.stack ? reason.stack : reason}`)
+})
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -162,8 +198,12 @@ function reapOrphanBackend() {
 }
 
 function bundledBackendPath() {
-  const base = app.isPackaged ? process.resourcesPath : __dirname
-  return path.join(base, 'backend-dist', process.platform === 'win32' ? 'zentra-backend.exe' : 'zentra-backend')
+  // Packaged: extraResources maps desktop/backend-dist -> resources/backend.
+  // Dev: desktop/backend-dist (the raw PyInstaller output).
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, 'backend', process.platform === 'win32' ? 'zentra-backend.exe' : 'zentra-backend')
+  }
+  return path.join(__dirname, 'backend-dist', process.platform === 'win32' ? 'zentra-backend.exe' : 'zentra-backend')
 }
 
 /** Ask the OS for a free loopback port, then release it for the backend. */
