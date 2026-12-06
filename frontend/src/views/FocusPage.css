@@ -153,9 +153,6 @@
 .focus-soundscape{display:grid;gap: var(--sp-10);padding: var(--sp-16);align-content:start;border-radius:var(--radius-lg)}
 .fs-head{display:flex;align-items:center;gap: var(--sp-8);font-size: var(--font-size-body);color:var(--ink)}
 .fs-head b{font-family:var(--font-display)}
-/* Two lines is what these actually need; 1.8 line-height and an unconstrained
-   paragraph made the panel taller than the timer it sits beside. */
-.fs-sub{margin: 0;color:var(--muted);font-size: var(--font-size-micro-10);line-height:1.6}
 .fs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap: var(--sp-8)}
 .fs-tile{
   /* Grid rather than an absolutely-positioned action strip: the strip sat on top
@@ -170,8 +167,12 @@
 }
 .fs-tile-main{position:relative;display:grid;justify-items:center;gap: var(--sp-8);width:100%;padding: var(--sp-4) 0 0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
 /* The equaliser anchors to the button, not the tile, now that the action strip
-   no longer occupies the tile's top edge. */
-.fs-tile-actions{display:flex;gap:2px;z-index:1}
+   no longer occupies the tile's top edge. The fav/loop tools keep their full
+   hit area in flow (Lighthouse target_size) but stay hidden until the tile is
+   hovered/focused — nine tiles × two buttons of always-on chrome was the wall. */
+.fs-tile-actions{display:flex;gap:2px;z-index:1;opacity:0;pointer-events:none;transition:opacity var(--motion-fast) var(--ease-standard)}
+.fs-tile:hover .fs-tile-actions,.fs-tile:focus-within .fs-tile-actions{opacity:1;pointer-events:auto}
+@media (hover:none){.fs-tile-actions{opacity:1;pointer-events:auto}}
 .fs-fav,.fs-loop{
   position:relative;
   display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--muted);background:transparent;
@@ -277,7 +278,6 @@
   .focus-actions-bar{flex-wrap:wrap}
   .focus-today-total{flex:1}
 }
-.focus-head-actions{display:flex;align-items:center;gap: var(--sp-8)}
 
 /* Part reminders: one switch per mark, plus a single control for all of them.
    The point is that adding reminders must not add noise — they are derived
@@ -304,9 +304,6 @@
 .pr-item:hover{border-color:var(--line)}
 .pr-item:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
 @media (max-width:560px){.pr-item{min-height:48px}}
-.focus-mode-card{display:grid;gap: var(--sp-4);flex:1;padding: var(--sp-12) var(--sp-16);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);text-align:start}
-.focus-mode-card b{font-size: var(--font-size-label);color:var(--ink)}.focus-mode-card span{color:var(--muted);font-size: var(--font-size-micro-10)}
-.focus-mode-card.active{border-color:color-mix(in srgb,var(--accent) 48%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .report-entry{display:grid;gap: var(--sp-2);min-width:145px;align-content:center}.report-entry small{font-size: var(--font-size-micro-9);opacity:.75}
 @media (max-width:560px){.focus-actions-bar{display:grid}.report-entry{width:100%}}
 
@@ -318,6 +315,13 @@
 .focus-ring-wrap{overflow:visible;isolation:isolate}
 .timer-display{inset:12%;min-width:0;min-height:0;overflow:hidden;z-index:1}
 .timer-display .tick,.timer-display .tick-colon{font-size:clamp(36px,6vw,60px);letter-spacing:1px;overflow:hidden}
+/* Set-once audio preferences, behind a native disclosure so the rail reads as
+   a player first. */
+.focus-advanced{display:grid;gap:var(--sp-10);padding-top:var(--sp-10);border-top:1px solid var(--line-soft)}
+.focus-advanced > summary{cursor:pointer;list-style:none;color:var(--ink);font:700 var(--font-size-caption) var(--font-sans);display:flex;align-items:center;gap:var(--sp-8);min-height:32px}
+.focus-advanced > summary::-webkit-details-marker{display:none}
+.focus-advanced > summary::before{content:"▾";color:var(--muted);transition:transform var(--motion-fast) var(--ease-standard)}
+.focus-advanced[open] > summary::before{transform:rotate(-90deg)}
 .alarm-picker{display:grid;gap: var(--sp-8);padding-top: var(--sp-8);border-top:1px solid var(--line)}
 .alarm-picker b{font-size: var(--font-size-caption);color:var(--ink)}
 .alarm-options{display:grid;grid-template-columns:repeat(2,1fr);gap: var(--sp-8)}

@@ -1230,19 +1230,12 @@ const intent = (advanced
   return <div className="page-view focus-view">
     <header className="page-header focus-head">
       <div><span className="section-label">DEEP WORK</span><h1>تمرکز <em>عمیق</em></h1></div>
-      <div className="focus-head-actions">
-        <button className="btn report-entry" onClick={() => void openDailyReport()}>گزارش روز</button>
-      </div>
     </header>
     <SegmentedControl className="focus-mode-switch" label="حالت تمرکز"
       value={advanced ? 'study' : 'simple'}
       onChange={(next) => changeMode(next === 'study')}
       options={[{ value: 'simple', label: 'Focus ساده' }, { value: 'study', label: 'Study Focus پیشرفته' }]} />
     <div className="focus-actions-bar">
-      <div className={`focus-mode-card ${advanced ? 'active' : ''}`}>
-        <b>{advanced ? 'Study Focus پیشرفته فعال است' : 'Focus ساده فعال است'}</b>
-        <span>{advanced ? 'جلسه را نام‌گذاری کن و بعد از پایان گزارشش را ثبت کن.' : 'برای یک تایمر سریع و بدون فرم اضافه آماده است.'}</span>
-      </div>
       {/* Today's own record, in the one place that answers "how much today?" —
           without it the timer is the only number on the page. */}
       <div className="focus-today-total">
@@ -1360,7 +1353,6 @@ const intent = (advanced
 
       <aside className="focus-soundscape glass">
         <div className="fs-head"><Waves size={16} /> <b>محیط صوتی</b></div>
-        <p className="fs-sub">هر محیط صوتی با لایه‌های جدا و کنترل صدای مستقل ساخته می‌شود؛ برای شروع روی یک گزینه بزن.</p>
         {/* Phase 19 asks for a category-filterable ambience grid. Nine tracks in
             one flat list is a wall to scan, so they are grouped by what a listener
             is actually choosing between rather than by the internal enum. */}
@@ -1414,6 +1406,10 @@ const intent = (advanced
             label={sound ? `میزان صدا — ${SOUNDS.find((t) => t.id === sound)?.name ?? ''}` : 'میزان صدا'}
           />
         </div>
+        {/* Set-once preferences live behind a native disclosure: the left rail
+            stays a player, not a control panel. */}
+        <details className="focus-advanced">
+          <summary>یادآورها و صدای پایان تایمر</summary>
         {(partReminders.length > 0 || remindersAllOff) && <div className="part-reminders">
           <div className="pr-head">
             <b>یادآورهای داخل پارت</b>
@@ -1480,6 +1476,7 @@ const intent = (advanced
             </button>
           </div>
         </div>
+        </details>
         {audioError && <p className="fs-error" role="status">{audioError}</p>}
       </aside>
     </div>
