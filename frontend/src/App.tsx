@@ -126,6 +126,20 @@ const activeNav = navOwner(view)
     window.addEventListener('hashchange', syncAuthPage)
     return () => window.removeEventListener('hashchange', syncAuthPage)
   }, [])
+
+  // The OAuth callback lands on a bare `/?auth_error=…` (or `/?auth=google`
+  // on success) with no hash. Failures must reach the login screen — LoginView
+  // reads the code and shows its message — and the success flag is dropped
+  // from the address bar. App never consumes auth_error itself, so no race
+  // with the lazy-loaded LoginView reading it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.has('auth_error')) {
+      if (window.location.hash !== '#login') window.location.hash = 'login'
+    } else if (params.has('auth')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+    }
+  }, [])
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

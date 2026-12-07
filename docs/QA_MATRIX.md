@@ -55,7 +55,7 @@ Last updated: 2026-12-06 (آذر ۱۴۰۵).
 | Repo public (downloads/issues reachable) | `gh repo view --json visibility` | VERIFIED (`PUBLIC`) |
 | GitHub Actions workflow parses & runs | `gh workflow run release.yml -f publish=false` | VERIFIED (run 47685052884, conclusion=success: frontend gates, backend pytest, PyInstaller, NSIS pack, version guard, SHA-256) |
 | Artifact upload without publishing | same run, `publish=false` | VERIFIED (`zentra-windows-installer`, 106.5 MB, no release created) |
-| Published release end-to-end (anonymous download) | pending approval — requires an actual release | BLOCKED (awaiting explicit approval to publish) |
+| Published release end-to-end (anonymous download) | anonymous `Invoke-WebRequest` of the release asset + checksum compare | VERIFIED (123.9 MB downloaded unauthenticated, SHA-256 `a3a4abcb…ed22cd1` matches `SHA256SUMS.txt`; `/releases` and tag page both 200, asset listed) |
 
 ## 5. Blocked / deferred (summary)
 

@@ -2387,6 +2387,9 @@ Firebase; `websearch` quota (402).
 
 1. Explicit approval → publish `v0.1.0-alpha.1` release, then anonymous
    download end-to-end + checksum check.
+   → **DONE (2026-12-06): released with the locally built, installed and
+   boot-verified installer; anonymous download re-verified, SHA-256 matches.**
+   Release: `https://github.com/arshamsarlak-web/habitflow/releases/tag/v0.1.0-alpha.1`
 2. New features: Daily Planner, Goals, Weekly Review, Life Areas.
 3. Deferred: Android widget completion, global `Ctrl+Shift+Z`, autostart,
    media keys; PostgreSQL migration.

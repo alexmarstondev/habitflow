@@ -15,13 +15,30 @@ import { startNativeGoogleSignIn } from '../lib/native'
 type Mode = 'login' | 'register'
 type LinkState = 'idle' | 'waiting' | 'linked' | 'expired' | 'conflict' | 'error'
 
+/**
+ * The OAuth callback redirects back with `?auth_error=…` — without this map
+ * the round-trip failed in silence (the param was never read anywhere), which
+ * is exactly what "Google login does nothing" looks like to a person.
+ */
+const OAUTH_ERRORS: Record<string, string> = {
+  google: 'ورود با گوگل انجام نشد؛ دوباره تلاش کن.',
+  google_state: 'نشست امن گوگل منقضی شده بود؛ دوباره وارد شو.',
+  google_link_conflict: 'این حساب گوگل به حساب دیگری متصل است.',
+}
+
+function oauthErrorFromUrl(): string {
+  const code = new URLSearchParams(window.location.search).get('auth_error')
+  if (!code) return ''
+  return OAUTH_ERRORS[code] ?? 'ورود انجام نشد؛ دوباره تلاش کن.'
+}
+
 export default function LoginView({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(oauthErrorFromUrl)
   const [loginTheme, setLoginTheme] = useState<'dark' | 'light'>(() => {
     const mode = getStoredAppearanceMode()
     if (mode === 'system') return getSystemTheme() === 'midnight' ? 'dark' : 'light'
@@ -31,6 +48,14 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   // Unloaded resolves to `undefined`, which keeps google hidden exactly as the
   // old `{ google: false }` default did.
   const { data: authModes } = useApiQuery(qk.authModes, getAuthModes)
+
+  // The callback's error flag is read into `error` during render; drop it from
+  // the address bar afterwards so a refresh doesn't replay a stale failure.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('auth_error')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+    }
+  }, [])
 
   function toggleLoginTheme() {
     const next = loginTheme === 'dark' ? 'light' : 'dark'
