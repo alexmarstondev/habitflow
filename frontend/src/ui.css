@@ -418,9 +418,6 @@
    the middle of a 1440px screen. Other settings cards keep their comfortable
    form width - only this one is a gallery. */
 .appearance-card{max-width:none;gap: var(--sp-12);padding: var(--sp-16)}
-.appearance-head{display:grid;gap: var(--sp-6);margin-bottom: var(--sp-4)}
-.appearance-head h1{margin:0;font-size: var(--font-size-h1);letter-spacing:-0.01em}
-.appearance-head .settings-p{max-width:62ch;margin:0}
 /* Four columns when the content width allows (1440 desktop with the sidebar
    open lands on four; 768 tablet drops to three; 390 phone drops to two). The
    original 224px minimum produced five wide, mostly-empty cards on a laptop. */

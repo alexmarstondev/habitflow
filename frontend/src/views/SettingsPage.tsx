@@ -168,6 +168,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <div><span className="section-label">SYSTEM</span><h1>تنظیمات</h1><p className="page-sub">حساب، اعلان‌ها، حریم خصوصی و اتصال‌ها — همه در یک جا.</p></div>
     </header>}
 
+    {/* Appearance gets the same page-level header every other view has — it
+        used to live *inside* the card, so the themes page opened with a
+        bordered form instead of a title. */}
+    {appearanceOnly && <header className="page-header">
+      <div><span className="section-label">APPEARANCE</span><h1>ظاهر و تم</h1><p className="page-sub">حالت روشن، تاریک یا هماهنگ با دستگاه را انتخاب کن؛ انتخاب تو ذخیره می‌شود و همان لحظه اعمال می‌گردد.</p></div>
+    </header>}
+
     {/* A long all-in-one page needs a way in: six chips that scroll to each
         card without touching location.hash (the shell's own routing state). */}
     {!section && <nav className="settings-jump" aria-label="پرش به بخش">
@@ -185,11 +192,6 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
 
     {/* ---------- Appearance / Theme Gallery ---------- */}
     {appearanceOnly && <section className="settings-card wide appearance-card">
-       <header className="appearance-head">
-         <span className="section-label">APPEARANCE</span>
-         <h1>ظاهر و تم</h1>
-         <p className="settings-p">حالت روشن، تاریک یا هماهنگ با دستگاه را انتخاب کن؛ انتخاب تو ذخیره می‌شود و همان لحظه اعمال می‌گردد.</p>
-       </header>
        <div className="appearance-mode" role="radiogroup" aria-label="حالت ظاهر">
          <button type="button" role="radio" aria-checked={appearanceMode === 'light'} className={appearanceMode === 'light' ? 'active' : ''} onClick={() => onAppearanceModeChange('light')}><Sun size={16} /> روشن</button>
          <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={16} /> تاریک</button>

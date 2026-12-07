@@ -166,37 +166,6 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.theme-preview-top {
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  left: 9px;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-6);
-}
-
-.theme-preview-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  box-shadow: 0 0 10px currentColor;
-}
-
-.theme-preview-lines {
-  display: grid;
-  flex: 1;
-  gap: var(--sp-4);
-}
-
-.theme-preview-lines i {
-  display: block;
-  width: 34%;
-  height: 2px;
-  border-radius: 2px;
-  opacity: 0.5;
-}
-
 .theme-card-title {
   display: flex;
   align-items: center;
