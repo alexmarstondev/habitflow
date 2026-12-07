@@ -178,6 +178,18 @@ const activeNav = navOwner(view)
     return () => window.removeEventListener(THEME_CHANGE_EVENT, syncAppearance)
   }, [])
 
+  // The frameless desktop shell draws its caption buttons over the top-right
+  // corner — keep that strip on the active theme's tokens instead of the boot
+  // colour. No bridge on the web, so this is a no-op there.
+  useEffect(() => {
+    const desktop = window.zentraDesktop
+    if (!desktop?.setCaptionStyle) return
+    const styles = getComputedStyle(document.documentElement)
+    const bg = styles.getPropertyValue('--bg').trim()
+    const ink = styles.getPropertyValue('--ink').trim()
+    if (bg && ink) desktop.setCaptionStyle(bg, ink)
+  }, [theme, appearanceMode])
+
   // ---- Telegram WebApp detection (unchanged contract) ----
   useEffect(() => {
     let attempts = 0

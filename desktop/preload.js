@@ -31,4 +31,6 @@ contextBridge.exposeInMainWorld('zentraDesktop', {
   toggleOverlay: () => ipcRenderer.send('zentra:overlay-open'),
   /** Close the overlay from inside it. */
   closeOverlay: () => ipcRenderer.send('zentra:overlay-close'),
+  /** Restyle the native caption strip (frameless Windows shell) to the theme. */
+  setCaptionStyle: (color, symbolColor) => ipcRenderer.send('zentra:caption-style', { color, symbolColor }),
 })

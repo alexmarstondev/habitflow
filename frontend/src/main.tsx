@@ -24,6 +24,13 @@ initAppearance()
 initUiSound()
 initializeTelegram()
 
+// The desktop shell (Electron) hides the native titlebar: the app's topbar
+// becomes the window's drag region and reserves the caption-button strip.
+// Same bundle on the web — the class never appears there.
+if (navigator.userAgent.includes('Electron')) {
+  document.documentElement.classList.add('is-electron')
+}
+
 // Offline shell. Production only, so `npm run dev` is never intercepted, and
 // failures are swallowed — a missing service worker must never block startup.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

@@ -21,6 +21,8 @@ export type ZentraDesktop = {
   onRadioCommand: (handler: (command: RadioCommand) => void) => () => void
   toggleOverlay: () => void
   closeOverlay: () => void
+  /** Restyle the native caption strip (frameless Windows shell) to the active theme. */
+  setCaptionStyle?: (color: string, symbolColor: string) => void
 }
 
 declare global {

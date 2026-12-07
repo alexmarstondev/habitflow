@@ -503,6 +503,16 @@ function createMainWindow(baseURL, splash) {
     show: false,
     backgroundColor: '#0a0a0c',
     title: 'Zentra',
+    // Windows-first: drop the native titlebar but keep the OS-drawn caption
+    // buttons (min/max/close, snap layouts) in the top-right corner. The
+    // renderer reserves that strip and repaints it on theme changes through
+    // zentra:caption-style. Other platforms keep their normal frame.
+    ...(process.platform === 'win32'
+      ? {
+          titleBarStyle: 'hidden',
+          titleBarOverlay: { color: '#0b0b0d', symbolColor: '#d8d8de', height: 32 },
+        }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -675,6 +685,26 @@ if (!gotLock) {
       ipcMain.on('zentra:overlay-close', (event) => {
         if (event.sender !== (overlayWindow && overlayWindow.webContents)) return
         if (overlayWindow) overlayWindow.close()
+      })
+      // The renderer reads the active theme's --bg/--ink tokens and pushes
+      // them here so the native caption strip matches instead of staying the
+      // boot default. Only hex tokens are accepted (that is all themes.css
+      // defines); anything else keeps the current colours.
+      ipcMain.on('zentra:caption-style', (event, style) => {
+        if (!mainWindow || event.sender !== mainWindow.webContents) return
+        const hex = (value) => typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value)
+        const color = style && hex(style.color) ? style.color : null
+        const symbolColor = style && hex(style.symbolColor) ? style.symbolColor : null
+        if (!color && !symbolColor) return
+        try {
+          mainWindow.setTitleBarOverlay({
+            ...(color ? { color } : {}),
+            ...(symbolColor ? { symbolColor } : {}),
+            height: 32,
+          })
+        } catch (err) {
+          console.error('[zentra-desktop] caption restyle failed:', err.message)
+        }
       })
       // ZENTRA_OVERLAY=1 opens the overlay at startup (dev/QA convenience —
       // normally the user opens it from the player bar).
