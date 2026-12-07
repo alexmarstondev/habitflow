@@ -684,7 +684,11 @@
 }
 .add-btn:hover{background:var(--accent-bright);transform:translateY(-1px)}
 .add-btn:active{transform:scale(.98)}
-.os-content{width:min(100%,1320px);max-width:1320px;padding:30px clamp(18px,3vw,40px) 96px}
+.os-content{width:min(100%,1320px);max-width:1320px;padding:30px clamp(18px,3vw,40px) 40px}
+/* The 96px tail existed to clear the fixed bottom nav — which only exists
+   below 901px (index.css hides it from 901px up), so desktop was carrying a
+   96px band of dead space under every page. */
+@media (max-width:900px){.os-content{padding-bottom:96px}}
 .card,.dash-level,.dash-today,.dash-week,.goal-card,.account-card,.challenge-card,.settings-card,.conn-card{
   background:var(--surface);
   border:1px solid var(--line);
