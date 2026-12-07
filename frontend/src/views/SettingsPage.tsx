@@ -43,6 +43,20 @@ const permissionHint: Record<BrowserPermission, string> = {
     'مرورگر مجوز را رد کرده و دیگر از این سایت درخواستی نمی‌پذیرد. برای فعال‌سازی، مجوز اعلان این سایت را از تنظیم اعلان‌های مرورگرت روشن کن؛ اعلان‌های درون‌برنامه‌ای همچنان کار می‌کنند.',
 }
 
+/**
+ * In-page jump targets for the combined Settings page. Buttons, not anchors:
+ * the shell keeps its own routing state in location.hash (#login/#overlay),
+ * so this nav must never write to the address bar.
+ */
+const SETTINGS_JUMP = [
+  { id: 'settings-account', label: 'حساب' },
+  { id: 'settings-notifications', label: 'اعلان‌ها' },
+  { id: 'settings-privacy', label: 'حریم خصوصی' },
+  { id: 'settings-data', label: 'داده‌ها' },
+  { id: 'settings-connections', label: 'اتصال‌ها' },
+  { id: 'settings-about', label: 'درباره' },
+] as const
+
 type SettingsPageProps = {
   collapsed: boolean
   onCollapseChange: (value: boolean) => void
@@ -154,6 +168,21 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <div><span className="section-label">SYSTEM</span><h1>تنظیمات</h1><p className="page-sub">حساب، اعلان‌ها، حریم خصوصی و اتصال‌ها — همه در یک جا.</p></div>
     </header>}
 
+    {/* A long all-in-one page needs a way in: six chips that scroll to each
+        card without touching location.hash (the shell's own routing state). */}
+    {!section && <nav className="settings-jump" aria-label="پرش به بخش">
+      {SETTINGS_JUMP.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => document.getElementById(item.id)?.scrollIntoView({
+            behavior: getReduceMotion() ? 'auto' : 'smooth',
+            block: 'start',
+          })}
+        >{item.label}</button>
+      ))}
+    </nav>}
+
     {/* ---------- Appearance / Theme Gallery ---------- */}
     {appearanceOnly && <section className="settings-card wide appearance-card">
        <header className="appearance-head">
@@ -235,7 +264,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     </section>}
 
     {/* ---------- Account ---------- */}
-    {settingsOnly && show('account') && <section className="settings-card">
+    {settingsOnly && show('account') && <section className="settings-card" id="settings-account">
       <b><User size={14} /> حساب</b>
       {me ? (
         <ul className="settings-list">
@@ -247,7 +276,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     </section>}
 
     {/* ---------- Notifications ---------- */}
-    {settingsOnly && show('notifications') && <section className="settings-card">
+    {settingsOnly && show('notifications') && <section className="settings-card" id="settings-notifications">
       <b><Info size={14} /> اعلان‌ها</b>
       <ul className="settings-list">
         <li><span>اعلان‌های داخل برنامه</span><b>فعال</b></li>
@@ -262,7 +291,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     </section>}
 
     {/* ---------- Privacy ---------- */}
-    {settingsOnly && show('privacy') && <section className="settings-card">
+    {settingsOnly && show('privacy') && <section className="settings-card" id="settings-privacy">
       <b><ShieldCheck size={14} /> حریم خصوصی</b>
       <ul className="settings-list">
         <li><span>نمایش نام در جدول امتیازات</span><b>نام نمایشی</b></li>
@@ -272,7 +301,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     </section>}
 
     {/* ---------- Data ---------- */}
-    {settingsOnly && show('data') && <section className="settings-card">
+    {settingsOnly && show('data') && <section className="settings-card" id="settings-data">
       <b><RefreshCw size={14} /> داده‌ها و حریم خصوصی</b>
       <ul className="settings-list">
         <li>
@@ -299,7 +328,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     </section>}
 
     {/* ---------- Connections: Telegram link / email ---------- */}
-    {show('security') && <section className="settings-card wide">
+    {show('security') && <section className="settings-card wide" id="settings-connections">
       <b><Link2 size={14} /> اتصال حساب‌ها</b>
       {linkStatus && <>
         <div className={`link-account-row ${linkStatus.telegram.connected ? 'connected' : ''}`}>
@@ -340,7 +369,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       </p>
     </section>}
 
-    {!section && <section className="settings-card">
+    {!section && <section className="settings-card" id="settings-about">
       <b><Info size={14} /> درباره</b>
       <p className="settings-p">زنترا — سیستم رشد شخصی<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
     </section>}

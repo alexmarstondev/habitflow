@@ -282,6 +282,27 @@
 /* Settings → Data: real export and re-authenticated deletion. */
 .settings-card .settings-danger { color: var(--accent-bright); border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
 .settings-card .settings-danger:hover { border-color: var(--accent); }
+
+/* In-page jump nav on the combined Settings page. Buttons keep location.hash
+   free for the shell's own routing; cards carry scroll-margin so a jump never
+   parks a title under the fixed header. */
+.settings-jump { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-bottom: var(--sp-16); }
+.settings-jump button {
+  padding: var(--sp-8) var(--sp-14);
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-label);
+  font-weight: 700;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+}
+.settings-jump button:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.settings-view [id^="settings-"] { scroll-margin-top: 84px; }
 .delete-confirm {
   display: grid;
   gap: var(--sp-12);
