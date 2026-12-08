@@ -289,7 +289,7 @@ export function guestLogin(displayName = '') {
 }
 
 export const getAuthModes = () =>
-  request<{ telegram: boolean; google: boolean; email: boolean; telegram_bot?: boolean }>('/api/auth/modes')
+  request<{ telegram: boolean; google: boolean; email: boolean; telegram_bot?: boolean; phone?: boolean }>('/api/auth/modes')
 
 export async function getGoogleAuthUrl(): Promise<string | null> {
   try {
@@ -1018,6 +1018,23 @@ export function loginEmail(payload: { email: string; password: string }) {
   return request<{ authenticated: boolean; user: { id: string; name: string } }>('/api/auth/email-login', {
     method: 'POST', body: JSON.stringify(payload),
   })
+}
+
+// ============================================================
+// PHONE / SMS AUTH (one-time code: sign-in and registration in one step)
+// ============================================================
+
+/** `debug_code` only exists on the debug provider — a local/test convenience. */
+export function requestPhoneCode(phone: string) {
+  return request<{ ok: boolean; phone: string; cooldown: number; debug_code?: string }>(
+    '/api/auth/phone/request', { method: 'POST', body: JSON.stringify({ phone }) },
+  )
+}
+
+export function verifyPhoneCode(payload: { phone: string; code: string; display_name?: string }) {
+  return request<{ authenticated: boolean; created: boolean; user: { id: string; name: string } }>(
+    '/api/auth/phone/verify', { method: 'POST', body: JSON.stringify(payload) },
+  )
 }
 
 // ============================================================

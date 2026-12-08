@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, Check, ExternalLink, Lock, Moon, Sun } from 'lucide-react'
+import { ArrowLeftRight, Check, ExternalLink, Lock, Moon, Smartphone, Sun } from 'lucide-react'
 import {
   apiErrorMessage,
   getAuthModes, getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
-  registerEmail, startTelegramLogin,
+  registerEmail, requestPhoneCode, startTelegramLogin, verifyPhoneCode,
   type ApiError, type TelegramLinkStart,
 } from '../api'
 import { qk, useApiQuery } from '../queries'
 import { BrandMark } from '../components/Brand'
 import { Input } from '../components/ui/Input'
+import { toFaDigits } from '../lib/format'
 import { applyTheme, getStoredAppearanceMode, getSystemTheme } from '../lib/theme'
 import { startNativeGoogleSignIn } from '../lib/native'
 
@@ -48,6 +49,20 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   // Unloaded resolves to `undefined`, which keeps google hidden exactly as the
   // old `{ google: false }` default did.
   const { data: authModes } = useApiQuery(qk.authModes, getAuthModes)
+
+  // ---- phone / SMS one-time code ----
+  const [phone, setPhone] = useState('')
+  const [code, setCode] = useState('')
+  const [phoneStep, setPhoneStep] = useState<'number' | 'code'>('number')
+  const [phoneBusy, setPhoneBusy] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
+  const [debugCode, setDebugCode] = useState('')
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const id = window.setInterval(() => setCooldown((left) => Math.max(0, left - 1)), 1000)
+    return () => window.clearInterval(id)
+  }, [cooldown])
 
   // The callback's error flag is read into `error` during render; drop it from
   // the address bar afterwards so a refresh doesn't replay a stale failure.
@@ -155,6 +170,39 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
     }
   }
 
+  async function sendPhoneCode(event: FormEvent) {
+    event.preventDefault()
+    if (!phone.trim() || phoneBusy || cooldown > 0) return
+    setPhoneBusy(true)
+    setError('')
+    try {
+      const sent = await requestPhoneCode(phone.trim())
+      setPhoneStep('code')
+      setCode('')
+      setCooldown(sent.cooldown)
+      setDebugCode(sent.debug_code ?? '')
+    } catch (e) {
+      setError(apiErrorMessage(e, 'ارسال کد پیامکی ناموفق بود.'))
+    } finally {
+      setPhoneBusy(false)
+    }
+  }
+
+  async function confirmPhoneCode(event: FormEvent) {
+    event.preventDefault()
+    if (!code.trim() || phoneBusy) return
+    setPhoneBusy(true)
+    setError('')
+    try {
+      await verifyPhoneCode({ phone: phone.trim(), code: code.trim(), display_name: name.trim() })
+      onDone()
+    } catch (e) {
+      setError(apiErrorMessage(e, 'کد واردشده درست نیست یا منقضی شده است.'))
+    } finally {
+      setPhoneBusy(false)
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!email.trim() || !password || busy) return
@@ -230,6 +278,64 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
               </button>
             </div>
           )}
+
+          {/* Phone + SMS: only when the deployment really has a provider (Section 9.15). */}
+          {authModes?.phone && <>
+            <div className="auth-divider"><span>یا با شماره تلفن</span></div>
+            {phoneStep === 'number'
+            ? <form className="auth-form" onSubmit={sendPhoneCode} aria-busy={phoneBusy}>
+                <Input
+                  label="شماره تلفن"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="09123456789"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  maxLength={20}
+                  dir="ltr"
+                />
+                <button type="submit" className="btn primary auth-submit" disabled={phoneBusy || cooldown > 0}>
+                  {cooldown > 0
+                    ? `ارسال دوباره (${toFaDigits(cooldown)})`
+                    : <>{phoneBusy ? '…' : 'ارسال کد پیامکی'} <Smartphone size={16} /></>}
+                </button>
+              </form>
+            : <form className="auth-form" onSubmit={confirmPhoneCode} aria-busy={phoneBusy}>
+                <p className="auth-footnote">کد پیامکی برای <b dir="ltr">{phone}</b> فرستاده شد.</p>
+                <Input
+                  label="کد پیامک"
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="12345"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={5}
+                  dir="ltr"
+                  autoFocus
+                />
+                {mode === 'register' && (
+                  <Input
+                    label="نام نمایشی"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={80}
+                    placeholder="مثلاً آرشام"
+                    autoComplete="off"
+                  />
+                )}
+                {debugCode && <p className="auth-footnote">کد آزمایشی: <b dir="ltr">{debugCode}</b></p>}
+                <button type="submit" className="btn primary auth-submit" disabled={phoneBusy}>
+                  {phoneBusy ? '…' : 'تأیید و ورود'} <Check size={16} />
+                </button>
+                <button type="button" className="btn ghost auth-switch-btn"
+                  onClick={() => { setPhoneStep('number'); setError('') }}>
+                  ویرایش شماره
+                </button>
+              </form>
+            }
+          </>}
 
           <div className="auth-divider"><span>یا با ایمیل</span></div>
 

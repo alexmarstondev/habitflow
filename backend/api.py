@@ -113,6 +113,16 @@ class EmailLoginPayload(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class PhoneRequestPayload(BaseModel):
+    phone: str = Field(min_length=8, max_length=20)
+
+
+class PhoneVerifyPayload(BaseModel):
+    phone: str = Field(min_length=8, max_length=20)
+    code: str = Field(min_length=4, max_length=8)
+    display_name: str = Field(default="", max_length=80)
+
+
 class LinkEmailPayload(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=128)
@@ -2778,6 +2788,73 @@ def guest_login(payload: GuestLoginPayload, request: Request, response: Response
 
 
 # ============================================================
+# PHONE / SMS AUTHENTICATION (registration and login in one step)
+# ============================================================
+
+@app.post("/api/auth/phone/request")
+def phone_request_code(payload: PhoneRequestPayload, request: Request) -> dict[str, Any]:
+    """Send a 5-digit code. Gated on the SMS provider actually being configured."""
+    from .services import phone_auth as phone
+
+    _auth_limiter_guard(request, "phone")
+    if not phone.enabled():
+        raise HTTPException(status_code=503, detail="ورود با شماره تلفن در این نسخه فعال نیست.")
+    target = phone.normalize_phone(payload.phone)
+    if target is None:
+        raise HTTPException(status_code=422, detail="شماره تلفن معتبر نیست. (مثال: 09123456789)")
+    try:
+        code = phone.request_code(habitflow.data, target)
+    except phone.RateLimited as busy:
+        raise HTTPException(status_code=429,
+                            detail=f"کد تازه {busy.retry_after} ثانیهٔ دیگر قابل درخواست است.")
+    try:
+        phone.send_sms(target, f"کد ورود زنترا: {code} — تا ۵ دقیقه معتبر است.")
+    except phone.SmsNotConfigured:
+        raise HTTPException(status_code=503, detail="سرویس پیامک هنوز راه‌اندازی نشده است.")
+    except phone.SmsDeliveryError:
+        raise HTTPException(status_code=502, detail="ارسال پیامک ناموفق بود؛ کمی بعد دوباره تلاش کن.")
+    habitflow.save_data(habitflow.data)
+    result: dict[str, Any] = {"ok": True, "phone": target, "cooldown": phone.CODE_RESEND_SECONDS}
+    # Debug provider only: no real SMS exists, so the code is handed back for
+    # local runs and tests. `enabled()` restricts this branch to that provider.
+    if phone.provider_name() == "debug":
+        result["debug_code"] = code
+    return result
+
+
+@app.post("/api/auth/phone/verify")
+def phone_verify(payload: PhoneVerifyPayload, request: Request, response: Response) -> dict[str, Any]:
+    """Consume the code: an existing number signs in, a new one is registered."""
+    from .services import phone_auth as phone
+    from .services.admin_auth import audit_log
+
+    _auth_limiter_guard(request, "phone")
+    if not phone.enabled():
+        raise HTTPException(status_code=503, detail="ورود با شماره تلفن در این نسخه فعال نیست.")
+    target = phone.normalize_phone(payload.phone)
+    if target is None:
+        raise HTTPException(status_code=422, detail="شماره تلفن معتبر نیست. (مثال: 09123456789)")
+    code = payload.code.strip()
+    if not re.fullmatch(r"\d{4,6}", code):
+        raise HTTPException(status_code=422, detail="کد پیامک ۵ رقمی است.")
+    if not phone.verify_code(habitflow.data, target, code):
+        raise HTTPException(status_code=401, detail="کد اشتباه یا منقضی شده است.")
+
+    found = phone.find_user_by_phone(habitflow.data, target)
+    created = found is None
+    if found is None:
+        uid, user = phone.create_phone_account(habitflow.data, target, payload.display_name.strip())
+        audit_log(habitflow.data, "account.register", uid, target=uid, summary="Phone account created")
+    else:
+        uid, user = found
+    habitflow.save_data(habitflow.data)
+    token = _create_browser_session(uid)
+    _set_session_cookie(response, request, token)
+    return {"authenticated": True, "created": created,
+            "user": {"id": uid, "name": habitflow.public_display_name(user)}}
+
+
+# ============================================================
 # GOOGLE OAUTH (gated on GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
 # ============================================================
 
@@ -2790,7 +2867,15 @@ def auth_modes() -> dict[str, Any]:
     """
     google = bool(os.getenv("GOOGLE_CLIENT_ID", "").strip() and os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
     telegram_bot = bool(os.getenv("BOT_TOKEN", "").strip())
-    return {"telegram": True, "google": google, "email": True, "telegram_bot": telegram_bot}
+    from .services import phone_auth as _phone_auth
+
+    return {
+        "telegram": True,
+        "google": google,
+        "email": True,
+        "telegram_bot": telegram_bot,
+        "phone": _phone_auth.enabled(),
+    }
 
 
 def _google_redirect_base(request: Request) -> str:
