@@ -399,6 +399,17 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
           <p className="auth-footnote">
             <Lock size={14} /> نشست امن؛ هر وقت خواستی از حساب خارج می‌شوی — با ایمیل، گوگل یا تلگرام.
           </p>
+
+          {/* Bot reach + the announcement channel (real links only). */}
+          {authModes?.telegram_bot && (
+            <p className="auth-footnote">
+              بخشی از امکانات زنترا از طریق ربات تلگرام هم در دسترس است.
+            </p>
+          )}
+          <p className="auth-footnote">
+            اطلاعیه‌ها و خبرها در{' '}
+            <a href="https://t.me/zentra_project" target="_blank" rel="noreferrer">کانال تلگرام زنترا</a>
+          </p>
       </div>
       <p className="signin-note">زنترا · دفتر روزانهٔ شخصی</p>
     </section>
