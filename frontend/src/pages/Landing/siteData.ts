@@ -11,8 +11,8 @@ import {
 export const enterApp = () => { window.location.hash = 'login' }
 
 /** Published Windows builds live on GitHub Releases. */
-export const DOWNLOAD_URL = 'https://github.com/arshamsarlak-web/habitflow/releases'
-export const REPO_URL = 'https://github.com/arshamsarlak-web/habitflow'
+export const DOWNLOAD_URL = 'https://github.com/alexmarstondev/habitflow/releases'
+export const REPO_URL = 'https://github.com/alexmarstondev/habitflow'
 export const ISSUES_URL = `${REPO_URL}/issues`
 
 export type SiteLink = { href: string; label: string }
