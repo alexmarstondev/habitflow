@@ -13,7 +13,7 @@
 
 فایل نصب را از **Releases** پروژه دانلود کنید:
 
-> <https://github.com/arshamsarlak-web/habitflow/releases>
+> <https://github.com/alexmarstondev/habitflow/releases>
 
 فایل با نامی شبیه به این است:
 
@@ -79,6 +79,6 @@ Get-FileHash .\Zentra-Setup-0.1.0-alpha.1.exe -Algorithm SHA256
 - داخل برنامه: دکمهٔ **گزارش**
 - در گیت‌هاب: بخش Issues همین مخزن
 
-مراجعه همچنین به: [نسخه‌ها](https://github.com/arshamsarlak-web/habitflow/releases) ·
+مراجعه همچنین به: [نسخه‌ها](https://github.com/alexmarstondev/habitflow/releases) ·
 [مشکلات شناخته‌شده](KNOWN_ISSUES.md) ·
 [نسخهٔ آلفا چیست؟](ALPHA_NOTES.md)
