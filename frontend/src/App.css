@@ -205,57 +205,16 @@
 }
 
 
-/* ============ APERTURE LOADING (Section 3 — premium circular loader) ============ */
-.loading-aperture{
-  position:absolute;inset:0;display:grid;place-items:center;
-  animation:aperture-spin 9s linear infinite;
-  pointer-events:none;
-}
-.aperture-blades{
-  width:172px;height:172px;border-radius:50%;
-  background:conic-gradient(
-    var(--accent) 0 26deg, transparent 26deg 30deg,
-    var(--accent) 30deg 56deg, transparent 56deg 60deg,
-    var(--accent) 60deg 86deg, transparent 86deg 90deg,
-    var(--accent) 90deg 116deg, transparent 116deg 120deg,
-    var(--accent) 120deg 146deg, transparent 146deg 150deg,
-    var(--accent) 150deg 176deg, transparent 176deg 180deg,
-    var(--accent) 180deg 206deg, transparent 206deg 210deg,
-    var(--accent) 210deg 236deg, transparent 236deg 240deg,
-    var(--accent) 240deg 266deg, transparent 266deg 270deg,
-    var(--accent) 270deg 296deg, transparent 296deg 300deg,
-    var(--accent) 300deg 326deg, transparent 326deg 330deg,
-    var(--accent) 330deg 356deg, transparent 356deg 360deg
-  );
-  -webkit-mask:radial-gradient(circle, transparent 32%, #000 33%, #000 87%, transparent 88%);
-  mask:radial-gradient(circle, transparent 32%, #000 33%, #000 87%, transparent 88%);
-  filter:drop-shadow(0 0 6px var(--accent-glow));
-  opacity:0;
-  transform:scale(.55) rotate(-24deg);
-  animation:aperture-open 1.15s var(--ease-emphasized, cubic-bezier(.2,.9,.2,1)) .15s forwards;
-}
-@keyframes aperture-open{to{opacity:.92;transform:scale(1) rotate(0)}}
-@keyframes aperture-spin{to{transform:rotate(360deg)}}
-.loading-glass{
-  position:absolute;width:122px;height:122px;border-radius:50%;
-  background:radial-gradient(circle at 50% 34%,
-    color-mix(in srgb,var(--surface) 82%,var(--ink) 10%),
-    color-mix(in srgb,var(--surface) 55%, transparent));
-  border:1px solid color-mix(in srgb,var(--line) 70%,var(--ink) 12%);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  box-shadow:0 20px 50px -20px rgba(0,0,0,.6),inset 0 1px 0 color-mix(in srgb,var(--ink) 12%,transparent);
-  animation:glass-focus 1.1s var(--ease-emphasized, cubic-bezier(.2,.9,.2,1)) .1s both;
-}
-@keyframes glass-focus{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
-.loading-logo{position:relative;z-index:2}
+/* ---- branded loader: the mark rises, an accent highlight orbits it ---- */
 
-/* ---- premium aperture loader (current) ---- */
 .loading-screen{
   position:fixed;inset:0;z-index:120;display:grid;place-items:center;justify-items:center;gap: var(--sp-14);
   padding: var(--sp-32);text-align:center;color:var(--ink);
   background:var(--bg);
 }
-.loading-stage{position:relative;display:grid;place-items:center}
+/* The aura and orbit are absolute, so the stage needs its own box — otherwise
+   it collapses to the mark and the wordmark lands on top of the ring. */
+.loading-stage{position:relative;display:grid;place-items:center;width:180px;height:180px}
 .loading-aura{
   position:absolute;width:240px;height:240px;border-radius:50%;
   background:radial-gradient(circle,var(--accent-glow) 0,transparent 62%);
@@ -263,23 +222,33 @@
 }
 @keyframes aura-breathe{0%,100%{transform:scale(.86);opacity:.45}50%{transform:scale(1.08);opacity:.75}}
 
-/* ---- aperture loading (vector only, theme-aware ink) ---- */
-.aperture-loader{color:var(--accent-bright);position:relative;z-index:2}
-.goo{color:var(--goo-ink, var(--ink));width:112px;height:112px;position:relative;z-index:2}
-.goo-bound{stroke:currentColor;stroke-width:1;opacity:.14;fill:none}
-.goo-ink{fill:currentColor}
-.goo-core{transform-box:view-box;transform-origin:center;animation:goo-breathe 3.2s var(--ease-in-out-soft) infinite}
-.goo-arm{transform-box:view-box;transform-origin:center;animation:goo-swing calc(var(--dur,3s) * 1) linear infinite}
-@keyframes goo-swing{from{transform:rotate(0deg)}to{transform:rotate(calc(var(--dir,1) * 360deg))}}
-@keyframes goo-breathe{0%,100%{transform:scale(.82)}50%{transform:scale(1.05)}}
+/* Orbit: a dashed accent track with one highlight running it, forever. */
+.loading-orbit{
+  position:absolute;width:176px;height:176px;border-radius:50%;
+  border:1px dashed color-mix(in srgb,var(--accent) 40%,transparent);
+  animation:loading-orbit 3.6s linear infinite;
+}
+.loading-orbit i{
+  position:absolute;top:-5px;left:calc(50% - 4.5px);width:9px;height:9px;border-radius:50%;
+  background:var(--accent-bright);
+  box-shadow:0 0 14px color-mix(in srgb,var(--accent) 80%,transparent);
+}
+@keyframes loading-orbit{to{transform:rotate(360deg)}}
+/* The mark enters once, then floats. The float animates `translate` rather
+   than `transform` so it can never fight the entrance for the same property. */
+.loading-mark{
+  animation:
+    loading-mark-in .7s var(--ease-standard) both,
+    loading-mark-float 6s ease-in-out .7s infinite;
+}
+@keyframes loading-mark-in{from{opacity:0;transform:scale(.86) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes loading-mark-float{0%,100%{translate:0 0}50%{translate:0 -7px}}
 
 /* Section 17: the bridge settles in under 300ms — no shimmer track, no spinner. */
 .loading-wordmark{display:flex;gap: var(--sp-2);font:700 22px/1 var(--font-display);letter-spacing:.3px;animation:loading-settle var(--motion-fast) var(--ease-standard) 30ms both}
 .loading-wordmark .accent{color:var(--accent-bright);margin-inline-start:1px}
 .loading-label{color:var(--muted);font-size: var(--font-size-secondary);animation:loading-settle var(--motion-page) var(--ease-emphasized) 70ms both}
 @keyframes loading-settle{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.loading-grid{display:grid;grid-template-columns:repeat(13,6px);gap:6px}
-.loading-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
 @media (max-width:560px){
   .loading-wordmark{font-size: var(--font-size-h3-plus)}
   .daily-report-preview{max-height:50vh;font-size: var(--font-size-label)}
@@ -287,9 +256,7 @@
   .report-actions button{inline-size:100%}
 }
 @media (prefers-reduced-motion: reduce){
-  .loading-aura,.goo-core,.goo-arm,.loading-wordmark,.loading-label{animation:none!important;transform:none!important}
-  .goo-core{transform:scale(1)}
-  .goo-arm{transform:rotate(var(--rest,0deg))}
+  .loading-aura,.loading-orbit,.loading-mark,.loading-wordmark,.loading-label{animation:none!important;transform:none!important;translate:none!important}
 }
 
 .add-habit-modal-head{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-12)}

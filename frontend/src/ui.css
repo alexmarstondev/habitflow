@@ -574,7 +574,9 @@ html.theme-switching .daily-progress-panel{
 /* Post-login bridge (Section 9.16 / 17): one short branded settle, everything
    under 300ms. The per-screen skeleton stands in for anything longer. */
 .loading-screen--bridge{animation:loading-settle var(--motion-fast) var(--ease-standard) both}
-.loading-screen--bridge .loading-grid{animation:loading-settle var(--motion-normal) var(--ease-emphasized) both}
-@media (prefers-reduced-motion:reduce){.loading-screen--bridge,.loading-screen--bridge .loading-grid{animation:none}}
-[data-motion="reduced"] .loading-screen--bridge,
-[data-motion="reduced"] .loading-screen--bridge .loading-grid{animation:none}
+@media (prefers-reduced-motion:reduce){.loading-screen--bridge{animation:none}}
+[data-motion="reduced"] .loading-screen--bridge{animation:none}
+/* The mark's orbit, float and aura are motion too — same opt-out, app-level. */
+[data-motion="reduced"] .loading-aura,
+[data-motion="reduced"] .loading-orbit,
+[data-motion="reduced"] .loading-mark{animation:none!important;translate:none!important}

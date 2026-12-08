@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X, Zap } from 'lucide-react'
+import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
 import {
   apiErrorMessage,
@@ -732,9 +732,7 @@ const LandingPage = lazy(() => import('./pages/Landing/LandingPage'))
 const SiteRoute = lazy(() => import('./pages/Landing/SitePages'))
 
 function LazyLogin({ onDone }: { onDone: () => void }) {
-  return <Suspense fallback={
-    <main className="loading-screen"><div className="loading-seal"><Zap size={20} /></div><span>Zentra…</span><div className="loading-bar" /></main>
-  }>
+  return <Suspense fallback={<LoadingScreen label="زنترا" />}>
     <LoginView onDone={onDone} />
   </Suspense>
 }
