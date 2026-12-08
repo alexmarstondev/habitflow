@@ -1,7 +1,7 @@
 import {
   Activity, Apple, Award, BarChart3, CalendarDays, ClipboardCheck, Flame, GitBranch,
   LayoutDashboard, Medal, Palette, Plus, Settings, ShieldCheck, Sun, Target, Timer, Trophy,
-  User, Users, type LucideIcon, type LucideProps,
+  User, UserPlus, Users, type LucideIcon, type LucideProps,
 } from 'lucide-react'
 
 /**
@@ -22,6 +22,7 @@ const ZENTRA_ICONS = {
   challenge: Medal,
   achievement: Award,
   group: Users,
+  friends: UserPlus,
   calendar: CalendarDays,
   profile: User,
   settings: Settings,

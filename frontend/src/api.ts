@@ -458,6 +458,44 @@ export type LeaderboardResponse = {
 export const getLeaderboard = (period = 'all', scope: LeaderboardScope = 'global', window = 2) =>
   request<LeaderboardResponse>(`/api/leaderboard?period=${period}&scope=${scope}&window=${window}`)
 
+// ============================================================
+// FRIENDS (direct account-to-account links)
+// ============================================================
+
+export type FriendUser = {
+  user_id: string
+  name: string
+  username?: string | null
+  photo_url?: string | null
+  level: number
+  streak: number
+  /** Present on search results only: how this account stands with the viewer. */
+  relation?: 'friend' | 'outgoing' | 'incoming' | 'none'
+}
+
+export type FriendsResponse = {
+  friends: FriendUser[]
+  incoming: FriendUser[]
+  outgoing: FriendUser[]
+}
+
+export const getFriends = () => request<FriendsResponse>('/api/friends')
+
+export const searchFriends = (query: string) =>
+  request<{ users: FriendUser[] }>(`/api/friends/search?q=${encodeURIComponent(query)}`)
+
+/** sent = requested · mutual = the other side had already asked, so you are friends now */
+export const sendFriendRequest = (userId: string) =>
+  request<{ status: 'sent' | 'mutual' | 'pending' | 'already_friends' | 'rate_limited' }>(
+    '/api/friends/request', { method: 'POST', body: JSON.stringify({ user_id: userId }) })
+
+export const respondFriendRequest = (userId: string, accept: boolean) =>
+  request<{ status: 'accepted' | 'declined' }>('/api/friends/respond', {
+    method: 'POST', body: JSON.stringify({ user_id: userId, accept }) })
+
+export const removeFriend = (userId: string) =>
+  request<{ status: 'removed' | 'dropped' }>(`/api/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' })
+
 export type AuthDiag = {
   telegram_webapp_detected: boolean
   init_data_present: boolean

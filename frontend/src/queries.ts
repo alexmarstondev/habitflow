@@ -43,6 +43,8 @@ export const qk = {
   achievements: ['achievements'] as const,
   challenges: ['challenges'] as const,
   leaderboard: (period: string, scope: string) => ['leaderboard', period, scope] as const,
+  friends: ['friends'] as const,
+  friendSearch: (query: string) => ['friends', 'search', query] as const,
   analytics: ['analytics'] as const,
   myGroups: ['groups'] as const,
   groupDetail: (id: string) => ['groups', id] as const,

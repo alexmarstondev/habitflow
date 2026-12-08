@@ -3,6 +3,7 @@ import type { ZentraName } from '../components/ui/ZentraIcon'
 export type View =
   | 'dashboard' | 'habits' | 'activity' | 'analytics' | 'checklist'
   | 'challenges' | 'achievements' | 'focus' | 'connections'
+  | 'friends'
   | 'groups' | 'calendar' | 'profile' | 'settings' | 'appearance' | 'leaderboard' | 'admin'
   | 'progress' | 'calories' | 'landing' | 'about'
   // The public site's own pages (Features / Download / Feedback). They render
@@ -47,6 +48,9 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'اجتماع',
     items: [
       { view: 'leaderboard', icon: 'leaderboard', label: 'جدول امتیاز', shortcut: 'G R' },
+      // Direct account-to-account friendships (the دوستان scope of the board
+      // above is fed from here), so it sits with the other social destinations.
+      { view: 'friends', icon: 'friends', label: 'دوستان', shortcut: 'G B' },
       // One destination for challenges and achievements (Section 22). The
       // page keeps both tabs; a second entry would be a duplicate door to the
       // same room, so the social group gains the space instead.
@@ -78,6 +82,7 @@ export const MOBILE_NAV: NavItem[] = [
   { view: 'progress', icon: 'progress', label: 'پیشرفت' },
   { view: 'activity', icon: 'activity', label: 'فعالیت' },
   { view: 'leaderboard', icon: 'leaderboard', label: 'امتیازها' },
+  { view: 'friends', icon: 'friends', label: 'دوستان' },
   { view: 'challenges', icon: 'challenge', label: 'رقابت و افتخار' },
   { view: 'groups', icon: 'group', label: 'گروه‌ها' },
   { view: 'calendar', icon: 'calendar', label: 'تقویم' },

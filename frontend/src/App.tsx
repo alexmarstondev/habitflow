@@ -44,6 +44,7 @@ const VIEW_BY_PATH: Record<string, View> = {
   '': 'dashboard', dashboard: 'dashboard', habits: 'habits', activity: 'activity',
   leaderboard: 'leaderboard', analytics: 'analytics', checklist: 'checklist', focus: 'focus',
   challenges: 'challenges', achievements: 'achievements', connections: 'connections',
+  friends: 'friends',
   groups: 'groups', calendar: 'calendar', profile: 'profile', settings: 'settings', admin: 'admin',
   appearance: 'appearance',
   progress: 'progress',
@@ -87,6 +88,7 @@ const ChecklistPage = lazy(() => import('./views/ChecklistPage'))
 const FocusPage = lazy(() => import('./views/FocusPage'))
 const CompetitionPage = lazy(() => import('./views/CompetitionPage'))
 const ConnectionsPage = lazy(() => import('./views/ConnectionsPage'))
+const FriendsPage = lazy(() => import('./views/FriendsPage'))
 const GroupsView = lazy(() => import('./views/Groups').then((m) => ({ default: m.GroupsView })))
 const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
@@ -550,6 +552,7 @@ const activeNav = navOwner(view)
       case 'challenges': return <CompetitionPage tab="challenges" onTabChange={navigate} />
       case 'achievements': return <CompetitionPage tab="achievements" onTabChange={navigate} />
       case 'connections': return <ConnectionsPage />
+      case 'friends': return <FriendsPage />
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
@@ -573,6 +576,7 @@ const activeNav = navOwner(view)
       const labels: Partial<Record<View, string>> = {
         habits: 'عادت‌ها', activity: 'فعالیت', checklist: 'چک‌لیست', calendar: 'تقویم',
         progress: 'پیشرفت', profile: 'پروفایل', settings: 'ظاهر و تنظیمات', connections: 'اتصال‌ها',
+        friends: 'دوستان',
         groups: 'گروه‌ها', achievements: 'دستاوردها', challenges: 'رقابت و افتخار', analytics: 'تحلیل‌ها',
         leaderboard: 'جدول رتبه‌بندی', calories: 'کالری‌شمار',
       }

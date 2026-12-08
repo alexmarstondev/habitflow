@@ -326,6 +326,11 @@
 .conn-card p{margin: 0;color:var(--muted);font-size: var(--font-size-caption);line-height:1.85}
 .sync-error{color:var(--warning)!important;font-size: var(--font-size-micro-10)!important}
 .conn-form{display:flex;gap: var(--sp-8)}
+/* Friends: rows sit inside a .conn-card, so they drop the card surface the
+   shared .listrow ships with — one card, a list inside it. */
+.friend-list{display:grid;gap: var(--sp-8)}
+.friend-list .listrow{background:transparent}
+.friend-list .listrow .btn{flex:none}
 .conn-form input{flex:1;padding: var(--sp-8) var(--sp-12);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;font-size: var(--font-size-label);direction:ltr}
 .conn-form button{display:inline-flex;align-items:center;gap: var(--sp-6);padding: var(--sp-8) var(--sp-14);color:var(--on-accent);background:linear-gradient(135deg,var(--accent),var(--accent-bright));border:0;border-radius:9px;font-size: var(--font-size-caption);cursor:pointer}
 .conn-snapshot{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap: var(--sp-8)}

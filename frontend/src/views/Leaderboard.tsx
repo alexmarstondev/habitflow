@@ -107,7 +107,8 @@ export function LeaderboardPage() {
         </div>
       </header>
 
-      {scope !== 'global' && <p className="lb-scope-note"><Users size={14} /> این جدول فقط اعضای گروه‌هایی را نشان می‌دهد که در آن‌ها عضو فعال هستی.</p>}
+      {scope === 'friends' && <p className="lb-scope-note"><Users size={14} /> این جدول دوستان مستقیم و اعضای گروه‌های مشترکت را نشان می‌دهد.</p>}
+      {scope === 'group' && <p className="lb-scope-note"><Users size={14} /> این جدول فقط اعضای گروه‌هایی را نشان می‌دهد که در آن‌ها عضو فعال هستی.</p>}
 
       {error && (
         <ErrorState message={error} icon={<Trophy size={24} />}
