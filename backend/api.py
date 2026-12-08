@@ -1635,11 +1635,14 @@ def get_leaderboard(
     else:
         start = None
 
-    # Scope narrows the candidate set before scoring. "Friends" means users who
-    # share a real group with the requester — never a client-supplied id list.
+    # Scope narrows the candidate set before scoring. "Friends" means direct
+    # friendships plus users who share a real group with the requester — never
+    # a client-supplied id list.
     allowed: set[str] | None = None
     if scope in {"friends", "group"}:
         allowed = {current_uid}
+        from .services import friends as friends_service
+        allowed.update(friends_service.friend_ids(habitflow.data, current_uid))
         for group in habitflow.data.get("groups", {}).values():
             if not isinstance(group, dict):
                 continue
@@ -1714,6 +1717,169 @@ def get_leaderboard(
         "window": context,
         "total_ranked": len(ranked),
     }
+
+
+# ============================================================
+# FRIENDS (direct account-to-account links)
+# ============================================================
+
+class FriendTargetPayload(BaseModel):
+    user_id: str = Field(min_length=1, max_length=128)
+
+
+class FriendRespondPayload(BaseModel):
+    user_id: str = Field(min_length=1, max_length=128)
+    accept: bool = True
+
+
+def _friend_summary(uid: Any) -> dict[str, Any] | None:
+    """Public row for one account, or None when it must not be shown."""
+    from .domain import levels as _levels
+
+    key = str(uid)
+    user = (habitflow.data.get("users") or {}).get(key)
+    if not isinstance(user, dict) or habitflow.is_deleted_account(user):
+        return None
+    if user.get("guest") is True:
+        return None
+    profile = _levels.level_progress(int(user.get("xp_total", 0) or 0))
+    return {
+        "user_id": key,
+        "name": habitflow.resolved_display_name(user) or f"کاربر {key}",
+        "username": user.get("username") or None,
+        "photo_url": _avatar_proxy_url(user, key),
+        "level": profile["level"],
+        "streak": int(user.get("checkin_streak_current", 0) or 0),
+    }
+
+
+def _friend_rows(uids: list[Any]) -> list[dict[str, Any]]:
+    return [row for uid in uids if (row := _friend_summary(uid)) is not None]
+
+
+@app.get("/api/friends")
+def get_friends(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """The signed-in user's friendships, split by state.
+
+    Only the requester's own graph is ever returned — there is no endpoint
+    that lists other people's friendships.
+    """
+    from .services import friends as friends_service
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    buckets = friends_service.lists(habitflow.data, uid)
+    return {
+        "friends": _friend_rows(buckets["friends"]),
+        "incoming": _friend_rows(buckets["incoming"]),
+        "outgoing": _friend_rows(buckets["outgoing"]),
+    }
+
+
+@app.get("/api/friends/search")
+def search_friends(
+    q: str = Query(default="", max_length=80),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Find real accounts by @username or display name — bounded and self-free.
+
+    Matches are a case-insensitive substring test against the two public
+    identity fields; deleted accounts, guests and the requester are excluded
+    here rather than filtered by the caller.
+    """
+    from .services import friends as friends_service
+
+    uid = str(require_registered_user(user_id, authorization, session_token))
+    needle = q.strip().lstrip("@").casefold()
+    if len(needle) < 2:
+        return {"users": []}
+    matches: list[dict[str, Any]] = []
+    for key, user in (habitflow.data.get("users") or {}).items():
+        if str(key) == uid or len(matches) >= 20:
+            continue
+        if not isinstance(user, dict) or habitflow.is_deleted_account(user):
+            continue
+        if user.get("guest") is True:
+            continue
+        username = str(user.get("username") or "").casefold()
+        name = habitflow.resolved_display_name(user).casefold()
+        if needle not in username and needle not in name:
+            continue
+        row = _friend_summary(key)
+        if row is None:
+            continue
+        row.pop("_friends", None)
+        row["relation"] = friends_service.relation(habitflow.data, uid, key)
+        matches.append(row)
+    return {"users": matches}
+
+
+@app.post("/api/friends/request")
+def post_friend_request(
+    payload: FriendTargetPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    from .services import friends as friends_service
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    target = str(payload.user_id).strip()
+    user = (habitflow.data.get("users") or {}).get(target)
+    if target == str(uid):
+        raise HTTPException(status_code=400, detail="نمی‌توانی خودت را دوست اضافه کنی.")
+    if not isinstance(user, dict) or habitflow.is_deleted_account(user) or user.get("guest") is True:
+        raise HTTPException(status_code=404, detail="چنین کاربری پیدا نشد.")
+    outcome = friends_service.send_request(habitflow.data, uid, target)
+    habitflow.save_data(habitflow.data)
+    return {"status": outcome}
+
+
+@app.post("/api/friends/respond")
+def post_friend_respond(
+    payload: FriendRespondPayload,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    from .services import friends as friends_service
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    outcome = friends_service.respond(
+        habitflow.data, responder=uid, requester=str(payload.user_id).strip(),
+        accept=payload.accept,
+    )
+    if outcome == "not_found":
+        raise HTTPException(status_code=404, detail="درخواستی برای پاسخ دادن وجود ندارد.")
+    habitflow.save_data(habitflow.data)
+    return {"status": outcome}
+
+
+@app.delete("/api/friends/{target_uid}")
+def delete_friend(
+    target_uid: str,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Unfriend, or withdraw a request in whichever direction it exists."""
+    from .services import friends as friends_service
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    target = target_uid.strip()
+    if friends_service.remove_friend(habitflow.data, uid, target) == "removed":
+        habitflow.save_data(habitflow.data)
+        return {"status": "removed"}
+    outcome = friends_service.cancel_request(habitflow.data, uid, target)
+    if outcome == "not_found":
+        raise HTTPException(status_code=404, detail="چنین رابطه‌ای بین شما دو نفر وجود ندارد.")
+    habitflow.save_data(habitflow.data)
+    return {"status": outcome}
 
 
 class FocusCompletePayload(BaseModel):
