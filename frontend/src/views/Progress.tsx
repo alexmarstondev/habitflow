@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { CircleHelp, TrendingUp } from 'lucide-react'
-import { getActivity, getAnalytics, getAchievements, getFocusHistory, getNutritionDay, getXPHistory, type ActivityRow, type AnalyticsResponse, type FocusSession, type NutritionDay, type XPEvent } from '../api'
+import { getActivity, getAnalytics, getAchievements, getFocusHistory, getXPHistory, type ActivityRow, type AnalyticsResponse, type FocusSession, type XPEvent } from '../api'
 import { Tabs } from '../components/ui/Tabs'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { StatBlock } from '../components/ui/StatBlock'
@@ -22,18 +22,21 @@ import './Progress.css'
 /** The diagnostic page lives behind the «تحلیل» tab — code-split like the route. */
 const AnalyticsPage = lazy(() => import('./AnalyticsPage'))
 
-type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'nutrition' | 'consistency' | 'xp' | 'analytics'
+/**
+ * Four doors, not eight (user: «سرگیچه‌آور»). فوکوس/مطالعه/تغذیه were
+ * duplicates of FocusPage and CaloriesPage — each owns its records and
+ * history there — and استمرار is this page's own overview metric, not a
+ * destination. `focus/habits/study/consistency` stay in the type because the
+ * overview chart switcher plots them; only the tab strip shrank.
+ */
+type Domain = 'overview' | 'focus' | 'habits' | 'study' | 'history' | 'consistency' | 'xp' | 'analytics'
 /** The four series the Overview trend switcher offers (Section 9.3). */
 type OverviewMetric = 'consistency' | 'focus' | 'habits' | 'study'
 type Point = { date: string; label: string; value: number }
 
 const DOMAINS: { key: Domain; label: string }[] = [
   { key: 'overview', label: 'نمای کلی' },
-  { key: 'focus', label: 'فوکوس' },
-  { key: 'habits', label: 'عادت‌ها' },
-  { key: 'study', label: 'مطالعه' },
-  { key: 'nutrition', label: 'تغذیه' },
-  { key: 'consistency', label: 'استمرار' },
+  { key: 'history', label: 'تاریخچه' },
   { key: 'xp', label: 'XP و سطوح' },
   { key: 'analytics', label: 'تحلیل' },
 ]
@@ -46,7 +49,6 @@ function metricValue(domain: Domain, row: ActivityRow): number {
 
 function metricUnit(domain: Domain): string {
   if (domain === 'focus' || domain === 'study') return ' دقیقه'
-  if (domain === 'nutrition') return ' کالری'
   if (domain === 'xp') return ' XP'
   if (domain === 'habits' || domain === 'consistency') return '%'
   return ''
@@ -144,7 +146,7 @@ const DOMAIN_CTA: Record<Domain, { view: View; label: string }> = {
   focus: { view: 'focus', label: 'شروع یک جلسه Focus' },
   habits: { view: 'habits', label: 'ثبت عادت امروز' },
   study: { view: 'focus', label: 'شروع یک جلسه Focus' },
-  nutrition: { view: 'calories', label: 'ثبت وعده غذایی' },
+  history: { view: 'checklist', label: 'ثبت فعالیت امروز' },
   consistency: { view: 'checklist', label: 'ثبت فعالیت امروز' },
   xp: { view: 'focus', label: 'شروع یک جلسه Focus' },
   analytics: { view: 'checklist', label: 'ثبت فعالیت امروز' },
@@ -156,16 +158,16 @@ const DOMAIN_WINDOW: Record<Domain, string> = {
   focus: '7 روز اخیر',
   habits: 'امروز',
   study: '7 روز اخیر',
-  nutrition: 'امروز',
+  history: 'امروز',
   consistency: 'امروز',
   xp: '7 روز اخیر',
   analytics: '30 روز اخیر',
 }
 
-/** Nutrition has no server-side yesterday to compare against — don't claim a weekly change. */
+/** Nutrition had no server-side yesterday to compare against — its tab is gone (CaloriesPage owns the data). */
 const HAS_WEEK_COMPARISON: Record<Domain, boolean> = {
   overview: true, focus: true, habits: true, study: true,
-  nutrition: false, consistency: true, xp: true, analytics: true,
+  history: true, consistency: true, xp: true, analytics: true,
 }
 
 export default function Progress({ onNavigate }: { onNavigate?: (view: View) => void } = {}) {
@@ -174,7 +176,6 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
   const [activity, setActivity] = useState<{ days: ActivityRow[] } | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([])
-  const [nutrition, setNutrition] = useState<NutritionDay | null>(null)
   const [xp, setXp] = useState<{ events: XPEvent[]; total: number } | null>(null)
   const [achievementCount, setAchievementCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
@@ -189,27 +190,23 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
   const active: Domain = domain === 'overview' || domain === 'analytics' ? overviewMetric : domain
 
   useEffect(() => {
-    Promise.allSettled([getActivity(30), getAnalytics(30), getFocusHistory(100), getNutritionDay(), getXPHistory(100), getAchievements()]).then(([activityResult, analyticsResult, focusResult, nutritionResult, xpResult, achievementResult]) => {
+    // Five requests, not six: the nutrition day belongs to CaloriesPage now.
+    Promise.allSettled([getActivity(30), getAnalytics(30), getFocusHistory(100), getXPHistory(100), getAchievements()]).then(([activityResult, analyticsResult, focusResult, xpResult, achievementResult]) => {
       if (activityResult.status === 'fulfilled') setActivity(activityResult.value)
       if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value)
       if (focusResult.status === 'fulfilled') setFocusSessions(focusResult.value.sessions)
-      if (nutritionResult.status === 'fulfilled') setNutrition(nutritionResult.value)
       if (xpResult.status === 'fulfilled') setXp(xpResult.value)
       if (achievementResult.status === 'fulfilled') setAchievementCount(achievementResult.value.unlocked_count)
-      if ([activityResult, analyticsResult, focusResult, nutritionResult, xpResult, achievementResult].every((result) => result.status === 'rejected')) setError('داده‌های تحلیلی در دسترس نیست.')
+      if ([activityResult, analyticsResult, focusResult, xpResult, achievementResult].every((result) => result.status === 'rejected')) setError('داده‌های تحلیلی در دسترس نیست.')
     }).finally(() => setLoading(false))
   }, [])
 
   const days = activity?.days
   const points = useMemo<Point[]>(() => {
     if (active === 'xp') return xp ? buildXpPoints(xp.events) : []
-    if (active === 'nutrition') {
-      if (!nutrition) return []
-      return nutrition.totals.calories > 0 ? [{ date: nutrition.date, label: shortDate(nutrition.date), value: nutrition.totals.calories }] : []
-    }
     if (active === 'study') return buildFocusPoints(focusSessions)
     return days ? buildActivityPoints(active, days) : []
-  }, [days, active, focusSessions, nutrition, xp])
+  }, [days, active, focusSessions, xp])
 
   const latest = days?.at(-1)
   const totalFocus = days?.reduce((sum, row) => sum + row.focus_minutes, 0) ?? 0
@@ -225,11 +222,10 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
       case 'focus': return (days ?? []).slice(-7).reduce((sum, row) => sum + row.focus_minutes, 0)
       case 'habits': return today ? percentOf(today.completed, today.total_habits) : 0
       case 'study': return windowSum(studySessions, weekAgoKey, undefined, focusMinutes)
-      case 'nutrition': return nutrition?.totals.calories ?? 0
       case 'xp': return xp ? windowSum(xp.events, weekAgoKey, undefined, (event) => event.amount) : 0
       default: return today?.score ?? 0
     }
-  }, [active, days, studySessions, weekAgoKey, nutrition, xp])
+  }, [active, days, studySessions, weekAgoKey, xp])
 
   const delta = useMemo(() => {
     switch (active) {
@@ -247,44 +243,28 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     }
   }, [active, days, studySessions, weekAgoKey, twoWeeksAgoKey, xp])
 
+  /**
+   * Only two lists survive: XP events on the XP tab, day rows on تاریخچه.
+   * Focus/study/nutrition records already live on their own pages (FocusPage's
+   * «تمام تاریخچه», CaloriesPage) — repeating them here was the wall of rows
+   * beside the chart.
+   */
   const history = useMemo(() => {
-    switch (active) {
-      case 'focus':
-      case 'study': {
-        const studyOnly = active === 'study'
-        return focusSessions
-          .filter((session) => !studyOnly || session.mode === 'study')
-          .filter((session) => session.status !== 'active' && session.status !== 'paused')
-          .map((session) => ({
-            id: session.id,
-            title: session.session_name || session.label || 'جلسه فوکوس',
-            subtitle: `${shortDate(session.date)} · ${session.subject || 'بدون موضوع'}`,
-            meta: `${fa(focusMinutes(session))} دقیقه`,
-          }))
-      }
-      case 'xp':
-        return (xp?.events ?? []).map((event) => ({
-          id: event.id,
-          title: event.reason,
-          subtitle: new Date(event.at).toLocaleDateString(PERSIAN_LATN),
-          meta: `${event.amount >= 0 ? '+' : '−'}${fa(Math.abs(event.amount))} XP`,
-        }))
-      case 'nutrition':
-        return Object.values(nutrition?.meals ?? {}).flatMap((meal) => meal.entries.map((entry) => ({
-          id: entry.id,
-          title: entry.food_name,
-          subtitle: meal.label,
-          meta: `${fa(entry.calories)} کالری`,
-        })))
-      default:
-        return (days ?? []).filter((row) => row.score > 0).slice(-20).reverse().map((row) => ({
-          id: row.date,
-          title: shortDate(row.date),
-          subtitle: `${fa(row.completed)} / ${fa(row.total_habits)} عادت · ${fa(row.focus_minutes)} دقیقه فوکوس`,
-          meta: `${fa(row.score)}%`,
-        }))
+    if (active === 'xp') {
+      return (xp?.events ?? []).map((event) => ({
+        id: event.id,
+        title: event.reason,
+        subtitle: new Date(event.at).toLocaleDateString(PERSIAN_LATN),
+        meta: `${event.amount >= 0 ? '+' : '−'}${fa(Math.abs(event.amount))} XP`,
+      }))
     }
-  }, [active, focusSessions, xp, nutrition, days])
+    return (days ?? []).filter((row) => row.score > 0).slice(-20).reverse().map((row) => ({
+      id: row.date,
+      title: shortDate(row.date),
+      subtitle: `${fa(row.completed)} / ${fa(row.total_habits)} عادت · ${fa(row.focus_minutes)} دقیقه فوکوس`,
+      meta: `${fa(row.score)}%`,
+    }))
+  }, [active, xp, days])
 
   // Before the loading/error returns: a hook after them would run
   // conditionally.
@@ -329,9 +309,26 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
     {/* Analytics is not a top-level destination — it is this page's «تحلیل»
         tab, rendered under the same header and tab bar so the way back is
         always visible. */}
-    {domain === 'analytics'
-      ? <Suspense fallback={<Skeleton height="260px" />}><AnalyticsPage embedded /></Suspense>
-      : <section className="progress-domain-panel">
+    {domain === 'analytics' && <Suspense fallback={<Skeleton height="260px" />}><AnalyticsPage embedded /></Suspense>}
+
+    {/* تاریخچه: the record list gets the whole sheet — no chart beside it,
+        no25-row wall beside the overview chart either. */}
+    {domain === 'history' && <section className="progress-history-panel">
+      <SectionHeader kicker="RECORD" title={domainLabel} action={
+        <span className="progress-trend"><TrendingUp size={14} /> {fa(history.length)} روز ثبت‌شده</span>
+      } />
+      {history.length > 0
+        ? <ul className="progress-history-list">
+            {history.map((row) => <li key={row.id}><ListRow title={row.title} subtitle={row.subtitle} meta={row.meta} /></li>)}
+          </ul>
+        : <EmptyState title="هنوز روزی ثبت نشده"
+            description="با ثبت اولین عادت یا فعالیت، تاریخچهٔ روزهایت اینجا ساخته می‌شود."
+            action={<Button variant="primary" onClick={() => onNavigate?.(DOMAIN_CTA.history.view)}>
+              {DOMAIN_CTA.history.label}
+            </Button>} />}
+    </section>}
+
+    {(domain === 'overview' || domain === 'xp') && <section className="progress-domain-panel">
       <SectionHeader kicker="DOMAIN TREND" title={domainLabel} action={
         domain === 'overview'
           ? <SegmentedControl<OverviewMetric>
@@ -349,11 +346,11 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
           : <span className="progress-trend"><TrendingUp size={14} /> داده‌های ثبت‌شده</span>
       } />
 
-      {/* Current → Trend → Change → History (Section 9.3 template). On wide
-          screens the trend and its history sit side by side, so the space to
-          the right of the chart carries the record list instead of sitting
-          empty. */}
-      <div className="progress-domain-body">
+      {/* Current → Trend → Change → History (Section 9.3 template). The
+          record list sits beside the chart only where the list is the tab's
+          own data (XP events); the overview stays one calm column — its
+          history lives in the تاریخچه tab. */}
+      <div className={`progress-domain-body${domain === 'xp' && history.length > 0 ? ' has-side' : ''}`}>
         <div className="progress-domain-main">
           <div className="progress-metric-head">
             <StatBlock label="مقدار فعلی" value={`${fa(currentValue)}${metricUnit(active)}`} delta={delta}
@@ -387,7 +384,7 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
           </div>}
         </div>
 
-        {history.length > 0 && <aside className="progress-domain-side">
+        {domain === 'xp' && history.length > 0 && <aside className="progress-domain-side">
           <h3 className="progress-history-title">تاریخچه <span>{fa(history.length)}</span></h3>
           <ul className="progress-history-list">
             {history.slice(0, 25).map((row) => <li key={row.id}><ListRow title={row.title} subtitle={row.subtitle} meta={row.meta} /></li>)}
@@ -395,7 +392,5 @@ export default function Progress({ onNavigate }: { onNavigate?: (view: View) => 
         </aside>}
       </div>
     </section>}
-
-    {domain === 'xp' && xp && xp.events.length === 0 && <EmptyState title="هنوز رویداد XP ثبت نشده" description="هر امتیاز از یک رویداد مشخص می‌آید؛ با ثبت اولین فوکوس یا عادت اینجا ساخته می‌شود." />}
   </div>
 }

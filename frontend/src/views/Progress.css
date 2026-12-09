@@ -36,6 +36,15 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
+/* تاریخچه tab: the record list gets the whole sheet — no chart beside it. */
+.progress-history-panel {
+  display: grid;
+  gap: var(--sp-16);
+  padding: var(--sp-20);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
 .progress-trend {
   display: inline-flex;
   align-items: center;
@@ -60,9 +69,13 @@
 .progress-change-row .progressbar { flex: 1; min-width: 200px; }
 .progress-delta-note { color: var(--muted); font-size: var(--font-size-caption); }
 
-/* Trend + history workspace. minmax(0,1fr) on the main track keeps the chart's
-   min-content width from widening the panel — the same guard Activity needed. */
-.progress-domain-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--sp-16); align-items: start; }
+/* Trend (+ optional record list). One calm column by default: the side track
+   only exists where the list IS the tab's data (XP events), so the overview
+   never grows a 300px empty track. minmax(0,1fr) on the main track keeps the
+   chart's min-content width from widening the panel — the same guard Activity
+   needed. */
+.progress-domain-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-16); align-items: start; }
+.progress-domain-body.has-side { grid-template-columns: minmax(0, 1fr) 300px; }
 .progress-domain-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-12); min-width: 0; }
 .progress-domain-side {
   position: sticky;
@@ -82,8 +95,8 @@
 .progress-history-list { display: grid; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
 
 @media (max-width: 760px) {
-  .progress-domain-panel { padding: var(--sp-16); }
-  .progress-domain-body { grid-template-columns: minmax(0, 1fr); }
+  .progress-domain-panel, .progress-history-panel { padding: var(--sp-16); }
+  .progress-domain-body, .progress-domain-body.has-side { grid-template-columns: minmax(0, 1fr); }
   .progress-domain-side { position: static; max-height: none; }
 }
 @media (max-width: 560px) {
