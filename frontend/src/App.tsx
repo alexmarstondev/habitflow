@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
 import {
@@ -416,6 +416,17 @@ const activeNav = navOwner(view)
       setView(nextView)
     })
   }, [isAdmin, view])
+
+  // A view change is a new page: land at its top. Without this the previous
+  // view's scroll offset carries over (clamped at best), so the new view
+  // opens mid-page — the "the top of the page disappeared" report. The ref
+  // skips the first run, so a browser refresh keeps its restored position.
+  const lastViewRef = useRef(view)
+  useEffect(() => {
+    if (lastViewRef.current === view) return
+    lastViewRef.current = view
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [view])
 
   // ---- global shortcuts ----
   // The sidebar advertises "G D"-style chords; make every hint real.
