@@ -272,6 +272,22 @@
   border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 .settings-view [id^="settings-"] { scroll-margin-top: 84px; }
+/* Inline display-name edit in the account card — the main Settings page's
+   first real control (user ask: «کنترل واقعی نیست»). Keeps the settings-list
+   flex and wraps instead of overflowing on narrow screens. */
+.settings-name-view { display: inline-flex; align-items: center; gap: var(--sp-8); }
+.settings-name-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-8); flex-wrap: wrap; }
+.settings-name-row input {
+  min-width: 170px;
+  padding: var(--sp-8) var(--sp-10);
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--font-size-label);
+}
+.settings-name-row input:focus { border-color: var(--accent); outline: none; }
 .delete-confirm {
   display: grid;
   gap: var(--sp-12);

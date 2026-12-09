@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Bell, Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, User } from 'lucide-react'
+import { Bell, Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, Sun, Trash2, User } from 'lucide-react'
 import {
   apiErrorMessage,
   attachEmail, deleteAccount, exportAccountData, getLinkStatus,
+  updateMe,
   type LinkStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
@@ -17,7 +18,7 @@ import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
 import './Profile.css'
 
-type SettingsSection = 'account' | 'security' | 'notifications' | 'privacy' | 'data' | 'appearance'
+type SettingsSection = 'account' | 'security' | 'notifications' | 'data' | 'appearance'
 
 /**
  * Real states of the browser permission, and copy that never promises more than
@@ -50,8 +51,8 @@ const permissionHint: Record<BrowserPermission, string> = {
  */
 const SETTINGS_JUMP = [
   { id: 'settings-account', label: 'حساب' },
+  { id: 'settings-appearance', label: 'ظاهر' },
   { id: 'settings-notifications', label: 'اعلان‌ها' },
-  { id: 'settings-privacy', label: 'حریم خصوصی' },
   { id: 'settings-data', label: 'داده‌ها' },
   { id: 'settings-connections', label: 'اتصال‌ها' },
   { id: 'settings-about', label: 'درباره' },
@@ -69,7 +70,10 @@ type SettingsPageProps = {
 }
 
 export default function SettingsPage({ collapsed, onCollapseChange, section, theme = 'midnight', appearanceMode = 'dark', onThemeChange = () => undefined, onAppearanceModeChange = () => undefined, onNavigate }: SettingsPageProps) {
-  const [me, setMe] = useState<{ display_name: string; username?: string; user_id: string } | null>(null)
+  const [me, setMe] = useState<{ display_name: string; username?: string; user_id: string; photo_url?: string | null; avatar_icon?: string | null } | null>(null)
+  const [nameEditing, setNameEditing] = useState(false)
+  const [nameDraft, setNameDraft] = useState('')
+  const [savingName, setSavingName] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() => getReduceMotion())
   const [uiSound, setUiSound] = useState(() => isUiSoundEnabled())
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
@@ -155,17 +159,42 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     }
   }
 
-  const show = (s: 'account' | 'security' | 'notifications' | 'privacy' | 'data' | 'appearance') => !section || section === s
+  async function saveName() {
+    const draft = nameDraft.trim()
+    if (!me) return
+    if (!draft) {
+      flash('err', 'نام نمایشی نمی‌تواند خالی باشد.')
+      return
+    }
+    setSavingName(true)
+    try {
+      // Echo every identity field GET /api/me served: update_me is not a
+      // partial update — an omitted photo_url/avatar_icon pops the stored
+      // avatar (backend clears the field when the value arrives empty).
+      await updateMe({ display_name: draft, photo_url: me.photo_url ?? '', avatar_icon: me.avatar_icon ?? '' })
+      setMe({ ...me, display_name: draft })
+      setNameEditing(false)
+      flash('ok', 'نام نمایشی ذخیره شد.')
+    } catch (error) {
+      flash('err', apiErrorMessage(error, 'ذخیره نام ناموفق بود.'))
+    } finally {
+      setSavingName(false)
+    }
+  }
 
-  // Section 9.19: Appearance is its own top-level area. Theme/motion/sound/density
-  // live ONLY here; Account, Security, Notifications, Privacy and Data live in
-  // Settings. Nothing is rendered in both places.
+  const show = (s: 'account' | 'security' | 'notifications' | 'data' | 'appearance') => !section || section === s
+
+  // Section 9.19, revised by user ask («کنترل واقعی در تنظیمات نیست»): the
+  // appearance controls render on their dedicated route AND inside the main
+  // Settings page — each view renders the card exactly once, so nothing is
+  // duplicated on a single page. Account/Security/Notifications/Data stay in
+  // Settings only.
   const appearanceOnly = section === 'appearance'
   const settingsOnly = section !== 'appearance'
 
   return <div className="page-view settings-view">
     {!section && <header className="page-header">
-      <div><span className="section-label">SYSTEM</span><h1>تنظیمات</h1><p className="page-sub">حساب، اعلان‌ها، حریم خصوصی و اتصال‌ها — همه در یک جا.</p></div>
+      <div><span className="section-label">SYSTEM</span><h1>تنظیمات</h1><p className="page-sub">کنترل‌های واقعی حساب، ظاهر، اعلان‌ها و داده‌ها — همه در یک جا.</p></div>
     </header>}
 
     {/* Appearance gets the same page-level header every other view has — it
@@ -190,8 +219,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       ))}
     </nav>}
 
-    {/* ---------- Appearance / Theme Gallery ---------- */}
-    {appearanceOnly && <section className="settings-card wide appearance-card">
+    {/* ---------- Appearance / Theme Gallery — on its own route and inside
+         the main Settings page (each view renders it exactly once). ---------- */}
+    {show('appearance') && <section className="settings-card wide appearance-card" id="settings-appearance">
        <div className="appearance-mode" role="radiogroup" aria-label="حالت ظاهر">
          <button type="button" role="radio" aria-checked={appearanceMode === 'light'} className={appearanceMode === 'light' ? 'active' : ''} onClick={() => onAppearanceModeChange('light')}><Sun size={16} /> روشن</button>
          <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={16} /> تاریک</button>
@@ -270,7 +300,24 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <b><User size={14} /> حساب</b>
       {me ? (
         <ul className="settings-list">
-<li><span>نام نمایشی</span><b><StatValue value={me.display_name} empty="تعیین نشده" /></b></li>
+          <li>
+            <span>نام نمایشی</span>
+            {nameEditing ? (
+              <span className="settings-name-row">
+                <input value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} maxLength={80}
+                  aria-label="نام نمایشی جدید" dir="auto" autoFocus />
+                <Button variant="primary" onClick={() => void saveName()} disabled={savingName || !nameDraft.trim()}>
+                  {savingName ? 'در حال ذخیره…' : 'ذخیره'}
+                </Button>
+                <Button variant="ghost" onClick={() => setNameEditing(false)}>انصراف</Button>
+              </span>
+            ) : (
+              <b className="settings-name-view">
+                <StatValue value={me.display_name} empty="تعیین نشده" />
+                <Button variant="ghost" onClick={() => { setNameDraft(me.display_name); setNameEditing(true) }}>ویرایش</Button>
+              </b>
+            )}
+          </li>
 <li><span>نام کاربری تلگرام</span><b dir={me.username ? 'ltr' : undefined}><StatValue value={me.username ? `@${me.username}` : null} empty="اتصال نداری" /></b></li>
           <li><span>شناسه داخلی</span><b dir="ltr">{me.user_id}</b></li>
         </ul>
@@ -290,16 +337,6 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         <li><span>گزارش روزانه</span><b>در گزارش روز</b></li>
       </ul>
       <small className="settings-hint">{permissionHint[permission]}</small>
-    </section>}
-
-    {/* ---------- Privacy ---------- */}
-    {settingsOnly && show('privacy') && <section className="settings-card" id="settings-privacy">
-      <b><ShieldCheck size={14} /> حریم خصوصی</b>
-      <ul className="settings-list">
-        <li><span>نمایش نام در جدول امتیازات</span><b>نام نمایشی</b></li>
-        <li><span>گزارش‌های عمومی گروه</span><b>فقط نام کاربری</b></li>
-      </ul>
-      <small className="settings-hint">این نسخه تنظیم جداگانه‌ای برای حریم خصوصی ندارد؛ داده‌ها فقط در حساب خودت ذخیره می‌شوند.</small>
     </section>}
 
     {/* ---------- Data ---------- */}
@@ -361,14 +398,6 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       </>}
 
       {linkToast && <Toast tone={linkToastTone} className="inline-toast" message={linkToast} onDismiss={dismissLinkToast} />}
-    </section>}
-
-    {show('security') && <section className="settings-card">
-      <b>امنیت و اتصال‌ها</b>
-      <p className="settings-p">
-        احراز هویت تلگرام با امضای امنیتی انجام می‌شود و رمزها با هش قوی ذخیره می‌شوند.
-        سرویس‌های خارجی (مثل گیت‌هاب و…) از صفحهٔ اتصال‌ها با رابط رسمی متصل می‌شوند.
-      </p>
     </section>}
 
     {!section && <section className="settings-card" id="settings-about">
