@@ -1150,7 +1150,9 @@
 
   .hero-top {
     grid-template-columns: 1fr;
-    justify-items: start;
+    /* No justify-items here: `start` shrink-wrapped .hero-copy to max-content
+       (131px of a 304px column) — every label hugged one edge and half the card
+       was void. Items stretch; the ring keeps its own justify-self:center. */
     gap: 16px;
   }
 
@@ -1160,7 +1162,9 @@
 
   .hero-stats {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* auto-fit, not a fixed pair: one statblock takes the full row instead of
+       half, and four still land 2×2 (the nth-child border rules assume 2 cols). */
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 0;
   }
 
