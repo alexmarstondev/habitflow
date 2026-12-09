@@ -16,6 +16,10 @@
   position:sticky;top:0;display:flex;flex-direction:column;gap: var(--sp-6);
   width:236px;height:100vh;padding: var(--sp-18) var(--sp-14);
   background:var(--surface);border-left:1px solid var(--line-soft);
+  /* Sticky = its own stacking context; without this, the DOM-later .os-main
+     paints over everything inside the sidebar — including the seam pill.
+     Modals live at z-index:1000 in the root context, so 5 stays below them. */
+  z-index:5;
   backdrop-filter:blur(18px);
   transition:width .28s var(--ease-standard),padding .28s var(--ease-standard);
 }
@@ -29,9 +33,23 @@
   letter-spacing:.4px;
   color:var(--ink);
 }
-.collapse-btn{position:absolute;top:2px;left:-4px;display:grid;place-items:center;width:24px;height:24px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:50%}
-.collapse-btn:hover{color:var(--ink)}
-.sidebar .sidebar-brand /* The duplicate "graffiti" logo is gone from both the markup and here. */
+/* The seam pill: anchored to the sidebar itself, vertically centred, half
+   over the content edge — a deliberate control instead of a stray dot in the
+   window corner. The chevron points the way the panel will move; the generic
+   button min-height/padding are neutralised here or the pill stretches. */
+.collapse-btn{
+  position:absolute;top:50%;right:-13px;translate:0 -50%;
+  display:grid;place-items:center;
+  width:26px;height:26px;min-height:0;padding:0;
+  color:var(--muted);background:var(--surface-2);
+  border:1px solid var(--line);border-radius:50%;
+  box-shadow:0 10px 22px -8px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.18);
+  cursor:pointer;z-index:6;
+  transition:color .16s var(--ease-standard),border-color .16s var(--ease-standard),background-color .16s var(--ease-standard),transform .16s var(--ease-standard);
+}
+.collapse-btn:hover{color:var(--accent-bright);border-color:var(--accent-soft);background:var(--surface);transform:scale(1.1)}
+.collapse-btn:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
+.collapse-btn svg{transition:transform .28s var(--ease-standard)}
 .sidebar.collapsed .collapse-btn svg{transform:rotate(180deg)}
 .sidebar-level{display:flex;align-items:center;gap: var(--sp-8);padding: var(--sp-8) var(--sp-12);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--surface-2)),var(--surface-2));border:1px solid var(--accent-soft);border-radius:11px;box-shadow:0 0 20px var(--accent-glow)}
 .sidebar-level span{font-size: var(--font-size-h1-plus)}
@@ -602,7 +620,6 @@
   box-shadow:none;
 }
 .brand-wordmark{font-family:var(--font-sans);font-size: var(--font-size-body);font-weight:800;letter-spacing:.3px}
-.collapse-btn{background:var(--surface-2);border-color:var(--line);box-shadow:none}
 .sidebar-level{
   margin: var(--sp-6) 0 var(--sp-4);
   padding: var(--sp-10) var(--sp-12);
@@ -629,6 +646,12 @@
 }
 .sidebar-identity:hover{border-color:color-mix(in srgb,var(--accent) 38%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--surface-2))}
 .sidebar-identity:active{transform:scale(.98)}
+/* Profile is the identity block's own destination, so it gets the same
+   "you are here" tint the nav items carry (navOwner leaves profile bare). */
+.sidebar-identity.is-active{
+  background:color-mix(in srgb,var(--accent) 13%,var(--surface-2));
+  border-color:color-mix(in srgb,var(--accent) 38%,var(--line));
+}
 .sidebar-identity .si-copy{display:grid;gap:1px;min-width:0;line-height:1.2}
 .sidebar-identity .si-copy b{overflow:hidden;font-size: var(--font-size-secondary);font-weight:700;text-overflow:ellipsis;white-space:nowrap}
 .sidebar-identity .si-copy small{color:var(--muted);font-size: var(--font-size-micro-9);letter-spacing:.4px}

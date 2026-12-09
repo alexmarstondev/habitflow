@@ -18,19 +18,19 @@ ZENTRA — a habit / focus / checklist / nutrition app. React + Vite + TS (RTL P
 3. `aee6fd7` **Telegram mentions** — LoginView footnote (bot reach, conditional on `telegram_bot`) + channel link `https://t.me/zentra_project`.
 4. `c854b78` **Scroll-to-top fix** — `App.tsx` `lastViewRef` + effect on `[view]` with `behavior:'instant'` (ref-guarded to skip first mount so refresh keeps restored position). Verified mobile 700 → 0.
 5. `db31b62` **Radio proxy** — backend `GET /api/radio/stream/{station}` (StreamingResponse passthrough of `https://ice1.somafm.com/{id}-128-mp3`, allowlist `RADIO_STATIONS`, helper fns `_radio_open_stream`/`_radio_fetch_songs` monkeypatched in tests) + `GET /api/radio/nowplaying/{station}` (`https://somafm.com/songs/{id}.json`); frontend `apiUrl()` exported from api.ts, `lib/radio.ts` now same-origin only. 8 backend tests, 2 frontend tests updated. Verified end-to-end: stream plays (readyState 4), now-playing shows real track.
+6. **Sidebar redesign** — `NAV_SECTIONS` cut 16 → **9 doors** (پیگیری 5 + پیشرفت + دوستان + رقابت و افتخار + تنظیمات). Where the 7 delisted views went: profile → identity block (lights up for `/profile`), ظاهر/اتصال‌ها → Settings + ⌘K (navOwner maps them → تنظیمات), activity/calendar/leaderboard/groups → ⌘K palette entries in CommandCenter (the `open-activity` pattern). `MOBILE_NAV` deliberately unchanged (bottom bar is a different surface, still 5 + بیشتر). Collapse button = seam pill (anchored to `.sidebar`, vertically centred, half over the edge, min-height/padding neutralised against the generic `button` rule) — and `.sidebar{z-index:5}` because sticky = own stacking context and DOM-later `.os-content` was painting over it (hover test caught it). Identity gets `.is-active` for `/profile`.
 
 Earlier (same month, all pushed): friends feature (`87ac86b`, `c6607ce`), Google login UX `d415d84`, frameless window `d9de329`, home wide `44de569`, appearance header `c85720a`, settings jump nav `ba2e2fa`, focus card `7c92c95`, checklist quick-add `b16b698`.
 
 ## The user's current asks (in progress)
 
-1. **Sidebar redesign** (started, not done): the collapse/minimize button is bad, there are too many items, it looks ugly. `Sidebar.tsx` (collapse prop + `collapsed` first-class state, moving active indicator) is the file.
-2. **"Add habit" section** (started, not done): in-app habit creation feels bad; the existing `HabitWizard` is the reference.
-3. **Home page polish**, especially mobile: at 390px the hero has big empty gaps (progress card) — see `m_home.png` in the temp QA folder; `Dashboard.css` hero rules + `@media (max-width: 620px)`.
-4. **Missing-features list** — delivered to the user 2026-12-09 (import/restore of export, global shortcut, autostart, media keys, reminders, offline queue, 2FA, CSV import, i18n, Android widget). Awaiting their pick of what to build next.
+1. **"Add habit" section** (user picked all 3 options, not started): one-screen quick add (name + icon + rhythm up top, advanced behind «بیشتر»), restyle the entry button/section, and a full Habits-page layout pass. Files: `views/Habits.tsx` (637 ln), `components/HabitWizard/HabitWizard.tsx` (+ `.css`, budget 8 hex), add buttons in `App.tsx:683,727`.
+2. **Home page polish**, especially mobile: at 390px the hero has big empty gaps (progress card) — see `m_home.png` in the temp QA folder; `Dashboard.css` hero rules + `@media (max-width: 620px)`.
+3. **Missing-features list** — delivered to the user 2026-12-09 (import/restore of export, global shortcut, autostart, media keys, reminders, offline queue, 2FA, CSV import, i18n, Android widget). Awaiting their pick of what to build next.
 
 ## Queue (next, in order)
 
-- Sidebar redesign → add-habit section → Home polish (user-driven).
+- Add-habit section (all 3 options confirmed) → Home polish (user-driven).
 - Missing-feature list → user picks → build.
 - **PWA** (manifest + service worker + icons) → **Capacitor APK** (user chose «هر دو»: PWA first, then APK).
 - Desktop polish → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.

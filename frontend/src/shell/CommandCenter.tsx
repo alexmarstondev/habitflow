@@ -61,6 +61,14 @@ export function CommandPalette({ open, onClose, onNavigate, onAddHabit, onStartF
       icon: 'action',
       run: () => { onNavigate('activity'); onClose() },
     },
+    // Views that left the desktop sidebar keep their route; this is the door
+    // that stays open for them (same pattern as open-activity above).
+    { id: 'open-calendar', label: 'رفتن به تقویم', hint: 'تاریخ', icon: 'nav', run: () => { onNavigate('calendar'); onClose() } },
+    { id: 'open-leaderboard', label: 'رفتن به جدول امتیاز', hint: 'اجتماع', icon: 'nav', run: () => { onNavigate('leaderboard'); onClose() } },
+    { id: 'open-groups', label: 'رفتن به گروه‌ها', hint: 'اجتماع', icon: 'nav', run: () => { onNavigate('groups'); onClose() } },
+    { id: 'open-profile', label: 'رفتن به پروفایل', hint: 'حساب', icon: 'nav', run: () => { onNavigate('profile'); onClose() } },
+    { id: 'open-appearance', label: 'رفتن به ظاهر و تم‌ها', hint: 'ظاهر', icon: 'nav', run: () => { onNavigate('appearance'); onClose() } },
+    { id: 'open-connections', label: 'رفتن به اتصال‌ها', hint: 'اتصال', icon: 'nav', run: () => { onNavigate('connections'); onClose() } },
   ]
 
   const filtered = commands.filter((c) =>

@@ -15,9 +15,15 @@ export type NavItem = { view: View; icon: ZentraName; label: string; shortcut?: 
 export type NavSection = { title?: string; view?: View; items: NavItem[] }
 
 /**
- * Four groups — پیگیری / بینش‌ها / اجتماع / حساب کاربری — in the order the
- * sidebar renders them. Icons are ZentraIcon names, so every destination keeps
- * one glyph for one meaning across the sidebar, the mobile bar and Home.
+ * Nine doors, not sixteen. The sidebar carries the daily loop first, then
+ * review + social, then account — and every destination that left the sidebar
+ * still has its own route and page; only the number of doors shrank:
+ *   - پروفایل → the identity block above the nav (one click, both states).
+ *   - ظاهر → the topbar theme menu and ⌘K.
+ *   - اتصال‌ها → the Settings اتصال‌ها card and ⌘K.
+ *   - فعالیت / تقویم / جدول امتیاز / گروه‌ها → ⌘K palette entries.
+ * Icons are ZentraIcon names, so every destination keeps one glyph for one
+ * meaning across the sidebar, the mobile bar and Home.
  *
  * Analytics is deliberately NOT here: it lives behind a تحلیل tab inside
  * Progress (progressive disclosure), while the `/analytics` route itself is
@@ -38,33 +44,24 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'بینش‌ها',
     items: [
       { view: 'progress', icon: 'progress', label: 'پیشرفت', shortcut: 'G N' },
-      { view: 'activity', icon: 'activity', label: 'فعالیت من', shortcut: 'G A' },
-      // Calendar is a view onto history, not an account setting — it belongs
-      // with the other places the past is read.
-      { view: 'calendar', icon: 'calendar', label: 'تقویم', shortcut: 'G K' },
     ],
   },
   {
     title: 'اجتماع',
     items: [
-      { view: 'leaderboard', icon: 'leaderboard', label: 'جدول امتیاز', shortcut: 'G R' },
-      // Direct account-to-account friendships (the دوستان scope of the board
-      // above is fed from here), so it sits with the other social destinations.
+      // Direct account-to-account friendships; the دوستان scope of the
+      // leaderboard is fed from here.
       { view: 'friends', icon: 'friends', label: 'دوستان', shortcut: 'G B' },
       // One destination for challenges and achievements (Section 22). The
       // page keeps both tabs; a second entry would be a duplicate door to the
       // same room, so the social group gains the space instead.
       { view: 'challenges', icon: 'challenge', label: 'رقابت و افتخار', shortcut: 'G Q' },
-      { view: 'groups', icon: 'group', label: 'گروه‌ها', shortcut: 'G U' },
     ],
   },
   {
     title: 'حساب کاربری',
     items: [
-      { view: 'profile', icon: 'profile', label: 'پروفایل', shortcut: 'G P' },
       { view: 'settings', icon: 'settings', label: 'تنظیمات', shortcut: 'G S' },
-      { view: 'appearance', icon: 'appearance', label: 'ظاهر', shortcut: 'G T' },
-      { view: 'connections', icon: 'connections', label: 'اتصال‌ها', shortcut: 'G O' },
     ],
   },
 ]
@@ -72,7 +69,13 @@ export const NAV_SECTIONS: NavSection[] = [
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items)
 export const ADMIN_NAV_ITEM: NavItem = { view: 'admin', icon: 'admin', label: 'پنل مدیریت', shortcut: 'G M' }
 
-/** Bottom bar order: the five primary destinations first, the rest behind "بیشتر". */
+/**
+ * Bottom bar order: the five primary destinations first, the rest behind "بیشتر".
+ *
+ * Mobile keeps the full destination set — the bottom bar is a different
+ * surface from the desktop sidebar (cut to nine doors, see NAV_SECTIONS),
+ * and its sheet is transient rather than always-on chrome.
+ */
 export const MOBILE_NAV: NavItem[] = [
   { view: 'dashboard', icon: 'home', label: 'خانه' },
   { view: 'habits', icon: 'habit', label: 'عادت‌ها' },
@@ -93,13 +96,18 @@ export const MOBILE_NAV: NavItem[] = [
 ]
 
 /**
- * Which nav item owns a view. `achievements` is a tab of the merged
- * challenges/achievements destination, so the single nav entry must light up
- * for it; every other view owns itself. Callers compare against the result
- * instead of the raw view, which keeps "is this destination active?" in one
- * place instead of three.
+ * Which nav item owns a view. Delisted views light the door they now live
+ * behind (ظاهر/اتصال‌ها → Settings); `achievements` is a tab of the merged
+ * challenges/achievements destination; `profile` is owned by the sidebar's
+ * identity block, which checks the raw view itself. Everything else owns
+ * itself. Callers compare against the result instead of the raw view, which
+ * keeps "is this destination active?" in one place instead of three.
  */
-const NAV_OWNER: Partial<Record<View, View>> = { achievements: 'challenges' }
+const NAV_OWNER: Partial<Record<View, View>> = {
+  achievements: 'challenges',
+  appearance: 'settings',
+  connections: 'settings',
+}
 export function navOwner(view: View): View {
   return NAV_OWNER[view] ?? view
 }

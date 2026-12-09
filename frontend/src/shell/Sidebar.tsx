@@ -14,7 +14,10 @@ import { NAV_SECTIONS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
  *   `layoutId`) instead of a hard border on whichever button happens to be
  *   active. Moving is what makes the nav feel like one surface.
  * - Group titles are quiet and only carry information; the account section
- *   no longer repeats destinations.
+ *   no longer repeats destinations (the identity block IS the profile door).
+ * - Nine destinations, not sixteen — see NAV_SECTIONS for where the rest live.
+ * - The collapse control is a seam pill anchored to the sidebar itself
+ *   (vertically centred, half over the edge), not a stray dot in the corner.
  * - Collapsed state is a first-class layout, not a hidden-label state.
  */
 type SidebarProps = {
@@ -43,22 +46,28 @@ export function Sidebar({
 
   const displayName = (name ?? '').trim()
   const firstName = displayName ? displayName.split(/\s+/)[0] : ''
+  // The identity block is the profile door, so it lights up for /profile the
+  // way a nav item would (navOwner deliberately leaves profile unowned).
+  const profileActive = view === 'profile'
 
   return (
     <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="ناوبری اصلی">
       <div className="sidebar-brand">
         <BrandMark size={collapsed ? 30 : 34} />
         {!collapsed && <span className="brand-wordmark">ZENTRA</span>}
-        <button
-          className="collapse-btn"
-          onClick={onToggleCollapse}
-          aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
-          aria-expanded={!collapsed}
-          title="Ctrl+B"
-        >
-          <ChevronLeft size={16} />
-        </button>
       </div>
+
+      {/* Anchored to the sidebar (not the brand row) so it can sit on the seam,
+          vertically centred, in both states. */}
+      <button
+        className="collapse-btn"
+        onClick={onToggleCollapse}
+        aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
+        aria-expanded={!collapsed}
+        title="Ctrl+B"
+      >
+        <ChevronLeft size={14} />
+      </button>
 
       {/* Identity, then navigation. One click to the profile either way.
           No aria-label: the name comes from content (sr-only prefix + the
@@ -66,7 +75,7 @@ export function Sidebar({
       {!collapsed && firstName ? (
         <button
           type="button"
-          className="sidebar-identity"
+          className={`sidebar-identity ${profileActive ? 'is-active' : ''}`}
           onClick={() => onNavigate('profile')}
         >
           <span className="sr-only">پروفایل</span>
@@ -82,7 +91,7 @@ export function Sidebar({
       ) : collapsed && levelNumber != null ? (
         <button
           type="button"
-          className="sidebar-identity is-collapsed"
+          className={`sidebar-identity is-collapsed ${profileActive ? 'is-active' : ''}`}
           onClick={() => onNavigate('profile')}
           data-tooltip={firstName || 'پروفایل'}
         >
