@@ -12,6 +12,11 @@ function apiPath(path: string): string {
   return API_URL.endsWith('/api') && path.startsWith('/api/') ? path.slice(4) : path
 }
 
+/** Absolute URL for an API path — shared by `request` and the radio player. */
+export function apiUrl(path: string): string {
+  return `${API_URL}${apiPath(path)}`
+}
+
 export type CalendarHabitDay = {
   id: string
   name: string
@@ -195,7 +200,7 @@ export async function submitReport(payload: {
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const url = `${API_URL}${apiPath(path)}`
+  const url = apiUrl(path)
   let response: Response
   try {
     response = await fetch(url, {

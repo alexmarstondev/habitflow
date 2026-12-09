@@ -20,10 +20,11 @@ describe('radio station registry', () => {
     for (const id of ids) expect(id).toMatch(/^[a-z0-9]+$/)
   })
 
-  it('every stream is a verified public https MP3 feed', () => {
+  it('every stream targets our own proxy, never SomaFM directly', () => {
     for (const station of RADIO_STATIONS) {
       expect(station.stream).toBe(streamUrl(station.id))
-      expect(station.stream).toMatch(/^https:\/\/ice1\.somafm\.com\/[a-z0-9]+-128-mp3$/)
+      expect(station.stream).toMatch(/\/api\/radio\/stream\/[a-z0-9]+$/)
+      expect(station.stream).not.toContain('somafm.com')
     }
   })
 
@@ -45,7 +46,8 @@ describe('radio station registry', () => {
   })
 
   it('builds the now-playing endpoint from the station id', () => {
-    expect(songsUrl('fluid')).toBe('https://somafm.com/songs/fluid.json')
+    expect(songsUrl('fluid')).toMatch(/\/api\/radio\/nowplaying\/fluid$/)
+    expect(songsUrl('fluid')).not.toContain('somafm.com')
   })
 })
 

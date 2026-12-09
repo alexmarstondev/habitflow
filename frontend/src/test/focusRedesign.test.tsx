@@ -12,6 +12,7 @@ import { renderWithQuery as renderPage } from './utils'
  * number to be counted up to, and the alarm can be silenced before any form.
  */
 const api = vi.hoisted(() => ({
+  apiUrl: (path: string) => path,
   createFocusSession: vi.fn(),
   completeActiveFocusSession: vi.fn(),
   completeFocus: vi.fn(),

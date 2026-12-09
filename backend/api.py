@@ -23,7 +23,7 @@ import urllib.request
 from urllib.request import urlopen
 from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .domain.focus_tests import InvalidTestResult, normalize_test_result
@@ -2876,6 +2876,80 @@ def auth_modes() -> dict[str, Any]:
         "telegram_bot": telegram_bot,
         "phone": _phone_auth.enabled(),
     }
+
+
+# ============================================================
+# RADIO PROXY (SomaFM) — Iran only needs our domain
+# ============================================================
+
+# Keep in sync with STATION_DEFS in frontend/src/lib/radio.ts.
+RADIO_STATIONS = frozenset({
+    "groovesalad", "fluid", "beatblender", "dronezone", "spacestation",
+    "thetrip", "poptron", "indiepop", "lush", "sonicuniverse",
+    "secretagent", "illstreet", "u80s", "metal", "defcon", "bossa",
+})
+RADIO_STREAM_BASE = "https://ice1.somafm.com"
+RADIO_SONGS_BASE = "https://somafm.com/songs"
+
+
+def _radio_open_stream(url: str) -> Any:
+    """Open the upstream MP3 feed. Split out so tests never touch the network."""
+    return urllib.request.urlopen(url, timeout=10)
+
+
+def _radio_fetch_songs(url: str) -> Any:
+    """Fetch + parse the upstream now-playing JSON. Tests monkeypatch this."""
+    with urllib.request.urlopen(url, timeout=10) as response:
+        payload = json.load(response)
+    if not isinstance(payload, dict):
+        raise ValueError("unexpected songs payload")
+    return payload
+
+
+@app.get("/api/radio/stream/{station}")
+def radio_stream(station: str) -> StreamingResponse:
+    """Stream the MP3 feed through our origin, chunk by chunk.
+
+    The generator's `finally` closes the upstream socket on client
+    disconnect as well as on normal end, so a closed player tab never
+    leaves a dangling connection to SomaFM.
+    """
+    if station not in RADIO_STATIONS:
+        raise HTTPException(status_code=404, detail="ایستگاه رادیو پیدا نشد.")
+    try:
+        upstream = _radio_open_stream(f"{RADIO_STREAM_BASE}/{station}-128-mp3")
+    except Exception:
+        raise HTTPException(status_code=502, detail="پخش رادیو در دسترس نیست؛ کمی بعد دوباره تلاش کن.")
+
+    def pump() -> Any:
+        try:
+            while True:
+                chunk = upstream.read(8192)
+                if not chunk:
+                    break
+                yield chunk
+        except Exception:
+            # Client went away or upstream dropped mid-song — either way the
+            # loop ends and the finally below closes the socket.
+            pass
+        finally:
+            try:
+                upstream.close()
+            except Exception:
+                pass
+
+    return StreamingResponse(pump(), media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/radio/nowplaying/{station}")
+def radio_nowplaying(station: str) -> dict[str, Any]:
+    """The station's recent tracks, served from our origin (no CORS games)."""
+    if station not in RADIO_STATIONS:
+        raise HTTPException(status_code=404, detail="ایستگاه رادیو پیدا نشد.")
+    try:
+        return _radio_fetch_songs(f"{RADIO_SONGS_BASE}/{station}.json")
+    except Exception:
+        raise HTTPException(status_code=502, detail="اطلاعات پخش فعلی در دسترس نیست.")
 
 
 def _google_redirect_base(request: Request) -> str:

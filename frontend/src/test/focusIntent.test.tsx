@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
+  apiUrl: (path: string) => path,
   createFocusSession: vi.fn(),
   completeActiveFocusSession: vi.fn(),
   completeFocus: vi.fn(),

@@ -1,16 +1,18 @@
 /**
  * ZENTRA Radio — 24/7 music stations.
  *
- * Streams are SomaFM's public internet-radio feeds (listener-sponsored,
- * free to listen). Every URL in this file was HTTP-verified (200) at the
- * time of writing. Now-playing metadata comes from somafm.com's songs JSON,
- * which serves `Access-Control-Allow-Origin: *`, so the browser can read it.
+ * Both the MP3 stream and the now-playing metadata are proxied through our
+ * own backend (`/api/radio/...`): SomaFM's hosts are slow or blocked in
+ * Iran, so the browser only ever talks to our origin. The backend holds the
+ * upstream allowlist and does the actual fetching.
  *
  * Design rules for this module:
  *  - Pure + testable: no DOM access except localStorage through safe guards.
  *  - Never throw on bad storage or network — return safe defaults / null and
  *    let the UI show an honest state instead of hiding failures.
  */
+
+import { apiUrl } from '../api'
 
 export type RadioStation = {
   /** ASCII id — also the SomaFM channel id (used in the stream + songs URL). */
@@ -26,12 +28,11 @@ export type RadioStation = {
    * which the UI-invariant suite (rightly) reserves for content, not chrome.
    */
   mark: string
-  /** Verified public MP3 stream. */
+  /** URL of our own backend's streaming proxy for this station. */
   stream: string
 }
 
-export const SONGS_URL = 'https://somafm.com/songs'
-export const STREAM_BASE = 'https://ice1.somafm.com'
+export const SONGS_URL = '/api/radio/nowplaying'
 
 /** Raw definitions; `stream` is derived so the id is the single source of truth. */
 const STATION_DEFS: Array<Omit<RadioStation, 'stream'>> = [
@@ -77,11 +78,11 @@ export const RADIO_STORAGE_DEFAULTS: RadioPrefs = {
 }
 
 export function streamUrl(id: string): string {
-  return `${STREAM_BASE}/${id}-128-mp3`
+  return apiUrl(`/api/radio/stream/${id}`)
 }
 
 export function songsUrl(id: string): string {
-  return `${SONGS_URL}/${id}.json`
+  return apiUrl(`${SONGS_URL}/${id}`)
 }
 
 export function stationById(id: string): RadioStation {
