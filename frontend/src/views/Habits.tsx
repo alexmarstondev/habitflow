@@ -413,7 +413,10 @@ export default function HabitsToday() {
   return <div className="page-view">
     <header className="page-header">
       <div><span className="section-label">DAILY COMMANDS</span><h1>عادت‌های <em>امروز</em></h1></div>
-      <button className="btn primary" onClick={openAddModal}><Plus size={16} /> عادت جدید</button>
+      {/* Mobile hides this: the persistent FAB is the add affordance there
+          (≤900px), and the slab duplicated it plus the topbar +. Desktop keeps
+          the compact header button — no FAB above the breakpoint. */}
+      <button className="btn primary habits-add" onClick={openAddModal}><Plus size={16} /> عادت جدید</button>
     </header>
 
     {dashboard && habits.length > 0 && (

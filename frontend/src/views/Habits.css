@@ -43,6 +43,10 @@
 
 @media (max-width: 900px){
   .habit-command{grid-template-columns: minmax(0, 1fr);padding: var(--sp-16)}
+  /* The FAB is the mobile add button; the full-width header slab was the third
+     add affordance on this view (topbar +, slab, FAB). Specificity beats the
+     generic `.page-header .btn{width:100%}` regardless of sheet order. */
+  .page-header .btn.habits-add{display:none}
 }
 @media (max-width: 560px){
   .habit-command__ring{flex-direction:column;align-items:flex-start;gap: var(--sp-12)}
