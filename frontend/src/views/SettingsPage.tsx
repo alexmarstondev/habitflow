@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Bell, Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, Sun, Trash2, User } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Bell, Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, Sun, Trash2, Upload, User } from 'lucide-react'
 import {
   apiErrorMessage,
   attachEmail, deleteAccount, exportAccountData, getLinkStatus,
+  importAccountData,
   updateMe,
   type LinkStatus,
 } from '../api'
@@ -81,6 +82,10 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const [passwordInput, setPasswordInput] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
+  // The parsed export file waiting behind the confirm step — restore replaces
+  // current habits/history, so it gets the same explicit confirmation as delete.
+  const [importPending, setImportPending] = useState<Record<string, unknown> | null>(null)
+  const importInputRef = useRef<HTMLInputElement>(null)
   const [permission, setPermission] = useState<BrowserPermission>(() => browserNotificationPermission())
   const { message: linkToast, tone: linkToastTone, showToast, dismiss: dismissLinkToast } = useToast()
 
@@ -147,6 +152,34 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       flash('ok', 'خروجی داده‌های تو دانلود شد.')
     } catch (error) {
       flash('err', apiErrorMessage(error, 'خروجی داده‌ها ناموفق بود.'))
+    }
+  }
+
+  /** Read the chosen file and stage it behind the confirm step. */
+  async function pickImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = '' // re-picking the same file must fire change again
+    if (!file) return
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('shape')
+      setImportPending(parsed as Record<string, unknown>)
+    } catch {
+      flash('err', 'این فایل JSON معتبر نیست.')
+    }
+  }
+
+  async function restoreData() {
+    if (!importPending) return
+    try {
+      const result = await importAccountData(importPending)
+      setImportPending(null)
+      flash('ok', `بازیابی انجام شد: ${result.habits} عادت و ${result.days} روز تاریخچه.`)
+      // App re-reads everything on this event; views refetch when remounted.
+      window.dispatchEvent(new Event('zentra:restored'))
+    } catch (error) {
+      flash('err', apiErrorMessage(error, 'بازیابی از فایل ناموفق بود.'))
+      setImportPending(null)
     }
   }
 
@@ -348,10 +381,24 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
           <Button variant="secondary" onClick={() => void downloadData()}><Download size={14} /> دانلود JSON</Button>
         </li>
         <li>
+          <span>بازیابی از فایل خروجی</span>
+          <Button variant="secondary" onClick={() => importInputRef.current?.click()}><Upload size={14} /> انتخاب فایل</Button>
+          <input ref={importInputRef} type="file" accept="application/json,.json" hidden
+            aria-label="فایل خروجی زنترا برای بازیابی"
+            onChange={(event) => void pickImportFile(event)} />
+        </li>
+        <li>
           <span>حذف دائمی حساب</span>
           <Button variant="ghost" className="settings-danger" onClick={() => setDeleteOpen((value) => !value)}><Trash2 size={14} /> حذف حساب</Button>
         </li>
       </ul>
+      {importPending && <div className="delete-confirm">
+        <p>عادت‌ها، تاریخچه و دستاوردهای فعلی این حساب با محتوای فایل جایگزین می‌شود و این کار قابل بازگشت نیست. اگر می‌خواهی، اول خروجی بگیر.</p>
+        <div className="delete-actions">
+          <Button variant="secondary" onClick={() => setImportPending(null)}>لغو</Button>
+          <Button variant="primary" onClick={() => void restoreData()}>تأیید بازیابی</Button>
+        </div>
+      </div>}
       {deleteOpen && <div className="delete-confirm">
         <p>عادت‌ها، تاریخچه، دستاوردها و عضویت‌های تو برای همیشه پاک می‌شوند و قابل بازگشت نیستند.</p>
         <input type="password" value={deletePassword}
@@ -363,7 +410,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
           <Button variant="primary" onClick={() => void removeAccount()}>تأیید حذف</Button>
         </div>
       </div>}
-      <small className="settings-hint">خروجی شامل نمایه و عضویت‌های گروه توست. حذف حساب فقط داده‌های تو را پاک میکند و روی حساب و گروه‌های کاربران دیگر اثری ندارد.</small>
+      <small className="settings-hint">خروجی شامل نمایه، عادت‌ها، تاریخچه و عضویت‌های گروه توست؛ بازیابی همان عادت‌ها و تاریخچه را برمی‌گرداند و نام نمایش و امنیت حساب دست‌نخورده می‌ماند. حذف حساب فقط داده‌های تو را پاک میکند و روی حساب و گروه‌های کاربران دیگر اثری ندارد.</small>
     </section>}
 
     {/* ---------- Connections: Telegram link / email ---------- */}
@@ -396,13 +443,17 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         </div>
         <small className="settings-hint">با این کار می‌توانی بدون تلگرام، با ایمیل وارد زنترا شوی؛ داده‌ها همان حساب می‌مانند.</small>
       </>}
-
-      {linkToast && <Toast tone={linkToastTone} className="inline-toast" message={linkToast} onDismiss={dismissLinkToast} />}
     </section>}
 
     {!section && <section className="settings-card" id="settings-about">
       <b><Info size={14} /> درباره</b>
       <p className="settings-p">زنترا — سیستم رشد شخصی<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
     </section>}
+
+    {/* Top level on purpose: inside the connections card this flash only ever
+        rendered when that section did — invisible to any caller passing a
+        `section` prop (the notifications flow, for one) — and buried at the
+        bottom of a card on the main page. Top level always renders. */}
+    {linkToast && <Toast tone={linkToastTone} className="inline-toast" message={linkToast} onDismiss={dismissLinkToast} />}
   </div>
 }

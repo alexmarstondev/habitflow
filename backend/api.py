@@ -21,7 +21,7 @@ import jdatetime
 import urllib.error
 import urllib.request
 from urllib.request import urlopen
-from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import Body, Cookie, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
@@ -3278,6 +3278,53 @@ def account_export(
         "profile": deepcopy(user),
         "group_memberships": groups,
     }
+
+
+@app.post("/api/account/import")
+def account_import(
+    payload: dict[str, Any] = Body(...),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Restore habits, history and streaks from a file produced by the export.
+
+    The file is untrusted input, so only those three data collections are ever
+    written: the `user_id` inside it is ignored (a restore always lands on the
+    session's own account) and identity/security fields — display name, password
+    hash, email, avatar, admin flags — are never copied from it. Shape is
+    validated here; the load-time normalizer (main.py) repairs per-record
+    details the same way it does for any other stored user.
+    """
+    from .services.admin_auth import audit_log
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    profile = payload.get("profile")
+    if not isinstance(profile, dict):
+        raise HTTPException(status_code=400, detail="این فایل خروجی زنترا نیست.")
+    habits = profile.get("habits")
+    days = profile.get("days")
+    streaks = profile.get("streaks")
+    if not isinstance(habits, list) or not isinstance(days, dict) or not isinstance(streaks, dict):
+        raise HTTPException(status_code=400,
+                            detail="بخش عادت‌ها، تاریخچه یا دستاوردهای این فایل خراب است.")
+    if not all(
+        isinstance(habit, dict)
+        and str(habit.get("id") or "").strip()
+        and str(habit.get("name") or "").strip()
+        for habit in habits
+    ):
+        raise HTTPException(status_code=400,
+                            detail="هر عادت داخل فایل باید شناسه و نام معتبر داشته باشد.")
+
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    user["habits"] = habits
+    user["days"] = days
+    user["streaks"] = streaks
+    habitflow.save_data(habitflow.data)
+    audit_log(habitflow.data, "account.restored", uid, target=uid,
+              summary=f"Restored {len(habits)} habits from export")
+    return {"ok": True, "habits": len(habits), "days": len(days)}
 
 
 @app.delete("/api/account")

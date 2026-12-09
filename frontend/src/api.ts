@@ -279,6 +279,14 @@ export function exportAccountData() {
   return request<Record<string, unknown>>('/api/account/export')
 }
 
+/** Restore habits, history and streaks from an export file (server validates the shape). */
+export function importAccountData(data: unknown) {
+  return request<{ ok: boolean; habits: number; days: number }>('/api/account/import', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
 /** Explicit, re-authenticated account deletion. */
 export function deleteAccount(password = '') {
   return request<{ deleted: boolean }>('/api/account', {

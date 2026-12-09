@@ -319,6 +319,14 @@ const activeNav = navOwner(view)
     } finally { setLoading(false) }
   }, [telegramStatus, selectedDate])
 
+  // Import/restore replaced habits and history server-side — re-read them so
+  // the dashboard, sidebar counts and views stop showing the pre-restore data.
+  useEffect(() => {
+    const onRestored = () => { void load() }
+    window.addEventListener('zentra:restored', onRestored)
+    return () => window.removeEventListener('zentra:restored', onRestored)
+  }, [load])
+
   useEffect(() => {
     if (telegramStatus === 'inside' && !dashboard) { void load(); return }
     if (telegramStatus === 'outside' && browserAuth === 'checking' && !dashboard) {

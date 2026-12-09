@@ -89,6 +89,85 @@ def test_guest_cannot_export_or_delete():
     ).status_code == 403
 
 
+def test_import_round_trip_restores_own_data():
+    user_id = uid("restore")
+    make_user(
+        user_id,
+        habits=[{"id": "h1", "name": "آب", "schedule": {"type": "daily"}, "reminder": "07:30"}],
+        days={"2026-12-01": {"completed_habits": ["h1"]}},
+        streaks={"checkin": {"current": 3}},
+    )
+    client = client_for(user_id)
+    exported = client.get("/api/account/export").json()
+
+    # What a fresh account looks like before the file is restored into it.
+    api.habitflow.data["users"][user_id].update(habits=[], days={}, streaks={})
+    response = client.post("/api/account/import", json=exported)
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "habits": 1, "days": 1}
+
+    restored = api.habitflow.data["users"][user_id]
+    assert restored["habits"][0]["id"] == "h1"
+    assert restored["habits"][0]["reminder"] == "07:30"
+    assert restored["days"]["2026-12-01"]["completed_habits"] == ["h1"]
+    assert restored["streaks"] == {"checkin": {"current": 3}}
+
+
+def test_import_rejects_files_that_are_not_exports():
+    user_id = uid("badfile")
+    make_user(user_id, habits=[{"id": "keep", "name": "existing"}])
+    client = client_for(user_id)
+
+    assert client.post("/api/account/import", json={"hello": "world"}).status_code == 400
+    assert client.post(
+        "/api/account/import",
+        json={"profile": {"habits": "nope", "days": {}, "streaks": {}}},
+    ).status_code == 400
+    assert client.post(
+        "/api/account/import",
+        json={"profile": {"habits": [{"name": "no-id"}], "days": {}, "streaks": {}}},
+    ).status_code == 400
+    # A rejected file must leave the current data untouched.
+    assert api.habitflow.data["users"][user_id]["habits"][0]["id"] == "keep"
+
+
+def test_import_ignores_user_id_and_never_copies_identity_fields():
+    owner, other = uid("imp-owner"), uid("imp-other")
+    make_user(owner, display_name="Owner")
+    make_user(other, display_name="Other")
+    crafted = {
+        "user_id": other,  # attacker-supplied target: must be ignored
+        "profile": {
+            "display_name": "Hacked",
+            "email_auth": {"password_hash": "planted"},
+            "is_admin": True,
+            "secret": "planted",
+            "habits": [{"id": "x", "name": "n"}],
+            "days": {},
+            "streaks": {},
+        },
+    }
+
+    assert client_for(owner).post("/api/account/import", json=crafted).status_code == 200
+
+    owner_row = api.habitflow.data["users"][owner]
+    assert owner_row["display_name"] == "Owner"  # identity stays with the account
+    assert "email_auth" not in owner_row and "is_admin" not in owner_row
+    assert "secret" not in owner_row
+    assert owner_row["habits"][0]["id"] == "x"
+    other_row = api.habitflow.data["users"][other]
+    assert other_row["display_name"] == "Other" and other_row["habits"] == []
+
+
+def test_guest_cannot_import():
+    client = TestClient(app)
+    client.post("/api/auth/guest", json={"display_name": "مهمان"})
+    assert client.post(
+        "/api/account/import",
+        json={"profile": {"habits": [], "days": {}, "streaks": {}}},
+    ).status_code == 403
+
+
 def test_delete_requires_explicit_confirmation():
     user_id = uid("confirm")
     make_user(user_id)
