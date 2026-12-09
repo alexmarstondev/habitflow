@@ -162,13 +162,14 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   const handle = (profile.username || tgUser?.username || '').replace(/^@/, '')
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(profile.display_name || '')
-  // The server returns an uploaded photo as a data: URL for display; never
-  // seed the https-only "آدرس تصویر" field with it (save would 422).
+  // The server returns an uploaded photo as a data: URL and a Telegram photo as
+  // its own /api/avatar/{id} proxy — only a real https URL belongs in the
+  // editable field. The proxy echo must round-trip (the backend now recognises
+  // it as "unchanged"); blanking it would send "" and wipe the Telegram photo.
   const [photoUrl, setPhotoUrl] = useState(() => profile.photo_url?.startsWith('data:') ? '' : profile.photo_url || '')
   const [avatarIcon, setAvatarIcon] = useState(profile.avatar_icon || '')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const [saved, setSaved] = useState(false)
   const [avatarBusy, setAvatarBusy] = useState(false)
   // Preview + square crop step before the upload (Section 9.14).
   const [cropSource, setCropSource] = useState<string | null>(null)
@@ -257,10 +258,11 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
   }
 
   async function saveProfile() {
-    setSaving(true); setSaveError(''); setSaved(false)
+    setSaving(true); setSaveError('')
     try {
       await updateMe({ display_name: name, photo_url: photoUrl, avatar_icon: avatarIcon })
-      setSaved(true)
+      // The card closes and the page reloads so the topbar identity (fetched
+      // once per session) picks the new name up — that IS the feedback.
       setEditing(false)
       window.setTimeout(() => window.location.reload(), 350)
     } catch (error) {
@@ -306,7 +308,6 @@ function AccountPanel({ profile, analytics, refresh, focus, goals, events, onNav
         </div>
       </div>
       {saveError && <p className="inline-error">{saveError}</p>}
-      {saved && <p className="inline-success">پروفایل ذخیره شد.</p>}
       <button className="btn primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</button>
     </section>}
     {identity && <p className="profile-identity">{identity}</p>}

@@ -714,7 +714,13 @@ def update_me(
     name = payload.display_name.strip()
     photo_url = payload.photo_url.strip()
     avatar_icon = payload.avatar_icon.strip()
-    if photo_url and not re.match(r"^https://", photo_url, re.IGNORECASE):
+    # The edit form echoes whatever GET /api/me served — for a Telegram photo
+    # that is this server's own /api/avatar/{id} proxy, not user input. It used
+    # to fail the ^https:// check, so every profile save (name changes
+    # included) 422'd for Telegram users. Accept the echo and keep the stored
+    # raw URL below, which is what the proxy route resolves from.
+    proxy_echo = photo_url.startswith("/api/avatar/")
+    if photo_url and not proxy_echo and not re.match(r"^https://", photo_url, re.IGNORECASE):
         raise HTTPException(status_code=422, detail="آدرس تصویر باید با https شروع شود.")
     user["display_name"] = name[:80] or user.get("display_name", "")
     # Avatar priority (Section 9.14): uploaded photo > explicit https photo >
@@ -726,7 +732,9 @@ def update_me(
         user.pop("avatar_updated_at", None)
     else:
         user.pop("avatar_icon", None)
-    if photo_url:
+    if proxy_echo:
+        pass  # unchanged: keep the raw photo_url the proxy route resolves from
+    elif photo_url:
         user["photo_url"] = photo_url
         user.pop("avatar_icon", None)
     else:
@@ -793,6 +801,11 @@ def remove_avatar(user_id: Optional[int] = Query(default=None), authorization: O
     user = habitflow.get_user(user_id)
     user.pop("avatar_data", None)
     user.pop("avatar_updated_at", None)
+    # The visible picture may be the Telegram photo rather than an upload —
+    # without popping photo_url, /api/me re-serves it on the very next request
+    # and "حذف تصویر" looks like a no-op. (A later Telegram login re-syncs it;
+    # that is Telegram's own data, by design.)
+    user.pop("photo_url", None)
     habitflow.save_data(habitflow.data)
     return {"ok": True}
 

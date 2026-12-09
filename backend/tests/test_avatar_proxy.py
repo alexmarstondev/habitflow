@@ -152,3 +152,58 @@ def test_me_serves_proxy_avatar_url(client):
     r = client.get("/api/me", headers=_tg(client, 123))
     assert r.status_code == 200
     assert r.json()["photo_url"] == "/api/avatar/123"
+
+
+def test_profile_save_accepts_the_proxy_echo(client):
+    """The edit form echoes GET /api/me's photo_url. For a Telegram photo that
+    is this server's own /api/avatar/{id} proxy — the ^https:// check used to
+    reject it, so every profile save (display name included) failed with 422
+    for Telegram users. The echo must be accepted and must not overwrite the
+    raw Telegram URL the proxy route resolves from."""
+    import backend.main as habitflow
+
+    habitflow.data["users"]["123"] = {
+        "display_name": "A", "xp_total": 50, "days": {}, "habits": [],
+        "photo_url": "https://api.telegram.org/file/botSECRET/old.jpg",
+    }
+
+    r = client.patch(
+        "/api/me",
+        json={"display_name": "Renamed", "photo_url": "/api/avatar/123", "avatar_icon": ""},
+        headers=_tg(client, 123),
+    )
+    assert r.status_code == 200, r.text
+    user = habitflow.load_data()["users"]["123"]
+    assert user["display_name"] == "Renamed"
+    assert user["photo_url"] == "https://api.telegram.org/file/botSECRET/old.jpg"
+    assert r.json()["photo_url"] == "/api/avatar/123"
+
+
+def test_profile_save_still_rejects_non_https_photo(client):
+    """The https rule itself is unchanged for real user input."""
+    import backend.main as habitflow
+
+    habitflow.data["users"]["123"] = {"display_name": "A", "xp_total": 50, "days": {}, "habits": []}
+
+    r = client.patch(
+        "/api/me",
+        json={"display_name": "A", "photo_url": "javascript:alert(1)", "avatar_icon": ""},
+        headers=_tg(client, 123),
+    )
+    assert r.status_code == 422
+
+
+def test_remove_avatar_clears_the_telegram_photo_too(client):
+    """حذف تصویر must clear the Telegram photo as well — otherwise /api/me
+    re-serves the proxy on the very next request and the button is a no-op."""
+    import backend.main as habitflow
+
+    habitflow.data["users"]["123"] = {
+        "display_name": "A", "xp_total": 50, "days": {}, "habits": [],
+        "photo_url": "https://api.telegram.org/file/botSECRET/old.jpg",
+    }
+
+    r = client.delete("/api/profile/avatar", headers=_tg(client, 123))
+    assert r.status_code == 200
+    assert "photo_url" not in habitflow.load_data()["users"]["123"]
+    assert client.get("/api/me", headers=_tg(client, 123)).json()["photo_url"] is None
