@@ -15,6 +15,8 @@
  * to "no notification" and report that truthfully, never throw into the app.
  */
 
+import { normalizeReminder } from './reminders'
+
 export type BrowserPermission = 'unsupported' | 'default' | 'granted' | 'denied'
 
 function mapPermission(value: string): BrowserPermission {
@@ -49,6 +51,23 @@ export async function requestBrowserNotificationPermission(): Promise<BrowserPer
     // rather than inventing one.
     return browserNotificationPermission()
   }
+}
+
+/**
+ * Ask for permission at the moment a habit carrying a reminder is saved. The
+ * save click is a user gesture — the one context where browsers actually raise
+ * the prompt; a request from a timer or a page load resolves `default` silently
+ * and the reminder field stays a dead promise (the buried-Settings-gap that
+ * made "reminders" feel fake). Fire-and-forget on purpose: a save must never
+ * wait on a prompt the user is free to ignore, and a real grant nudges the
+ * scheduler so the first reminder works without waiting for the next tick.
+ */
+export function askReminderPermission(reminder?: string | null): void {
+  if (!normalizeReminder(reminder)) return // no deliverable time → nothing to grant
+  if (browserNotificationPermission() !== 'default') return // granted: done; denied/unsupported: un-askable
+  void requestBrowserNotificationPermission().then((next) => {
+    if (next === 'granted') window.dispatchEvent(new Event('zentra:permission'))
+  })
 }
 
 /**

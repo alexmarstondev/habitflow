@@ -158,10 +158,23 @@ const activeNav = navOwner(view)
   const [telegramStatus, setTelegramStatus] = useState<TelegramStatus>('connecting')
   const [browserAuth, setBrowserAuth] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
   const [guestMode, setGuestMode] = useState(false)
-  // System reminders for habit `reminder` times, only for a signed-in session —
-  // and only actually polling once the browser permission is granted (see
-  // lib/useReminders.ts for the delivery model and its limits).
+  // System reminders for habit `reminder` times, only for a signed-in session.
+  // The hook polls regardless of permission now: with no grant it raises the
+  // in-app banner instead of staying silent (see lib/useReminders.ts).
   useReminders(browserAuth === 'authenticated')
+  // The in-app half of delivery: `zentra:reminder` is dispatched by the hook
+  // when the browser has no notification permission. Persists until dismissed
+  // — a ping that auto-hides while the user is away from the screen is a ping
+  // they never saw, and the once-a-day key means it will not come back.
+  const [reminderNotice, setReminderNotice] = useState<{ name: string; reminder?: string | null } | null>(null)
+  useEffect(() => {
+    const onReminder = (event: Event) => {
+      const detail = (event as CustomEvent<{ name: string; reminder?: string | null }>).detail
+      if (detail?.name) setReminderNotice({ name: detail.name, reminder: detail.reminder })
+    }
+    window.addEventListener('zentra:reminder', onReminder)
+    return () => window.removeEventListener('zentra:reminder', onReminder)
+  }, [])
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
     localStorage.getItem('hf_onboarded') === '1')
   const [onboardingResolved, setOnboardingResolved] = useState(false)
@@ -464,7 +477,14 @@ const activeNav = navOwner(view)
 
   async function addHabit(value: HabitWizardValue) {
     try {
-      const created = await createHabit(value.name.trim(), value.schedule, value.icon || undefined, value.color || undefined)
+      // Pass the optional fields through: this path (FAB / topbar wizard) used
+      // to drop description, goal AND reminder entirely — a یادآوری typed into
+      // the wizard silently never reached the server, so nothing could fire.
+      const created = await createHabit(value.name.trim(), value.schedule, value.icon || undefined, value.color || undefined, {
+        ...(value.description ? { description: value.description } : {}),
+        ...(value.goal ? { goal: value.goal } : {}),
+        ...(value.reminder ? { reminder: value.reminder } : {}),
+      })
       if (created?.id) {
         const key = 'habitflow-habit-categories-v1'
         const existing = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, string>
@@ -689,6 +709,14 @@ const activeNav = navOwner(view)
       </header>
 
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={16} /></button>}
+
+      {reminderNotice && (
+        <button className="reminder-banner" onClick={() => setReminderNotice(null)}>
+          <Bell size={16} />
+          <span><b>یادآوری:</b> {reminderNotice.name}{reminderNotice.reminder ? ` — موعد ${reminderNotice.reminder}` : ''} رسید.</span>
+          <X size={16} />
+        </button>
+      )}
 
       {guestMode && <div className="guest-banner"><span>حالت مهمان فعال است؛ تمرکز و رادیو آزادند و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { window.location.hash = 'login'; void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
       <main className={`os-content ${guestMode ? 'guest-mode' : ''}`}>

@@ -25,6 +25,7 @@ ZENTRA — a habit / focus / checklist / nutrition app. React + Vite + TS (RTL P
 10. **Settings real controls** (user: «کنترل واقعی نیست، فقط لینکه»): main تنظیمات now renders the **appearance gallery on-page** (18 themes + motion/sound/density switches — each view renders the card exactly once, `/appearance` route unchanged with its own header), the account card gained an **inline display-name editor** (ویرایش → input → ذخیره via `PATCH /api/me`; echoes all three identity fields because `update_me` is *not* partial — an omitted `photo_url`/`avatar_icon` pops the stored avatar), and the inert **حریم خصوصی** card + «امنیت و اتصال‌ها» prose card were deleted (no fake controls). Jump chips: حساب/ظاهر/اعلان‌ها/داده‌ها/اتصال‌ها/درباره. `ShieldCheck` import dropped; new `.settings-name-*` CSS in `Profile.css` (0 hex kept). QA: chips, gallery on main, theme pick persists, name save round-trips via API (`نام تازه من`), avatar untouched, `/appearance` route intact, mobile 390px.
 11. **Home mobile hero gaps** (user: «hero has big empty gaps (progress card)»): root cause at 390px — the ≤620px rule `justify-items: start` on `.hero-top` **shrink-wrapped `.hero-copy` to max-content (131px of a 304px column)**, so every label/bar hugged one edge and half the card was void (Playwright box probe: `w:131`). Fix: drop `justify-items` (ring keeps its own `justify-self:center`) → copy fills 304px; `.hero-stats` went `repeat(2,…)` → `repeat(auto-fit, minmax(140px,1fr))` so one statblock takes the full row instead of half (4 stats still land 2×2 — the nth-child border rules assume 2 cols). Both edits live inside `@media (max-width:620px)`; desktop untouched. QA: box probe (`w:304`, stats `304px 0px` collapsed track), 390px screenshots scroll 0 + 350.
 12. **Habits entry pass** (round-1 complaint, mobile): the view showed three add affordances at once — global topbar `+`, a full-width red «عادت جدید» slab (`os.css:576` makes every `.page-header .btn` full-width ≤900px), and the FAB. The header button now carries `.habits-add` and hides at ≤900px (`.page-header .btn.habits-add{display:none}` in `Habits.css` — specificity beats the os.css rule regardless of sheet order); desktop keeps its compact header button (no FAB above the breakpoint), mobile keeps FAB + topbar + the in-card empty-state CTA. QA: 390px + 1440px screenshots.
+13. **Reminders that actually fire** (user pick): three real gaps closed. (a) **Root cause**: `App.tsx addHabit` (the FAB/topbar wizard path) called `createHabit` without `extra` — description, goal AND **reminder were silently discarded** for every habit made through the primary entry; now passed through like Habits.tsx does. (b) **Permission was buried in Settings** — `askReminderPermission()` in `notify.ts`, called from `createHabit`/`updateHabit` (api.ts choke point, covers all paths): prompts only while `default`, only for a real `HH:MM`, fire-and-forget, dispatches `zentra:permission` on a grant. (c) **No delivery without permission** — `useReminders` now ticks regardless of grant: granted → system notification, otherwise → `zentra:reminder` CustomEvent → App renders a dismissible `.reminder-banner` (error-banner pattern, vars only, 0 hex; persists until dismissed — the once-a-day key means an auto-hiding ping would be lost forever). Settings' denied/unsupported copy already promised «اعلان‌های درون‌برنامه‌ای» — now it's true. Dedupe/completed/due-today rules untouched. Tests: +3 (prompt gating, never-re-ask, in-app dispatch) → **268**. QA: asked-at-save=1 (headless reports `denied` by default — harness forces `default`), topbar path stores `17:44` (extra fix), banner text/dismiss/dedupe all pass.
 
 Earlier (same month, all pushed): friends feature (`87ac86b`, `c6607ce`), Google login UX `d415d84`, frameless window `d9de329`, home wide `44de569`, appearance header `c85720a`, settings jump nav `ba2e2fa`, focus card `7c92c95`, checklist quick-add `b16b698`.
 
@@ -38,13 +39,11 @@ User's 2026-12-09 second feedback round (4 complaints):
 4. ~~Settings has no real controls, mostly links~~ — **done** (shipped #10): appearance gallery + switches on the main page, inline display-name edit, inert privacy/security cards removed.
 5. ~~Home page polish, especially mobile~~ — **done** (shipped #11): the hero void was `justify-items:start` shrink-wrapping `.hero-copy` to 131px of 304px at ≤620px; now full-width bars/stats, auto-fit statblocks.
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
-7. **Missing-features list** — delivered 2026-12-09 (import/restore, reminders, 2FA, autostart, Ctrl+Shift+Z, media keys, offline queue, i18n, Android widget, CSV import). Awaiting the user's pick (top-3 recommended: import/restore, reminders, 2FA).
+7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (next). Backlog: 2FA, autostart, Ctrl+Shift+Z, media keys, offline queue, i18n, Android widget, CSV import.
 
 ## Queue (next, in order)
 
-- Missing-feature list → user picks → build.
-- **PWA** (manifest + service worker + icons) → **Capacitor APK** (user chose «هر دو»: PWA first, then APK).
-- Desktop polish → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
+- **Import/restore data** (user pick) → PWA → Capacitor APK → desktop polish → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
 - Railway volume attach (blocked, see below).
 
 ## Blocked — needs the user
@@ -66,7 +65,7 @@ User's 2026-12-09 second feedback round (4 complaints):
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**265** tests).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**268** tests).
 - Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**548** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 

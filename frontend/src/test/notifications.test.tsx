@@ -13,10 +13,13 @@ import {
   type FiredStore,
 } from '../lib/reminders'
 import {
+  askReminderPermission,
   browserNotificationPermission,
   requestBrowserNotificationPermission,
   showBrowserNotification,
 } from '../lib/notify'
+import { useReminders } from '../lib/useReminders'
+import { getHabits } from '../api'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api')
@@ -24,6 +27,7 @@ vi.mock('../api', async () => {
     ...actual,
     getMe: vi.fn().mockResolvedValue({ display_name: '', user_id: '1' }),
     getLinkStatus: vi.fn().mockResolvedValue(null),
+    getHabits: vi.fn(),
   }
 })
 
@@ -219,3 +223,80 @@ describe('Settings → notifications', () => {
     expect(hint.textContent).not.toContain('در پس‌زمینه فعال')
   })
 })
+
+describe('permission asked when a reminder is saved', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'Notification')
+  })
+
+  it('prompts only while undecided, only for a real time, and nudges the scheduler on a grant', async () => {
+    const requestPermission = vi.fn().mockResolvedValue('granted')
+    stubNotification({ permission: 'default', requestPermission })
+
+    const nudges: string[] = []
+    const onNudge = () => nudges.push('nudge')
+    window.addEventListener('zentra:permission', onNudge)
+
+    askReminderPermission('07:30')
+    await waitFor(() => expect(requestPermission).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(nudges).toHaveLength(1))
+
+    // Junk or absent times carry nothing to deliver — no prompt, ever.
+    askReminderPermission('')
+    askReminderPermission('not-a-time')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(requestPermission).toHaveBeenCalledTimes(1)
+
+    window.removeEventListener('zentra:permission', onNudge)
+  })
+
+  it('never re-asks a browser that has already decided', () => {
+    const requestPermission = vi.fn().mockResolvedValue('granted')
+    stubNotification({ permission: 'granted', requestPermission })
+    askReminderPermission('07:30')
+    stubNotification({ permission: 'denied', requestPermission })
+    askReminderPermission('07:30')
+    expect(requestPermission).not.toHaveBeenCalled()
+  })
+})
+
+describe('in-app delivery when the browser has no permission', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'Notification')
+    cleanup()
+  })
+
+  it('raises zentra:reminder for a due habit instead of going silent', async () => {
+    // No Notification API at all → definitely not granted → the in-app path.
+    Reflect.deleteProperty(window, 'Notification')
+
+    const now = new Date()
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    vi.mocked(getHabits).mockResolvedValue({
+      habits: [{
+        id: 'inapp-h1',
+        name: 'آب خوردن',
+        schedule: { type: 'daily' },
+        reminder: hhmm,
+        period: { done_today: false, due_today: true },
+      }],
+    } as unknown as Awaited<ReturnType<typeof getHabits>>)
+
+    const received: CustomEvent<{ name: string; reminder?: string | null }>[] = []
+    const onReminder = (event: Event) => received.push(event as CustomEvent<{ name: string; reminder?: string | null }>)
+    window.addEventListener('zentra:reminder', onReminder)
+
+    render(<ReminderProbe />)
+
+    await waitFor(() => expect(received).toHaveLength(1))
+    expect(received[0].detail).toEqual({ name: 'آب خوردن', reminder: hhmm })
+
+    window.removeEventListener('zentra:reminder', onReminder)
+  })
+})
+
+/** Mounts the scheduler the way App does — authenticated session. */
+function ReminderProbe() {
+  useReminders(true)
+  return null
+}

@@ -1,4 +1,5 @@
 import { getTelegramInitData } from './lib/telegram'
+import { askReminderPermission } from './lib/notify'
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim()
 const isLocalApiUrl = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
@@ -319,6 +320,10 @@ export const getTelegramLoginStatus = (requestId: string) =>
   request<TelegramLoginStatus>(`/api/auth/telegram/status?request_id=${encodeURIComponent(requestId)}`)
 
 export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string, extra?: { description?: string; goal?: string; reminder?: string }) {
+  // The save click is the only user gesture that can raise the permission
+  // prompt — ask here so every create path (FAB wizard, Habits page, future
+  // callers) honours a reminder the moment it is written.
+  askReminderPermission(extra?.reminder)
   return request<Habit>('/api/habits', {
     method: 'POST',
     body: JSON.stringify({ name, schedule: schedule ?? null, icon: icon ?? '', color: color ?? '', ...extra }),
@@ -328,11 +333,13 @@ export function createHabit(name: string, schedule?: HabitSchedule, icon?: strin
 export const getHabits = () =>
   request<{ habits: HabitWithSchedule[] }>('/api/habits')
 
-export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string }) =>
-  request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string } }>(
+export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string }) => {
+  askReminderPermission(payload.reminder)
+  return request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string } }>(
     `/api/habits/${encodeURIComponent(habitId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },
   )
+}
 
 export const archiveHabit = (habitId: string, archived: boolean) =>
   request<{ ok: boolean; archived: boolean }>(
