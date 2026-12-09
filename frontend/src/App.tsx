@@ -12,7 +12,6 @@ import { ZentraIcon } from './components/ui/ZentraIcon'
 import { IconButton } from './components/ui/IconButton'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
-import { HABIT_CATEGORIES } from './lib/habitCategories'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
@@ -772,7 +771,7 @@ function DevLogin({ onDone }: { onDone: () => void }) {
 function AddHabitModal({ onClose, onSubmit, error }: { onClose: () => void; onSubmit: (value: HabitWizardValue) => Promise<void>; error?: string }) {
   const [busy, setBusy] = useState(false)
   async function submit(value: HabitWizardValue) { if (busy) return; setBusy(true); try { await onSubmit(value) } finally { setBusy(false) } }
-  return <HabitWizard categories={HABIT_CATEGORIES} busy={busy} error={error} onClose={onClose} onSubmit={(value) => { void submit(value) }} />
+  return <HabitWizard busy={busy} error={error} onClose={onClose} onSubmit={(value) => { void submit(value) }} />
 }
 
 export default App

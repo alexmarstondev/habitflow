@@ -23,7 +23,7 @@
   max-height:280px;overflow-y:auto;
 }
 .icon-opt{
-  display:grid;place-items:center;width:34px;height:34px;border-radius:10px;
+  display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border-radius:10px;
   color:var(--muted);background:transparent;border:1px solid transparent;cursor:pointer;
   transition:all var(--motion-fast) var(--ease-standard);
 }
@@ -35,7 +35,9 @@
 }
 .color-picker{display:flex;flex-wrap:wrap;gap: var(--sp-8)}
 .color-opt{
-  width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent;
+  /* min-height/padding neutralise the global `button` rule (40px/8px 12px):
+     without them the 24px swatches render as tall ovals and overflow the row. */
+  width:24px;height:24px;min-height:0;padding:0;border-radius:50%;cursor:pointer;border:2px solid transparent;
   transition:transform var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard);
 }
 .color-opt:hover{transform:scale(1.15)}

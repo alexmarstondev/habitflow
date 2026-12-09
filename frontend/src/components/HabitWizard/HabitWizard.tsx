@@ -1,23 +1,17 @@
-import { useMemo, useState, type ComponentType, type CSSProperties, type FormEvent } from 'react'
-import { Bell, Check, Flame, Plus, Sparkles, Target, X } from 'lucide-react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
+import { ChevronDown, Flame, Plus, Sparkles, X } from 'lucide-react'
 import type { HabitSchedule } from '../../api'
 import { ColorPicker, IconPicker } from '../IconColorPicker'
 import { NumberStepper } from '../ui/NumberStepper'
 import { renderHabitIcon } from '../../lib/habitIcon'
 import './HabitWizard.css'
 
-export type HabitWizardCategory = {
-  value: string
-  label: string
-  color: string
-  icon: ComponentType<{ size?: number }>
-  hint: string
-}
-
 /** Every field here maps 1:1 onto the server's habit model — nothing is
-    collected that the API cannot store. Difficulty/XP/streak-protection and
-    friends were removed in Stage 2: they looked like settings but were
-    silently discarded on submit. */
+    collected that the API cannot store. Difficulty/XP/streak-protection were
+    removed in Stage 2: they looked like settings but were silently discarded
+    on submit. Categories are deliberately NOT collected here either: they are
+    client-side only and editable from the habit's edit card, so the quick add
+    stays a quick add. */
 export type HabitWizardValue = {
   name: string
   description: string
@@ -31,7 +25,6 @@ export type HabitWizardValue = {
 }
 
 type Props = {
-  categories: HabitWizardCategory[]
   initial?: Partial<HabitWizardValue>
   busy?: boolean
   error?: string
@@ -49,12 +42,13 @@ const WEEKDAYS = [
   { value: 4, short: 'ج', label: 'جمعه', color: '#ec4899' },
 ]
 
-const SCHEDULES: Array<{ value: HabitSchedule['type']; label: string; hint: string }> = [
-  { value: 'daily', label: 'هر روز', hint: 'برای ساختن ریتم ثابت' },
-  { value: 'weekdays', label: 'روزهای مشخص', hint: 'انتخاب روزهای هفته' },
-  { value: 'times_per_week', label: 'چند بار در هفته', hint: 'مثلاً 3 بار' },
-  { value: 'times_per_month', label: 'چند بار در ماه', hint: 'مثلاً 8 بار' },
-  { value: 'interval', label: 'فاصله‌دار', hint: 'مثلاً هر 2 روز' },
+/** Names only — a quick add offers decisions, not a spec sheet of hints. */
+const SCHEDULES: Array<{ value: HabitSchedule['type']; label: string }> = [
+  { value: 'daily', label: 'هر روز' },
+  { value: 'weekdays', label: 'روزهای مشخص' },
+  { value: 'times_per_week', label: 'چند بار در هفته' },
+  { value: 'times_per_month', label: 'چند بار در ماه' },
+  { value: 'interval', label: 'فاصله‌دار' },
 ]
 
 function scheduleFor(type: HabitSchedule['type']): HabitSchedule {
@@ -92,21 +86,16 @@ function scheduleSummary(schedule: HabitSchedule): string {
 }
 
 /**
- * One screen, not a three-step tour: name + rhythm are the only decisions a
- * new habit needs, and everything else sits below them in the same scroll.
- * The submit button is the validity check (a weekday rhythm needs a day), so
- * there is no "next" to click through and no way to strand half a habit.
+ * One screen, no tour, no spec sheet: what to call it, how often, how it
+ * looks, and the optional target — description and reminder sit behind
+ * «جزئیات بیشتر» so the default view is four decisions and a button. The
+ * submit button is the validity check (a weekday rhythm needs a day), so
+ * there is no "next" to strand half a habit.
  */
-export default function HabitWizard({ categories, initial, busy = false, error = '', onClose, onSubmit }: Props) {
+export default function HabitWizard({ initial, busy = false, error = '', onClose, onSubmit }: Props) {
   const [value, setValue] = useState(() => defaultValue(initial))
+  const [showDetails, setShowDetails] = useState(false)
   const selectedDays = new Set(value.schedule.days_of_week ?? [])
-  const selectedCategory = categories.find((category) => category.value === value.category)
-  const nextWeekday = useMemo(() => {
-    const today = new Date().getDay()
-    const days = value.schedule.type === 'weekdays' ? value.schedule.days_of_week ?? [] : WEEKDAYS.map((day) => day.value)
-    const next = WEEKDAYS.find((day) => days.includes(day.value) && day.value !== today)
-    return next?.label ?? 'امروز'
-  }, [value.schedule])
 
   function update(patch: Partial<HabitWizardValue>) { setValue((current) => ({ ...current, ...patch })) }
   function toggleDay(day: number) {
@@ -124,6 +113,8 @@ export default function HabitWizard({ categories, initial, busy = false, error =
     if (canSubmit() && !busy) onSubmit(value)
   }
 
+  const needsDay = value.schedule.type === 'weekdays' && selectedDays.size === 0
+
   return (
     <div className="habit-wizard-backdrop" onClick={onClose} onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}>
       <form className="habit-wizard" onSubmit={submit} onClick={(event) => event.stopPropagation()} aria-label="ساخت عادت جدید">
@@ -134,38 +125,67 @@ export default function HabitWizard({ categories, initial, busy = false, error =
 
         <div className="habit-wizard-body">
           <main className="habit-wizard-content">
-            <section className="wizard-group">
-              <div className="wizard-group-head"><b>هویت</b><small>اسم، ظاهر و دسته</small></div>
-              <label className="wizard-field"><span>نام عادت <em>{value.name.length}/80</em></span><input name="habit-name" autoFocus maxLength={80} value={value.name} onChange={(event) => update({ name: event.target.value })} placeholder="مثلاً 20 دقیقه مطالعه…" /></label>
-              <label className="wizard-field"><span>توضیح کوتاه <em>اختیاری</em></span><textarea name="habit-description" maxLength={120} value={value.description} onChange={(event) => update({ description: event.target.value })} placeholder="چرا این عادت برایت مهم است؟…" rows={2} /></label>
-              <div className="wizard-panel"><div><b>آیکون و رنگ</b><small>از نشانه‌ای استفاده کن که در یک نگاه شناخته شود.</small></div><div className="wizard-visual-controls"><IconPicker value={value.icon} onPick={(icon) => update({ icon })} /><ColorPicker value={value.color} onPick={(color) => update({ color })} /></div></div>
-              <div className="wizard-field"><span>دسته‌بندی</span><div className="wizard-category-grid" role="radiogroup" aria-label="دسته‌بندی عادت">{categories.map((category) => <button key={category.value} type="button" className={value.category === category.value ? 'active' : ''} onClick={() => update({ category: category.value })} style={{ '--wizard-category': category.color } as CSSProperties}><category.icon size={16} /><span>{category.label}</span></button>)}</div></div>
-              {value.category === 'custom' && <label className="wizard-field compact"><span>نام دستهٔ شخصی</span><input name="custom-category" value={value.customCategory} onChange={(event) => update({ customCategory: event.target.value })} placeholder="مثلاً سلامت روان…" /></label>}
-            </section>
+            <label className="wizard-field wizard-name">
+              <span>نام عادت <em>{value.name.length}/80</em></span>
+              <input name="habit-name" autoFocus maxLength={80} value={value.name} onChange={(event) => update({ name: event.target.value })} placeholder="مثلاً 20 دقیقه مطالعه…" />
+            </label>
 
             <section className="wizard-group">
-              <div className="wizard-group-head"><b>برنامه</b><small>چند وقت یک‌بار انجام شود</small></div>
-              <div className="wizard-schedule-grid" role="radiogroup" aria-label="نوع برنامه">{SCHEDULES.map((schedule) => <button type="button" key={schedule.value} className={value.schedule.type === schedule.value ? 'active' : ''} onClick={() => update({ schedule: scheduleFor(schedule.value) })}><strong>{schedule.label}</strong><small>{schedule.hint}</small></button>)}</div>
+              <div className="wizard-group-head"><b>چند وقت یک‌بار؟</b></div>
+              <div className="wizard-schedule-chips" role="radiogroup" aria-label="نوع برنامه">
+                {SCHEDULES.map((schedule) => (
+                  <button
+                    type="button"
+                    key={schedule.value}
+                    className={value.schedule.type === schedule.value ? 'active' : ''}
+                    aria-checked={value.schedule.type === schedule.value}
+                    onClick={() => update({ schedule: scheduleFor(schedule.value) })}
+                  >
+                    {schedule.label}
+                  </button>
+                ))}
+              </div>
               {value.schedule.type === 'weekdays' && <div className="wizard-weekdays" role="group" aria-label="روزهای هفته">{WEEKDAYS.map((day) => <button type="button" key={day.value} className={selectedDays.has(day.value) ? 'selected' : ''} style={{ '--day-color': day.color } as CSSProperties} onClick={() => toggleDay(day.value)} aria-pressed={selectedDays.has(day.value)}><b>{day.short}</b><span>{day.label}</span></button>)}</div>}
               {value.schedule.type === 'times_per_week' && <label className="wizard-inline-number"><span>تعداد دفعات در هفته</span><NumberStepper value={value.schedule.target_count ?? 3} min={1} max={7} label="تعداد دفعات در هفته" onChange={(next) => update({ schedule: { ...value.schedule, target_count: typeof next === 'number' ? next : 1 } })} /></label>}
               {value.schedule.type === 'times_per_month' && <label className="wizard-inline-number"><span>تعداد دفعات در ماه</span><NumberStepper value={value.schedule.target_count ?? 8} min={1} max={31} label="تعداد دفعات در ماه" onChange={(next) => update({ schedule: { ...value.schedule, target_count: typeof next === 'number' ? next : 8 } })} /></label>}
               {value.schedule.type === 'interval' && <label className="wizard-inline-number"><span>هر چند روز یک‌بار؟</span><NumberStepper value={value.schedule.interval_days ?? 2} min={2} max={30} label="فاصلهٔ عادت" onChange={(next) => update({ schedule: { ...value.schedule, interval_days: typeof next === 'number' ? next : 2 } })} /></label>}
-              <div className="wizard-schedule-insights"><div><Check size={16} /><span>{value.schedule.type === 'weekdays' && selectedDays.size === 0 ? 'هنوز روزی انتخاب نشده' : 'این عادت برای امروز برنامه دارد'}</span></div><div><Target size={16} /><span>نوبت بعدی: {nextWeekday}</span></div><div><Flame size={16} /><span>{scheduleSummary(value.schedule)}</span></div></div>
+              <p className="wizard-schedule-summary">
+                <Flame size={14} />
+                {needsDay ? 'حداقل یک روز انتخاب کن تا برنامه ذخیره شود' : scheduleSummary(value.schedule)}
+              </p>
             </section>
 
             <section className="wizard-group">
-              <div className="wizard-group-head"><b>هدف</b><small>اختیاری — برای همین هفته</small></div>
-              <label className="wizard-field"><span>هدف قابل اندازه‌گیری <em>اختیاری</em></span><input name="habit-goal" maxLength={80} value={value.goal} onChange={(event) => update({ goal: event.target.value })} placeholder="مثلاً 20 صفحه یا 30 دقیقه…" /></label>
-              <label className="wizard-field"><span><Bell size={14} /> یادآور <em>اختیاری</em></span><input name="habit-reminder" type="time" value={value.reminder} onChange={(event) => update({ reminder: event.target.value })} /></label>
-              <div className="wizard-final-note"><Check size={16} /><div><strong>همه‌چیز آماده است</strong><span>بعد از ساخت، این عادت در چک‌لیست امروز و تقویم تو دیده می‌شود.</span></div></div>
+              <div className="wizard-group-head"><b>ظاهر</b></div>
+              <div className="wizard-visual-controls">
+                <IconPicker value={value.icon} onPick={(icon) => update({ icon })} />
+                <ColorPicker value={value.color} onPick={(color) => update({ color })} />
+              </div>
             </section>
-          </main>
 
-          <aside className="habit-wizard-preview">
-            <div className="preview-label">پیش‌نمایش زنده</div>
-            <div className="preview-card" style={{ '--wizard-preview': value.color } as CSSProperties}><div className="preview-icon">{renderHabitIcon(value.icon, 24)}</div><div className="preview-card-copy"><strong>{value.name.trim() || 'نام عادت'}</strong><span>{value.description.trim() || 'توضیح کوتاه عادت'}</span></div><div className="preview-rule" /><div className="preview-detail"><span>برنامه</span><b>{scheduleSummary(value.schedule)}</b></div><div className="preview-detail"><span>دسته</span><b>{value.category === 'custom' && value.customCategory.trim() ? value.customCategory : selectedCategory?.label ?? 'سایر'}</b></div><div className="preview-check"><span className="preview-check-box"><Check size={14} /></span><span>برای امروز آماده است</span></div></div>
-            <div className="preview-tip"><Sparkles size={14} /><span>عادت‌های کوچک، نتیجه‌های قابل دیدن.</span></div>
-          </aside>
+            <label className="wizard-field">
+              <span>هدف <em>اختیاری</em></span>
+              <input name="habit-goal" maxLength={80} value={value.goal} onChange={(event) => update({ goal: event.target.value })} placeholder="مثلاً 20 صفحه یا 30 دقیقه…" />
+            </label>
+
+            <button type="button" className="wizard-more" aria-expanded={showDetails} onClick={() => setShowDetails((open) => !open)}>
+              <ChevronDown size={15} /> {showDetails ? 'جزئیات کمتر' : 'جزئیات بیشتر'}
+            </button>
+            {showDetails && (
+              <div className="wizard-more-fields">
+                <label className="wizard-field"><span>توضیح <em>اختیاری</em></span><textarea name="habit-description" maxLength={120} value={value.description} onChange={(event) => update({ description: event.target.value })} placeholder="چرا این عادت برایت مهم است؟…" rows={2} /></label>
+                <label className="wizard-field"><span>یادآور <em>اختیاری</em></span><input name="habit-reminder" type="time" value={value.reminder} onChange={(event) => update({ reminder: event.target.value })} /></label>
+              </div>
+            )}
+
+            {/* Live strip: the habit as it will appear, one row — the second
+                surface (with the schedule summary above) that shows the rhythm. */}
+            <div className="wizard-strip" style={{ '--wizard-preview': value.color } as CSSProperties}>
+              <span className="wizard-strip-icon">{renderHabitIcon(value.icon, 18)}</span>
+              <b>{value.name.trim() || 'نام عادت'}</b>
+              <span className="wizard-strip-sched">{scheduleSummary(value.schedule)}</span>
+            </div>
+          </main>
         </div>
 
         {error && <div className="habit-wizard-error" role="alert" aria-live="polite">{error}</div>}

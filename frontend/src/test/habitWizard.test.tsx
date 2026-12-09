@@ -16,15 +16,10 @@ import HabitWizard, { type HabitWizardValue } from '../components/HabitWizard/Ha
  * "next" button.
  */
 
-const CATEGORIES = [
-  { value: 'custom', label: 'سایر', color: '#94a3b8', icon: () => null, hint: '' },
-  { value: 'health', label: 'سلامت', color: '#22c55e', icon: () => null, hint: '' },
-]
-
 function setup(overrides: Partial<Parameters<typeof HabitWizard>[0]> = {}) {
   const onSubmit = vi.fn<(value: HabitWizardValue) => void>()
   const onClose = vi.fn()
-  render(<HabitWizard categories={CATEGORIES} onSubmit={onSubmit} onClose={onClose} {...overrides} />)
+  render(<HabitWizard onSubmit={onSubmit} onClose={onClose} {...overrides} />)
   return { onSubmit, onClose }
 }
 

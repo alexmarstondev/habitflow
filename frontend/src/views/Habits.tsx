@@ -593,7 +593,6 @@ export default function HabitsToday() {
     </div>
 
     {addOpen && <HabitWizard
-      categories={HABIT_CATEGORIES}
       busy={busy === 'add'}
       error={addError}
       onClose={() => setAddOpen(false)}
