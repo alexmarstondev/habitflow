@@ -79,7 +79,7 @@ USER_TIMEZONE=Asia/Tehran
 - Email authentication is independent of Telegram: `/api/auth/register` + `/api/auth/email-login` with PBKDF2-SHA256 hashing, per-IP sliding-window rate limiting, and duplicate-account prevention. Telegram users can attach an email+password to their existing account (Settings → اتصال حساب‌ها), and email users can link their Telegram account through a short-lived code generated inside the authenticated MiniApp (`/api/account/links/code` → merge preview → confirm). Merges are audited and leave a recoverable tombstone instead of deleting anything.
 - On startup the bot registers a persistent WebApp menu button (“🚀 باز کردن HabitFlow”) via `setChatMenuButton` plus the command list — no manual BotFather step required for the menu entry.
 
-Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments. The app also keeps `habitflow_data.backup.json` on that volume before replacing the main file.
+Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments. The app also keeps `habitflow_data.backup.json` on that volume before replacing the main file. The exact backup → attach → restore → verify → rollback sequence is documented in `docs/RAILWAY_PERSISTENCE_RUNBOOK.md` (prepared, not executed).
 Keep the service at one replica. Multiple replicas would cause Telegram polling conflicts.
 
 `HABITFLOW_ALLOW_NEW_DATA` defaults to `false` for `/data`. Set it to `true` only for an explicitly approved first initialization of a genuinely new empty volume, then remove it. A missing data file, an initialized volume, or an unexpected path change fails startup instead of creating an empty production store.

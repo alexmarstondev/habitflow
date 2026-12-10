@@ -4,8 +4,8 @@ Last audited: 2026-12-09. Repository: `alexmarstondev/habitflow`. Target: a safe
 
 ## Release blockers — do these first
 
-- [ ] **Back up Production data before any storage/deployment change.** Identify the live JSON store location and produce a verified, restorable backup outside the service container.
-- [ ] **Make Production storage persistent.** Attach a Railway Volume at `/data` only after the backup is verified. Confirm the application writes its JSON store and backups inside that mount.
+- [ ] **Back up Production data before any storage/deployment change.** Identify the live JSON store location and produce a verified, restorable backup outside the service container. Exact procedure (backup → verify → attach → restore → verify → rollback): `docs/RAILWAY_PERSISTENCE_RUNBOOK.md` — prepared 2026-12-10, **not executed**.
+- [ ] **Make Production storage persistent.** Attach a Railway Volume at `/data` only after the backup is verified. Confirm the application writes its JSON store and backups inside that mount. Follow `docs/RAILWAY_PERSISTENCE_RUNBOOK.md`.
 - [ ] **Verify persistence.** Create a test account/record, restart/redeploy, and confirm the record remains. Confirm backup rotation and restore procedure.
 - [ ] **Reconcile Production with GitHub.** At audit time Railway was deployed at `ebbd9f2`; GitHub `main` was `f0dae1a` (17 commits ahead). Review the diff, run CI, then deploy deliberately.
 - [ ] **Production smoke test.** Check `/api/health`, landing page, login modes, account creation/login, habit CRUD, completion, dashboard, radio stream and now-playing.
