@@ -1,0 +1,567 @@
+/* ================================================================
+   Evolution — Home's evolving world: the character stage, its body
+   region markers, the revealed zone panel and the one contextual
+   action. Colours are theme tokens only (design-system hex budget:
+   this file carries none); motion respects the reduced-motion mode.
+   ================================================================ */
+
+.evolution-stage {
+  display: grid;
+  gap: var(--sp-14);
+}
+
+/* ---------- viewport: the world itself ---------- */
+
+.evolution-viewport {
+  position: relative;
+  height: clamp(420px, 54vh, 560px);
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(90% 70% at 50% 100%, var(--accent-glow), transparent 65%),
+    linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+
+/* Level-up flash: one soft bloom over the world, then gone. */
+.evolution-viewport::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 60%, var(--accent-glow), transparent 65%);
+}
+
+.evolution-viewport.is-stage-up::after {
+  animation: ev-flash 1.8s ease-out;
+}
+
+.evolution-canvas,
+.evolution-canvas-fallback {
+  position: absolute;
+  inset: 0;
+}
+
+.evolution-scene-skel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- 2D fallback world (no WebGL) ---------- */
+
+.evolution-fallback {
+  position: absolute;
+  inset: 0;
+}
+
+.ef-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 58%, var(--accent-glow), transparent 62%);
+}
+
+.ef-ground {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  width: 80%;
+  height: 18%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--elevated), transparent 72%);
+}
+
+/* Consistency ring — opacity follows the real streak (0..1). */
+.ef-ring {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  width: 46%;
+  height: 9%;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  opacity: calc(0.12 + var(--ef-consistency, 0) * 0.55);
+}
+
+.ef-seed {
+  position: absolute;
+  width: 11px;
+  height: 15px;
+  transform: translate(-50%, -50%);
+  border-radius: 50% 50% 40% 40%;
+  background: var(--accent);
+}
+
+.ef-sprout,
+.ef-stone,
+.ef-flower,
+.ef-tree {
+  position: absolute;
+  animation: ef-grow 0.55s ease-out backwards;
+}
+
+.ef-sprout {
+  width: 12px;
+  height: 21px;
+  border-radius: 60% 60% 25% 25%;
+  background: var(--accent);
+}
+
+.ef-stone {
+  width: 25px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.ef-flower {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+  box-shadow: 0 0 14px var(--accent-glow);
+}
+
+.ef-tree {
+  width: 40px;
+  height: 46px;
+  border-radius: 50% 50% 38% 38%;
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+.ef-figure {
+  position: absolute;
+  left: 50%;
+  top: 49%;
+  transform: translate(-50%, -50%);
+  width: 110px;
+  height: 66%;
+  max-height: 330px;
+  animation: ef-breathe 4.4s ease-in-out infinite;
+}
+
+.ef-head {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--muted), var(--line));
+}
+
+.ef-torso {
+  position: absolute;
+  left: 50%;
+  top: 36px;
+  transform: translateX(-50%);
+  width: 54px;
+  height: 40%;
+  border-radius: 24px 24px 16px 16px;
+  background: linear-gradient(180deg, var(--accent), var(--surface-2));
+}
+
+.ef-arm {
+  position: absolute;
+  top: 42px;
+  width: 15px;
+  height: 35%;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--line), var(--muted));
+}
+
+.ef-arm-a {
+  left: 12px;
+  transform: rotate(5deg);
+}
+
+.ef-arm-b {
+  right: 12px;
+  transform: rotate(-5deg);
+}
+
+.ef-leg {
+  position: absolute;
+  bottom: 0;
+  width: 19px;
+  height: 31%;
+  border-radius: 10px 10px 8px 8px;
+  background: linear-gradient(180deg, var(--line), var(--elevated));
+}
+
+.ef-leg-a {
+  left: 27px;
+}
+
+.ef-leg-b {
+  right: 27px;
+}
+
+/* ---------- HUD: stage, streak, milestone ---------- */
+
+.evolution-hud {
+  position: absolute;
+  top: 12px;
+  inset-inline: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.eh-stage,
+.eh-streak,
+.eh-milestone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font: 600 12px/1 var(--font-sans);
+}
+
+.eh-stage {
+  color: var(--muted);
+}
+
+.eh-stage.is-up {
+  color: var(--accent);
+  border-color: var(--accent);
+  animation: eh-pop 0.6s ease-out;
+}
+
+.eh-streak {
+  color: var(--warning);
+}
+
+.eh-milestone {
+  margin-inline-start: auto;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  animation: eh-pop 0.5s ease-out;
+}
+
+/* ---------- body region markers ---------- */
+
+.evolution-markers {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.evolution-marker {
+  position: absolute;
+  left: var(--em-x);
+  top: var(--em-y);
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-block: 5px;
+  padding-inline: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 12px/1 var(--font-sans);
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.evolution-marker[data-state='dormant'] {
+  color: var(--muted);
+}
+
+.evolution-marker:hover,
+.evolution-marker:focus-visible {
+  border-color: var(--accent);
+}
+
+.evolution-marker:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.evolution-marker.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.em-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--line);
+  color: var(--muted);
+}
+
+.evolution-marker[data-state='active'] .em-dot {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.evolution-marker[data-state='bright'] .em-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.evolution-marker.is-pulse .em-dot {
+  animation: em-pop 0.9s ease-out;
+}
+
+/* ---------- zone panel: what a click reveals ---------- */
+
+.evolution-panel {
+  display: grid;
+  gap: var(--sp-12);
+  max-height: 42vh;
+  overflow: auto;
+  padding: var(--sp-14);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  animation: panel-in 0.22s ease-out;
+}
+
+.ep-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ep-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ep-title {
+  display: grid;
+  gap: 2px;
+}
+
+.ep-title b {
+  font: 700 14px var(--font-sans);
+  color: var(--ink);
+}
+
+.ep-title small {
+  font: 500 11px var(--font-sans);
+  color: var(--muted);
+}
+
+.ep-close {
+  margin-inline-start: auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ep-close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.ep-group {
+  display: grid;
+  gap: 6px;
+}
+
+.ep-group-label {
+  margin: 0;
+  font: 600 11px var(--font-sans);
+  color: var(--muted);
+}
+
+.ep-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ep-habit button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 500 13px/1.5 var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ep-habit button:hover {
+  border-color: var(--line);
+}
+
+.ep-habit.is-done button {
+  border-color: var(--success);
+}
+
+.ep-mark {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.ep-habit.is-done .ep-mark {
+  color: var(--success);
+}
+
+.ep-name {
+  flex: 1;
+}
+
+.ep-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--warning);
+  font: 600 11px var(--font-sans);
+}
+
+.ep-state {
+  font: 600 11px var(--font-sans);
+  color: var(--muted);
+}
+
+.ep-habit.is-done .ep-state {
+  color: var(--success);
+}
+
+/* ---------- the single contextual action ---------- */
+
+.evolution-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-14);
+  flex-wrap: wrap;
+}
+
+.ea-message {
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
+  font: 500 13px/1.8 var(--font-sans);
+  color: var(--muted);
+}
+
+.ea-cta {
+  flex-shrink: 0;
+}
+
+/* ---------- keyframes ---------- */
+
+@keyframes ef-breathe {
+  0%, 100% { transform: translate(-50%, -50%); }
+  50% { transform: translate(-50%, calc(-50% - 3px)); }
+}
+
+@keyframes ef-grow {
+  from { opacity: 0; }
+}
+
+@keyframes ev-flash {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes eh-pop {
+  0% { transform: scale(0.92); }
+  55% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes em-pop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 640px) {
+  .evolution-viewport {
+    height: clamp(360px, 62vh, 460px);
+  }
+
+  .evolution-marker {
+    font-size: 11px;
+    padding-inline: 5px 9px;
+  }
+
+  .em-dot {
+    width: 22px;
+    height: 22px;
+  }
+
+  .evolution-action {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ea-cta {
+    width: 100%;
+  }
+}
+
+/* ---------- reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-figure,
+  .ef-sprout,
+  .ef-stone,
+  .ef-flower,
+  .ef-tree,
+  .evolution-viewport.is-stage-up::after,
+  .evolution-marker.is-pulse .em-dot,
+  .eh-stage.is-up,
+  .eh-milestone,
+  .evolution-panel {
+    animation: none;
+  }
+
+  .evolution-marker {
+    transition: none;
+  }
+}
