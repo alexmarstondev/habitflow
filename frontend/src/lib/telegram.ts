@@ -85,5 +85,7 @@ export function initializeTelegram(): TelegramWebApp | undefined {
 }
 
 export function resolveUserId(): number {
-  return getTelegramWebApp()?.initDataUnsafe?.user?.id ?? Number(import.meta.env.VITE_DEV_USER_ID || 1538326285)
+  // Dev override only (VITE_DEV_USER_ID in frontend/.env). Never ship a real
+  // Telegram user id as a fallback: this value lands in the public bundle.
+  return getTelegramWebApp()?.initDataUnsafe?.user?.id ?? Number(import.meta.env.VITE_DEV_USER_ID || 0)
 }

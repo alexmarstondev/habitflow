@@ -44,10 +44,10 @@ WEBAPP_URL=https://<railway-domain>
 VITE_TELEGRAM_BOT_USERNAME=<bot-username-without-@>
 
 # --- Admin access (roles resolve from env ONLY; never hardcode ids) ---
-SUPER_ADMIN_IDS=1538326285
+SUPER_ADMIN_IDS=<your-telegram-user-id>
 # email accounts that hold super_admin without a linked Telegram id
 # (comma-separated, matched case-insensitively):
-SUPER_ADMIN_EMAILS=arshamsarlak@gmail.com
+SUPER_ADMIN_EMAILS=<your-login-email>
 # legacy single-id variables are also honoured as super admins:
 ADMIN_ID=
 ADMIN_CHAT_ID=
@@ -56,7 +56,7 @@ ADMIN_SECONDARY_IDS=
 MODERATOR_IDS=
 
 # --- Admin reports: every report is delivered to ALL destinations ---
-ADMIN_REPORT_DESTINATIONS=1538326285,7151518943
+ADMIN_REPORT_DESTINATIONS=<telegram-user-id>,<telegram-chat-id>
 # legacy single destination still works as a fallback:
 ADMIN_REPORT_CHAT_ID=
 
@@ -79,7 +79,7 @@ USER_TIMEZONE=Asia/Tehran
 - Email authentication is independent of Telegram: `/api/auth/register` + `/api/auth/email-login` with PBKDF2-SHA256 hashing, per-IP sliding-window rate limiting, and duplicate-account prevention. Telegram users can attach an email+password to their existing account (Settings → اتصال حساب‌ها), and email users can link their Telegram account through a short-lived code generated inside the authenticated MiniApp (`/api/account/links/code` → merge preview → confirm). Merges are audited and leave a recoverable tombstone instead of deleting anything.
 - On startup the bot registers a persistent WebApp menu button (“🚀 باز کردن HabitFlow”) via `setChatMenuButton` plus the command list — no manual BotFather step required for the menu entry.
 
-Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments. The app also keeps `habitflow_data.backup.json` on that volume before replacing the main file.
+Attach one Railway Volume mounted at `/data`; this is required to retain JSON data across replacement deployments. The app also keeps `habitflow_data.backup.json` on that volume before replacing the main file. The exact backup → attach → restore → verify → rollback sequence is documented in `docs/RAILWAY_PERSISTENCE_RUNBOOK.md` (prepared, not executed).
 Keep the service at one replica. Multiple replicas would cause Telegram polling conflicts.
 
 `HABITFLOW_ALLOW_NEW_DATA` defaults to `false` for `/data`. Set it to `true` only for an explicitly approved first initialization of a genuinely new empty volume, then remove it. A missing data file, an initialized volume, or an unexpected path change fails startup instead of creating an empty production store.

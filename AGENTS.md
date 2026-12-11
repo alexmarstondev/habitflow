@@ -3,7 +3,7 @@
 ## The rules that never bend
 
 - **Push after every step.** When a step is done: run the gates, `git add` only the touched files, commit with a one-line message, `git push`. An unpushed step does not exist for the next agent — and Railway auto-deploys `main`, so pushing is also how the user sees the work.
-- **Gates before every push.** Frontend: `npm run lint`, `npm run build`, `npx vitest run --testTimeout=30000 --maxWorkers=2` (273 tests). Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (552 tests). All green or the step is not done.
+- **Gates before every push.** Frontend: `npm run lint`, `npm run build`, `npx vitest run --testTimeout=30000 --maxWorkers=2` (273 tests). Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (560 tests). All green or the step is not done.
 - **Releases only on explicit human approval.** The user has approved the next one: full public `v0.1.0-alpha.2` (installer + GitHub Release + download link on the site). Never claim code signing exists.
 - **Product constraints.** No fake data, testimonials, or placeholder content; no dead buttons; no hardcoded secrets. The footer stays exactly `تقدیم به M 💜`. RTL Persian, English numerals. Icons are lucide or typographic — never emoji-as-icon. Design-system hex budgets are enforced by `frontend/src/test/designSystem.test.ts`; new UI must keep those tests green.
 

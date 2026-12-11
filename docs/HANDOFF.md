@@ -42,6 +42,75 @@ User's 2026-12-09 second feedback round (4 complaints):
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
 7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog: 2FA, autostart, Ctrl+Shift+Z, media keys, offline queue, i18n, Android widget, CSV import.
 
+## Alpha readiness audit (2026-12-10, branch `chore/alpha-readiness-audit`, PR #4)
+
+Full alpha-readiness execution per the user's mission brief — work happens on
+the audit branch, **never pushed to `main` directly**, nothing deployed,
+no release published.
+
+1. **P0 persistence hardening**: new `backend/tests/test_persistence_safety.py`
+   (8 tests: stale `.tmp` from a killed process, corrupted store quarantined +
+   refuses to start, missing store in an initialized dir, `/data` empty-dir
+   init refusal, backup = previous version, 8-thread concurrent saves,
+   recovery round-trip + overwrite refusal). It caught **two real bugs in
+   `backend/recovery_tool.py`** (the documented restore tool had never been
+   tested): reversed `hardlink_to` arguments (recovery could never run —
+   always `FileNotFoundError`) and `os.fsync` on a read-only handle (EBADF on
+   Windows). Both fixed → backend **560** tests.
+2. **`docs/RAILWAY_PERSISTENCE_RUNBOOK.md`**: exact backup → verify → attach
+   volume → restore → verify → rollback procedure. Prepared only — **not
+   executed** (production changes need the user).
+3. **Release workflow blockers fixed** (`.github/workflows/release.yml`):
+   PyInstaller's documented exit-1 no longer kills the job (own verification
+   step is the hard gate), and `gh release create` is now gated to tag pushes
+   or a manual run checked out on `main` — a feature branch can build artifacts
+   but can never mint a release.
+4. **Security scrub + desktop hardening**: real personal identifiers removed
+   from the public repo (Telegram ids/email in `DEPLOYMENT.md`, partial bot
+   token in HANDOFF, and the hardcoded `1538326285` fallback in
+   `frontend/src/lib/telegram.ts` — plus the dead `config/user.ts` that only
+   re-exported it; proven unreferenced). `desktop/main.js`: `shell.openExternal`
+   is now scheme-allowlisted (http/https/mailto) and the main window gets a
+   `will-navigate` guard so it can never leave `127.0.0.1`. Gates green after.
+
+**Audit findings recorded but NOT yet fixed (next agent, this branch):**
+
+- *Frontend P0s* (from the flows audit): (1) Dashboard shows an infinite
+  skeleton when `/api/dashboard` fails for a web session (error banner clears
+  without retrying; the retry screen only renders for Telegram-inside) —
+  `App.tsx` load failure path; (2) Home goes stale after mutations made in
+  Habits/Checklist (App's `dashboard` state only reloads on auth/date/restore,
+  never on view change) — needs an `onDashboardChanged` → `load()` seam;
+  (3) notification panel stuck on «در حال بارگذاری…» forever if the fetch
+  fails (`CommandCenter.tsx` `.catch(() => undefined)`); (4) unread badge
+  desyncs after «خواندن همه» (App `unread` and panel `notes` are separate
+  sources; a third unused source exists on the overview response).
+- *Backend security audit*: incomplete — the explore agent hit its usage
+  quota. Re-run it (endpoint inventory, cross-user access, rate-limit gaps,
+  timezone/streak handling) before claiming P1 backend done.
+- *Android*: `WRITE_EXTERNAL_STORAGE` (maxSdkVersion 28) missing →
+  `DownloadManager` throws on API 24–28; `autoVerify` deep link can never
+  verify (no `assetlinks.json`); untracked widget files won't compile
+  (`@color/zentra_muted` undefined), have no `<receiver>` and no bridge —
+  do not commit them as-is.
+- *CI*: no secret/dependency scanning yet (dependabot + gitleaks planned);
+  CI runs only for PRs targeting `main` (feature-branch pushes get no run).
+- *Docs*: QA_MATRIX claims 262/512 tests and a 404 production host;
+  AI_STATE header is days stale; KNOWN_ISSUES says Goals/Weekly Review are
+  unimplemented though `/api/goals` + `/api/weekly-review` exist. Reconcile
+  with real counts (273/560) in one pass.
+
+## Evolution home mission (2026-12-11, NEW — active)
+
+User mission: rebuild Home as **«ZENTRA — Your Evolution»** — a cinematic,
+atmospheric 3D scene (real rigged human character, evolving environment
+driven by real progress) instead of a dashboard. Branch
+**`feat/zentra-evolution-home`** (cut from `main`), R3F/Three/Drei lazy-loaded,
+GLB loaded locally with licence docs, WebGL + reduced-motion fallbacks,
+existing features/nav/tests preserved, no backend migration. Alpha-readiness
+work above is parked on this audit branch; the Evolution work does not build
+on it. See `docs/EVOLUTION_HOME.md` when it lands.
+
 ## Queue (next, in order)
 
 - **PWA** (manifest + service worker + icons) → **Capacitor APK** (user chose «هر دو»: PWA first) — includes the untracked `android/` widget files → desktop polish → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
@@ -49,9 +118,9 @@ User's 2026-12-09 second feedback round (4 complaints):
 
 ## Blocked — needs the user
 
-- **Railway volume attach** (the root cause of data/login loss on updates: `production.py` re-seeds `/data` from the image every deploy when no volume is attached). `railway login` timed out 3× — needs the user to click Authorize promptly on the next relaunch. Then attach a volume at `/data` and verify persistence across a deploy.
+- **Railway volume attach** (the root cause of data/login loss on updates: `production.py` re-seeds `/data` from the image every deploy when no volume is attached). `railway login` timed out 3× — needs the user to click Authorize promptly on the next relaunch. Then attach a volume at `/data` and verify persistence across a deploy. **Exact procedure (backup → verify → attach → restore → verify → rollback): `docs/RAILWAY_PERSISTENCE_RUNBOOK.md` — written 2026-12-10, deliberately NOT executed (needs the user).**
 - **Google login** completion needs the user's 2FA approval (security key number 42, Redmi Note 11 Pro).
-- **Telegram end-to-end**: prod bot token `8303087285:...` is invalid — needs a new token from BotFather.
+- **Telegram end-to-end**: the prod bot token stored in Railway is invalid (rotated/revoked) — needs a fresh token from BotFather, entered only in Railway variables.
 - **SMS real sending**: provider key later (structure is ready and env-gated).
 - **websearch quota** dead (HTTP 402); **code signing** not configured (SmartScreen warning documented in `KNOWN_ISSUES.md` / `INSTALL.md`).
 
@@ -67,7 +136,7 @@ User's 2026-12-09 second feedback round (4 complaints):
 ## Gates (exact commands)
 
 - Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**273** tests).
-- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**552** tests).
+- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**560** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 
 ## Known flakes / quirks

@@ -102,11 +102,17 @@ def recover(source: Path, destination: Path, recovery_dir: Path) -> None:
         if sha256(source) != source_summary["sha256"] or sha256(source) != sha256(temporary_path):
             raise RecoveryError("Temporary recovery copy hash verification failed.")
         try:
-            temporary_path.hardlink_to(destination)
+            # hardlink_to(target) links AT self, so the link must be created at
+            # the destination, pointing at the verified temp file. The reversed
+            # order links the temp file to a not-yet-existing destination and
+            # always fails with FileNotFoundError.
+            destination.hardlink_to(temporary_path)
         except FileExistsError as error:
             raise RecoveryError(f"Refusing recovery because destination appeared during copy: {destination}") from error
         temporary_path.unlink()
-        with destination.open("rb") as installed:
+        # Writable handle: fsync/FlushFileBuffers fails with EBADF on a
+        # read-only descriptor (Windows), which aborted every recovery.
+        with destination.open("r+b") as installed:
             os.fsync(installed.fileno())
     except Exception:
         temporary_path.unlink(missing_ok=True)

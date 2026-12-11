@@ -491,6 +491,39 @@ function captureOnLoad(win, file) {
   })
 }
 
+// External navigation is allowed only for real web schemes: the OS shell must
+// never receive file:, javascript: or custom-scheme URLs from the renderer.
+function openExternalSafely(url) {
+  try {
+    const { protocol } = new URL(url)
+    if (protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:') {
+      void shell.openExternal(url)
+      return
+    }
+    fileLog('warn', `blocked external open for scheme ${protocol}`)
+  } catch {
+    fileLog('warn', 'blocked malformed external url')
+  }
+}
+
+// The window must stay on the local origin: any same-tab navigation elsewhere
+// is opened in the default browser instead of moving the app off 127.0.0.1.
+function guardNavigation(win, baseURL) {
+  const localOrigin = new URL(baseURL).origin
+  win.webContents.on('will-navigate', (event, url) => {
+    let origin = null
+    try {
+      origin = new URL(url).origin
+    } catch {
+      /* malformed url: blocked below */
+    }
+    if (origin !== localOrigin) {
+      event.preventDefault()
+      openExternalSafely(url)
+    }
+  })
+}
+
 function createMainWindow(baseURL, splash) {
   const state = loadWindowState()
   mainWindow = new BrowserWindow({
@@ -526,10 +559,12 @@ function createMainWindow(baseURL, splash) {
     if (mainWindow) mainWindow.show()
   })
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // External links (docs, SomaFM pages…) open in the default browser.
-    void shell.openExternal(url)
+    // External links (docs, SomaFM pages…) open in the default browser —
+    // scheme-checked so a renderer can never hand file:/javascript: to the OS.
+    openExternalSafely(url)
     return { action: 'deny' }
   })
+  guardNavigation(mainWindow, baseURL)
   mainWindow.on('close', (event) => {
     // Closing the window hides it to the tray instead of quitting —
     // the radio keeps its state, exactly like a music app.
