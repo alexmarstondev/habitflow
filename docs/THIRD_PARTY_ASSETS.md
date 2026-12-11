@@ -129,3 +129,27 @@ and the table is the accurate record.
 | `duolingo` | rolling green field | `50% 40%` |
 | `duolingo-dark` | night sky over hills | `50% 40%` |
 | `pastel` | pastel sunset sky | `50% 44%` |
+
+## Character model: `frontend/src/assets/models/soldier.glb`
+
+The Home evolution scene's rigged human character.
+
+- **File**: `soldier.glb` — 782 KB, glTF 2.0, meshopt-compressed
+  (`EXT_meshopt_compression` + `KHR_mesh_quantization`), skinned mesh with the
+  `Idle`, `Walk` and `Run` clips (the scene plays `Idle` for the breathing /
+  weight-shift loop). Built from the original `Soldier.glb` (2.16 MB) with
+  `@gltf-transform/cli optimize --compress meshopt`; the raw original is not
+  committed.
+- **Source**: `mrdoob/three.js` example assets
+  (`examples/models/gltf/Soldier.glb`), where the rendering example credits it
+  as *"(model from mixamo.com)"* — i.e. the character originates from Adobe
+  Mixamo.
+- **Licence**: Mixamo assets are royalty-free for use in games, films and
+  applications (including commercial projects); they may not be resold or
+  redistributed as standalone assets. Bundling the GLB inside this application
+  is a use-in-project, the same arrangement under which the three.js repository
+  ships it. If the project ever needs a CC0-only character, the documented
+  replacement path is a MakeHuman/MPFB (CC0) export — see `docs/EVOLUTION_HOME.md`.
+- **No runtime fetch**: the GLB is imported from `src/assets` by Vite and served
+  from the same origin as the app bundle; no model or texture is loaded from an
+  external URL at runtime.
