@@ -62,7 +62,8 @@ function mockDashboard() {
 }
 
 // `completed_items: 3` with `total_items: 0` and the server's own stale
-// `progress: 0` — exactly the state the Home ring rendered as 0٪.
+// `progress: 0` — the state the old Home ring rendered as 0٪. The ring is gone;
+// the whole Home must now stay silent about a denominator that cannot hold.
 const STALE_BOARD = {
   today: '2026-10-01', jalali_today: '1405-07-09',
   stats: { total_habits: 0, completed_habits: 0, total_checklist: 0, completed_checklist: 0, total_items: 0, completed_items: 3, progress: 0 },
@@ -73,18 +74,17 @@ const STALE_BOARD = {
 
 afterEach(() => vi.clearAllMocks())
 
-describe('Home today-ring (Dashboard)', () => {
-  it('does not render 0% when items are already completed but total_items is still 0', async () => {
+describe('Home stale denominators (Dashboard)', () => {
+  it('never surfaces a ratio the server cannot answer, anywhere on the page', async () => {
     mockDashboard()
     render(<Dashboard onNavigate={() => undefined} loading={false} unread={0} data={STALE_BOARD} />)
 
-    const ring = await screen.findByRole('img', { name: /تکمیل/ })
-    // `100%` — not `0%`, and never `NaN%`.
-    expect(ring.getAttribute('aria-label')).toMatch(/^100%/)
-    expect(ring.getAttribute('aria-label')).not.toContain('NaN')
-    // The stale denominator must not reach the screen at all: `3 / 0` reads as
-    // recorded work that can never be completed, so the ratio is hidden instead.
-    expect(screen.queryByText(/3 \/ 0/)).not.toBeInTheDocument()
+    // The stage settles (jsdom renders the 2D fallback — same DOM contract).
+    await screen.findByText(/مرحلهٔ/)
+    // No NaN percent, no stale `3 / 0` count, no empty `/ 0` denominator.
+    expect(document.body.textContent).not.toContain('NaN')
+    expect(document.body.textContent).not.toContain('3 / 0')
+    expect(document.body.textContent).not.toContain('۳ / ۰')
   })
 })
 

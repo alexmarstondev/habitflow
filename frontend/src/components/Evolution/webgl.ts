@@ -9,6 +9,9 @@
  */
 export function canRenderWebGL(): boolean {
   if (typeof document === 'undefined') return false
+  // jsdom (and any host without the API at all) has no WebGL constructor:
+  // asking it for a context only produces "not implemented" noise.
+  if (typeof WebGLRenderingContext === 'undefined') return false
   try {
     const canvas = document.createElement('canvas')
     if (typeof canvas.getContext !== 'function') return false

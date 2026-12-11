@@ -91,6 +91,13 @@ function pushZone(map: Map<ZoneId, ZoneHabit[]>, zone: ZoneId, row: ZoneHabit): 
   else map.set(zone, [row])
 }
 
+/** Visual intensity in [0, 1] — and never NaN, whatever the server sent.
+ *  A poisoned streak must not be able to scale the world to `NaN`. */
+function intensityOf(value: number, max: number): number {
+  if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return 0
+  return Math.min(Math.max(value / max, 0), 1)
+}
+
 export function buildEvolutionState(input: {
   habits: Habit[]
   level: number | undefined
@@ -125,8 +132,8 @@ export function buildEvolutionState(input: {
     // Visual intensity only: a zone lights with the day's real completions,
     // whole-body consistency grows with the real streak. Never displayed.
     const intensity = id === 'whole'
-      ? Math.min(Math.max(streak.current, 0) / 30, 1)
-      : total === 0 ? 0 : done / total
+      ? intensityOf(streak.current, 30)
+      : intensityOf(done, total)
     return { id, label: ZONE_LABELS[id], habits: zoneHabits, done, total, state, intensity }
   })
 

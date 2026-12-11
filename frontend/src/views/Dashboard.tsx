@@ -1,31 +1,25 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Circle } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
-  getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, saveNote, toggleHabit,
-  type ActivityEvent, type ActivityRow, type DailyReportResponse,
-  type DashboardResponse, type LevelInfo,
+  getDashboard, getDailyReport, getOverview, saveNote, toggleHabit,
+  type DailyReportResponse, type DashboardResponse, type LevelInfo,
 } from '../api'
 import { qk, useApiQuery, useRefresh } from '../queries'
 import type { View } from '../lib/nav'
 import { Avatar } from '../components/ui/Avatar'
 import { WelcomeArt } from '../components/Hero/WelcomeArt'
-import { ProgressRing } from '../components/ui/ProgressRing'
 import { DailyReportDialog } from '../components/DailyReportDialog'
-import { SectionHeader } from '../components/ui/SectionHeader'
-import { StatBlock } from '../components/ui/StatBlock'
-import { ProgressBar } from '../components/ui/ProgressBar'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
-import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
-import { ZentraIcon, type ZentraName } from '../components/ui/ZentraIcon'
-import { LineChart } from '../components/ui/charts/line-chart'
-import { Line } from '../components/ui/charts/line'
-import { XAxis } from '../components/ui/charts/x-axis'
-import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
-import { PERSIAN_LATN, isoDay, parseDay, percentOf, toFaDigits } from '../lib/format'
+import { buildEvolutionState, readHabitCategories } from '../components/Evolution/evolution.progress'
+import { isoDay, parseDay, toFaDigits } from '../lib/format'
 import { notifyNative } from '../lib/native'
 import './Dashboard.css'
+
+// Home's focal point ships as its own chunk. Its module holds only the WebGL
+// probe and the DOM overlay — three.js is a further lazy import inside it, so
+// unrelated pages (and machines without WebGL) never download the 3D engine.
+const EvolutionStage = lazy(() => import('../components/Evolution/EvolutionStage'))
 
 type Props = {
   onNavigate: (view: View) => void
@@ -44,32 +38,6 @@ function shiftDate(date: string, amount: number): string {
   value.setDate(value.getDate() + amount)
   return isoDay(value)
 }
-
-const EVENT_ICON: Record<ActivityEvent['type'], ZentraName> = {
-  focus: 'focus', habit: 'habit', checklist: 'checklist',
-  calorie: 'calories', achievement: 'achievement', challenge: 'challenge', group: 'group',
-}
-
-const EVENT_LABELS: Record<ActivityEvent['type'], string> = {
-  focus: 'تمرکز', habit: 'عادت', checklist: 'چک‌لیست',
-  calorie: 'تغذیه', achievement: 'دستاورد', challenge: 'چالش', group: 'گروه',
-}
-
-/** Statuses the feed actually emits, rendered in Persian (Section 2/8). */
-const EVENT_STATUS: Record<string, string> = {
-  completed: 'تکمیل شد', submitted: 'ثبت شد', abandoned: 'رها شد',
-}
-
-/** شنبه → جمعه, the Persian week order; `day` is JS `Date.getDay()` (0=Sunday). */
-const WEEK_RHYTHM: { day: number; label: string; name: string }[] = [
-  { day: 6, label: 'ش', name: 'شنبه' },
-  { day: 0, label: 'ی', name: 'یکشنبه' },
-  { day: 1, label: 'د', name: 'دوشنبه' },
-  { day: 2, label: 'س', name: 'سه‌شنبه' },
-  { day: 3, label: 'چ', name: 'چهارشنبه' },
-  { day: 4, label: 'پ', name: 'پنجشنبه' },
-  { day: 5, label: 'ج', name: 'جمعه' },
-]
 
 type NextAction = {
   key: 'today' | 'focus' | 'habits' | 'checklist' | 'calories' | 'report'
@@ -113,54 +81,17 @@ function nextActionFor(input: {
   return { key: 'report', message: 'همه‌چیز امروز ثبت شد.', cta: 'گزارش روز' }
 }
 
-function eventTime(iso: string): string {
-  const value = new Date(iso)
-  if (Number.isNaN(value.getTime())) return ''
-  return toFaDigits(`${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`)
-}
-
-function dayLabel(dateKey: string, today: string): string {
-  if (dateKey === today) return 'امروز'
-  if (dateKey === shiftDate(today, -1)) return 'دیروز'
-  const value = parseDay(dateKey)
-  if (Number.isNaN(value.getTime())) return dateKey
-  return value.toLocaleDateString(PERSIAN_LATN, { month: 'long', day: 'numeric' })
-}
-
 export default function Dashboard({ onNavigate, data, loading, unread, onDateChange, onOpenNotifications, onDashboardChanged }: Props) {
   const [board, setBoard] = useState<DashboardResponse | null>(data)
   const [actionError, setActionError] = useState('')
   const [completing, setCompleting] = useState(false)
-  const [celebrate, setCelebrate] = useState(false)
   const [report, setReport] = useState<DailyReportResponse | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportBusy, setReportBusy] = useState(false)
 
   const { data: overview, isError: overviewFailed } = useApiQuery(qk.overview, getOverview)
-  const { data: activity } = useApiQuery(qk.activity(30), () => getActivity(30))
-  const { data: nutrition } = useApiQuery(qk.nutritionDay, getNutritionDay)
   const refreshOverview = useRefresh(qk.overview)
   const error = overviewFailed && !overview ? 'بارگذاری داشبورد ناموفق بود.' : ''
-
-  // The last 3–5, not a second full Activity page.
-  const recent = (activity?.events ?? []).slice(0, 5)
-
-  // Micro-motion (Anime.js): Home's activity feed is the one list without a
-  // CSS stagger — reveal it once, when data actually lands. No-op when empty
-  // or under reduced motion (handled inside the helper).
-  useEffect(() => {
-    animatePageEnter('.home-activity .activity-event', { delayStep: 45, duration: 340 })
-  }, [recent.length])
-
-  // Percent counts through on change (check-off, date switch) — never on load.
-  // Both targets live past the loading gates below; a null board just skips.
-  const boardPercent = board && board.stats.total_items > 0
-    ? percentOf(board.stats.completed_items, board.stats.total_items)
-    : null
-  // …and the hero ring's centre number ticks alongside it (the arc itself is
-  // CSS-transitioned in motion.css). The ring is the ONE place a percentage
-  // appears — the header, the bar and the counts report different things.
-  useCountThrough(boardPercent, '.home-hero .ring strong', (v) => `${toFaDigits(String(Math.round(v)))}%`)
 
   const [lastSynced, setLastSynced] = useState(data)
   if (data && data !== lastSynced) {
@@ -190,10 +121,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     try {
       await toggleHabit(nextHabit.id, board.today)
       notifyNative('habits', 'عادت ثبت شد', nextHabit.name)
-      if (document.documentElement.dataset.motion !== 'reduced') {
-        setCelebrate(true)
-        window.setTimeout(() => setCelebrate(false), 950)
-      }
 
       const fresh = await getDashboard()
       setBoard(fresh)
@@ -232,13 +159,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       setBoard(fresh)
       onDashboardChanged?.(fresh)
       void refreshOverview()
-      if (nowDone) {
-        notifyNative('habits', 'عادت ثبت شد', target.name)
-        if (document.documentElement.dataset.motion !== 'reduced') {
-          setCelebrate(true)
-          window.setTimeout(() => setCelebrate(false), 950)
-        }
-      }
+      if (nowDone) notifyNative('habits', 'عادت ثبت شد', target.name)
     } catch {
       setBoard(prevBoard)
       setActionError('ثبت عادت انجام نشد؛ وضعیت قبلی حفظ شد.')
@@ -268,14 +189,26 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
     if (action.view) onNavigate(action.view)
   }
 
+  // The evolving world, derived from real progress only: body zones come from
+  // the browser-side category store the wizard writes, the stage band from the
+  // server's level curve, consistency from the real check-in streak. Rebuilt
+  // whenever the board or overview changes; a corrupt category store degrades
+  // to "uncategorised" instead of ever taking Home down. Nothing here invents
+  // a percentage — zones expose counts, the stage exposes a level.
+  const evolution = useMemo(() => buildEvolutionState({
+    habits: board?.habits ?? [],
+    level: overview?.profile.level.level,
+    streak: overview?.profile.checkin_streak ?? { current: 0, best: 0 },
+    categories: readHabitCategories(),
+  }), [board, overview])
+
   if (error) return <ErrorState message={error} />
   if (loading || !overview || !board) return <HomeSkeleton />
 
-  const { profile, week_activity: week, focus } = overview
+  const { profile, focus } = overview
   const level: LevelInfo = profile.level
   const stats = board.stats
   const firstName = profile.display_name.trim().split(/\s+/)[0] || ''
-  const weeklyAverage = week.length ? Math.round(week.reduce((sum, row) => sum + row.score, 0) / week.length) : 0
   const submitted = profile.today.submitted
   const streak = profile.checkin_streak.current
   const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
@@ -283,19 +216,6 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const selectedDateLabel = viewingToday ? 'امروز' : board.selected_jalali_date
   const pendingChecklist = board.checklist.filter((item) => !item.done).length
   const pendingHabits = stats.total_habits - stats.completed_habits
-// Calories are a beta destination, and the backend happily answers with a
-// default 2000 kcal day for anyone - so "the endpoint answered" is not the
-// same as "the user is tracking calories". Show the number only when there is
-// something real behind it; otherwise Today would advertise a metric the user
-// never set up (directive 12: calories only if enabled/available).
-const caloriesInUse = Boolean(nutrition && (
-  nutrition.totals.calories > 0
-  || nutrition.favorites.length > 0
-  || nutrition.recent.length > 0
-  || Object.values(nutrition.meals ?? {}).some((meal) => (meal.entries?.length ?? 0) > 0)
-))
-const calories = nutrition && caloriesInUse && viewingToday ? nutrition.totals.calories : null
-const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 0
 
   const action = nextActionFor({
     viewingToday,
@@ -304,22 +224,6 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
     pendingHabits,
     pendingChecklist,
   })
-
-  // Today's real items — habits first, then checklist — as one ✓/○ list.
-  const heroItems: { key: string; text: string; done: boolean; habitId?: string }[] = [
-    ...board.habits.slice(0, 3).map((habit) => ({
-      key: `h-${habit.id}`, text: habit.name, done: habit.completed ?? false, habitId: String(habit.id),
-    })),
-    ...board.checklist.slice(0, 3).map((item) => ({ key: `c-${item.id}`, text: item.text, done: item.done ?? false })),
-  ].slice(0, 5)
-
-  const groups: { date: string; events: ActivityEvent[] }[] = []
-  for (const event of recent) {
-    const date = event.occurredAt.slice(0, 10)
-    const last = groups[groups.length - 1]
-    if (last && last.date === date) last.events.push(event)
-    else groups.push({ date, events: [event] })
-  }
 
   return (
     <div className="home-view">
@@ -340,51 +244,22 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
       />
 
       <div className="home-grid">
-        {/* The hero is the screen's one dominant surface, so it spans the full
-            width instead of being boxed into a column. Everything else reads as
-            supporting detail beneath it. */}
-        <TodayHero
-          stats={stats}
-          focusMinutes={focus.today_minutes}
-          submitted={submitted}
-          calories={calories}
-          calorieTarget={calorieTarget}
-          items={heroItems}
-          onToggleHabit={(id) => void toggleOneHabit(id)}
-          onContinue={() => runAction(action)}
-          busy={completing || reportBusy}
-          celebrate={celebrate}
-          level={level}
-        />
-
-        {/* Primary: the decision (one CTA) and the four doors. Everything
-            that reports a number lives in the hero above or the rail beside. */}
-        <div className="home-primary">
-          <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
-
-          <QuickActions
-            onNavigate={onNavigate}
-            focusMinutes={focus.today_minutes}
-            habits={{ done: stats.completed_habits, total: stats.total_habits }}
-            checklist={{ done: stats.completed_checklist, total: stats.total_checklist }}
-            caloriesActive={calories != null}
+        {/* The one focal point: the evolving character + world, one contextual
+            action, region markers that reveal real category progress. The old
+            card wall (hero, next-action, quick doors, momentum, rhythm,
+            activity feed) is gone — its content lives on the Habits,
+            Activity and Progress pages, not as competing surfaces here. */}
+        <Suspense fallback={<StageSkeleton />}>
+          <EvolutionStage
+            state={evolution}
+            action={{ message: action.message, cta: action.cta }}
+            onRun={() => runAction(action)}
+            busy={completing || reportBusy}
+            onToggleHabit={(id) => void toggleOneHabit(id)}
           />
-        </div>
+        </Suspense>
 
-        <div className="home-rail">
-          <MomentumCard
-            streak={streak}
-            best={profile.checkin_streak.best}
-            weekly={weeklyAverage}
-            hasWeekData={week.length > 0}
-          />
-
-          <WeeklyRhythm week={week} />
-
-          <DailyNoteCard key={board.selected_date} date={board.selected_date} initial={board.note} />
-
-          <RecentActivity groups={groups} today={board.today} onNavigate={onNavigate} />
-        </div>
+        <DailyNoteCard key={board.selected_date} date={board.selected_date} initial={board.note} />
       </div>
 
       {/* The personal dedication already lives in the sidebar footer
@@ -466,252 +341,6 @@ function HomeHeader({
 }
 
 /* -------------------------------------------------------------------------
-   2 — Today hero: the dominant surface. Real ring, real counts, real
-   ✓/○ list and one «ادامه بده» — nothing invented, nothing mocked.
-   ------------------------------------------------------------------------- */
-function TodayHero({
-  stats, focusMinutes, submitted, calories, calorieTarget, items, onContinue, onToggleHabit, busy, celebrate, level,
-}: {
-  stats: DashboardResponse['stats']
-  focusMinutes: number
-  submitted: boolean
-  calories: number | null
-  calorieTarget: number
-  items: { key: string; text: string; done: boolean; habitId?: string }[]
-  onContinue: () => void
-  onToggleHabit?: (id: string) => void
-  busy: boolean
-  celebrate: boolean
-  level: LevelInfo
-}) {
-  // Completed count ticks through the "n / m" line whenever a check-off lands.
-  // Passing null leaves the static text alone: the animated writer would
-  // otherwise recreate the very "n / 0" the guard below refuses to render.
-  useCountThrough(stats.total_items > 0 ? stats.completed_items : null,
-    '.hero-completion b',
-    (v) => `${toFaDigits(String(Math.round(v)))} / ${toFaDigits(String(stats.total_items))}`)
-  return (
-    <section className="home-hero" aria-label="امروز">
-      <div className="hero-top">
-        <ProgressRing
-          value={percentOf(stats.completed_items, stats.total_items)}
-          size={132}
-          label={submitted ? 'تحویل شد ✓' : 'در جریان'}
-        />
-        <div className="hero-copy">
-          <span className="home-label">ماموریت امروز</span>
-          {stats.total_items > 0 && (
-            /* A completed count with no denominator is stale data, not progress.
-               Rendering `3 / 0` claimed recorded work was unfinishable, so the
-               ratio only appears when the day actually has items in it. */
-            <p className="hero-completion">
-              <b><bdi dir="ltr">{toFaDigits(String(stats.completed_items))} / {toFaDigits(String(stats.total_items))}</bdi></b> فعالیت کامل شده
-            </p>
-          )}
-          <ProgressBar
-            label="پیشرفت امروز"
-            value={percentOf(stats.completed_items, stats.total_items)}
-          />
-          <div className="hero-stats">
-            <StatBlock label="تمرکز" value={<>{toFaDigits(String(focusMinutes))} دقیقه</>} />
-            {/* A stat only appears when its denominator is real — no "0 / 0". */}
-            {stats.total_habits > 0 && (
-              <StatBlock label="عادت‌ها" value={<bdi dir="ltr">{toFaDigits(String(stats.completed_habits))} / {toFaDigits(String(stats.total_habits))}</bdi>} />
-            )}
-            {stats.total_checklist > 0 && (
-              <StatBlock label="چک‌لیست" value={<bdi dir="ltr">{toFaDigits(String(stats.completed_checklist))} / {toFaDigits(String(stats.total_checklist))}</bdi>} />
-            )}
-            {calories !== null && (
-              <StatBlock label="کالری" value={<bdi dir="ltr">{toFaDigits(String(calories))}{calorieTarget > 0 && ` / ${toFaDigits(String(calorieTarget))}`}</bdi>} />
-            )}
-          </div>
-          {/* Real XP state: the level curve lives on the server, so the bar and
-              the "to next level" copy are derived, never estimated here. */}
-          <div className="hero-level">
-            <div className="hero-level-head">
-              <span>امتیاز تجربه</span>
-              <bdi dir="ltr">
-                {toFaDigits(String(level.xp_into_level))} / {toFaDigits(String(level.xp_into_level + level.xp_for_next))} XP
-              </bdi>
-            </div>
-            <ProgressBar value={level.progress} />
-            <small>تا مرحله بعد</small>
-          </div>
-        </div>
-      </div>
-
-      {items.length > 0 && (
-        <ul className="hero-checklist">
-          {items.map((item) => {
-            const mark = <span className="hc-mark" aria-hidden="true">
-              {item.done ? <Check size={14} /> : <Circle size={14} />}
-            </span>
-            const text = <span className="hc-text">{item.text}</span>
-            const state = <span className="hc-state">{item.done ? 'انجام شد' : 'مانده'}</span>
-            return item.habitId ? (
-              <li key={item.key} className={`is-toggle${item.done ? ' is-done' : ''}`}>
-                <button type="button" className="hc-action" disabled={busy}
-                  onClick={() => onToggleHabit?.(item.habitId!)}
-                  aria-pressed={item.done}
-                  aria-label={`${item.done ? 'لغو تکمیل' : 'تکمیل'} ${item.text}`}>
-                  {mark}{text}{state}
-                </button>
-              </li>
-            ) : (
-              <li key={item.key} className={item.done ? 'is-done' : ''}>
-                {mark}{text}{state}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-
-      <Button variant="secondary" className={`hero-continue${celebrate ? ' celebrate' : ''}`}
-        onClick={onContinue} disabled={busy}>
-        ادامه بده
-      </Button>
-    </section>
-  )
-}
-
-/* -------------------------------------------------------------------------
-   3 — Next action: exactly one primary CTA, derived from real state.
-   ------------------------------------------------------------------------- */
-
-function NextActionCard({ action, onRun, busy }: { action: NextAction; onRun: () => void; busy: boolean }) {
-  return (
-    <section className="home-next" aria-label="قدم بعدی">
-      <span className="home-label">قدم بعدی</span>
-      <p className="next-message">{action.message}</p>
-      <Button variant="primary" className="next-cta" onClick={onRun} disabled={busy}>
-        {action.cta}
-      </Button>
-    </section>
-  )
-}
-
-/* -------------------------------------------------------------------------
-   4 — Quick actions: four destinations, line icons, labels — never emoji,
-   never icon-only.
-   ------------------------------------------------------------------------- */
-function QuickActions({ onNavigate, focusMinutes, habits, checklist, caloriesActive }: {
-  onNavigate: (view: View) => void
-  focusMinutes: number
-  habits: { done: number; total: number }
-  checklist: { done: number; total: number }
-  caloriesActive: boolean
-}) {
-  // Icon + title + a real line of state. The subtitle is what turns four
-  // identical pills into four distinct choices, and sourcing it from the same
-  // board the rest of Home reads means it can never disagree with the hero.
-  const pendingHabits = habits.total - habits.done
-  const pendingChecklist = checklist.total - checklist.done
-  const actions: { view: View; icon: ZentraName; label: string; hint: string }[] = [
-    {
-      view: 'focus', icon: 'focus', label: 'شروع تمرکز',
-      hint: focusMinutes > 0 ? 'ادامه جلسه امروز' : 'حالت تمرکز عمیق',
-    },
-    {
-      view: 'habits', icon: 'habit', label: 'ثبت عادت',
-      hint: habits.total === 0 ? 'هنوز عادتی نداری'
-        : pendingHabits > 0 ? `${toFaDigits(String(pendingHabits))} عادت مانده`
-          : 'همه انجام شد',
-    },
-    {
-      view: 'checklist', icon: 'checklist', label: 'چک‌لیست',
-      hint: checklist.total === 0 ? 'چک‌لیست خالی است'
-        : pendingChecklist > 0 ? `${toFaDigits(String(pendingChecklist))} کار مانده`
-          : 'همه انجام شد',
-    },
-    {
-      view: 'calories', icon: 'calories', label: 'ثبت وعده',
-      hint: caloriesActive ? 'پیگیری کالری روز' : 'کالری‌شمار فعال نیست',
-    },
-  ]
-  return (
-    <nav className="home-quick" aria-label="دسترسی سریع">
-      {actions.map(({ view, icon, label, hint }) => (
-        <button key={view} type="button" onClick={() => onNavigate(view)}>
-          <ZentraIcon name={icon} size={16} />
-          <span className="quick-copy">
-            <b>{label}</b>
-            <small>{hint}</small>
-          </span>
-        </button>
-      ))}
-    </nav>
-  )
-}
-
-/* -------------------------------------------------------------------------
-   5 — Momentum: current streak, personal best and this week's consistency,
-   as one compact surface (not three cards).
-   ------------------------------------------------------------------------- */
-function MomentumCard({ streak, best, weekly, hasWeekData }: { streak: number; best: number; weekly: number; hasWeekData: boolean }) {
-  useCountThrough(streak, '.momentum-figures div:nth-child(1) b', (v) => toFaDigits(String(Math.round(v))))
-  useCountThrough(best, '.momentum-figures div:nth-child(2) b', (v) => toFaDigits(String(Math.round(v))))
-  useCountThrough(weekly, '.momentum-figures div:nth-child(3) b', (v) => `${toFaDigits(String(Math.round(v)))}%`)
-  return (
-    <section className="home-momentum" aria-label="استمرار">
-      <span className="home-label">استمرار</span>
-      <div className="momentum-figures">
-        <div><b>{toFaDigits(String(streak))}</b><span>روز جاری</span></div>
-        <div><b>{toFaDigits(String(best))}</b><span>بهترین رکورد</span></div>
-        <div><b>{toFaDigits(String(weekly))}%</b><span>این هفته</span></div>
-      </div>
-      <ProgressBar label="نظم این هفته" value={weekly} showValue size="sm" />
-      {!hasWeekData && <small className="momentum-empty">هنوز داده‌ای برای این هفته ثبت نشده.</small>}
-    </section>
-  )
-}
-
-/* -------------------------------------------------------------------------
-   6 — Weekly rhythm: the real week scores as one compact trend line —
-   no axes theatre, no decoration, شنبه → جمعه in Persian order.
-   ------------------------------------------------------------------------- */
-function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
-  const activeDays = week.filter((row) => row.score > 0).length
-  const labelByDay = new Map(WEEK_RHYTHM.map(({ day, label }) => [day, label]))
-  const rows = [...week]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((row) => {
-      const day = parseDay(row.date).getDay()
-      return { date: row.date, label: labelByDay.get(day) ?? row.date.slice(8), value: row.score }
-    })
-  const best = rows.reduce((max, row) => Math.max(max, row.value), 0)
-
-  return (
-    <section className="home-week" aria-label="ریتم هفته">
-      <div className="home-week-head">
-        <span className="home-label">این هفته</span>
-        {/* Only when the week actually has scores, so a zero can never be read
-            as a measurement. */}
-        {activeDays > 0 && <small>{toFaDigits(activeDays)} روز ثبت‌شده</small>}
-      </div>
-
-      {activeDays > 0 ? (
-        <div className="bklit-chart home-week-chart">
-          <LineChart data={rows} xDataKey="date" dateLabels={rows.map((row) => row.label)} aspectRatio="3 / 1" animationDuration={700}
-            margin={{ top: 16, right: 12, bottom: 24, left: 12 }}>
-            <Line dataKey="value" strokeWidth={2} />
-            <XAxis />
-          </LineChart>
-          <span className="home-week-peak">بیشترین امتیاز هفته {toFaDigits(Math.round(best))}</span>
-        </div>
-      ) : (
-        /* The old version dropped a single <small> into a panel reserved for a
-           170px chart, which read as a broken render rather than an honest
-           "nothing recorded yet". This states it and explains what will fill it. */
-        <div className="week-empty">
-          <p>هنوز چیزی برای این هفته ثبت نشده.</p>
-          <span>با انجام یک عادت، یک تست یا یک جلسه تمرکز، ریتم هفته از همین‌جا شکل می‌گیرد.</span>
-        </div>
-      )}
-    </section>
-  )
-}
-
-/* -------------------------------------------------------------------------
    6b — Daily note. The backend has stored `day.note` all along (the Telegram
    flow asks for it, the daily report prints it) and `api.ts` had a `saveNote`
    wrapper with zero call sites, so the field was invisible from the web — a
@@ -784,58 +413,18 @@ function DailyNoteCard({ date, initial }: { date: string; initial: string }) {
 }
 
 /* -------------------------------------------------------------------------
-   7 — Recent activity: a real vertical timeline, last five events only.
+   Suspense fallback for the lazy evolution chunk — the stage's own shape,
+   so the swap to the real world is a fill, not a layout jump.
    ------------------------------------------------------------------------- */
-function RecentActivity({ groups, today, onNavigate }: {
-  groups: { date: string; events: ActivityEvent[] }[]
-  today: string
-  onNavigate: (view: View) => void
-}) {
+function StageSkeleton() {
   return (
-    <section className="home-activity" aria-label="فعالیت‌های اخیر">
-      <SectionHeader
-        title="فعالیت‌های اخیر"
-        action={<button className="dash-link" onClick={() => onNavigate('activity')}>همه</button>}
-      />
-      {groups.length === 0
-        ? <EmptyState
-            title="هنوز فعالیتی ثبت نشده"
-            description="اولین قدم امروزت را بردار."
-          />
-        : groups.map((group) => (
-          <div className="activity-day" key={group.date}>
-            <h3>{dayLabel(group.date, today)}</h3>
-            <ol className="activity-timeline">
-              {group.events.map((event) => (
-                <li className="activity-event" key={event.id}>
-                  <span className="ae-time">{eventTime(event.occurredAt)}</span>
-                  <span className="ae-mark" aria-hidden="true">
-                    <ZentraIcon name={EVENT_ICON[event.type] ?? 'activity'} size={14} />
-                  </span>
-                  <button type="button" className="ae-body" onClick={() => onNavigate('activity')}>
-                    <b>{event.title}</b>
-                    <small>
-                      {EVENT_LABELS[event.type]}
-                      {event.subtitle ? ` · ${event.subtitle}` : ''}
-                    </small>
-                  </button>
-                  <span className="ae-meta">
-                    {event.durationMinutes ? `${toFaDigits(String(event.durationMinutes))} دقیقه` : (event.status ? EVENT_STATUS[event.status] : '')}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ))}
-    </section>
+    <div className="home-skel home-skel-stage" role="status" aria-label="در حال بارگذاری صحنه">
+      <Skeleton width="100%" height="clamp(320px, 50vh, 480px)" radius="var(--radius-lg)" />
+    </div>
   )
 }
 
-function SkeletonBlock({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`home-skel ${className}`.trim()}>{children}</section>
-}
-
-/** Mirrors the real layout: header · hero · next · quick · rail. */
+/** Mirrors the real layout: header · evolution stage · note. */
 function HomeSkeleton() {
   return (
     <div className="home-view home-skeleton" role="status" aria-busy="true" aria-label="در حال بارگذاری خانه">
@@ -849,44 +438,14 @@ function HomeSkeleton() {
       </header>
 
       <div className="home-grid">
-        <div className="home-primary">
-          <SkeletonBlock className="home-skel-hero">
-            <Skeleton width="132px" height="132px" radius="50%" />
-            <div className="home-skel-copy">
-              <Skeleton width="80px" height="12px" />
-              <Skeleton width="min(240px, 80%)" height="16px" />
-              <Skeleton width="100%" height="8px" radius="999px" />
-              <Skeleton width="100%" height="56px" />
-            </div>
-          </SkeletonBlock>
-          <SkeletonBlock className="home-skel-next">
-            <Skeleton width="72px" height="12px" />
-            <Skeleton width="min(260px, 90%)" height="16px" />
-            <Skeleton width="140px" height="42px" radius="var(--radius-md)" />
-          </SkeletonBlock>
-          <div className="home-skel-quick">
-            <Skeleton height="44px" />
-            <Skeleton height="44px" />
-            <Skeleton height="44px" />
-            <Skeleton height="44px" />
-          </div>
+        <div className="home-skel home-skel-stage">
+          <Skeleton width="100%" height="clamp(320px, 50vh, 480px)" radius="var(--radius-lg)" />
         </div>
-
-        <div className="home-rail">
-          <SkeletonBlock>
-            <Skeleton width="72px" height="12px" />
-            <Skeleton width="100%" height="58px" />
-          </SkeletonBlock>
-          <SkeletonBlock>
-            <Skeleton width="72px" height="12px" />
-            <Skeleton width="100%" height="64px" />
-          </SkeletonBlock>
-          <SkeletonBlock>
-            <Skeleton width="140px" height="22px" />
-            <Skeleton width="100%" height="54px" />
-            <Skeleton width="100%" height="54px" />
-          </SkeletonBlock>
-        </div>
+        <section className="home-skel">
+          <Skeleton width="72px" height="12px" />
+          <Skeleton width="100%" height="78px" />
+          <Skeleton width="140px" height="36px" radius="var(--radius-md)" />
+        </section>
       </div>
     </div>
   )

@@ -1,6 +1,6 @@
 # HANDOFF — ZENTRA (habitflow)
 
-> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-09, HEAD `db31b62`.
+> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-11, on `feat/zentra-evolution-home` (the alpha-audit branch `chore/alpha-readiness-audit` is parked with its 3 commits pushed; `main` is still `f0dae1a`).
 
 ## What this is
 
@@ -29,6 +29,20 @@ ZENTRA — a habit / focus / checklist / nutrition app. React + Vite + TS (RTL P
 14. **Import / restore data** (user pick): `POST /api/account/import` (api.py, next to export) restores only `habits`/`days`/`streaks` into the **session's own** account. The file is untrusted: the `user_id` inside it is ignored, identity/security fields (display name, `email_auth`, password, admin flags) are never copied from it, shape is validated (400 + Persian detail), and the load-time normalizer repairs per-record details; an `account.restored` audit row is written. UI: «بازیابی از فایل خروجی» row in Settings → داده‌ها (hidden native file input with `aria-label` — `uiInvariants` enforces names on raw inputs), two-step confirm reusing `.delete-confirm` (لغو never sends), success toast → `zentra:restored` → App `load()` (views refetch on remount; no page reload). **Bonus root-cause fix**: Settings' only `<Toast>` rendered *inside* the connections section — any flash was invisible to a caller passing a `section` prop (the notifications permission flow, for one); hoisted to top level. Tests: +4 backend (round-trip, non-export→400 leaves data untouched, crafted file can't touch identity/other users, guest 403) +5 frontend (`settingsData.test.tsx`) → **273**/**552**. QA (14 assertions): old habit replaced, imported present, reminder `08:00` round-trips, bogus `user_id` ignored (source intact), `display_name` untouched, toast «۲ عادت و ۱ روز», cancel sends nothing; screenshots of confirm box + toast.
 
 Earlier (same month, all pushed): friends feature (`87ac86b`, `c6607ce`), Google login UX `d415d84`, frameless window `d9de329`, home wide `44de569`, appearance header `c85720a`, settings jump nav `ba2e2fa`, focus card `7c92c95`, checklist quick-add `b16b698`.
+
+## In flight — `feat/zentra-evolution-home` («ZENTRA — Your Evolution»)
+
+Cut from `main` at `f0dae1a` on 2026-12-11. **Nothing merged, nothing on `main`, no Railway/prod deploy** — this ships only when the user approves it. Gates green before every push (lint → build → vitest).
+
+The ask: Home stops being a dashboard of cards and becomes one cinematic focal stage — a real rigged 3D human at the centre of a world that grows with real progress. Kept: the `.home-header` masthead (WelcomeArt, avatar, greeting, `سطح N` chip, unread notice, date-nav) and the daily note. Removed: `TodayHero`, `NextActionCard`, `QuickActions`, `MomentumCard`, `WeeklyRhythm`, `RecentActivity` (their data still lives on Activity/Progress/Habits — nothing was deleted from the product, only from Home). Exactly one primary CTA, still chosen by the existing `nextActionFor`.
+
+Mapping rules (all real data, no invented numbers): stage ← the server's level curve named into 5 bands (بذر/جوانه/رشد/شکوفه/درخت at 1/3/5/8/12); body zones ← the browser store `habitflow-habit-categories-v1` (learning+mindfulness→head, health→chest, productivity→arms, fitness→legs); whole-body ← every habit incl. uncategorised; zone state from today's completion counts (`n/m`, never a %); consistency ← the real `checkin_streak`.
+
+1. `87e5a84` — `three@0.187.0` + `@react-three/fiber@9.8.2` + `@react-three/drei@10.7.9`, and `frontend/src/assets/models/soldier.glb` (782 KB meshopt; Mixamo-origin `Soldier.glb` from three.js examples r187, 2.16 MB → 782 KB, Idle/Walk/Run intact) with the licence entry in `docs/THIRD_PARTY_ASSETS.md`.
+2. `2dc88c4` — `frontend/src/components/Evolution/` (12 files): pure mapping layer, `canRenderWebGL` probe, `EvolutionStage` (thin lazy entry — no three import), `EvolutionScene` (dpr ≤ 1.75, demand frameloop when reduced, context-loss → 2D), rigged character with an Idle mixer, stage-grown world, zone markers + panel with in-place habit toggles, DOM overlay shared with `EvolutionFallback`, token-only CSS (0 hex).
+3. **this step** — Dashboard surgery: the six card-wall components and their CSS deleted (`.dash-link` re-added as the shared Profile utility it is), `.home-grid` = stage + note, skeletons mirror the real layout. GLB now imported with `?url` — the `new URL(...)` form was silently *not* emitted by this Vite, so the model 404'd until it was switched. `canRenderWebGL` short-circuits when `WebGLRenderingContext` is missing (removes jsdom's "not implemented" noise), and `intensityOf` refuses to let a poisoned streak produce a `NaN` world scale. Tests: `homeHierarchy` rewritten for the new contract, `ratioSurfaces` Home-ring test → whole-page stale-denominator guard, `dailyNote` load marker → the greeting, `weeklyRhythm.test.tsx` deleted with its component, new `evolutionProgress.test.ts` (mapping rules + source guards: three.js only under `components/Evolution/`, stage lazy-loaded from Dashboard, no external model/texture/font URLs). **284 tests.**
+
+Still on this branch: QA preview + desktop/mobile screenshots (real 3D, 2D fallback, reduced motion), `docs/EVOLUTION_HOME.md` (deps, model source + licence, architecture, known limits, performance), final push.
 
 ## The user's current asks (in progress)
 
@@ -66,7 +80,7 @@ User's 2026-12-09 second feedback round (4 complaints):
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**273** tests).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**284** tests on this branch; 273 on `main`).
 - Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**552** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 

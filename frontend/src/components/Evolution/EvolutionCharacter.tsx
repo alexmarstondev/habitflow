@@ -3,9 +3,11 @@ import { useGLTF } from '@react-three/drei'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import type { ScenePulse } from './evolution.types'
+// `?url` makes Vite emit the GLB as a hashed same-origin asset and hand back
+// its path — no external URL at runtime, and the dev server serves it too.
+import characterUrl from '../../assets/models/soldier.glb?url'
 
-/** Local, hashed by Vite at build time — never fetched from an external URL. */
-const CHARACTER_URL = new URL('../../assets/models/soldier.glb', import.meta.url).href
+const CHARACTER_URL = characterUrl
 
 /**
  * The rigged human at the centre of Home.

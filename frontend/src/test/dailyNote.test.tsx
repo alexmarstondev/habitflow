@@ -65,7 +65,7 @@ function mockApis() {
 async function renderNote(initial: string) {
   mockApis()
   renderWithQuery(<Dashboard onNavigate={() => undefined} loading={false} unread={0} data={boardWith(initial)} />)
-  await screen.findByText('پیشرفت امروز')
+  await screen.findByText(/خوش آمدی/)
   return await screen.findByLabelText('یادداشت 2026-10-08')
 }
 
