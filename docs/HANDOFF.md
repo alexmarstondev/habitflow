@@ -65,6 +65,51 @@ no release published.
    step is the hard gate), and `gh release create` is now gated to tag pushes
    or a manual run checked out on `main` — a feature branch can build artifacts
    but can never mint a release.
+4. **Security scrub + desktop hardening**: real personal identifiers removed
+   from the public repo (Telegram ids/email in `DEPLOYMENT.md`, partial bot
+   token in HANDOFF, and the hardcoded `1538326285` fallback in
+   `frontend/src/lib/telegram.ts` — plus the dead `config/user.ts` that only
+   re-exported it; proven unreferenced). `desktop/main.js`: `shell.openExternal`
+   is now scheme-allowlisted (http/https/mailto) and the main window gets a
+   `will-navigate` guard so it can never leave `127.0.0.1`. Gates green after.
+
+**Audit findings recorded but NOT yet fixed (next agent, this branch):**
+
+- *Frontend P0s* (from the flows audit): (1) Dashboard shows an infinite
+  skeleton when `/api/dashboard` fails for a web session (error banner clears
+  without retrying; the retry screen only renders for Telegram-inside) —
+  `App.tsx` load failure path; (2) Home goes stale after mutations made in
+  Habits/Checklist (App's `dashboard` state only reloads on auth/date/restore,
+  never on view change) — needs an `onDashboardChanged` → `load()` seam;
+  (3) notification panel stuck on «در حال بارگذاری…» forever if the fetch
+  fails (`CommandCenter.tsx` `.catch(() => undefined)`); (4) unread badge
+  desyncs after «خواندن همه» (App `unread` and panel `notes` are separate
+  sources; a third unused source exists on the overview response).
+- *Backend security audit*: incomplete — the explore agent hit its usage
+  quota. Re-run it (endpoint inventory, cross-user access, rate-limit gaps,
+  timezone/streak handling) before claiming P1 backend done.
+- *Android*: `WRITE_EXTERNAL_STORAGE` (maxSdkVersion 28) missing →
+  `DownloadManager` throws on API 24–28; `autoVerify` deep link can never
+  verify (no `assetlinks.json`); untracked widget files won't compile
+  (`@color/zentra_muted` undefined), have no `<receiver>` and no bridge —
+  do not commit them as-is.
+- *CI*: no secret/dependency scanning yet (dependabot + gitleaks planned);
+  CI runs only for PRs targeting `main` (feature-branch pushes get no run).
+- *Docs*: QA_MATRIX claims 262/512 tests and a 404 production host;
+  AI_STATE header is days stale; KNOWN_ISSUES says Goals/Weekly Review are
+  unimplemented though `/api/goals` + `/api/weekly-review` exist. Reconcile
+  with real counts (273/560) in one pass.
+
+## Evolution home mission (2026-12-11, NEW — active)
+
+User mission: rebuild Home as **«ZENTRA — Your Evolution»** — a cinematic,
+atmospheric 3D scene (real rigged human character, evolving environment
+driven by real progress) instead of a dashboard. Branch
+**`feat/zentra-evolution-home`** (cut from `main`), R3F/Three/Drei lazy-loaded,
+GLB loaded locally with licence docs, WebGL + reduced-motion fallbacks,
+existing features/nav/tests preserved, no backend migration. Alpha-readiness
+work above is parked on this audit branch; the Evolution work does not build
+on it. See `docs/EVOLUTION_HOME.md` when it lands.
 
 ## Queue (next, in order)
 
@@ -75,7 +120,7 @@ no release published.
 
 - **Railway volume attach** (the root cause of data/login loss on updates: `production.py` re-seeds `/data` from the image every deploy when no volume is attached). `railway login` timed out 3× — needs the user to click Authorize promptly on the next relaunch. Then attach a volume at `/data` and verify persistence across a deploy. **Exact procedure (backup → verify → attach → restore → verify → rollback): `docs/RAILWAY_PERSISTENCE_RUNBOOK.md` — written 2026-12-10, deliberately NOT executed (needs the user).**
 - **Google login** completion needs the user's 2FA approval (security key number 42, Redmi Note 11 Pro).
-- **Telegram end-to-end**: prod bot token `8303087285:...` is invalid — needs a new token from BotFather.
+- **Telegram end-to-end**: the prod bot token stored in Railway is invalid (rotated/revoked) — needs a fresh token from BotFather, entered only in Railway variables.
 - **SMS real sending**: provider key later (structure is ready and env-gated).
 - **websearch quota** dead (HTTP 402); **code signing** not configured (SmartScreen warning documented in `KNOWN_ISSUES.md` / `INSTALL.md`).
 

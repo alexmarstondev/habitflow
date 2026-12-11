@@ -44,10 +44,10 @@ WEBAPP_URL=https://<railway-domain>
 VITE_TELEGRAM_BOT_USERNAME=<bot-username-without-@>
 
 # --- Admin access (roles resolve from env ONLY; never hardcode ids) ---
-SUPER_ADMIN_IDS=1538326285
+SUPER_ADMIN_IDS=<your-telegram-user-id>
 # email accounts that hold super_admin without a linked Telegram id
 # (comma-separated, matched case-insensitively):
-SUPER_ADMIN_EMAILS=arshamsarlak@gmail.com
+SUPER_ADMIN_EMAILS=<your-login-email>
 # legacy single-id variables are also honoured as super admins:
 ADMIN_ID=
 ADMIN_CHAT_ID=
@@ -56,7 +56,7 @@ ADMIN_SECONDARY_IDS=
 MODERATOR_IDS=
 
 # --- Admin reports: every report is delivered to ALL destinations ---
-ADMIN_REPORT_DESTINATIONS=1538326285,7151518943
+ADMIN_REPORT_DESTINATIONS=<telegram-user-id>,<telegram-chat-id>
 # legacy single destination still works as a fallback:
 ADMIN_REPORT_CHAT_ID=
 
