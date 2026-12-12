@@ -1,6 +1,6 @@
 # HANDOFF — ZENTRA (habitflow)
 
-> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-11, on `feat/zentra-evolution-home` (the alpha-audit branch `chore/alpha-readiness-audit` is parked with its 3 commits pushed; `main` is still `f0dae1a`).
+> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-12, on `feat/zentra-evolution-home` (the alpha-audit branch `chore/alpha-readiness-audit` is parked with its 3 commits pushed; `main` is still `f0dae1a`).
 
 ## What this is
 
@@ -42,7 +42,9 @@ Mapping rules (all real data, no invented numbers): stage ← the server's level
 2. `2dc88c4` — `frontend/src/components/Evolution/` (12 files): pure mapping layer, `canRenderWebGL` probe, `EvolutionStage` (thin lazy entry — no three import), `EvolutionScene` (dpr ≤ 1.75, demand frameloop when reduced, context-loss → 2D), rigged character with an Idle mixer, stage-grown world, zone markers + panel with in-place habit toggles, DOM overlay shared with `EvolutionFallback`, token-only CSS (0 hex).
 3. **this step** — Dashboard surgery: the six card-wall components and their CSS deleted (`.dash-link` re-added as the shared Profile utility it is), `.home-grid` = stage + note, skeletons mirror the real layout. GLB now imported with `?url` — the `new URL(...)` form was silently *not* emitted by this Vite, so the model 404'd until it was switched. `canRenderWebGL` short-circuits when `WebGLRenderingContext` is missing (removes jsdom's "not implemented" noise), and `intensityOf` refuses to let a poisoned streak produce a `NaN` world scale. Tests: `homeHierarchy` rewritten for the new contract, `ratioSurfaces` Home-ring test → whole-page stale-denominator guard, `dailyNote` load marker → the greeting, `weeklyRhythm.test.tsx` deleted with its component, new `evolutionProgress.test.ts` (mapping rules + source guards: three.js only under `components/Evolution/`, stage lazy-loaded from Dashboard, no external model/texture/font URLs). **284 tests.**
 
-Still on this branch: QA preview + desktop/mobile screenshots (real 3D, 2D fallback, reduced motion), `docs/EVOLUTION_HOME.md` (deps, model source + licence, architecture, known limits, performance), final push.
+4. **this step** — live QA against the built preview found three real layout/hit bugs, all fixed: (a) the design system's global `button:active { transform: translateY(1px) }` outranked the marker's own `translate(-50%,-50%)` centering, so pressing a body marker teleported it out from under the pointer and the click fell through to the overlay — restated in `.evolution-marker:active` with a regression test; (b) the stage was 54px taller than the fold, which hid the single CTA behind the fixed radio bar *and* made the page scroll under the pointer (the scroll was a symptom, not the cause) — the world height now reserves the bar (`--ev-viewport-h`); (c) the zone reveal pushed the CTA below the fold — it is now an overlaid panel inside the stage at container width ≥560px (container query), in normal flow below that, and it is last in DOM so flow placement can never cover the action. Mobile also reserves a lane for the global FAB (`.ea-message` padding) so the contextual line never runs under it. QA: 4 modes green (1440 3D / 390 mobile / reduced-motion / no-WebGL fallback) — 5 markers with correct states, one primary button, zero dashboard cards, panel shows real habits + `0 از 2 امروز`, toggle flips the zone to `bright`, only external request is the app's pre-existing Telegram script, no page errors. **285 tests.** Docs: `docs/EVOLUTION_HOME.md` (deps, model source + licence, architecture, chunk/gzip numbers, known limits) + 3 screenshots in `docs/references/evolution/`.
+
+Branch is functionally complete: gates green, QA green, report written — awaiting human review/merge approval (nothing merged, nothing on `main`).
 
 ## The user's current asks (in progress)
 
@@ -80,7 +82,7 @@ User's 2026-12-09 second feedback round (4 complaints):
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**284** tests on this branch; 273 on `main`).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**285** tests on this branch; 273 on `main`).
 - Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**552** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 

@@ -6,6 +6,14 @@
    ================================================================ */
 
 .evolution-stage {
+  /* The world's height, in one place: the viewport renders it, and the overlaid
+     zone panel (below) matches it exactly so the reveal never covers the CTA. */
+  --ev-viewport-h: clamp(360px, calc(54vh - 66px), 560px);
+  position: relative;
+  /* inline-size containment = the panel's containing block, and lets the panel
+     ask how wide the stage actually is (a query on the viewport would be wrong
+     once the sidebar collapses or the grid stacks). */
+  container-type: inline-size;
   display: grid;
   gap: var(--sp-14);
 }
@@ -14,7 +22,12 @@
 
 .evolution-viewport {
   position: relative;
-  height: clamp(420px, 54vh, 560px);
+  /* The stage must end above the fixed radio bar (`radio.css`: desktop
+     bottom 0 × height 66px), or the single contextual action hides behind an
+     opaque bar. The old plain `54vh` pushed it 54px past the fold, which also
+     made the page scrollable — and a page that scrolls under the pointer makes
+     a press miss the marker it started on. */
+  height: var(--ev-viewport-h);
   overflow: hidden;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-lg);
@@ -285,6 +298,15 @@
   color: var(--muted);
 }
 
+/* The design system's global `button:active { transform: translateY(1px) }`
+   (0,1,1) outranks this pill's own centering transform (0,1,0), so pressing a
+   marker used to drop `translate(-50%, -50%)` and teleport the pill out from
+   under the pointer — the click then landed on the overlay and did nothing.
+   Restate the centering here (0,2,0) and keep the design system's 1px press. */
+.evolution-marker:active {
+  transform: translate(-50%, -50%) translateY(1px);
+}
+
 .evolution-marker:hover,
 .evolution-marker:focus-visible {
   border-color: var(--accent);
@@ -339,6 +361,23 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
   animation: panel-in 0.22s ease-out;
+}
+
+/* Stage wide enough: the reveal floats over the world's empty side rather than
+   pushing the single CTA below the fold. `42%` keeps it clear of the body
+   markers (anchored at 50% and 64% of the stage), the height matches the
+   viewport exactly so the action row is never covered, and below this width the
+   panel simply stays in normal flow. */
+@container (min-width: 560px) {
+  .evolution-panel {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    width: min(300px, 42%);
+    height: var(--ev-viewport-h);
+    max-height: none;
+    z-index: 4;
+  }
 }
 
 .ep-head {
@@ -479,6 +518,8 @@
   margin: 0;
   font: 500 13px/1.8 var(--font-sans);
   color: var(--muted);
+  /* Two-line wraps (phones) break evenly instead of orphaning one word. */
+  text-wrap: balance;
 }
 
 .ea-cta {
@@ -521,8 +562,12 @@
 /* ---------- responsive ---------- */
 
 @media (max-width: 640px) {
-  .evolution-viewport {
-    height: clamp(360px, 62vh, 460px);
+  /* The world ends where the stacked mobile bars begin (78px bottom-nav +
+     58px radio bar = 136px → top at 708 of 844): the stage must clear that or
+     the single contextual action hides behind an opaque bar at rest. The action
+     stays on one row here (see below), so viewport + 14 gap + 40 row = 39vh. */
+  .evolution-stage {
+    --ev-viewport-h: clamp(300px, 39vh, 400px);
   }
 
   .evolution-marker {
@@ -535,13 +580,11 @@
     height: 22px;
   }
 
-  .evolution-action {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .ea-cta {
-    width: 100%;
+  .ea-message {
+    /* The global add-habit FAB (motion.css: `fixed; right: 18px`, 56px wide)
+       floats over this row's RTL start edge on phones — reserve its lane so
+       the contextual line never runs underneath it. */
+    padding-inline-start: 62px;
   }
 }
 

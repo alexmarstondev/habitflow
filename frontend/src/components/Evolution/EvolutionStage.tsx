@@ -158,16 +158,20 @@ export default function EvolutionStage({
         />
       </div>
 
-      {zone && (
-        <EvolutionPanel zone={zone} onToggle={onToggleHabit} onClose={() => setSelected(null)} />
-      )}
-
       <div className="evolution-action">
         <p className="ea-message">{action.message}</p>
         <Button variant="primary" className="ea-cta" onClick={onRun} disabled={busy}>
           {action.cta}
         </Button>
       </div>
+
+      {/* Last in DOM on purpose: while the stage is wide enough the panel is
+          overlaid on the world (see Evolution.css), and where it falls back to
+          normal flow the single CTA must stay glued under the stage instead of
+          being pushed below the reveal. */}
+      {zone && (
+        <EvolutionPanel zone={zone} onToggle={onToggleHabit} onClose={() => setSelected(null)} />
+      )}
     </section>
   )
 }

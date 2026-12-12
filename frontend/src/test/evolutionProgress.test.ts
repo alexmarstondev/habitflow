@@ -212,6 +212,15 @@ describe('3D engine isolation — Home stays light until it is Home', () => {
     expect(entry).not.toMatch(/\bfrom ['"](?:three|@react-three\/(?:fiber|drei))['"]/)
   })
 
+  it('keeps a marker press under the pointer (the global button:active transform must not win)', () => {
+    // `design-system.css` sets `button:active { transform: translateY(1px) }`
+    // (0,1,1), which outranks the marker's own centering (0,1,0): without the
+    // restatement the pill teleports on press and the click misses it — the
+    // overlay catches the event instead and the region never opens.
+    const css = RAW['/src/components/Evolution/Evolution.css'] ?? ''
+    expect(css).toMatch(/\.evolution-marker:active\s*\{[^}]*translate\(-50%,\s*-50%\)/)
+  })
+
   it('never reaches out to the network for a model, texture or font', () => {
     const offenders = filesMatching(/https?:\/\/(?!localhost|127\.0\.0\.1)[^\s'"`)]+\.(?:glb|gltf|hdr|png|jpe?g|webp|avif|woff2?)/i)
     expect(offenders, 'models/textures/fonts must be local, hashed assets').toEqual([])
