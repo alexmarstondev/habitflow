@@ -76,7 +76,7 @@ export default function LandingPage() {
               انجام بده، ریتمت را نگه دار و ببین کجای مسیر ایستاده‌ای.
             </p>
             <div className="lh-actions">
-              <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+              <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL}>
                 دانلود برای ویندوز <Download size={16} />
               </a>
               <button className="lh-cta lh-cta--ghost lh-cta--lg" onClick={enterApp}>
@@ -183,7 +183,7 @@ export default function LandingPage() {
             <h2>نسخهٔ آلفا آمادهٔ امتحان است.</h2>
             <p>اولین نسخهٔ ویندوز منتشر شده؛ چیزی اگر لنگ زد، بگو تا درستش کنیم.</p>
             <div className="lh-actions lh-actions--center">
-              <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+              <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL}>
                 دانلود برای ویندوز <Download size={16} />
               </a>
               <button className="lh-cta lh-cta--ghost lh-cta--lg" onClick={enterApp}>امتحان در مرورگر</button>

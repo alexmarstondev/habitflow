@@ -42,6 +42,22 @@ describe('public site pages', () => {
     expect(screen.getByText(desktopPkg!.version)).toBeTruthy()
   })
 
+  it('hands the visitor the installer file itself, not the releases page', () => {
+    render(<SiteRoute view="download" />)
+    const cta = screen.getByRole('link', { name: /دانلود نسخهٔ آلفا/ })
+    const href = cta.getAttribute('href') ?? ''
+    // One click must start a download: /releases/download/v<tag>/<file> is
+    // answered by GitHub's CDN with an attachment — no releases page, no
+    // second click. A bare /releases link is exactly what must not come back.
+    expect(href).toMatch(/\/releases\/download\/v[^/]+\/Zentra-Setup-[^/]+\.exe$/)
+    // The tag and the file name carry the installer's own version, so the
+    // link can never point at an older build than the page advertises.
+    expect(href).toContain(`/v${desktopPkg!.version}/`)
+    expect(href).toContain(`Zentra-Setup-${desktopPkg!.version}.exe`)
+    // Same-tab: the download starts without a blank tab appearing.
+    expect(cta.getAttribute('target')).toBeNull()
+  })
+
   it('keeps the feedback submit disabled until there is text, then opens a pre-filled issue', () => {
     const open = vi.fn()
     vi.stubGlobal('open', open)

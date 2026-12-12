@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 import { BrandMark } from '../../components/Brand'
-import { enterApp, siteNavigate, DOWNLOAD_URL, FOOT_LINKS, type SiteLink } from './siteData'
+import { enterApp, siteNavigate, DOWNLOAD_URL, RELEASES_URL, FOOT_LINKS, type SiteLink } from './siteData'
 
 /**
  * The public site's chrome — the top bar and footer shared by every page
@@ -40,7 +40,7 @@ export function SiteNav({ links }: { links: SiteLink[] }) {
       </nav>
       <div className="lh-nav__actions">
         <button className="lh-cta lh-cta--ghost" onClick={enterApp}>ورود</button>
-        <a className="lh-cta lh-cta--sm lh-cta--bright" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+        <a className="lh-cta lh-cta--sm lh-cta--bright" href={DOWNLOAD_URL}>
           <Download size={15} /> دانلود
         </a>
       </div>
@@ -54,7 +54,8 @@ export function SiteFoot() {
       <div className="lh-foot__brand"><BrandMark size={26} /><b>ZENTRA</b></div>
       <nav className="lh-foot__links" aria-label="پیوندهای پاورقی">
         {FOOT_LINKS.map((link) => <SiteNavLink key={link.href} {...link} />)}
-        <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer">انتشارها</a>
+        {/* The changelog wants the page; the download CTAs want the file. */}
+        <a href={RELEASES_URL} target="_blank" rel="noreferrer">انتشارها</a>
       </nav>
       <small>© ۱۴۰۴ زنترا · دفتر روزانهٔ شخصی</small>
     </footer>

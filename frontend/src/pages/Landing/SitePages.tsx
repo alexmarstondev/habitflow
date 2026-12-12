@@ -8,7 +8,8 @@ import { Select } from '../../components/ui/Select'
 import { TextArea } from '../../components/ui/Input'
 import { SiteFoot, SiteNav } from './SiteChrome'
 import {
-  enterApp, siteNavigate, DOWNLOAD_URL, ISSUES_URL, REPO_URL, FOOT_LINKS, TOOLS, type SiteLink,
+  enterApp, siteNavigate, DOWNLOAD_URL, RELEASES_URL, INSTALLER_VERSION,
+  ISSUES_URL, REPO_URL, FOOT_LINKS, TOOLS, type SiteLink,
 } from './siteData'
 import type { View } from '../../lib/nav'
 import './LandingPage.css'
@@ -27,8 +28,8 @@ import './SitePages.css'
 /** Top-nav links (the footer carries the full set plus releases). */
 const PAGE_LINKS: SiteLink[] = FOOT_LINKS.filter((link) => link.href !== '/download')
 
-/** Kept in sync with desktop/package.json — the installer's own version. */
-const VERSION = '0.1.0-alpha.1'
+/** The installer's own version — one source of truth in siteData. */
+const VERSION = INSTALLER_VERSION
 
 function PageShell({ links, children }: { links?: SiteLink[]; children: ReactNode }) {
   return (
@@ -121,7 +122,7 @@ const SPECS = [
 ]
 
 const STEPS = [
-  { n: '۱', title: 'دانلود', body: 'فایل Setup را از صفحهٔ انتشارها دانلود کن.' },
+  { n: '۱', title: 'دانلود', body: 'روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود.' },
   { n: '۲', title: 'اجرا', body: 'فایل را اجرا کن؛ اگر SmartScreen باز شد، «اطلاعات بیشتر» و سپس «اجازه اجرا» را بزن.' },
   { n: '۳', title: 'شروع', body: 'مهمان وارد شو یا حساب بساز؛ اولین عادتت را همان یک دقیقهٔ اول ثبت کن.' },
 ]
@@ -145,7 +146,9 @@ function DownloadPage() {
           ))}
         </div>
         <div className="lh-actions lh-actions--center">
-          <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+          {/* Direct asset URL, same-tab: the CDN answers with an attachment,
+              so the download starts without navigating away. */}
+          <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL}>
             دانلود نسخهٔ آلفا <Download size={16} />
           </a>
           <button className="lh-cta lh-cta--ghost lh-cta--lg" onClick={enterApp}>امتحان در مرورگر</button>
@@ -262,7 +265,7 @@ const KINDS = [
 const CHANNELS = [
   { icon: ShieldQuestion, title: 'از داخل برنامه', body: 'درون زنترا دکمهٔ «گزارش» هست؛ گزارشت مستقیم به مدیران می‌رسد و از همان‌جا پیگیری می‌شود.' },
   { icon: Trophy, title: 'در گیت‌هاب', body: 'برای ثبت issue باید وارد حساب گیت‌هاب باشی؛ اگر دسترسی داری، اول نگاهی به گزارش‌های باز بینداز.', href: ISSUES_URL },
-  { icon: CalendarClock, title: 'تغییرات هر نسخه', body: 'در صفحهٔ انتشارها ببین در هر نسخه چه چیزی اضافه یا درست شده.', href: DOWNLOAD_URL },
+  { icon: CalendarClock, title: 'تغییرات هر نسخه', body: 'در صفحهٔ انتشارها ببین در هر نسخه چه چیزی اضافه یا درست شده.', href: RELEASES_URL },
 ]
 
 function FeedbackPage() {
@@ -349,7 +352,7 @@ function DownloadBand() {
         <h2>خودت امتحان کن.</h2>
         <p>نسخهٔ ویندوز رایگان است؛ اگر چیزی لنگ زد، همین‌جا بگو.</p>
         <div className="lh-actions lh-actions--center">
-          <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+          <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL}>
             دانلود برای ویندوز <Download size={16} />
           </a>
           <button className="lh-cta lh-cta--ghost lh-cta--lg" onClick={enterApp}>امتحان در مرورگر</button>

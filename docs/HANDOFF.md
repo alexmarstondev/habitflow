@@ -1,6 +1,6 @@
 # HANDOFF — ZENTRA (habitflow)
 
-> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-09, HEAD `db31b62`.
+> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-12, on `feat/alpha2` (cut from `main` at `f0dae1a`).
 
 ## What this is
 
@@ -8,8 +8,9 @@ ZENTRA — a habit / focus / checklist / nutrition app. React + Vite + TS (RTL P
 
 ## Git
 
-- Branch `main`, pushed after every step. Remote `https://github.com/arshamsarlak-web/habitflow.git` (redirects to **`alexmarstondev/habitflow`** — the user renamed the GitHub account; `gh` CLI authed as `arshamsarlak-web`).
-- Public repo. Railway auto-deploys `main`.
+- Active branch **`feat/alpha2`**, pushed after every step. Remote `https://github.com/arshamsarlak-web/habitflow.git` (redirects to **`alexmarstondev/habitflow`** — the user renamed the GitHub account; `gh` CLI authed as `arshamsarlak-web`).
+- Public repo. Railway auto-deploys `main` — nothing merges there without the user's say-so.
+- Branches: `chore/alpha-readiness-audit` (parked, 3 commits pushed, PR #4); `feat/zentra-evolution-home` **archived** at tag `archive/evolution-home` (4 commits) — the user reviewed the 3D Evolution Home and rejected it («ugly and useless»): Home is back to the card layout from `main`, the branch is kept only as an archive, do not revive it without a new ask.
 
 ## Shipped this batch (2026-12-09, in order)
 
@@ -42,6 +43,14 @@ User's 2026-12-09 second feedback round (4 complaints):
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
 7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog: 2FA, autostart, Ctrl+Shift+Z, media keys, offline queue, i18n, Android widget, CSV import.
 
+## In flight — `feat/alpha2` (user's 2026-12-12 direction)
+
+User's call: the Evolution Home is dropped (archived, see Git), and the focus is **the features they asked for + the desktop app + the Android APK + a direct download link on the site** («anyone who clicks it downloads instantly», explicitly *not* a link to the GitHub page).
+
+1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
+
+Next on this branch, in order: Android APK (finish `android/` incl. the user's untracked widget files, attach the APK where it can be downloaded directly) → desktop app polish + fresh installer → features from the backlog (2FA, autostart, Ctrl+Shift+Z, media keys, offline queue, i18n, Android widget, CSV import — user hasn't picked yet, take in that order) → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+
 ## Queue (next, in order)
 
 - **PWA** (manifest + service worker + icons) → **Capacitor APK** (user chose «هر دو»: PWA first) — includes the untracked `android/` widget files → desktop polish → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
@@ -66,7 +75,7 @@ User's 2026-12-09 second feedback round (4 complaints):
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**273** tests).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**274** tests on `feat/alpha2`; 273 on `main`).
 - Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**552** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 
@@ -78,6 +87,6 @@ User's 2026-12-09 second feedback round (4 complaints):
 
 ## Release state
 
-- `v0.1.0-alpha.1` **published**: https://github.com/alexmarstondev/habitflow/releases/tag/v0.1.0-alpha.1 — installer SHA-256 `a3a4abcbeef92757f67ad5f9fb564137d853dc23a4678c78374ed22cd1`. Site link already points there (user-verified).
+- `v0.1.0-alpha.1` **published**: https://github.com/alexmarstondev/habitflow/releases/tag/v0.1.0-alpha.1 — installer SHA-256 `a3a4abcbeef92757f67ad5f9fb564137d853dc23a4678c78374ed22cd1`. The site's download CTAs now hit the **asset itself** (`…/download/v0.1.0-alpha.1/Zentra-Setup-0.1.0-alpha.1.exe`), not the releases page.
 - `v0.1.0-alpha.2` **approved, not yet cut** (queue above).
 - Mechanics: `docs/RELEASE.md`; QA status: `docs/QA_MATRIX.md`; deep history: `docs/AI_STATE.md`; defects: `docs/KNOWN_ISSUES.md`.
