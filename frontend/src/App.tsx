@@ -25,6 +25,7 @@ import { Switch } from './components/ui/Switch'
 import { PageSkeleton } from './components/ui/PageSkeleton'
 import { updateWithViewTransition } from './lib/viewTransition'
 import { useReminders } from './lib/useReminders'
+import { pushWidgetStats } from './lib/native'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -326,6 +327,14 @@ const activeNav = navOwner(view)
     window.addEventListener('zentra:restored', onRestored)
     return () => window.removeEventListener('zentra:restored', onRestored)
   }, [load])
+
+  // Android home-screen widget: hand over today's counts on every dashboard
+  // change (load, toggle, restore). No-op outside the app's WebView — the
+  // widget re-reads the API itself every 30 minutes when this never runs.
+  useEffect(() => {
+    if (!dashboard) return
+    pushWidgetStats(dashboard.stats.completed_habits, dashboard.stats.total_habits)
+  }, [dashboard])
 
   useEffect(() => {
     if (telegramStatus === 'inside' && !dashboard) { void load(); return }

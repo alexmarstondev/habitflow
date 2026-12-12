@@ -10,6 +10,8 @@
 export type ZentraAndroidBridge = {
   signInWithGoogle?: () => void
   notify?: (channel: string, title: string, body: string) => void
+  /** Home-screen widget: today's completed/total habits (ZentraWidgetProvider). */
+  updateWidget?: (completed: number, total: number) => void
 }
 
 declare global {
@@ -43,4 +45,14 @@ export function notifyNative(
 ): void {
   if (typeof window === 'undefined') return
   window.ZentraAndroid?.notify?.(channel, title, body)
+}
+
+/**
+ * Hand today's habit counts to the Android home-screen widget. No-op outside
+ * the app's WebView, and the widget itself falls back to its own 30-minute
+ * refresh (or the "open Zentra" hint) when this never arrives.
+ */
+export function pushWidgetStats(completed: number, total: number): void {
+  if (typeof window === 'undefined') return
+  window.ZentraAndroid?.updateWidget?.(completed, total)
 }

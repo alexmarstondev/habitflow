@@ -273,6 +273,12 @@ public class MainActivity extends Activity {
             };
             runOnUiThread(() -> showNotification(id, title, body));
         }
+
+        /** Fresh dashboard numbers → home-screen widget. */
+        @JavascriptInterface
+        public void updateWidget(int completed, int total) {
+            ZentraWidgetProvider.push(getApplicationContext(), completed, total);
+        }
     }
 
     /* ---------------- notifications ---------------- */

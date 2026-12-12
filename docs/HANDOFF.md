@@ -49,11 +49,13 @@ User's call: the Evolution Home is dropped (archived, see Git), and the focus is
 
 1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
 
-Next on this branch, in order: Android APK (finish `android/` incl. the user's untracked widget files, attach the APK where it can be downloaded directly) → desktop app polish + fresh installer → features from the backlog (2FA, autostart, Ctrl+Shift+Z, media keys, offline queue, i18n, Android widget, CSV import — user hasn't picked yet, take in that order) → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+Next on this branch, in order: APK build + direct APK download → desktop app polish + fresh installer → features from the backlog (2FA, autostart, Ctrl+Shift+Z, media keys, offline queue, i18n, CSV import — user hasn't picked yet, take in that order) → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+
+2. **Android widget shipped** (the user's untracked WIP, finished and committed): `ZentraWidgetProvider` + `widget_zentra.xml` + `widget_background.xml` + `zentra_widget_info.xml` were lying in `android/` **unwired** — now registered as a `<receiver>` in `AndroidManifest.xml`, fed by a new `@JavascriptInterface updateWidget(completed, total)` on `MainActivity`'s bridge, and the frontend pushes on every dashboard change (`pushWidgetStats` in `lib/native.ts`, effect in `App.tsx`; no-op outside the WebView — the widget also self-refreshes every 30 min via `/api/dashboard` with the WebView's session cookie, and shows «زنترا را باز کن» when there is no data instead of fake numbers). `values/colors.xml` gained `zentra_muted` (the layout referenced a colour that didn't exist — the build would have failed). New `nativeWidget.test.ts` (+2) → **276 tests**.
 
 ## Queue (next, in order)
 
-- **PWA** (manifest + service worker + icons) → **Capacitor APK** (user chose «هر دو»: PWA first) — includes the untracked `android/` widget files → desktop polish → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
+- **PWA** (manifest + service worker + icons) → desktop polish → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing. (The Android widget shipped with `feat/alpha2` step 2.)
 - Railway volume attach (blocked, see below).
 
 ## Blocked — needs the user
@@ -75,7 +77,7 @@ Next on this branch, in order: Android APK (finish `android/` incl. the user's u
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**274** tests on `feat/alpha2`; 273 on `main`).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**276** tests on `feat/alpha2`; 273 on `main`).
 - Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**552** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 

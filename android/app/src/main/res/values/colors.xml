@@ -4,4 +4,7 @@
     <color name="zentra_surface">#131317</color>
     <color name="zentra_accent">#C2413A</color>
     <color name="zentra_ink">#FFFFFF</color>
+    <!-- Widget label grey: the layout's secondary text, matched to the web
+         theme's muted ink so the home-screen widget reads like the app. -->
+    <color name="zentra_muted">#8E8E98</color>
 </resources>

@@ -43,5 +43,19 @@
                 <data android:scheme="zentra" android:host="app" />
             </intent-filter>
         </activity>
+
+        <!-- Home-screen widget: today's habit progress. The system broadcasts
+             APPWIDGET_UPDATE (updatePeriodMillis in zentra_widget_info.xml),
+             the WebView pushes fresher numbers through ZentraAndroid.updateWidget. -->
+        <receiver
+            android:name=".ZentraWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/zentra_widget_info" />
+        </receiver>
     </application>
 </manifest>
