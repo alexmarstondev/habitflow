@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Check, Flame, Grid3X3, LayoutGrid, RefreshCw, Trophy } from 'lucide-react'
-import { getActivity, getCalendarHistory, toggleHabit, type ActivityEvent, type CalendarHistoryResponse, type CalendarHistoryRow } from '../api'
+import { getActivity, getCalendarHistory, isQueuedOffline, toggleHabit, type ActivityEvent, type CalendarHistoryResponse, type CalendarHistoryRow } from '../api'
+import { QUEUE_SYNCED_EVENT } from '../lib/offlineQueue'
 import { Select } from '../components/ui/Select'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
@@ -147,11 +148,15 @@ export default function CalendarPage() {
 
   // The undo shortcut (Ctrl/Cmd+Shift+Z in App) reversed a toggle
   // server-side — history rows must be re-read instead of showing the
-  // pre-undo tick.
+  // pre-undo tick. A drained offline queue changes server state the same way.
   useEffect(() => {
     const onUndone = () => { void loadHistory() }
     window.addEventListener('zentra:undone', onUndone)
-    return () => window.removeEventListener('zentra:undone', onUndone)
+    window.addEventListener(QUEUE_SYNCED_EVENT, onUndone)
+    return () => {
+      window.removeEventListener('zentra:undone', onUndone)
+      window.removeEventListener(QUEUE_SYNCED_EVENT, onUndone)
+    }
   }, [loadHistory])
 
   const rows = useMemo(() => history?.days ?? [], [history?.days])
@@ -243,12 +248,32 @@ export default function CalendarPage() {
     return () => { active = false }
   }, [selectedDate])
 
+  /** A toggle kept for the offline queue has no server answer yet — show it
+   *  here so today's row does not look like the click did nothing. */
+  function applyLocalToggle(habitId: string, done: boolean) {
+    setHistory((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        days: prev.days.map((row) => row.date !== today ? row : ({
+          ...row,
+          completed: Math.max(0, row.completed + (done ? 1 : -1)),
+          habits: row.habits.map((h) => h.id === habitId ? { ...h, completed: done } : h),
+        })),
+      }
+    })
+  }
+
   async function completeToday(habit: CalendarHistoryRow['habits'][number]) {
     if (selectedDate !== today || busy) return
     setBusy(habit.id)
     setError('')
-    try { await toggleHabit(habit.id, today); await loadHistory(windowDays) }
-    catch (reason) { console.error('Failed to toggle calendar habit', reason); setError('ثبت تغییر عادت انجام نشد.') }
+    try { await toggleHabit(habit.id, today, !habit.completed); await loadHistory(windowDays) }
+    catch (reason) {
+      if (isQueuedOffline(reason)) { applyLocalToggle(habit.id, !habit.completed); return }
+      console.error('Failed to toggle calendar habit', reason)
+      setError('ثبت تغییر عادت انجام نشد.')
+    }
     finally { setBusy(null) }
   }
 

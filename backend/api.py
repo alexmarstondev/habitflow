@@ -4286,14 +4286,23 @@ def get_notes(
 
 
 @app.post("/api/habits/{habit_id}/toggle")
-def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), target_date: str = Query(..., alias="date"), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+def toggle_habit(habit_id: str, user_id: Optional[int] = Query(default=None), target_date: str = Query(..., alias="date"), done: Optional[bool] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Flip today's tick, or set it explicitly when `done` is given.
+
+    The explicit form exists for the offline queue: a client that lost its
+    connection replays the change with the state it meant, so a request that
+    had actually landed before the disconnect cannot be applied twice.
+    """
     user_id = require_registered_user(user_id, authorization, session_token)
     parsed_date = parse_date(target_date)
     if parsed_date.isoformat() != habitflow.today_key():
         raise HTTPException(status_code=409, detail="رکوردهای روزهای گذشته فقط خواندنی هستند.")
     if habitflow.find_habit(user_id, habit_id) is None:
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
-    is_completed = habitflow.toggle_habit(user_id, habit_id)
+    if done is None or habitflow.is_habit_completed(user_id, habit_id) != done:
+        is_completed = habitflow.toggle_habit(user_id, habit_id)
+    else:
+        is_completed = done
     return {"habit_id": habit_id, "date": parsed_date.isoformat(), "completed": is_completed}
 
 

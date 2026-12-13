@@ -3,7 +3,7 @@ import { Bell, Check, Command, Ellipsis, Palette, RefreshCw, Search, X } from 'l
 import { MotionConfig } from 'motion/react'
 import {
   apiErrorMessage,
-  createHabit, getAdminSession, getDashboard, getMe, getSession, guestLogin, logout,
+  createHabit, getAdminSession, getDashboard, getMe, getSession, guestLogin, isQueuedOffline, logout,
   toggleHabit, type ApiError, type DashboardResponse,
 } from './api'
 import { Sidebar } from './shell/Sidebar'
@@ -29,6 +29,7 @@ import { updateWithViewTransition } from './lib/viewTransition'
 import { useReminders } from './lib/useReminders'
 import { pushWidgetStats } from './lib/native'
 import { initMediaKeys } from './lib/mediaKeys'
+import { initOfflineQueue, OFFLINE_QUEUED_EVENT, QUEUE_SYNCED_EVENT } from './lib/offlineQueue'
 import { recordToggle, takeLastToggle } from './lib/undo'
 import './App.css'
 
@@ -343,6 +344,26 @@ const activeNav = navOwner(view)
     return () => window.removeEventListener('zentra:undone', onUndone)
   }, [load])
 
+  // Offline queue feedback. A kept change is not a failure — the optimistic
+  // state stays on screen — so it gets its own message; when the queue drains,
+  // the server holds those changes and every open view re-reads them.
+  useEffect(() => {
+    const onQueued = () => showNotice('اینترنت در دسترس نیست؛ تغییر در صف همگام‌سازی ماند.', 4500, 'info')
+    const onSynced = () => {
+      showNotice('تغییرهای ذخیره‌شده با سرور همگام شدند.', 3500, 'ok')
+      void load()
+    }
+    window.addEventListener(OFFLINE_QUEUED_EVENT, onQueued)
+    window.addEventListener(QUEUE_SYNCED_EVENT, onSynced)
+    return () => {
+      window.removeEventListener(OFFLINE_QUEUED_EVENT, onQueued)
+      window.removeEventListener(QUEUE_SYNCED_EVENT, onSynced)
+    }
+  }, [showNotice, load])
+
+  // Drain whatever the last session left behind, then on every reconnect.
+  useEffect(() => initOfflineQueue(), [])
+
   // Android home-screen widget: hand over today's counts on every dashboard
   // change (load, toggle, restore). No-op outside the app's WebView — the
   // widget re-reads the API itself every 30 minutes when this never runs.
@@ -534,7 +555,26 @@ const activeNav = navOwner(view)
 
   async function changeHabit(id: string) {
     if (!dashboard) return
-    try { await toggleHabit(id, dashboard.today); void load() } catch { setError('تغییر وضعیت عادت انجام نشد.') }
+    const prev = dashboard
+    const done = !dashboard.habits.find((h) => h.id === id)?.completed
+    // Optimistic: the tick must appear even with no connection — a queued
+    // toggle is kept locally, so reverting it would show the user a failure
+    // that did not happen.
+    setDashboard({
+      ...dashboard,
+      habits: dashboard.habits.map((h) => h.id === id ? { ...h, completed: done } : h),
+      stats: {
+        ...dashboard.stats,
+        completed_habits: Math.max(0, dashboard.stats.completed_habits + (done ? 1 : -1)),
+        completed_items: Math.max(0, dashboard.stats.completed_items + (done ? 1 : -1)),
+      },
+    })
+    try { await toggleHabit(id, dashboard.today, done); void load() }
+    catch (reason) {
+      if (isQueuedOffline(reason)) return // kept for replay; the toast already said so
+      setDashboard(prev)
+      setError('تغییر وضعیت عادت انجام نشد.')
+    }
   }
 
   async function addHabit(value: HabitWizardValue) {

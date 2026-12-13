@@ -1,6 +1,7 @@
 import { getTelegramInitData } from './lib/telegram'
 import { askReminderPermission } from './lib/notify'
 import { recordToggle } from './lib/undo'
+import { enqueueJob } from './lib/offlineQueue'
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim()
 const isLocalApiUrl = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
@@ -163,7 +164,7 @@ export type NotesResponse = {
   notes?: Record<string, string>
 }
 
-export type ApiError = Error & { status?: number; code?: 'auth' | 'network' | 'server' | 'client' }
+export type ApiError = Error & { status?: number; code?: 'auth' | 'network' | 'server' | 'client' | 'queued' }
 
 /**
  * User-facing message for a failed request: strips the `API error <status>: `
@@ -377,16 +378,47 @@ export function getNotes(year: number, month: number) {
 }
 
 /**
+ * The raw toggle: no undo record, no offline queue. The queue's replay path
+ * uses this so a job being flushed can never re-queue itself.
+ *
+ * With `done` the client states the target instead of asking for a flip, which
+ * makes the call idempotent server-side — the property the offline queue needs.
+ */
+export function postHabitToggle(habitId: string, date: string, done?: boolean) {
+  const query = `?date=${date}${done === undefined ? '' : `&done=${done}`}`
+  return request<{ completed: boolean }>(
+    `/api/habits/${encodeURIComponent(habitId)}/toggle${query}`,
+    { method: 'POST' },
+  )
+}
+
+/**
  * Every successful toggle is remembered (lib/undo.ts) so the global
  * Ctrl/Cmd+Shift+Z shortcut can reverse the last one, whichever view issued
  * it. A failed toggle records nothing — there is no undo for a change that
  * never happened.
+ *
+ * When the connection is gone *and* the caller said which state it wanted,
+ * the change is kept in lib/offlineQueue.ts for replay and the call fails with
+ * `code: 'queued'`: callers keep their optimistic state (see `isQueuedOffline`)
+ * instead of reporting a failure that did not happen.
  */
-export function toggleHabit(habitId: string, date: string) {
-  return request<{ completed: boolean }>(
-    `/api/habits/${encodeURIComponent(habitId)}/toggle?date=${date}`,
-    { method: 'POST' },
-  ).then((result) => { recordToggle(habitId, date); return result })
+export function toggleHabit(habitId: string, date: string, done?: boolean) {
+  return postHabitToggle(habitId, date, done)
+    .then((result) => { recordToggle(habitId, date); return result })
+    .catch((reason: unknown) => {
+      const network = Boolean(reason && typeof reason === 'object' && (reason as ApiError).code === 'network')
+      if (done === undefined || !network) throw reason
+      enqueueJob({ type: 'habit-toggle', habitId, date, done })
+      const error = new Error('اینترنت در دسترس نیست؛ تغییر در صف همگام‌سازی ماند.') as ApiError
+      error.code = 'queued'
+      throw error
+    })
+}
+
+/** True when a failed call was kept locally for replay once online. */
+export function isQueuedOffline(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && (error as ApiError).code === 'queued')
 }
 
 export function saveNote(date: string, note: string) {

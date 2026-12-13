@@ -41,17 +41,17 @@ User's 2026-12-09 second feedback round (4 complaints):
 4. ~~Settings has no real controls, mostly links~~ — **done** (shipped #10): appearance gallery + switches on the main page, inline display-name edit, inert privacy/security cards removed.
 5. ~~Home page polish, especially mobile~~ — **done** (shipped #11): the hero void was `justify-items:start` shrink-wrapping `.hero-copy` to 131px of 304px at ≤620px; now full-width bars/stats, auto-fit statblocks.
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
-7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog now: **offline queue, i18n, CSV import** (autostart / media keys / Ctrl+Shift+Z shipped as the desktop trio, 2FA as `feat/alpha2` step 4; Android widget shipped as `feat/alpha2` step 2).
+7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog now: **i18n, CSV import** (autostart / media keys / Ctrl+Shift+Z shipped as the desktop trio, 2FA as `feat/alpha2` step 4, offline queue as step 5; Android widget shipped as `feat/alpha2` step 2).
 
 ## In flight — `feat/alpha2` (user's 2026-12-12/13 direction)
 
 User's call: the Evolution Home is dropped (archived, see Git), and the focus is **the features they asked for + the desktop app + the Android APK + a direct download link on the site** («anyone who clicks it downloads instantly», explicitly *not* a link to the GitHub page).
 
-**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → ~~2FA~~ → offline queue → CSV import → i18n.
+**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → ~~2FA~~ → ~~offline queue~~ → CSV import → i18n.
 
 1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
 
-Next on this branch, in order: offline queue → CSV import → i18n → **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+Next on this branch, in order: CSV import → i18n → **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
 
 3. **Desktop trio shipped** (user's feature picks 1–3, 2026-12-13):
    - **Ctrl/Cmd+Shift+Z undo** — `api.toggleHabit` records every *successful* toggle in `lib/undo.ts` (the choke point all four views toggle through); the App-level keydown reverses it, toasts «آخرین تیک برداشته شد.», and dispatches `zentra:undone` — App (dashboard), `HabitsToday` and `CalendarPage` each re-read their own copy. A failed undo re-records (retryable) and shows the error banner; typing contexts (inputs/contentEditable) keep their own undo.
@@ -65,11 +65,18 @@ Next on this branch, in order: offline queue → CSV import → i18n → **Windo
    - **Frontend**: `LoginView` swaps the credential form for a 6-digit code step (`autoComplete="one-time-code"`, backup codes accepted, «بازگشت» returns to the password step, other sign-in methods hidden while pending) — plain logins are untouched. Settings → امنیت gains `#settings-2fa` (jump «ورود دو مرحله‌ای»): start → show the base32 key with a **copy** button (no third-party QR service, so the secret never leaves the machine) → confirm → the 10 backup codes once → running state with a code-gated disable. New api surface in `api.ts`: `EmailLoginResult`, `verifyTwoFactorLogin`, `getTwoFactorStatus`, `setupTwoFactor`, `enableTwoFactor`, `disableTwoFactor`.
    - Tests: +14 backend (`test_two_factor.py`: TOTP math/drift, backup-code consumption, challenge single-use, no cookie before the second factor, setup/enable/disable guards, export hygiene, opt-in unchanged) +10 frontend (`twoFactor.test.tsx`) → **298**/**566**.
 
+5. **Offline queue shipped** (feature pick 5, 2026-12-13):
+   - **The rule that makes replay safe**: only a toggle that states its target is ever queued. `api.toggleHabit(id, date, done?)` takes the intended state, the backend `POST /api/habits/{id}/toggle` gained an optional `done` (sets instead of flips — a request that already landed cannot be applied twice), and a bare toggle (the undo path) still just flips and never queues. `postHabitToggle` is the raw call the replay uses, so a job being flushed can never re-queue itself.
+   - **`lib/offlineQueue.ts`**: `enqueueJob` / `readQueue` / `flushQueue` / `initOfflineQueue`. Jobs live in `localStorage` (`zentra:offline-queue`, cap 200) and replay **in order** on boot, on `online`, and on `focus` — focus covers "the network never dropped, the server was just unreachable", where no `online` event ever fires (same trick `focusRecovery` uses). A network failure stops the flush and keeps everything; an HTTP refusal drops *that* job only (stale date / deleted habit) so it cannot block the ones behind it; one flush at a time, and the head is re-read after every replay so a job enqueued mid-flush is never lost.
+   - **Contract with the views**: a kept change rejects with `code: 'queued'` (`isQueuedOffline`) instead of reporting a failure — each caller keeps its optimistic state (Habits, Home `changeHabit`, `Dashboard.completeNext`/`toggleOneHabit`, Calendar flips its own row) and only genuine failures revert. App toasts «اینترنت در دسترس نیست؛ تغییر در صف همگام‌سازی ماند.» on enqueue and «تغییرهای ذخیره‌شده با سرور همگام شدند.» + `load()` when the queue drains; Habits and CalendarPage re-read on `zentra:queue-synced`.
+   - Tests: +9 frontend (`offlineQueue.test.ts` — enqueue rules, ordered drain, keep-on-network-failure, drop-on-refusal, concurrent flushes, boot/online/focus wiring, plus a source-level check that **every** `toggleHabit(` call site handles `isQueuedOffline`) +5 backend (`test_toggle_state.py`: set/clear idempotency, bare flip, 409 for past dates, 404) → **308**/**571**.
+   - **QA (Playwright `setOffline`, `qa_offline.mjs` in temp)**: online toggle leaves no job → network cut → tick stays on screen + toast + `localStorage` holds 1 job → network back → browser's `online` fires, sync toast, queue drains → `/api/dashboard` shows both habits completed on the server. **PASS**.
+
 2. **Android widget shipped** (the user's untracked WIP, finished and committed): `ZentraWidgetProvider` + `widget_zentra.xml` + `widget_background.xml` + `zentra_widget_info.xml` were lying in `android/` **unwired** — now registered as a `<receiver>` in `AndroidManifest.xml`, fed by a new `@JavascriptInterface updateWidget(completed, total)` on `MainActivity`'s bridge, and the frontend pushes on every dashboard change (`pushWidgetStats` in `lib/native.ts`, effect in `App.tsx`; no-op outside the WebView — the widget also self-refreshes every 30 min via `/api/dashboard` with the WebView's session cookie, and shows «زنترا را باز کن» when there is no data instead of fake numbers). `values/colors.xml` gained `zentra_muted` (the layout referenced a colour that didn't exist — the build would have failed). New `nativeWidget.test.ts` (+2) → **276 tests**.
 
 ## Queue (next, in order)
 
-- Per the user's 2026-12-13 order: **offline queue → CSV import → i18n** (the three remaining feature picks) → **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
+- Per the user's 2026-12-13 order: **CSV import → i18n** (the two remaining feature picks) → **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
 - Railway volume attach (blocked, see below).
 
 ## Blocked — needs the user
@@ -91,8 +98,8 @@ Next on this branch, in order: offline queue → CSV import → i18n → **Windo
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**298** tests on `feat/alpha2`; 273 on `main`).
-- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**566** tests).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**308** tests on `feat/alpha2`; 273 on `main`).
+- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**571** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 
 ## Known flakes / quirks

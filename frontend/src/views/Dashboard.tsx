@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, Circle } from 'lucide-react'
 import {
-  getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, saveNote, toggleHabit,
+  getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, isQueuedOffline, saveNote, toggleHabit,
   type ActivityEvent, type ActivityRow, type DailyReportResponse,
   type DashboardResponse, type LevelInfo,
 } from '../api'
@@ -188,7 +188,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       },
     })
     try {
-      await toggleHabit(nextHabit.id, board.today)
+      await toggleHabit(nextHabit.id, board.today, true)
       notifyNative('habits', 'عادت ثبت شد', nextHabit.name)
       if (document.documentElement.dataset.motion !== 'reduced') {
         setCelebrate(true)
@@ -202,7 +202,10 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       // that refetch fails the query keeps the data it already holds, so a
       // completed habit can never knock the page over to an error state.
       void refreshOverview()
-    } catch {
+    } catch (reason) {
+      // Queued offline: the optimistic state above stays — it is what becomes
+      // true as soon as the connection is back.
+      if (isQueuedOffline(reason)) return
       setBoard(prevBoard)
       setActionError('ثبت عادت انجام نشد؛ وضعیت قبلی حفظ شد.')
     } finally { setCompleting(false) }
@@ -227,7 +230,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       },
     })
     try {
-      await toggleHabit(habitId, board.today)
+      await toggleHabit(habitId, board.today, nowDone)
       const fresh = await getDashboard()
       setBoard(fresh)
       onDashboardChanged?.(fresh)
@@ -239,7 +242,8 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
           window.setTimeout(() => setCelebrate(false), 950)
         }
       }
-    } catch {
+    } catch (reason) {
+      if (isQueuedOffline(reason)) return // kept offline: the optimistic tick stays
       setBoard(prevBoard)
       setActionError('ثبت عادت انجام نشد؛ وضعیت قبلی حفظ شد.')
     } finally {

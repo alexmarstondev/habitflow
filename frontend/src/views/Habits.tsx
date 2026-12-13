@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Archive, CalendarDays, Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
   apiErrorMessage,
-  archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, toggleHabit, updateHabit,
+  archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, isQueuedOffline, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
+import { QUEUE_SYNCED_EVENT } from '../lib/offlineQueue'
 import Illustration from '../components/Illustration'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
@@ -203,11 +204,16 @@ export default function HabitsToday() {
 
   // The undo shortcut (Ctrl/Cmd+Shift+Z in App) reversed a toggle
   // server-side — this view owns its own copy of the dashboard, so it must
-  // re-read instead of showing the pre-undo state.
+  // re-read instead of showing the pre-undo state. The offline queue drains
+  // the same way: it changes server state after the fact.
   useEffect(() => {
     const onUndone = () => load()
     window.addEventListener('zentra:undone', onUndone)
-    return () => window.removeEventListener('zentra:undone', onUndone)
+    window.addEventListener(QUEUE_SYNCED_EVENT, onUndone)
+    return () => {
+      window.removeEventListener('zentra:undone', onUndone)
+      window.removeEventListener(QUEUE_SYNCED_EVENT, onUndone)
+    }
   }, [])
 
   // Completion micro-feedback: the check glyph pops while the card flashes.
@@ -263,7 +269,7 @@ export default function HabitsToday() {
       },
     })
     try {
-      const result = await toggleHabit(id, dashboard.today)
+      const result = await toggleHabit(id, dashboard.today, !wasCompleted)
       if (result.completed) {
         const habit = dashboard.habits.find((h) => h.id === id)
         showToast(`«${habit?.name ?? 'عادت'}» انجام شد!`, 2500)
@@ -272,8 +278,11 @@ export default function HabitsToday() {
         spawnGrowthFloat()
       }
       void load()
-    } catch {
-      setDashboard(prevDashboard)
+    } catch (reason) {
+      // Queued offline: the optimistic tick above is the truth the user will
+      // see until the queue drains — reverting it would report a failure that
+      // did not happen (the App-level toast already explained the wait).
+      if (!isQueuedOffline(reason)) setDashboard(prevDashboard)
     } finally { setBusy(null) }
   }
 
