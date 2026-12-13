@@ -1041,11 +1041,49 @@ export function registerEmail(payload: { email: string; password: string; displa
   })
 }
 
+export type EmailLoginResult =
+  | { authenticated: true; user: { id: string; name: string } }
+  | { authenticated: false; requires_2fa: true; challenge: string }
+
 export function loginEmail(payload: { email: string; password: string }) {
-  return request<{ authenticated: boolean; user: { id: string; name: string } }>('/api/auth/email-login', {
+  return request<EmailLoginResult>('/api/auth/email-login', {
     method: 'POST', body: JSON.stringify(payload),
   })
 }
+
+/**
+ * Second step of the email login when two-factor is on: the password already
+ * passed, this burns the single-use challenge and mints the session.
+ */
+export function verifyTwoFactorLogin(payload: { token: string; code: string }) {
+  return request<{ authenticated: true; user: { id: string; name: string } }>('/api/auth/2fa/verify', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+
+// ============================================================
+// TWO-FACTOR AUTHENTICATION (TOTP + one-time backup codes)
+// ============================================================
+
+export type TwoFactorStatus = { enabled: boolean; pending: boolean; email_ready: boolean }
+
+export const getTwoFactorStatus = () => request<TwoFactorStatus>('/api/auth/2fa')
+
+/** Start (or restart) setup: returns the secret and the otpauth URL for the QR. */
+export const setupTwoFactor = () =>
+  request<{ secret: string; otpauth_url: string }>('/api/auth/2fa/setup', { method: 'POST' })
+
+/** Confirm the pending secret; the response carries the backup codes, shown once. */
+export const enableTwoFactor = (code: string) =>
+  request<{ enabled: true; backup_codes: string[] }>('/api/auth/2fa/enable', {
+    method: 'POST', body: JSON.stringify({ code }),
+  })
+
+/** Turn 2FA off with a current TOTP or an unused backup code. */
+export const disableTwoFactor = (code: string) =>
+  request<{ enabled: false }>('/api/auth/2fa/disable', {
+    method: 'POST', body: JSON.stringify({ code }),
+  })
 
 // ============================================================
 // PHONE / SMS AUTH (one-time code: sign-in and registration in one step)

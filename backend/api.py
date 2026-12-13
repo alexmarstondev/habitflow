@@ -113,6 +113,17 @@ class EmailLoginPayload(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class TwoFactorCodePayload(BaseModel):
+    """A 6-digit TOTP, or one of the one-time backup codes."""
+    code: str = Field(min_length=4, max_length=32)
+
+
+class TwoFactorLoginPayload(BaseModel):
+    """Second step of the email login: the challenge email-login issued."""
+    token: str = Field(min_length=20, max_length=200)
+    code: str = Field(min_length=4, max_length=32)
+
+
 class PhoneRequestPayload(BaseModel):
     phone: str = Field(min_length=8, max_length=20)
 
@@ -2755,6 +2766,12 @@ def email_login(payload: EmailLoginPayload, request: Request, response: Response
     if user is None:
         raise HTTPException(status_code=401, detail="ایمیل یا رمز عبور اشتباه است.")
     uid = acct.find_user_by_email(habitflow.data, payload.email)[0]
+    if _twofa_enabled(user):
+        # Password accepted — hold the session until the second factor passes
+        # (see TWO-FACTOR AUTHENTICATION below). No cookie is set here, so a
+        # stolen password alone still cannot open the account.
+        return {"authenticated": False, "requires_2fa": True,
+                "challenge": _create_2fa_challenge(uid)}
     token = _create_browser_session(uid)
     _set_session_cookie(response, request, token)
     return {"authenticated": True, "user": {"id": uid, "name": habitflow.public_display_name(user)}}
@@ -2770,6 +2787,216 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
         path="/",
         samesite="lax",
     )
+
+
+# ============================================================
+# TWO-FACTOR AUTHENTICATION (TOTP + backup codes, email login)
+#
+# Scope: the email/password login is the only method that proves just
+# knowledge of a secret — Telegram/Google/phone are already verified by
+# their provider — so it is the one that gets the second factor. Setup and
+# management require a signed-in, non-guest account that has an email
+# password attached.
+# ============================================================
+
+TWOFA_CHALLENGE_TTL_SECONDS = 5 * 60
+
+
+def _twofa_config(user: dict[str, Any]) -> dict[str, Any]:
+    cfg = user.get("two_factor")
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def _twofa_enabled(user: dict[str, Any]) -> bool:
+    cfg = _twofa_config(user)
+    return bool(cfg.get("enabled") and cfg.get("secret"))
+
+
+def _require_email_password(user: dict[str, Any]) -> None:
+    creds = user.get("email_auth")
+    if not (isinstance(creds, dict) and creds.get("password_hash")):
+        raise HTTPException(
+            status_code=409,
+            detail="دو مرحله‌ای فقط برای حساب ایمیلی با رمز عبور فعال می‌شود؛ اول ایمیل و رمز عبور را وصل کن.",
+        )
+
+
+def _challenge_store() -> dict[str, dict[str, Any]]:
+    store = habitflow.data.setdefault("two_factor_challenges", {})
+    if not isinstance(store, dict):
+        store = {}
+        habitflow.data["two_factor_challenges"] = store
+    return store
+
+
+def _create_2fa_challenge(user_id: int | str) -> str:
+    """A single-use, short-lived ticket proving the password step passed.
+    Stored hashed (same rule as sessions); no session cookie exists yet."""
+    token = secrets.token_urlsafe(32)
+    store = _challenge_store()
+    now = int(time())
+    for stale in [d for d, row in store.items()
+                  if not isinstance(row, dict) or int(row.get("expires_at", 0)) <= now]:
+        store.pop(stale, None)
+    store[_session_digest(token)] = {
+        "user_id": user_id,
+        "expires_at": now + TWOFA_CHALLENGE_TTL_SECONDS,
+        "used": False,
+    }
+    habitflow.save_data(habitflow.data)
+    return token
+
+
+@app.get("/api/auth/2fa")
+def twofa_status(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    cfg = _twofa_config(user)
+    creds = user.get("email_auth")
+    return {
+        "enabled": _twofa_enabled(user),
+        "pending": bool(cfg.get("secret")) and not cfg.get("enabled"),
+        "email_ready": isinstance(creds, dict) and bool(creds.get("password_hash")),
+    }
+
+
+@app.post("/api/auth/2fa/setup")
+def twofa_setup(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Generate (or regenerate) the not-yet-active secret for the QR step."""
+    from .services import totp
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    _require_email_password(user)
+    if _twofa_enabled(user):
+        # Regenerating while enabled would quietly drop the account back to a
+        # password-only login — turning setup into a bypass. Disable first,
+        # with a real code.
+        raise HTTPException(status_code=409,
+                            detail="دو مرحله‌ای فعال است؛ اول با کد معتبر غیرفعالش کن.")
+    secret = totp.new_secret()
+    cfg = _twofa_config(user)
+    cfg.update({"secret": secret, "enabled": False, "backup_codes": []})
+    user["two_factor"] = cfg
+    habitflow.save_data(habitflow.data)
+    creds = user.get("email_auth") or {}
+    account = str(creds.get("email") or uid)
+    return {"secret": secret, "otpauth_url": totp.otpauth_url(secret, account)}
+
+
+@app.post("/api/auth/2fa/enable")
+def twofa_enable(
+    payload: TwoFactorCodePayload,
+    request: Request,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Confirm the pending secret with a real code and mint backup codes."""
+    from .services import totp
+    from .services.admin_auth import audit_log
+
+    _auth_limiter_guard(request, "2fa")
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    cfg = _twofa_config(user)
+    if _twofa_enabled(user):
+        raise HTTPException(status_code=409, detail="دو مرحله‌ای از قبل فعال است.")
+    secret = str(cfg.get("secret") or "")
+    if not secret:
+        raise HTTPException(status_code=409, detail="اول باید راه‌اندازی را شروع کنی.")
+    if not totp.verify_code(secret, payload.code):
+        raise HTTPException(status_code=401,
+                            detail="کد واردشده درست نیست؛ کد تازه را از برنامهٔ احرازگر بخوان.")
+    codes = totp.new_backup_codes()
+    cfg.update({
+        "enabled": True,
+        "confirmed_at": datetime.utcnow().isoformat(),
+        "backup_codes": [totp.hash_backup_code(c) for c in codes],
+    })
+    user["two_factor"] = cfg
+    audit_log(habitflow.data, "account.2fa_enabled", uid, target=str(uid),
+              summary="Two-factor authentication enabled")
+    habitflow.save_data(habitflow.data)
+    # Shown exactly once — the server only keeps the digests.
+    return {"enabled": True, "backup_codes": codes}
+
+
+@app.post("/api/auth/2fa/disable")
+def twofa_disable(
+    payload: TwoFactorCodePayload,
+    request: Request,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Turn 2FA off with a current TOTP or a backup code (which is consumed)."""
+    from .services import totp
+    from .services.admin_auth import audit_log
+
+    _auth_limiter_guard(request, "2fa")
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    cfg = _twofa_config(user)
+    if not _twofa_enabled(user):
+        raise HTTPException(status_code=409, detail="دو مرحله‌ای فعال نیست.")
+    valid = totp.verify_code(str(cfg.get("secret") or ""), payload.code)
+    if not valid:
+        valid = totp.verify_backup_code(cfg.get("backup_codes") or [], payload.code) is not None
+    if not valid:
+        raise HTTPException(status_code=401, detail="کد واردشده درست نیست.")
+    user.pop("two_factor", None)
+    audit_log(habitflow.data, "account.2fa_disabled", uid, target=str(uid),
+              summary="Two-factor authentication disabled")
+    habitflow.save_data(habitflow.data)
+    return {"enabled": False}
+
+
+@app.post("/api/auth/2fa/verify")
+def twofa_verify(payload: TwoFactorLoginPayload, request: Request, response: Response) -> dict[str, Any]:
+    """Second step of the email login: burn the challenge, mint the session."""
+    from .services import totp
+    from .services.admin_auth import audit_log
+
+    _auth_limiter_guard(request, "2fa")
+    store = _challenge_store()
+    digest = _session_digest(payload.token)
+    record = store.get(digest)
+    if (not isinstance(record, dict) or record.get("used")
+            or int(record.get("expires_at", 0)) <= int(time())):
+        raise HTTPException(status_code=401, detail="جلسهٔ ورود منقضی شده؛ دوباره وارد شو.")
+    uid = record["user_id"]
+    user = (habitflow.data.get("users") or {}).get(str(uid))
+    if not isinstance(user, dict) or not _twofa_enabled(user):
+        store.pop(digest, None)
+        habitflow.save_data(habitflow.data)
+        raise HTTPException(status_code=401, detail="حساب در دسترس نیست.")
+    cfg = user["two_factor"]
+    valid = totp.verify_code(str(cfg.get("secret") or ""), payload.code)
+    if not valid:
+        codes = cfg.get("backup_codes") or []
+        index = totp.verify_backup_code(codes, payload.code)
+        if index is not None:
+            codes.pop(index)  # one-time: consume it
+            valid = True
+    if not valid:
+        raise HTTPException(status_code=401, detail="کد واردشده درست نیست.")
+    # Single use, burned before any session exists — a replay has nothing left.
+    record["used"] = True
+    token = _create_browser_session(uid)
+    _set_session_cookie(response, request, token)
+    habitflow.save_data(habitflow.data)
+    audit_log(habitflow.data, "account.login_2fa", uid, target=str(uid),
+              summary="Email login completed with two-factor")
+    return {"authenticated": True, "user": {"id": uid, "name": habitflow.public_display_name(user)}}
 
 
 # ============================================================
@@ -3272,10 +3499,15 @@ def account_export(
             if str(member_id) == str(uid):
                 groups.append({"group_id": str(group_id), "membership": deepcopy(membership)})
                 break
+    profile = deepcopy(user)
+    # The TOTP secret and backup-code digests must never leave the server —
+    # a stolen export file would otherwise defeat the second factor itself.
+    # (Import ignores identity/security fields anyway, so nothing is lost.)
+    profile.pop("two_factor", None)
     return {
         "exported_at": datetime.utcnow().isoformat(),
         "user_id": str(uid),
-        "profile": deepcopy(user),
+        "profile": profile,
         "group_memberships": groups,
     }
 

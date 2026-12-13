@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Bell, Check, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, Sun, Trash2, Upload, User } from 'lucide-react'
+import { Bell, Check, Copy, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, Upload, User } from 'lucide-react'
 import {
   apiErrorMessage,
-  attachEmail, deleteAccount, exportAccountData, getLinkStatus,
+  attachEmail, deleteAccount, disableTwoFactor, enableTwoFactor, exportAccountData,
+  getLinkStatus, getTwoFactorStatus,
   importAccountData,
+  setupTwoFactor,
   updateMe,
-  type LinkStatus,
+  type LinkStatus, type TwoFactorStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
 import { browserNotificationPermission, requestBrowserNotificationPermission, type BrowserPermission } from '../lib/notify'
@@ -56,6 +58,7 @@ const SETTINGS_JUMP = [
   { id: 'settings-notifications', label: 'اعلان‌ها' },
   { id: 'settings-data', label: 'داده‌ها' },
   { id: 'settings-connections', label: 'اتصال‌ها' },
+  { id: 'settings-2fa', label: 'ورود دو مرحله‌ای' },
   { id: 'settings-about', label: 'درباره' },
 ] as const
 
@@ -81,6 +84,12 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   // until the bridge answers — and never renders outside the app.
   const [autostart, setAutostart] = useState<boolean | null>(null)
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
+  // Two-factor: null until /api/auth/2fa answers (never renders for guests).
+  const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null)
+  const [tfSecret, setTfSecret] = useState('')
+  const [tfCode, setTfCode] = useState('')
+  const [tfBackupCodes, setTfBackupCodes] = useState<string[] | null>(null)
+  const [tfBusy, setTfBusy] = useState(false)
   const [emailInput, setEmailInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -95,6 +104,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   useEffect(() => {
     import('../api').then(({ getMe }) => getMe().then(setMe).catch(() => undefined))
     getLinkStatus().then(setLinkStatus).catch(() => setLinkStatus(null))
+    getTwoFactorStatus().then(setTwoFactor).catch(() => setTwoFactor(null))
   }, [])
 
   useEffect(() => {
@@ -154,6 +164,65 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       getLinkStatus().then(setLinkStatus).catch(() => undefined)
     } catch (e) {
       flash('err', apiErrorMessage(e, 'اتصال ناموفق بود.'))
+    }
+  }
+
+  /** Kick off setup: the server mints a fresh secret and we show it for scanning. */
+  async function startTwoFactor() {
+    if (tfBusy) return
+    setTfBusy(true)
+    try {
+      const setup = await setupTwoFactor()
+      setTfSecret(setup.secret)
+      setTfCode('')
+      setTfBackupCodes(null)
+    } catch (e) {
+      flash('err', apiErrorMessage(e, 'راه‌اندازی دو مرحله‌ای انجام نشد.'))
+    } finally {
+      setTfBusy(false)
+    }
+  }
+
+  /** Confirm the pending secret with a real code; the response holds the backup codes. */
+  async function confirmTwoFactor() {
+    if (!tfSecret || !tfCode.trim() || tfBusy) return
+    setTfBusy(true)
+    try {
+      const result = await enableTwoFactor(tfCode.trim())
+      setTwoFactor({ enabled: true, pending: false, email_ready: true })
+      setTfSecret('')
+      setTfCode('')
+      setTfBackupCodes(result.backup_codes)
+      flash('ok', 'دو مرحله‌ای فعال شد؛ کدهای پشتیبان را نگه دار.')
+    } catch (e) {
+      flash('err', apiErrorMessage(e, 'کد پذیرفته نشد؛ کد تازه را از برنامهٔ احرازگر بخوان.'))
+    } finally {
+      setTfBusy(false)
+    }
+  }
+
+  async function stopTwoFactor() {
+    if (!tfCode.trim() || tfBusy) return
+    setTfBusy(true)
+    try {
+      await disableTwoFactor(tfCode.trim())
+      setTwoFactor({ enabled: false, pending: false, email_ready: true })
+      setTfCode('')
+      setTfBackupCodes(null)
+      flash('ok', 'دو مرحله‌ای غیرفعال شد.')
+    } catch (e) {
+      flash('err', apiErrorMessage(e, 'کد پذیرفته نشد.'))
+    } finally {
+      setTfBusy(false)
+    }
+  }
+
+  async function copyTotpSecret() {
+    try {
+      await navigator.clipboard.writeText(tfSecret)
+      flash('ok', 'کلید کپی شد؛ در برنامهٔ احرازگر واردش کن.')
+    } catch {
+      flash('err', 'کپی انجام نشد؛ خودت کلید را وارد کن.')
     }
   }
 
@@ -466,6 +535,78 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
           </Button>
         </div>
         <small className="settings-hint">با این کار می‌توانی بدون تلگرام، با ایمیل وارد زنترا شوی؛ داده‌ها همان حساب می‌مانند.</small>
+      </>}
+    </section>}
+
+    {/* ---------- Two-factor login (email accounts only) ---------- */}
+    {show('security') && twoFactor && <section className="settings-card wide" id="settings-2fa">
+      <b><ShieldCheck size={14} /> ورود دو مرحله‌ای</b>
+
+      {!twoFactor.email_ready && (
+        <small className="settings-hint">
+          دو مرحله‌ای فقط برای حساب ایمیلی با رمز عبور فعال می‌شود؛ اول ایمیل و رمز عبور را در بخش بالا وصل کن.
+        </small>
+      )}
+
+      {twoFactor.email_ready && !twoFactor.enabled && !tfSecret && <>
+        <p className="settings-p">
+          با فعال‌سازی، ورود با ایمیل علاوه بر رمز عبور به کد ۶ رقمی برنامهٔ احرازگر (مثل Google Authenticator)
+          هم نیاز دارد؛ رمز عبور به‌تنهایی دیگر کافی نیست.
+        </p>
+        <Button variant="secondary" loading={tfBusy} onClick={() => void startTwoFactor()} icon={<ShieldCheck size={14} />}>
+          شروع فعال‌سازی
+        </Button>
+      </>}
+
+      {twoFactor.email_ready && tfSecret && <>
+        <p className="settings-p">
+          ۱. این کلید را در برنامهٔ احرازگر وارد کن (یا با «کپی کلید» بگذار).<br />
+          ۲. کد ۶ رقمیِ همان برنامه را اینجا بنویس و تأیید کن.
+        </p>
+        <div className="conn-form">
+          <code dir="ltr">{tfSecret}</code>
+          <Button variant="ghost" onClick={() => void copyTotpSecret()} icon={<Copy size={14} />}>
+            کپی کلید
+          </Button>
+        </div>
+        <div className="conn-form">
+          <input inputMode="numeric" placeholder="123456" value={tfCode} dir="ltr"
+            aria-label="کد دو مرحله‌ای" onChange={(e) => setTfCode(e.target.value)} maxLength={32} />
+          <Button variant="secondary" loading={tfBusy} onClick={() => void confirmTwoFactor()}>
+            تأیید و فعال‌سازی
+          </Button>
+        </div>
+        <Button variant="ghost" onClick={() => { setTfSecret(''); setTfCode('') }}>
+          انصراف
+        </Button>
+      </>}
+
+      {twoFactor.enabled && tfBackupCodes && <>
+        <b>کدهای پشتیبان</b>
+        <ul dir="ltr">
+          {tfBackupCodes.map((code) => <li key={code}>{code}</li>)}
+        </ul>
+        <small className="settings-hint">
+          هر کد فقط یک‌بار کار می‌کند و اینجا فقط یک‌بار نمایش داده می‌شود؛ در جای امنی نگهشان دار.
+        </small>
+        <Button variant="secondary" onClick={() => setTfBackupCodes(null)}>متوجه شدم</Button>
+      </>}
+
+      {twoFactor.enabled && !tfBackupCodes && <>
+        <div className="link-account-row connected">
+          <span><ShieldCheck size={14} /> وضعیت</span>
+          <b>فعال</b>
+        </div>
+        <small className="settings-hint">
+          برای غیرفعال کردن، کد برنامهٔ احرازگر یا یک کد پشتیبانِ مصرف‌نشده را وارد کن.
+        </small>
+        <div className="conn-form">
+          <input inputMode="numeric" placeholder="123456" value={tfCode} dir="ltr"
+            aria-label="کد برای غیرفعال‌سازی" onChange={(e) => setTfCode(e.target.value)} maxLength={32} />
+          <Button variant="secondary" loading={tfBusy} onClick={() => void stopTwoFactor()}>
+            غیرفعال کردن
+          </Button>
+        </div>
       </>}
     </section>}
 

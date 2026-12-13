@@ -41,17 +41,17 @@ User's 2026-12-09 second feedback round (4 complaints):
 4. ~~Settings has no real controls, mostly links~~ — **done** (shipped #10): appearance gallery + switches on the main page, inline display-name edit, inert privacy/security cards removed.
 5. ~~Home page polish, especially mobile~~ — **done** (shipped #11): the hero void was `justify-items:start` shrink-wrapping `.hero-copy` to 131px of 304px at ≤620px; now full-width bars/stats, auto-fit statblocks.
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
-7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog now: **2FA, offline queue, i18n, CSV import** (autostart / media keys / Ctrl+Shift+Z shipped as the desktop trio below; Android widget shipped as `feat/alpha2` step 2).
+7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog now: **offline queue, i18n, CSV import** (autostart / media keys / Ctrl+Shift+Z shipped as the desktop trio, 2FA as `feat/alpha2` step 4; Android widget shipped as `feat/alpha2` step 2).
 
 ## In flight — `feat/alpha2` (user's 2026-12-12/13 direction)
 
 User's call: the Evolution Home is dropped (archived, see Git), and the focus is **the features they asked for + the desktop app + the Android APK + a direct download link on the site** («anyone who clicks it downloads instantly», explicitly *not* a link to the GitHub page).
 
-**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → 2FA → offline queue → CSV import → i18n.
+**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → ~~2FA~~ → offline queue → CSV import → i18n.
 
 1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
 
-Next on this branch, in order: 2FA → offline queue → CSV import → i18n → **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+Next on this branch, in order: offline queue → CSV import → i18n → **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
 
 3. **Desktop trio shipped** (user's feature picks 1–3, 2026-12-13):
    - **Ctrl/Cmd+Shift+Z undo** — `api.toggleHabit` records every *successful* toggle in `lib/undo.ts` (the choke point all four views toggle through); the App-level keydown reverses it, toasts «آخرین تیک برداشته شد.», and dispatches `zentra:undone` — App (dashboard), `HabitsToday` and `CalendarPage` each re-read their own copy. A failed undo re-records (retryable) and shows the error banner; typing contexts (inputs/contentEditable) keep their own undo.
@@ -59,11 +59,17 @@ Next on this branch, in order: 2FA → offline queue → CSV import → i18n →
    - **Autostart** — `zentra:autostart:get/set` IPC over `app.setLoginItemSettings({ path: process.execPath })`; Settings → ظاهر gains «اجرای خودکار زنترا هنگام روشن شدن سیستم», rendered only when the bridge answers (never on web).
    - Bridge surface grew in `preload.js` + `lib/desktop.d.ts` (`onMediaKey`, `getAutostart`, `setAutostart`). New tests: `undoToggle.test.ts` (3), `mediaKeys.test.ts` (6), `desktopAutostart.test.tsx` (3) → **288 tests**.
 
+4. **Two-factor authentication shipped** (feature pick 4, 2026-12-13):
+   - **Scope**: the email/password login only — Telegram/Google/phone already prove identity with their provider, so only a password needs a second factor. Setup requires a registered, non-guest account with an email password (`409` with Persian detail otherwise); guests get `403`.
+   - **Backend**: `services/totp.py` (stdlib RFC 6238: SHA-1/30 s/6 digits, ±1-step drift window, `otpauth://` URL, 10 backup codes of 8 unambiguous chars stored as SHA-256 digests, constant-time checks) + a `TWO-FACTOR` section in `api.py`: `GET /api/auth/2fa` (enabled/pending/email_ready), `POST …/setup` (mints a secret, `409` while enabled — setup must never be a bypass), `…/enable` (confirms a real code, returns the backup codes **once**), `…/disable` (current TOTP or an unused backup code, consumed), `…/verify`. `email-login` now returns `{requires_2fa: true, challenge}` and sets **no cookie** until `verify` burns the single-use, 5-minute challenge (stored hashed like sessions) and mints the session; both steps sit behind the existing `_auth_limiter_guard` (`login`/`2fa` buckets). `two_factor` travels with `email_auth` through account merges, is stripped from `/api/account/export` (a stolen file must not defeat the factor), and account import still writes only habits/days/streaks.
+   - **Frontend**: `LoginView` swaps the credential form for a 6-digit code step (`autoComplete="one-time-code"`, backup codes accepted, «بازگشت» returns to the password step, other sign-in methods hidden while pending) — plain logins are untouched. Settings → امنیت gains `#settings-2fa` (jump «ورود دو مرحله‌ای»): start → show the base32 key with a **copy** button (no third-party QR service, so the secret never leaves the machine) → confirm → the 10 backup codes once → running state with a code-gated disable. New api surface in `api.ts`: `EmailLoginResult`, `verifyTwoFactorLogin`, `getTwoFactorStatus`, `setupTwoFactor`, `enableTwoFactor`, `disableTwoFactor`.
+   - Tests: +14 backend (`test_two_factor.py`: TOTP math/drift, backup-code consumption, challenge single-use, no cookie before the second factor, setup/enable/disable guards, export hygiene, opt-in unchanged) +10 frontend (`twoFactor.test.tsx`) → **298**/**566**.
+
 2. **Android widget shipped** (the user's untracked WIP, finished and committed): `ZentraWidgetProvider` + `widget_zentra.xml` + `widget_background.xml` + `zentra_widget_info.xml` were lying in `android/` **unwired** — now registered as a `<receiver>` in `AndroidManifest.xml`, fed by a new `@JavascriptInterface updateWidget(completed, total)` on `MainActivity`'s bridge, and the frontend pushes on every dashboard change (`pushWidgetStats` in `lib/native.ts`, effect in `App.tsx`; no-op outside the WebView — the widget also self-refreshes every 30 min via `/api/dashboard` with the WebView's session cookie, and shows «زنترا را باز کن» when there is no data instead of fake numbers). `values/colors.xml` gained `zentra_muted` (the layout referenced a colour that didn't exist — the build would have failed). New `nativeWidget.test.ts` (+2) → **276 tests**.
 
 ## Queue (next, in order)
 
-- Per the user's 2026-12-13 order: **2FA → offline queue → CSV import → i18n** (the four remaining feature picks) → **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
+- Per the user's 2026-12-13 order: **offline queue → CSV import → i18n** (the three remaining feature picks) → **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
 - Railway volume attach (blocked, see below).
 
 ## Blocked — needs the user
@@ -85,8 +91,8 @@ Next on this branch, in order: 2FA → offline queue → CSV import → i18n →
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**288** tests on `feat/alpha2`; 273 on `main`).
-- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**552** tests).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**298** tests on `feat/alpha2`; 273 on `main`).
+- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**566** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 
 ## Known flakes / quirks

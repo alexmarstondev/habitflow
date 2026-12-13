@@ -3,7 +3,7 @@ import { ArrowLeftRight, Check, ExternalLink, Lock, Moon, Smartphone, Sun } from
 import {
   apiErrorMessage,
   getAuthModes, getGoogleAuthUrl, getTelegramLoginStatus, guestLogin, loginEmail,
-  registerEmail, requestPhoneCode, startTelegramLogin, verifyPhoneCode,
+  registerEmail, requestPhoneCode, startTelegramLogin, verifyPhoneCode, verifyTwoFactorLogin,
   type ApiError, type TelegramLinkStart,
 } from '../api'
 import { qk, useApiQuery } from '../queries'
@@ -57,6 +57,10 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
   const [phoneBusy, setPhoneBusy] = useState(false)
   const [cooldown, setCooldown] = useState(0)
   const [debugCode, setDebugCode] = useState('')
+  // Two-factor second step: the single-use challenge email-login handed back,
+  // plus the TOTP (or backup code) the user types.
+  const [challenge, setChallenge] = useState<string | null>(null)
+  const [twoFactorCode, setTwoFactorCode] = useState('')
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -212,12 +216,34 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
       if (mode === 'register') {
         await registerEmail({ email: email.trim(), password, display_name: name.trim() })
       } else {
-        await loginEmail({ email: email.trim(), password })
+        const result = await loginEmail({ email: email.trim(), password })
+        if ('requires_2fa' in result && result.requires_2fa) {
+          // Password accepted, session withheld: ask for the second factor.
+          setChallenge(result.challenge)
+          setTwoFactorCode('')
+          return
+        }
       }
       onDone()
     } catch (e) {
       const apiError = e as ApiError
       setError(apiErrorMessage(apiError, 'ورود ناموفق بود.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Second step: exchange the challenge + TOTP (or a backup code) for the session. */
+  async function submitTwoFactor(event: FormEvent) {
+    event.preventDefault()
+    if (!challenge || !twoFactorCode.trim() || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await verifyTwoFactorLogin({ token: challenge, code: twoFactorCode.trim() })
+      onDone()
+    } catch (e) {
+      setError(apiErrorMessage(e as ApiError, 'کد دو مرحله‌ای پذیرفته نشد.'))
     } finally {
       setBusy(false)
     }
@@ -239,6 +265,7 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
         <span className="section-label">{mode === 'login' ? 'ورود به حساب' : 'ساخت حساب جدید'}</span>
         <h1 id="signin-title">{mode === 'login' ? 'خوش برگشتی.' : 'حساب بساز.'}</h1>
         <p className="signin-sub">{mode === 'login' ? 'مسیرت از همین‌جا ادامه دارد.' : 'یک دقیقه وقت، یک شروع تازه.'}</p>
+          {!challenge && <>
           <button type="button" className="btn telegram-btn" onClick={() => void beginTelegramConnect()}
             disabled={linkState === 'waiting'}>
             ادامه با تلگرام <ExternalLink size={14} />
@@ -338,10 +365,38 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
           </>}
 
           <div className="auth-divider"><span>یا با ایمیل</span></div>
+          </>}
 
           {error && <p className="auth-error" role="alert">{error}</p>}
 
-          <form className="auth-form" onSubmit={submit} aria-busy={busy}>
+          <form className="auth-form" onSubmit={challenge ? submitTwoFactor : submit} aria-busy={busy}>
+            {challenge ? (
+              <>
+                <Input
+                  label="کد دو مرحله‌ای"
+                  required
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value)}
+                  placeholder="123456"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  maxLength={32}
+                  dir="ltr"
+                  autoFocus
+                />
+                <p className="auth-footnote">
+                  رمز عبور درست بود؛ حالا کد برنامهٔ احرازگر را وارد کن — کدهای پشتیبان هم پذیرفته می‌شوند.
+                </p>
+                <button type="submit" className="btn primary auth-submit" disabled={busy}>
+                  {busy ? '…' : 'تأیید و ورود'} <ArrowLeftRight size={16} />
+                </button>
+                <button type="button" className="btn ghost auth-switch-btn"
+                  onClick={() => { setChallenge(null); setTwoFactorCode(''); setError('') }}>
+                  بازگشت به ورود با رمز عبور
+                </button>
+              </>
+            ) : (
+              <>
             {mode === 'register' && (
               <Input
                 label="نام نمایشی"
@@ -381,19 +436,21 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
             <button type="submit" className="btn primary auth-submit" disabled={busy}>
               {busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'} <ArrowLeftRight size={16} />
             </button>
+              </>
+            )}
           </form>
 
-          <p className="auth-switch">
+          {!challenge && <p className="auth-switch">
             {mode === 'login' ? 'حساب نداری؟' : 'قبلاً ثبت‌نام کرده‌ای؟'}
             <button type="button" className="btn ghost auth-switch-btn"
               onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
               {mode === 'login' ? 'ساخت حساب' : 'ورود'}
             </button>
-          </p>
+          </p>}
 
-          <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
+          {!challenge && <button type="button" className="btn ghost guest-btn" onClick={() => void guestContinue()} disabled={busy}>
             ادامه بدون ورود (مهمان)
-          </button>
+          </button>}
 
           {/* Reassurance footer (Clerk-style) — plain text, no fabricated links. */}
           <p className="auth-footnote">

@@ -267,8 +267,10 @@ def merge_accounts(data: dict[str, Any], target_uid: str, source_uid: str) -> di
 
     # Credentials are identities, not activity data.  Preserve them when the
     # provider-specific account is folded into the account the user is using.
-    # Never replace credentials already present on the target.
-    for field in ("email_auth", "google_auth"):
+    # Never replace credentials already present on the target. `two_factor`
+    # travels with them: dropping it would silently turn 2FA off during a
+    # merge (the target would keep the password but lose the second factor).
+    for field in ("email_auth", "google_auth", "two_factor"):
         if field not in target and isinstance(source.get(field), dict):
             target[field] = source[field]
     if "google_linked" not in target and source.get("google_linked"):
