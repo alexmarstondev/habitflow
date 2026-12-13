@@ -41,17 +41,17 @@ User's 2026-12-09 second feedback round (4 complaints):
 4. ~~Settings has no real controls, mostly links~~ — **done** (shipped #10): appearance gallery + switches on the main page, inline display-name edit, inert privacy/security cards removed.
 5. ~~Home page polish, especially mobile~~ — **done** (shipped #11): the hero void was `justify-items:start` shrink-wrapping `.hero-copy` to 131px of 304px at ≤620px; now full-width bars/stats, auto-fit statblocks.
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
-7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog now: **i18n, CSV import** (autostart / media keys / Ctrl+Shift+Z shipped as the desktop trio, 2FA as `feat/alpha2` step 4, offline queue as step 5; Android widget shipped as `feat/alpha2` step 2).
+7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog now: **i18n** (autostart / media keys / Ctrl+Shift+Z shipped as the desktop trio, 2FA as `feat/alpha2` step 4, offline queue as step 5, CSV import as step 6; Android widget shipped as `feat/alpha2` step 2).
 
 ## In flight — `feat/alpha2` (user's 2026-12-12/13 direction)
 
 User's call: the Evolution Home is dropped (archived, see Git), and the focus is **the features they asked for + the desktop app + the Android APK + a direct download link on the site** («anyone who clicks it downloads instantly», explicitly *not* a link to the GitHub page).
 
-**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → ~~2FA~~ → ~~offline queue~~ → CSV import → i18n.
+**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → ~~2FA~~ → ~~offline queue~~ → ~~CSV import~~ → i18n.
 
 1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
 
-Next on this branch, in order: CSV import → i18n → **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+Next on this branch, in order: i18n → **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
 
 3. **Desktop trio shipped** (user's feature picks 1–3, 2026-12-13):
    - **Ctrl/Cmd+Shift+Z undo** — `api.toggleHabit` records every *successful* toggle in `lib/undo.ts` (the choke point all four views toggle through); the App-level keydown reverses it, toasts «آخرین تیک برداشته شد.», and dispatches `zentra:undone` — App (dashboard), `HabitsToday` and `CalendarPage` each re-read their own copy. A failed undo re-records (retryable) and shows the error banner; typing contexts (inputs/contentEditable) keep their own undo.
@@ -72,11 +72,18 @@ Next on this branch, in order: CSV import → i18n → **Windows app update** (V
    - Tests: +9 frontend (`offlineQueue.test.ts` — enqueue rules, ordered drain, keep-on-network-failure, drop-on-refusal, concurrent flushes, boot/online/focus wiring, plus a source-level check that **every** `toggleHabit(` call site handles `isQueuedOffline`) +5 backend (`test_toggle_state.py`: set/clear idempotency, bare flip, 409 for past dates, 404) → **308**/**571**.
    - **QA (Playwright `setOffline`, `qa_offline.mjs` in temp)**: online toggle leaves no job → network cut → tick stays on screen + toast + `localStorage` holds 1 job → network back → browser's `online` fires, sync toast, queue drains → `/api/dashboard` shows both habits completed on the server. **PASS**.
 
+6. **CSV import shipped** (feature pick 4, 2026-12-13):
+   - **Add-only merge**: `POST /api/account/import-csv` (`{content}` = raw CSV text) appends completions and never deletes or rewrites — the JSON restore (#14) stays the replace path. English headers `date`, `habit`, optional `done` (absent ⇒ every row is a completion; truthy `{1,true,yes,y,x,✓,انجام,بله}` records, falsy `{0,false,no,n,"",نشده,خیر}` skips silently, anything else counts into `skipped`); dates are Jalali when the year is under 1700 else Gregorian, `-` or `/` separators, Persian/Arabic-Indic digits normalized first, stored as `YYYY-MM-DD` keys. Every row is validated before the first write: structural failures (empty file, missing header columns, zero valid rows, >5000 rows, >500KB) → 400 with Persian detail and the store untouched; row-level problems (bad date, empty name, future date) only count into `skipped`. Habit match by normalized name over **active** habits, missing ones created via `add_habit` (80-char cap); completions land in `completed_habits` + `completed_at` (dedup ⇒ re-import is a no-op); `stats.habits_completed_total = max(stored, live_before) + completed` (streaks recompute from day records on read — no write); `account.csv_imported` audit row; guests 403, unauthenticated 401.
+   - **UI**: «درون‌ریزی تیک‌ها از CSV» row in Settings → داده‌ها right after restore (hidden native `.csv` input with `aria-label` — `uiInvariants` enforces names on raw inputs), two-step confirm reusing `.delete-confirm` (لغو never sends; staging one file closes the other confirm), success toast with counts + skipped then `zentra:restored` → App `load()`. The existing test's `/انتخاب فایل/` button-name regex was tightened to the exact name so the new «انتخاب فایل CSV» label can't collide.
+   - Tests: +11 backend (`test_csv_import.py`: Jalali/Gregorian round-trip, Persian digits + semicolons + done flags, BOM/capitalized headers/slashes, bad-rows-skipped-while-good-apply, 4 structural 400s leave data untouched, auth/guest gates, idempotent re-import, identity + stat + audit) +3 frontend (`settingsData.test.tsx`: stage/cancel, counts + re-read, server rejection) → **311**/**582**.
+   - **QA (Playwright `qa_csv.mjs` in temp)**: register → Settings → stage → لغو sends nothing → confirm → toast «درون‌ریزی انجام شد: 2 تیک و 1 عادت جدید.» → export shows 2025-12-11/12 completions from the Jalali rows, the missing habit was created, `display_name` untouched, stat=2 → re-import «0 تیک و 0 عادت جدید.» with no duplicates. **PASS**.
+   - Note: uvicorn on :8000 runs without `--reload` — restart it after backend edits (the catch-all `@app.get("/{path:path}")` makes a stale server answer POST 405 instead of 404).
+
 2. **Android widget shipped** (the user's untracked WIP, finished and committed): `ZentraWidgetProvider` + `widget_zentra.xml` + `widget_background.xml` + `zentra_widget_info.xml` were lying in `android/` **unwired** — now registered as a `<receiver>` in `AndroidManifest.xml`, fed by a new `@JavascriptInterface updateWidget(completed, total)` on `MainActivity`'s bridge, and the frontend pushes on every dashboard change (`pushWidgetStats` in `lib/native.ts`, effect in `App.tsx`; no-op outside the WebView — the widget also self-refreshes every 30 min via `/api/dashboard` with the WebView's session cookie, and shows «زنترا را باز کن» when there is no data instead of fake numbers). `values/colors.xml` gained `zentra_muted` (the layout referenced a colour that didn't exist — the build would have failed). New `nativeWidget.test.ts` (+2) → **276 tests**.
 
 ## Queue (next, in order)
 
-- Per the user's 2026-12-13 order: **CSV import → i18n** (the two remaining feature picks) → **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
+- Per the user's 2026-12-13 order: **i18n** (the last feature pick) → **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
 - Railway volume attach (blocked, see below).
 
 ## Blocked — needs the user
@@ -98,8 +105,8 @@ Next on this branch, in order: CSV import → i18n → **Windows app update** (V
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**308** tests on `feat/alpha2`; 273 on `main`).
-- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**571** tests).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**311** tests on `feat/alpha2`; 273 on `main`).
+- Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**582** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 
 ## Known flakes / quirks

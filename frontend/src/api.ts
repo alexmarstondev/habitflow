@@ -289,6 +289,14 @@ export function importAccountData(data: unknown) {
   })
 }
 
+/** Append habit completions from a CSV file (server merges add-only, never deletes). */
+export function importHabitCsv(content: string) {
+  return request<{ ok: boolean; habits: number; completed: number; skipped: number }>(
+    '/api/account/import-csv',
+    { method: 'POST', body: JSON.stringify({ content }) },
+  )
+}
+
 /** Explicit, re-authenticated account deletion. */
 export function deleteAccount(password = '') {
   return request<{ deleted: boolean }>('/api/account', {

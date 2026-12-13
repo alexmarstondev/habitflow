@@ -2,9 +2,11 @@ from datetime import date, datetime, timedelta, time as datetime_time
 import asyncio
 import base64
 import binascii
+import csv
 import hashlib
 import hmac
 import html
+import io
 import json
 import os
 import logging
@@ -3557,6 +3559,153 @@ def account_import(
     audit_log(habitflow.data, "account.restored", uid, target=uid,
               summary=f"Restored {len(habits)} habits from export")
     return {"ok": True, "habits": len(habits), "days": len(days)}
+
+
+# --- CSV import (add-only merge; the JSON restore above is the replace path) ---
+
+_CSV_TRUE = {"1", "true", "yes", "y", "x", "✓", "انجام", "بله"}
+_CSV_FALSE = {"0", "false", "no", "n", "", "نشده", "خیر"}
+_CSV_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def _csv_text(value: Any) -> str:
+    """Map Persian/Arabic-Indic digits to Latin and trim, for uniform parsing."""
+    if not isinstance(value, str):
+        return ""
+    return value.translate(_CSV_DIGITS).strip()
+
+
+def _csv_date_key(raw: Any) -> Optional[str]:
+    """Parse `YYYY-MM-DD` / `YYYY/MM/DD` (Jalali when the year is under 1700)."""
+    text = _csv_text(raw).replace("/", "-")
+    parts = text.split("-")
+    if len(parts) != 3 or not all(parts):
+        return None
+    try:
+        year, month, day = (int(part) for part in parts)
+        if year < 1700:
+            return jdatetime.date(year, month, day).togregorian().isoformat()
+        return date(year, month, day).isoformat()
+    except ValueError:
+        return None
+
+
+@app.post("/api/account/import-csv")
+def account_import_csv(
+    payload: dict[str, Any] = Body(...),
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Append habit completions from a CSV file; never deletes or rewrites.
+
+    Columns (English headers): `date`, `habit`, optional `done`. Dates are
+    Jalali when the year is under 1700, otherwise Gregorian, as `YYYY-MM-DD`
+    or `YYYY/MM/DD`. Every row is validated before the first write, so a
+    structurally broken file (no header columns, zero valid rows, too big)
+    is rejected with 400 and the account stays untouched; row-level problems
+    are only counted into `skipped`. Re-importing the same file is a no-op.
+    """
+    from .services.admin_auth import audit_log
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    content = payload.get("content")
+    if not isinstance(content, str):
+        raise HTTPException(status_code=400, detail="محتوای CSV نامعتبر است.")
+    if content.startswith("\ufeff"):
+        content = content[1:]
+    if not content.strip():
+        raise HTTPException(status_code=400, detail="فایل CSV خالی است.")
+    if len(content) > 500_000:
+        raise HTTPException(status_code=400, detail="حجم CSV بیش از 500 کیلوبایت است.")
+
+    lines = content.splitlines()
+    delimiter = ";" if lines[0].count(";") > lines[0].count(",") else ","
+    try:
+        rows = list(csv.reader(io.StringIO(content), delimiter=delimiter))
+    except csv.Error as error:
+        raise HTTPException(
+            status_code=400, detail="این فایل CSV قابل خواندن نیست."
+        ) from error
+
+    header = [_csv_text(cell).lower() for cell in (rows[0] if rows else [])]
+    if "date" not in header or "habit" not in header:
+        raise HTTPException(
+            status_code=400,
+            detail="ستون‌های date و habit در این فایل پیدا نشدند.",
+        )
+    if len(rows) - 1 > 5000:
+        raise HTTPException(status_code=400, detail="CSV بیش از 5000 سطر دارد.")
+    date_i = header.index("date")
+    habit_i = header.index("habit")
+    done_i = header.index("done") if "done" in header else None
+
+    # Validate the whole file first — no store mutation happens before this passes.
+    today = habitflow.today_key()
+    parsed: list[tuple[str, str]] = []
+    skipped = 0
+    for row in rows[1:]:
+        day_key = _csv_date_key(row[date_i]) if date_i < len(row) else None
+        name = str(row[habit_i]).strip() if habit_i < len(row) else ""
+        if day_key is None or not name or day_key > today:
+            skipped += 1
+            continue
+        if done_i is not None:
+            flag = _csv_text(row[done_i] if done_i < len(row) else "").lower()
+            if flag in _CSV_FALSE:
+                continue  # explicitly not done: not a completion, not an error
+            if flag not in _CSV_TRUE:
+                skipped += 1
+                continue
+        parsed.append((day_key, name[:80]))
+    if not parsed:
+        raise HTTPException(
+            status_code=400, detail="هیچ سطر معتبری در این فایل پیدا نشد."
+        )
+
+    # Merge: match active habits by normalized name, create the missing ones.
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    live_before = sum(
+        len(day.get("completed_habits", []))
+        for day in user.get("days", {}).values()
+        if isinstance(day, dict)
+    )
+    by_name = {
+        str(habit.get("name", "")).strip().casefold(): habit
+        for habit in user.get("habits", [])
+        if habit.get("active", True)
+    }
+    created = 0
+    completed = 0
+    for day_key, name in parsed:
+        habit = by_name.get(name.casefold())
+        if habit is None:
+            habit = habitflow.add_habit(uid, name)  # type: ignore[arg-type]
+            by_name[name.casefold()] = habit
+            created += 1
+        habit_id = str(habit.get("id"))
+        day = habitflow.get_day(uid, day_key)  # type: ignore[arg-type]
+        bucket = day.setdefault("completed_habits", [])
+        if habit_id in {str(item) for item in bucket}:
+            continue  # already recorded — a re-import adds nothing twice
+        bucket.append(habit_id)
+        day.setdefault("completed_at", {})[habit_id] = datetime.now().isoformat()
+        completed += 1
+
+    # Lifetime counter: never shrinks, and counts exactly the rows just
+    # added (streaks recompute from day records on read — no write needed).
+    stats = user.setdefault("stats", {})
+    stored_total = int(stats.get("habits_completed_total", 0) or 0)
+    stats["habits_completed_total"] = max(stored_total, live_before) + completed
+    habitflow.save_data(habitflow.data)
+    audit_log(
+        habitflow.data,
+        "account.csv_imported",
+        uid,
+        target=uid,
+        summary=f"CSV import: {completed} completions, {created} new habits",
+    )
+    return {"ok": True, "habits": created, "completed": completed, "skipped": skipped}
 
 
 @app.delete("/api/account")

@@ -5,6 +5,7 @@ import {
   attachEmail, deleteAccount, disableTwoFactor, enableTwoFactor, exportAccountData,
   getLinkStatus, getTwoFactorStatus,
   importAccountData,
+  importHabitCsv,
   setupTwoFactor,
   updateMe,
   type LinkStatus, type TwoFactorStatus,
@@ -98,6 +99,10 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   // current habits/history, so it gets the same explicit confirmation as delete.
   const [importPending, setImportPending] = useState<Record<string, unknown> | null>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
+  // The staged CSV behind its own confirm step: import only appends completions,
+  // but it still writes history, so it gets the same two-step flow as restore.
+  const [csvPending, setCsvPending] = useState<string | null>(null)
+  const csvInputRef = useRef<HTMLInputElement>(null)
   const [permission, setPermission] = useState<BrowserPermission>(() => browserNotificationPermission())
   const { message: linkToast, tone: linkToastTone, showToast, dismiss: dismissLinkToast } = useToast()
 
@@ -247,6 +252,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     const file = event.target.files?.[0]
     event.target.value = '' // re-picking the same file must fire change again
     if (!file) return
+    setCsvPending(null) // only one confirm block at a time
     try {
       const parsed: unknown = JSON.parse(await file.text())
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('shape')
@@ -267,6 +273,35 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     } catch (error) {
       flash('err', apiErrorMessage(error, 'بازیابی از فایل ناموفق بود.'))
       setImportPending(null)
+    }
+  }
+
+  /** Read the chosen CSV and stage its raw text behind the confirm step. */
+  async function pickCsvFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = '' // re-picking the same file must fire change again
+    if (!file) return
+    setImportPending(null) // only one confirm block at a time
+    try {
+      setCsvPending(await file.text())
+    } catch {
+      flash('err', 'خواندن فایل CSV ممکن نشد.')
+    }
+  }
+
+  /** Send the staged CSV; the server merges add-only and answers with counts. */
+  async function importCsvData() {
+    if (!csvPending) return
+    try {
+      const result = await importHabitCsv(csvPending)
+      setCsvPending(null)
+      const ignored = result.skipped ? `؛ ${result.skipped} سطر نادیده گرفته شد` : ''
+      flash('ok', `درون‌ریزی انجام شد: ${result.completed} تیک و ${result.habits} عادت جدید${ignored}.`)
+      // App re-reads everything on this event; views refetch when remounted.
+      window.dispatchEvent(new Event('zentra:restored'))
+    } catch (error) {
+      flash('err', apiErrorMessage(error, 'درون‌ریزی CSV ناموفق بود.'))
+      setCsvPending(null)
     }
   }
 
@@ -481,6 +516,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
             onChange={(event) => void pickImportFile(event)} />
         </li>
         <li>
+          <span>درون‌ریزی تیک‌ها از CSV</span>
+          <Button variant="secondary" onClick={() => csvInputRef.current?.click()}><Upload size={14} /> انتخاب فایل CSV</Button>
+          <input ref={csvInputRef} type="file" accept=".csv,text/csv" hidden
+            aria-label="فایل CSV تیک‌ها برای درون‌ریزی"
+            onChange={(event) => void pickCsvFile(event)} />
+        </li>
+        <li>
           <span>حذف دائمی حساب</span>
           <Button variant="ghost" className="settings-danger" onClick={() => setDeleteOpen((value) => !value)}><Trash2 size={14} /> حذف حساب</Button>
         </li>
@@ -490,6 +532,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         <div className="delete-actions">
           <Button variant="secondary" onClick={() => setImportPending(null)}>لغو</Button>
           <Button variant="primary" onClick={() => void restoreData()}>تأیید بازیابی</Button>
+        </div>
+      </div>}
+      {csvPending && <div className="delete-confirm">
+        <p>تیک‌های این فایل به تاریخچهٔ حساب اضافه می‌شوند؛ هیچ داده‌ای حذف یا جایگزین نمی‌شود. ستون‌ها با عنوان انگلیسی date و habit و (اختیاری) done هستند و تاریخ شمسی یا میلادی پذیرفته می‌شود.</p>
+        <div className="delete-actions">
+          <Button variant="secondary" onClick={() => setCsvPending(null)}>لغو</Button>
+          <Button variant="primary" onClick={() => void importCsvData()}>تأیید درون‌ریزی</Button>
         </div>
       </div>}
       {deleteOpen && <div className="delete-confirm">
