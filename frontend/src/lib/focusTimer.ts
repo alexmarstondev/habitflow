@@ -517,4 +517,12 @@ function getSnapshot(): FocusTimerState {
   return state
 }
 
+/**
+ * Non-reactive read of the shared timer, for shell hooks (media keys) that
+ * must not subscribe to the per-second updates `useFocusTimer` delivers.
+ */
+export function getFocusTimerState(): FocusTimerState {
+  return state
+}
+
 export const focusTimerEngineActive = () => engineTimer !== null

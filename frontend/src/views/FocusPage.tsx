@@ -14,6 +14,7 @@ import {
   subscribeFocusCompletion, type AlarmPlayback, type FocusAlarmKey, type FinishedFocusSession,
   getPartReminders, togglePartReminder, setAllPartReminders, dueReminders,
 } from '../lib/focusTimer'
+import { FOCUS_TOGGLE_EVENT } from '../lib/mediaKeys'
 import {
   PENDING_FOCUS_REPORT_KEY, PENDING_FOCUS_SAVE_KEY,
   hasUnsavedFocusDraft, stableSessionId,
@@ -978,6 +979,28 @@ const storageRestoreDone = useRef(false)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
     }
+  }, [])
+
+  // Desktop media keys: pause/resume the running session without leaving the
+  // current view. Marking the event handled (preventDefault) tells the
+  // shell-side handler in lib/mediaKeys.ts to stay out — this page owns the
+  // server session and the interval refs, so doing both would double-pause.
+  // The latest pause/resume live in a ref because both are re-created every
+  // render: the listener stays subscribed once without going stale.
+  const focusToggleHandlers = useRef({ pause, resume })
+  useEffect(() => { focusToggleHandlers.current = { pause, resume } })
+  useEffect(() => {
+    function onFocusToggle(event: Event) {
+      if (phaseRef.current === 'running') {
+        event.preventDefault()
+        void focusToggleHandlers.current.pause()
+      } else if (phaseRef.current === 'paused') {
+        event.preventDefault()
+        void focusToggleHandlers.current.resume()
+      }
+    }
+    window.addEventListener(FOCUS_TOGGLE_EVENT, onFocusToggle)
+    return () => window.removeEventListener(FOCUS_TOGGLE_EVENT, onFocusToggle)
   }, [])
 
   async function confirmFinish() {

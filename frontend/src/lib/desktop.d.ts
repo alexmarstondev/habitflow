@@ -23,6 +23,11 @@ export type ZentraDesktop = {
   closeOverlay: () => void
   /** Restyle the native caption strip (frameless Windows shell) to the active theme. */
   setCaptionStyle?: (color: string, symbolColor: string) => void
+  /** Hardware media keys forwarded by the shell (see lib/mediaKeys.ts). */
+  onMediaKey?: (handler: (key: 'play-pause' | 'next') => void) => () => void
+  /** Start-with-Windows (Electron login item) — desktop only. */
+  getAutostart?: () => Promise<boolean>
+  setAutostart?: (enabled: boolean) => void
 }
 
 declare global {

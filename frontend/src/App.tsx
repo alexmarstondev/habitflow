@@ -10,6 +10,8 @@ import { Sidebar } from './shell/Sidebar'
 import { MOBILE_NAV, NAV_ITEMS, ADMIN_NAV_ITEM, navOwner, type View } from './lib/nav'
 import { ZentraIcon } from './components/ui/ZentraIcon'
 import { IconButton } from './components/ui/IconButton'
+import { Toast } from './components/ui/Toast'
+import { useToast } from './components/ui/useToast'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
@@ -26,6 +28,8 @@ import { PageSkeleton } from './components/ui/PageSkeleton'
 import { updateWithViewTransition } from './lib/viewTransition'
 import { useReminders } from './lib/useReminders'
 import { pushWidgetStats } from './lib/native'
+import { initMediaKeys } from './lib/mediaKeys'
+import { recordToggle, takeLastToggle } from './lib/undo'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -145,6 +149,9 @@ const activeNav = navOwner(view)
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Success/neutral feedback (e.g. the undo shortcut) — failures keep using
+  // the error banner above.
+  const { message: notice, tone: noticeTone, showToast: showNotice, dismiss: dismissNotice } = useToast()
   const [addOpen, setAddOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -328,6 +335,14 @@ const activeNav = navOwner(view)
     return () => window.removeEventListener('zentra:restored', onRestored)
   }, [load])
 
+  // The undo shortcut (Ctrl/Cmd+Shift+Z) changed data server-side — same
+  // refresh contract as a restore, so the dashboard shows the reversed tick.
+  useEffect(() => {
+    const onUndone = () => { void load() }
+    window.addEventListener('zentra:undone', onUndone)
+    return () => window.removeEventListener('zentra:undone', onUndone)
+  }, [load])
+
   // Android home-screen widget: hand over today's counts on every dashboard
   // change (load, toggle, restore). No-op outside the app's WebView — the
   // widget re-reads the API itself every 30 minutes when this never runs.
@@ -378,6 +393,9 @@ const activeNav = navOwner(view)
   // ---- shared focus timer engine (tab title + widget + ringer) ----
   useEffect(() => {
     initFocusTimerEngine()
+    // Hardware media keys: the shell forwards them, this decides radio vs.
+    // focus session (lib/mediaKeys.ts). Unsubscribes on the web — no bridge.
+    const stopMediaKeys = initMediaKeys()
     // A session that expired while the tab was closed is committed here as a
     // draft. FocusPage only flushes drafts when /focus is visited, so without
     // this a user who never went back there would never get it saved.
@@ -386,6 +404,7 @@ const activeNav = navOwner(view)
     window.addEventListener('online', flush)
     window.addEventListener('focus', flush)
     return () => {
+      stopMediaKeys()
       window.removeEventListener('online', flush)
       window.removeEventListener('focus', flush)
     }
@@ -486,6 +505,32 @@ const activeNav = navOwner(view)
       window.clearTimeout(chordTimer)
     }
   }, [navigate])
+
+  // Ctrl/Cmd+Shift+Z: undo the last habit toggle. api.toggleHabit records
+  // every toggle (lib/undo.ts), so this works from any view; each view then
+  // re-reads on `zentra:undone`. Typing contexts stay untouched — their own
+  // undo (text fields) wins.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'z') return
+      const el = e.target as HTMLElement | null
+      if (el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName))) return
+      const entry = takeLastToggle()
+      if (!entry) return
+      e.preventDefault()
+      toggleHabit(entry.id, entry.date)
+        .then(() => {
+          window.dispatchEvent(new Event('zentra:undone'))
+          showNotice('آخرین تیک برداشته شد.', 3000, 'ok')
+        })
+        .catch(() => {
+          recordToggle(entry.id, entry.date) // the undo failed — keep it retryable
+          setError('بازگردانی انجام نشد.')
+        })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showNotice])
 
   async function changeHabit(id: string) {
     if (!dashboard) return
@@ -726,6 +771,8 @@ const activeNav = navOwner(view)
       </header>
 
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={16} /></button>}
+
+      {notice && <Toast message={notice} tone={noticeTone} onDismiss={dismissNotice} />}
 
       {reminderNotice && (
         <button className="reminder-banner" onClick={() => setReminderNotice(null)}>

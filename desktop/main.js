@@ -671,6 +671,15 @@ if (!gotLock) {
         appQuitting = true
         app.quit()
       })
+      // Hardware media keys (play/pause, next track): forwarded to the
+      // renderer, which decides what they control — the radio or the focus
+      // session — see frontend/src/lib/mediaKeys.ts.
+      for (const [accelerator, key] of [['MediaPlayPause', 'play-pause'], ['MediaNextTrack', 'next']]) {
+        const registered = globalShortcut.register(accelerator, () => {
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('zentra:media-key', key)
+        })
+        if (!registered) console.error(`[zentra-desktop] could not register ${accelerator}`)
+      }
       // Radio state/commands flow between the app window and the overlay.
       relay('zentra:radio-state', 'main')
       relay('zentra:radio-command', 'overlay')
@@ -706,6 +715,15 @@ if (!gotLock) {
           console.error('[zentra-desktop] caption restyle failed:', err.message)
         }
       })
+      // Start-with-Windows, driven by the Settings toggle. The registry
+      // entry points at the running exe (the installed copy when packaged);
+      // get answers the toggle's initial state on every Settings open.
+      ipcMain.on('zentra:autostart:set', (event, enabled) => {
+        if (!mainWindow || event.sender !== mainWindow.webContents) return
+        app.setLoginItemSettings({ openAtLogin: Boolean(enabled), path: process.execPath })
+      })
+      ipcMain.handle('zentra:autostart:get', () =>
+        Boolean(app.getLoginItemSettings({ path: process.execPath }).openAtLogin))
       // ZENTRA_OVERLAY=1 opens the overlay at startup (dev/QA convenience —
       // normally the user opens it from the player bar).
       if (process.env.ZENTRA_OVERLAY) createOverlayWindow(baseURL)

@@ -122,7 +122,9 @@ export default function CalendarPage() {
     setSelectedDate((current) => current && next.days.some((row) => row.date === current) ? current : next.today)
   }, [])
 
-  async function loadHistory(days = windowDays) {
+  // useCallback so the undo listener below can depend on it without
+  // re-subscribing on every render — identity changes only with the window.
+  const loadHistory = useCallback(async (days: number = windowDays) => {
     try {
       const next = await getCalendarHistory(days)
       applyHistory(next)
@@ -131,7 +133,8 @@ export default function CalendarPage() {
       console.error('Failed to load calendar history', reason)
       setError('بارگذاری تاریخچه تقویم انجام نشد.')
     }
-  }
+  }, [windowDays, applyHistory])
+
   // Loading is an effect on mount only; the effect does not set state directly.
   useEffect(() => {
     let active = true
@@ -141,6 +144,15 @@ export default function CalendarPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [windowDays, applyHistory])
+
+  // The undo shortcut (Ctrl/Cmd+Shift+Z in App) reversed a toggle
+  // server-side — history rows must be re-read instead of showing the
+  // pre-undo tick.
+  useEffect(() => {
+    const onUndone = () => { void loadHistory() }
+    window.addEventListener('zentra:undone', onUndone)
+    return () => window.removeEventListener('zentra:undone', onUndone)
+  }, [loadHistory])
 
   const rows = useMemo(() => history?.days ?? [], [history?.days])
   const today = history?.today ?? ''

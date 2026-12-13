@@ -77,6 +77,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const [savingName, setSavingName] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() => getReduceMotion())
   const [uiSound, setUiSound] = useState(() => isUiSoundEnabled())
+  // Desktop shell only: start-with-Windows (Electron login item). Stays null
+  // until the bridge answers — and never renders outside the app.
+  const [autostart, setAutostart] = useState<boolean | null>(null)
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
   const [emailInput, setEmailInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
@@ -94,6 +97,16 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     getLinkStatus().then(setLinkStatus).catch(() => setLinkStatus(null))
   }, [])
 
+  useEffect(() => {
+    const bridge = window.zentraDesktop
+    if (!bridge?.getAutostart) return
+    let alive = true
+    void bridge.getAutostart()
+      .then((enabled) => { if (alive) setAutostart(enabled) })
+      .catch(() => undefined)
+    return () => { alive = false }
+  }, [])
+
   function toggleMotion(checked: boolean) {
     applyReduceMotion(checked)
     setReducedMotion(checked)
@@ -102,6 +115,11 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   function toggleSound(checked: boolean) {
     setUiSoundEnabled(checked)
     setUiSound(checked)
+  }
+
+  function toggleAutostart(checked: boolean) {
+    setAutostart(checked)
+    window.zentraDesktop?.setAutostart?.(checked)
   }
 
   /**
@@ -326,6 +344,12 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <div className="toggle-row motion-row">
         <Switch label="نوار کناری جمع‌شده (دسکتاپ)" checked={collapsed} onChange={onCollapseChange} />
       </div>
+      {settingsOnly && autostart !== null && (
+        <div className="toggle-row motion-row">
+          <Switch label="اجرای خودکار زنترا هنگام روشن شدن سیستم" description="پنجره زنترا خودکار باز می‌شود؛ فقط در نسخهٔ ویندوز."
+            checked={autostart} onChange={toggleAutostart} />
+        </div>
+      )}
     </section>}
 
     {/* ---------- Account ---------- */}

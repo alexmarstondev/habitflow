@@ -1,5 +1,6 @@
 import { getTelegramInitData } from './lib/telegram'
 import { askReminderPermission } from './lib/notify'
+import { recordToggle } from './lib/undo'
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim()
 const isLocalApiUrl = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
@@ -375,11 +376,17 @@ export function getNotes(year: number, month: number) {
   return request<NotesResponse>(`/api/notes?year=${year}&month=${month}`)
 }
 
+/**
+ * Every successful toggle is remembered (lib/undo.ts) so the global
+ * Ctrl/Cmd+Shift+Z shortcut can reverse the last one, whichever view issued
+ * it. A failed toggle records nothing — there is no undo for a change that
+ * never happened.
+ */
 export function toggleHabit(habitId: string, date: string) {
   return request<{ completed: boolean }>(
     `/api/habits/${encodeURIComponent(habitId)}/toggle?date=${date}`,
     { method: 'POST' },
-  )
+  ).then((result) => { recordToggle(habitId, date); return result })
 }
 
 export function saveNote(date: string, note: string) {

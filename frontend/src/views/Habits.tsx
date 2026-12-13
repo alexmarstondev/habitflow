@@ -201,6 +201,15 @@ export default function HabitsToday() {
   }
   useEffect(() => { load() }, [])
 
+  // The undo shortcut (Ctrl/Cmd+Shift+Z in App) reversed a toggle
+  // server-side — this view owns its own copy of the dashboard, so it must
+  // re-read instead of showing the pre-undo state.
+  useEffect(() => {
+    const onUndone = () => load()
+    window.addEventListener('zentra:undone', onUndone)
+    return () => window.removeEventListener('zentra:undone', onUndone)
+  }, [])
+
   // Completion micro-feedback: the check glyph pops while the card flashes.
   // Targeted at the SVG — .habit-check itself carries a CSS transform
   // transition + hover scale, so animating it would fight both.

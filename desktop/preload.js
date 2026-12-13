@@ -33,4 +33,9 @@ contextBridge.exposeInMainWorld('zentraDesktop', {
   closeOverlay: () => ipcRenderer.send('zentra:overlay-close'),
   /** Restyle the native caption strip (frameless Windows shell) to the theme. */
   setCaptionStyle: (color, symbolColor) => ipcRenderer.send('zentra:caption-style', { color, symbolColor }),
+  /** Hardware media keys forwarded by the shell (policy lives in the page). */
+  onMediaKey: (handler) => subscribe('zentra:media-key', handler),
+  /** Start-with-Windows (Electron login item), read for the Settings toggle. */
+  getAutostart: () => ipcRenderer.invoke('zentra:autostart:get'),
+  setAutostart: (enabled) => ipcRenderer.send('zentra:autostart:set', enabled),
 })
