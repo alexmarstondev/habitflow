@@ -19,6 +19,7 @@
 'use strict'
 
 const { app, BrowserWindow, dialog, ipcMain, shell, Tray, Menu, globalShortcut, nativeImage } = require('electron')
+const { autoUpdater } = require('electron-updater')
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -469,6 +470,45 @@ function createTray() {
   tray.on('double-click', showMainWindow)
 }
 
+/* ------------------------------------------------------------------
+   Auto-update: packaged builds check the GitHub-releases feed (the
+   `publish` config in package.json → app-update.yml) a few seconds after
+   start, download in the background, and ask before installing. An
+   unpublished feed, no network, or a down release host must never block
+   startup — every failure is logged and swallowed.
+   ------------------------------------------------------------------ */
+function setupAutoUpdate() {
+  if (!app.isPackaged) return
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('error', (err) => {
+    console.error(`[zentra-desktop] update check failed: ${err && err.message ? err.message : err}`)
+  })
+  autoUpdater.on('update-downloaded', (info) => {
+    console.log(`[zentra-desktop] update ${info.version} downloaded`)
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    dialog
+      .showMessageBox(mainWindow, {
+        type: 'info',
+        buttons: ['نصب و راه‌اندازی', 'فعلاً نه'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'به‌روزرسانی Zentra',
+        message: `نسخهٔ ${info.version} دانلود شد`,
+        detail: 'برای نصب، برنامه بسته و دوباره راه‌اندازی می‌شود. اگر الان نصب نکنی، موقع خروج نصب خواهد شد.',
+      })
+      .then(({ response }) => {
+        if (response !== 0) return
+        appQuitting = true
+        autoUpdater.quitAndInstall()
+      })
+      .catch((err) => console.error(`[zentra-desktop] update dialog failed: ${err.message}`))
+  })
+  // Fire-and-forget, delayed so it never races the splash/backend boot.
+  setTimeout(() => {
+    autoUpdater.checkForUpdates().catch(() => { /* already logged via 'error' */ })
+  }, 8000)
+}
+
 /**
  * Optional QA hook: ZENTRA_CAPTURE=<png path> saves a screenshot of each
  * window shortly after it finishes loading, so the desktop build can be
@@ -666,6 +706,7 @@ if (!gotLock) {
       console.log(`[zentra-desktop] READY ${baseURL}`)
       createMainWindow(baseURL, splash)
       createTray()
+      setupAutoUpdate()
       // Ctrl/Cmd+Q quits for real (the window close button only hides).
       globalShortcut.register('CommandOrControl+Q', () => {
         appQuitting = true
