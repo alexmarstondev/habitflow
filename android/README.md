@@ -24,16 +24,20 @@ keeps using the normal browser flow.
 
 ### Signing fingerprint
 
-Debug builds use the CI machine's debug keystore, whose SHA-1 changes between
-runners, so a debug APK cannot be tied to a stable Android OAuth client. Use a
-fixed release keystore for anything that should sign in with Google:
+Debug builds use the committed `app/debug.keystore`, whose SHA-1 is stable but
+is **not** tied to a real OAuth client. The release (**upload**) key lives in
+`android/keystore/zentra-upload.keystore` — gitignored, with the password and
+fingerprint in `android/keystore/CREDENTIALS.txt` (back it up off this
+machine):
 
-```bash
-keytool -list -v -keystore release.keystore -alias zentra
+```
+SHA-1: 8B:FF:83:36:18:76:4A:C6:21:63:1B:2D:82:84:7C:70:9D:37:CF:90
+alias: zentra   valid: 2026-12-14 .. 2054-05-01
 ```
 
-Register that SHA-1, then build a release bundle (see the main docs for the
-signing environment variables).
+Register **that** SHA-1 for the Google Cloud Android OAuth client (package
+`app.zentra`), then set the repo variable `GOOGLE_CLIENT_ID`. See
+`docs/PLAY_CONSOLE.md` §2.
 
 ## Stability notes
 
@@ -52,12 +56,20 @@ signing environment variables).
 
 ## Build
 
-CI: run the `apk` workflow (`.github/workflows/apk.yml`). It produces
-`app-debug.apk` and an AAB as artifacts. The AAB is **unsigned** unless a release
-keystore is provisioned in the runner and these repository secrets are set:
-`ZENTRA_KEYSTORE_FILE` (path to the keystore), `ZENTRA_KEYSTORE_PASSWORD`,
-`ZENTRA_KEY_ALIAS`, `ZENTRA_KEY_PASSWORD`. An unsigned AAB cannot be uploaded to
-Play.
+CI: run the `apk` workflow (`.github/workflows/apk.yml`, manual dispatch). It
+produces `app-debug.apk` (`zentra-apk`) and an AAB (`zentra-aab`) as artifacts.
+The release bundle is **signed with the upload key** when these repository
+secrets are set — they are (since 2026-12-14), and the job log ends with
+`AAB is SIGNED` plus the cert SHA-1 so every run is self-verifying:
+
+- `ZENTRA_KEYSTORE_B64` — base64 of `android/keystore/zentra-upload.keystore`
+  (the workflow decodes it into the runner's temp dir; no keystore file is ever
+  committed or passed around as a path)
+- `ZENTRA_KEYSTORE_PASSWORD`, `ZENTRA_KEY_ALIAS` (`zentra`),
+  `ZENTRA_KEY_PASSWORD`
+
+Without those secrets Gradle still emits an honest **unsigned** AAB, which
+cannot be uploaded to Play. `docs/PLAY_CONSOLE.md` owns the Play-side steps.
 
 ## Native features
 
@@ -74,9 +86,11 @@ Play.
 - **Lifecycle:** cookies are flushed on pause, the WebView is destroyed on
   teardown, and background IO is shut down.
 
-These have **not been compiled or device-tested**: Android SDK/JDK are
-unavailable locally and Google Maven cannot be reached from this environment.
-Treat the first CI build as the verification step.
+Local compilation is done by **CI** (the `apk` workflow): the Android SDK/JDK
+are unavailable in this environment, so every build runs there — verified green
+on 2026-12-14 (run `49313744577`: debug APK + **signed** AAB). What is still
+missing is a **device**: no Android hardware has run this build, so the first
+install on a real phone is the device-verification step.
 
 Local builds need a JDK 17 and Android SDK 34; the project intentionally has no
 committed SDK path.

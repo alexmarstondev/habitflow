@@ -51,7 +51,7 @@ User's call: the Evolution Home is dropped (archived, see Git), and the focus is
 
 1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
 
-Next on this branch, in order: ~~Windows app update~~ (done, step 9) → ~~UI fix pass~~ (done, step 10) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+Next on this branch, in order: ~~Windows app update~~ (done, step 9) → ~~UI fix pass~~ (done, step 10) → ~~Android APK (Play prep)~~ (done, step 11) → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
 
 3. **Desktop trio shipped** (user's feature picks 1–3, 2026-12-13):
    - **Ctrl/Cmd+Shift+Z undo** — `api.toggleHabit` records every *successful* toggle in `lib/undo.ts` (the choke point all four views toggle through); the App-level keydown reverses it, toasts «آخرین تیک برداشته شد.», and dispatches `zentra:undone` — App (dashboard), `HabitsToday` and `CalendarPage` each re-read their own copy. A failed undo re-records (retryable) and shows the error banner; typing contexts (inputs/contentEditable) keep their own undo.
@@ -107,14 +107,26 @@ Next on this branch, in order: ~~Windows app update~~ (done, step 9) → ~~UI fi
 
 2. **Android widget shipped** (the user's untracked WIP, finished and committed): `ZentraWidgetProvider` + `widget_zentra.xml` + `widget_background.xml` + `zentra_widget_info.xml` were lying in `android/` **unwired** — now registered as a `<receiver>` in `AndroidManifest.xml`, fed by a new `@JavascriptInterface updateWidget(completed, total)` on `MainActivity`'s bridge, and the frontend pushes on every dashboard change (`pushWidgetStats` in `lib/native.ts`, effect in `App.tsx`; no-op outside the WebView — the widget also self-refreshes every 30 min via `/api/dashboard` with the WebView's session cookie, and shows «زنترا را باز کن» when there is no data instead of fake numbers). `values/colors.xml` gained `zentra_muted` (the layout referenced a colour that didn't exist — the build would have failed). New `nativeWidget.test.ts` (+2) → **276 tests**.
 
+11. **Android Play prep shipped** (ordered step, 2026-12-14): the queue's "Android APK" item split into what CI can prove and only what Google can grant.
+    - **CI is the build** (no local JDK/SDK): `.github/workflows/apk.yml` ran twice on `main` — `49312458862` proved the widget-era code compiles (first build since 2026-12-05), `49313744577` proved **signing**: a new materialize step decodes the `ZENTRA_KEYSTORE_B64` secret into `$RUNNER_TEMP` and exports `ZENTRA_KEYSTORE_FILE` through `$GITHUB_ENV` (the old workflow passed a *path* secret that never created a file on the runner, so the AAB could only ever have been unsigned), then a verify step greps `jarsigner -verify` and prints `AAB is SIGNED` + the cert SHA-1 — the run log is self-verifying. `setup-java` bumped v4 → v5 (deprecation annotation); artifacts `zentra-apk` (debug) + `zentra-aab` (release).
+    - **Upload keystore generated**: `android/keystore/zentra-upload.keystore` (PKCS12, alias `zentra`, valid 2026-12-14 → 2054-05-01) — **gitignored** (`android/.gitignore` gained `keystore/`; verified `git status` clean), password + fingerprint + backup warning in `android/keystore/CREDENTIALS.txt`. Four GitHub secrets set: `ZENTRA_KEYSTORE_B64`, `ZENTRA_KEYSTORE_PASSWORD`, `ZENTRA_KEY_ALIAS`, `ZENTRA_KEY_PASSWORD`. SHA-1 **`8B:FF:83:36:18:76:4A:C6:21:63:1B:2D:82:84:7C:70:9D:37:CF:90`** — the value the Google Cloud **Android** OAuth client must register. That client and the repo variable `GOOGLE_CLIENT_ID` are deliberately *not* set yet: without the matching SHA-1 the native Credential Manager flow would fail, so builds keep the working browser login.
+    - **Checklist for the user**: `docs/PLAY_CONSOLE.md` — $25 account creation (individual vs organization + identity verification, and the *confirm-at-signup* closed-test rule of ≥12 testers × 14 days for new personal accounts), app creation with the permanent package **`app.zentra`** (if Play says the namespace is taken, tell us *before* any upload), Play App Signing, internal → closed → production, Data safety / content rating / privacy policy / app access (reviewers use **guest mode** — no test password), plus what we still owe before submission (§4): a public privacy policy page, store-listing copy + assets (Playwright 1080×1920 screenshots), Data-safety answers drafted from `DATA_INVENTORY.md`.
+    - `android/README.md` rewritten where it was stale: the B64 secret flow, the real SHA-1 and keystore custody, and "CI compiles it, a real phone is still untested" (the old text claimed CI had never built it).
+    - Gates: lint 0 / build 0 / **320** frontend / **584** backend.
+
 ## Queue (next, in order)
 
 - ~~UI fix pass~~ — **done** (shipped #10 above).
-- **Next up: Android APK** (Play Console account does not exist yet — user must create it, $25; technical prep AAB/signing/checklist on our side).
-- Then, per the user's order: appearance pass (rest of it) → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site (+ `latest.yml`/blockmap so auto-update works — see step 9). Never claim code signing.
+- ~~Android APK (Play prep)~~ — **done** (shipped #11 above): signed AAB in CI, upload keystore + 4 GitHub secrets, `docs/PLAY_CONSOLE.md`.
+- **Next up: appearance pass** (rest of it, per the user's order).
+- Then: Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site (+ `latest.yml`/blockmap so auto-update works — see step 9). Never claim code signing.
+- **Play listing sub-step** (its own step, whenever the user's Play account exists — it does not block the order above): public privacy policy page, store-listing copy + assets, Data safety / content-rating drafts — `docs/PLAY_CONSOLE.md` §4.
 - Railway volume attach (blocked, see below).
 
 ## Blocked — needs the user
+
+- **Play developer account** — $25, identity verification, only the user can create it (`docs/PLAY_CONSOLE.md` §1). Everything on our side for the first upload is ready.
+- **Google Cloud Android OAuth client** (package `app.zentra` + upload-key SHA-1 `8B:FF:…:90`, §2) → then set repo variable `GOOGLE_CLIENT_ID`; until then CI builds keep the browser login flow (deliberate).
 
 - **Railway volume attach** (the root cause of data/login loss on updates: `production.py` re-seeds `/data` from the image every deploy when no volume is attached). `railway login` timed out 3× — needs the user to click Authorize promptly on the next relaunch. Then attach a volume at `/data` and verify persistence across a deploy.
 - **Google login** completion needs the user's 2FA approval (security key number 42, Redmi Note 11 Pro).
