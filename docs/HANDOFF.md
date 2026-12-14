@@ -1,6 +1,6 @@
 # HANDOFF — ZENTRA (habitflow)
 
-> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-13, on `feat/alpha2` (cut from `main` at `f0dae1a`).
+> The single state file for whoever works on this repo next. Read it before you touch anything; update it in the same step you push, so it never lies. The rules (push-after-step, gates, release approval) live in `AGENTS.md`. Last updated: 2026-12-14, on `feat/alpha2` (cut from `main` at `f0dae1a`).
 
 ## What this is
 
@@ -9,7 +9,7 @@ ZENTRA — a habit / focus / checklist / nutrition app. React + Vite + TS (RTL P
 ## Git
 
 - Active branch **`feat/alpha2`**, pushed after every step. Remote `https://github.com/arshamsarlak-web/habitflow.git` (redirects to **`alexmarstondev/habitflow`** — the user renamed the GitHub account; `gh` CLI authed as `arshamsarlak-web`).
-- Public repo. Railway auto-deploys `main` — nothing merges there without the user's say-so.
+- Public repo. Railway auto-deploys `main` — per the user's standing instruction (2026-12-14), every green step is merged to `main` and pushed so the user sees it on Railway.
 - Branches: `chore/alpha-readiness-audit` (parked, 3 commits pushed, PR #4); `feat/zentra-evolution-home` **archived** at tag `archive/evolution-home` (4 commits) — the user reviewed the 3D Evolution Home and rejected it («ugly and useless»): Home is back to the card layout from `main`, the branch is kept only as an archive, do not revive it without a new ask.
 
 ## Shipped this batch (2026-12-09, in order)
@@ -41,17 +41,17 @@ User's 2026-12-09 second feedback round (4 complaints):
 4. ~~Settings has no real controls, mostly links~~ — **done** (shipped #10): appearance gallery + switches on the main page, inline display-name edit, inert privacy/security cards removed.
 5. ~~Home page polish, especially mobile~~ — **done** (shipped #11): the hero void was `justify-items:start` shrink-wrapping `.hero-copy` to 131px of 304px at ≤620px; now full-width bars/stats, auto-fit statblocks.
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
-7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). Backlog now: **i18n** (autostart / media keys / Ctrl+Shift+Z shipped as the desktop trio, 2FA as `feat/alpha2` step 4, offline queue as step 5, CSV import as step 6; Android widget shipped as `feat/alpha2` step 2).
+7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). ~~i18n~~ — **all five `feat/alpha2` feature picks now shipped** (desktop trio `de0897b`, 2FA `023e17b`, offline queue `5bf4cd8`, CSV import `5f7d0c7`, i18n as step 7 below; Android widget shipped as `feat/alpha2` step 2).
 
 ## In flight — `feat/alpha2` (user's 2026-12-12/13 direction)
 
 User's call: the Evolution Home is dropped (archived, see Git), and the focus is **the features they asked for + the desktop app + the Android APK + a direct download link on the site** («anyone who clicks it downloads instantly», explicitly *not* a link to the GitHub page).
 
-**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → ~~2FA~~ → ~~offline queue~~ → ~~CSV import~~ → i18n.
+**Order set by the user on 2026-12-13: features → Windows app update (its «vip» desktop conveniences) → Android APK → appearance pass → Telegram bot.** Feature picks (all five, taken in this order): ~~desktop trio~~ → ~~2FA~~ → ~~offline queue~~ → ~~CSV import~~ → ~~i18n~~ — **all shipped**.
 
 1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
 
-Next on this branch, in order: i18n → **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+Next on this branch, in order: **Windows app update** (VIP desktop conveniences + fresh installer) → Android APK → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
 
 3. **Desktop trio shipped** (user's feature picks 1–3, 2026-12-13):
    - **Ctrl/Cmd+Shift+Z undo** — `api.toggleHabit` records every *successful* toggle in `lib/undo.ts` (the choke point all four views toggle through); the App-level keydown reverses it, toasts «آخرین تیک برداشته شد.», and dispatches `zentra:undone` — App (dashboard), `HabitsToday` and `CalendarPage` each re-read their own copy. A failed undo re-records (retryable) and shows the error banner; typing contexts (inputs/contentEditable) keep their own undo.
@@ -79,11 +79,20 @@ Next on this branch, in order: i18n → **Windows app update** (VIP desktop conv
    - **QA (Playwright `qa_csv.mjs` in temp)**: register → Settings → stage → لغو sends nothing → confirm → toast «درون‌ریزی انجام شد: 2 تیک و 1 عادت جدید.» → export shows 2025-12-11/12 completions from the Jalali rows, the missing habit was created, `display_name` untouched, stat=2 → re-import «0 تیک و 0 عادت جدید.» with no duplicates. **PASS**.
    - Note: uvicorn on :8000 runs without `--reload` — restart it after backend edits (the catch-all `@app.get("/{path:path}")` makes a stale server answer POST 405 instead of 404).
 
+7. **i18n — English UI shipped** (feature pick 5, 2026-12-14):
+   - **Architecture (no source rewrites)**: Persian stays the source of truth in the DOM; English is a runtime overlay. `extract_strings.mjs` (temp) pulled every Persian literal from `frontend/src` → **1,700 keys** (quoted / JSX-normalized / template / fragment-with-parent), translated by 8 parallel chunks, merged by `merge_i18n.mjs` (validates identical key sets per chunk, no Persian in values unless `value===key`, slot multiset + newline preservation, no hex, no added emoji) into **`frontend/src/i18n/en.ts`** — **1,702 entries** incl. 2 extras the extractor can't see (`Zentra | کنترل روزانه` title, `زبان انگلیسی`). Ships as a **lazy chunk** (`en-*.js`, 114 kB / 37 kB gzip) imported only in English mode.
+   - **`i18n/runtime.ts`**: `getLang/setLang/switchLang` (persist `zentra_lang_v1` + reload — Persian is the source, so there is nothing to translate back), `startI18n()` observes `body` **before** the dict loads (childList/subtree/characterData + `aria-label`/`placeholder`/`title`/`alt`/`dir` attributes) and does a full pass when the dict lands; match order exact → whitespace-preserving trimmed → `{n}`-pattern regex over the whole text node (**global** replace — the first test run caught a non-global `String.replace` filling only slot 0). Hardcoded `dir="rtl"` flips to `ltr`; `document.title` translated (the focus timer's `Focus`/`Zentra` titles are language-neutral).
+   - **Boot**: `main.tsx` calls `void startI18n()` before React's first frame; `index.html` has a pre-paint script mirroring lang/dir from localStorage so English never flashes RTL.
+   - **Settings → ظاهر**: one `Switch` **«زبان انگلیسی»** — the user rejected the first version (two-button radiogroup) as over-complicated; it now sits in the same `.toggle-row` as its siblings. Clicking persists and reloads.
+   - **Boot-perf bug found & fixed en route** (pre-existing, exactly the «UI is buggier than it looks» class): `telegram-web-app.js` was `defer` **before** the app module, so React waited for it — an unreachable telegram.org held **every load ~21 s** (perf timeline: `domInteractive: 17 ms`, `loadEvent: 21113 ms`, React chunks fetched at 23.4 s; the QA timeouts were this, not i18n). Now `async` — the app already polls `window.Telegram` 20×120 ms at startup. Loads are instant again.
+   - Tests: +9 (`i18n.test.tsx`: fa default + `fa/rtl` doc stamp, switch row + off-by-default, persistence, en `ltr` stamp, text/attribute/whitespace/`dir`/title translation, observer on newly added nodes, `{n}` fill, contract keys verbatim) → **320**. QA (`qa_i18n.mjs`): fa/rtl baseline → switch → en/ltr + sidebar fully translated + 0 `dir="rtl"` islands + footer `تقدیم به M 💜` visible verbatim + switch translated/on → Home screenshot → back to fa/rtl. **PASS**.
+   - **Accepted gaps** (documented, not bugs): backend error strings stay Persian (backend not extracted); Jalali/Persian date formatting stays in en mode; user-entered text that exactly equals a dict key could translate cosmetically; 2 HTML-blob keys never match DOM text.
+
 2. **Android widget shipped** (the user's untracked WIP, finished and committed): `ZentraWidgetProvider` + `widget_zentra.xml` + `widget_background.xml` + `zentra_widget_info.xml` were lying in `android/` **unwired** — now registered as a `<receiver>` in `AndroidManifest.xml`, fed by a new `@JavascriptInterface updateWidget(completed, total)` on `MainActivity`'s bridge, and the frontend pushes on every dashboard change (`pushWidgetStats` in `lib/native.ts`, effect in `App.tsx`; no-op outside the WebView — the widget also self-refreshes every 30 min via `/api/dashboard` with the WebView's session cookie, and shows «زنترا را باز کن» when there is no data instead of fake numbers). `values/colors.xml` gained `zentra_muted` (the layout referenced a colour that didn't exist — the build would have failed). New `nativeWidget.test.ts` (+2) → **276 tests**.
 
 ## Queue (next, in order)
 
-- Per the user's 2026-12-13 order: **i18n** (the last feature pick) → **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** → appearance pass → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing.
+- Per the user's 2026-12-13 order (all five feature picks now shipped): **Windows app update** (VIP desktop conveniences + fresh installer) → **Android APK** (Play Console account does not exist yet — user must create it, $25; technical prep AAB/signing/checklist on our side) → appearance pass (incl. the approved **«چشم شکار» Manhunt 2 theme**: original SVG eye, `manhunt` id, theme-card + login watermark) → Telegram bot → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site. Never claim code signing. Also queued from the user's 2026-12-14 UI complaints: radio overlay/station list stuck at the bottom (user confirmed overlay/list), sidebar too wide + categories should go from the left nav (flat list only), footer `تقدیم به M 💜` must always be visible, habit categories to fix, calorie counter → mark **beta**.
 - Railway volume attach (blocked, see below).
 
 ## Blocked — needs the user
@@ -105,7 +114,7 @@ Next on this branch, in order: i18n → **Windows app update** (VIP desktop conv
 
 ## Gates (exact commands)
 
-- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**311** tests on `feat/alpha2`; 273 on `main`).
+- Frontend: `npm run lint` → `npm run build` → `npx vitest run --testTimeout=30000 --maxWorkers=2` (**320** tests on `feat/alpha2`; 273 on `main`).
 - Backend: `python -m pytest backend/tests --basetemp=<fresh dir>` (**582** tests).
 - Hex budgets (enforced by `frontend/src/test/designSystem.test.ts`): CSS `App.css:4`, `themes.css:823`, `themes.atmosphere.css:19`, `views/Dashboard.css:8`, `ui.css:5`, `views/Profile.css:2` (+ any file listed there). TS: `App.tsx:2`, `LoginView.tsx:4`, HabitWizard 8, habitCategories 6, habitIcons 12, telegram 1, theme 72, ActivityPage 5 — **every other file must be 0 hex**. New UI must not use emoji-as-icon, native select/date/checkbox, or bare-dash stats.
 
@@ -113,7 +122,7 @@ Next on this branch, in order: i18n → **Windows app update** (VIP desktop conv
 
 - `focusRedesign.test.tsx` "computes the review exactly" intermittently fails in a full-suite run — do not weaken it.
 - PyInstaller exits 1 after "Build complete!" — the artifact check (not the exit code) is the gate.
-- `telegram.org/js/telegram-web-app.js` times out in this network; the app handles it via a 20×120ms poll → `outside`. Relevant for the Iran self-host audit.
+- `telegram.org/js/telegram-web-app.js` times out in this network; the app handles it via a 20×120ms poll → `outside`. Since i18n step 7 the script tag is `async` (was `defer`, which blocked React ~21 s per load), so the timeout no longer delays boot. Relevant for the Iran self-host audit.
 
 ## Release state
 

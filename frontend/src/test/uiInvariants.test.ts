@@ -105,6 +105,9 @@ describe('shared UI invariants', () => {
       '/src/lib/theme.ts': /emoji:/,
       '/src/shell/Sidebar.tsx': /تقدیم به M/,
       '/src/views/Profile.tsx': /AVATAR_ICON_CHOICES/,
+      // The English dictionary carries the dedication verbatim (it is contract
+      // copy, not an icon); that is the only in-range emoji it may contain.
+      '/src/i18n/en.ts': /تقدیم به M/,
     }
     const emoji = /[\u{1F300}-\u{1FAFF}]/u
     const offenders: string[] = []

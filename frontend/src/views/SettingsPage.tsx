@@ -11,6 +11,7 @@ import {
   type LinkStatus, type TwoFactorStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
+import { getLang, switchLang } from '../i18n/runtime'
 import { browserNotificationPermission, requestBrowserNotificationPermission, type BrowserPermission } from '../lib/notify'
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import type { View } from '../lib/nav'
@@ -104,6 +105,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const [csvPending, setCsvPending] = useState<string | null>(null)
   const csvInputRef = useRef<HTMLInputElement>(null)
   const [permission, setPermission] = useState<BrowserPermission>(() => browserNotificationPermission())
+  // Language choice — persisted by i18n/runtime; switching reloads, so a fresh
+  // read is enough (no state to keep in sync).
+  const lang = getLang()
   const { message: linkToast, tone: linkToastTone, showToast, dismiss: dismissLinkToast } = useToast()
 
   useEffect(() => {
@@ -447,6 +451,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       </div>
       <div className="toggle-row motion-row">
         <Switch label="نوار کناری جمع‌شده (دسکتاپ)" checked={collapsed} onChange={onCollapseChange} />
+      </div>
+      <div className="toggle-row motion-row">
+        <Switch label="زبان انگلیسی" checked={lang === 'en'} onChange={(on) => switchLang(on ? 'en' : 'fa')} />
       </div>
       {settingsOnly && autostart !== null && (
         <div className="toggle-row motion-row">

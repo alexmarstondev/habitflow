@@ -36,9 +36,20 @@
           document.documentElement.style.colorScheme = lightThemes.has(selected) ? 'light' : 'dark'
           document.querySelector('meta[name="theme-color"]').content = lightThemes.has(selected) ? '#f7fbf4' : '#0b0b0d'
         } catch {}
+        // Language: mirror i18n/runtime.ts applyLangMeta pre-paint so an
+        // English session never flashes RTL before React mounts.
+        try {
+          if (localStorage.getItem('zentra_lang_v1') === 'en') {
+            document.documentElement.lang = 'en'
+            document.documentElement.dir = 'ltr'
+          }
+        } catch {}
       })()
     </script>
-    <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- async, never defer: a defer script ahead of the app module makes React
+         wait for it, so an unreachable telegram.org (~21s timeout) held the
+         whole boot hostage. The app polls for window.Telegram at startup. -->
+    <script async src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
     <div id="root"></div>

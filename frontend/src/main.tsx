@@ -19,10 +19,14 @@ import { queryClient } from './queryClient'
 import { initializeTelegram } from './lib/telegram'
 import { initAppearance } from './lib/theme'
 import { initUiSound } from './lib/uiSound'
+import { startI18n } from './i18n/runtime'
 
 initAppearance()
 initUiSound()
 initializeTelegram()
+// Language: fa is the source (no-op beyond <html lang/dir>); en starts the
+// DOM translation layer before React commits its first frame.
+void startI18n()
 
 // The desktop shell (Electron) hides the native titlebar: the app's topbar
 // becomes the window's drag region and reserves the caption-button strip.
