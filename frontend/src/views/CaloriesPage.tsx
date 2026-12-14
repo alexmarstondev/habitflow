@@ -10,6 +10,7 @@ import { Select } from '../components/ui/Select'
 import { DateField } from '../components/ui/DateField'
 import { macroInsight } from '../lib/macroInsight'
 import { Button } from '../components/ui/Button'
+import { Badge } from '../components/ui/Badge'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Modal } from '../components/ui/Modal'
@@ -290,7 +291,7 @@ export default function CaloriesPage() {
 
   return <div className="page-view nutrition-page">
      <header className="page-header nutrition-header">
-        <div><span className="section-label">NUTRITION BETA</span><h1>سفرهٔ <em>{day.date === localDateKey() ? 'امروز' : toFaDigits(day.date)}</em></h1><p className="page-sub">ثبت سریع غذای ایرانی، بدون محاسبه‌های پیچیده.</p></div>
+        <div><span className="section-label">NUTRITION</span> <Badge tone="accent" className="nutrition-beta">Beta</Badge><h1>سفرهٔ <em>{day.date === localDateKey() ? 'امروز' : toFaDigits(day.date)}</em></h1><p className="page-sub">ثبت سریع غذای ایرانی، بدون محاسبه‌های پیچیده.</p></div>
         <div className="nutrition-header-actions"><div className="nutrition-date-nav"><button onClick={() => void navigateDay(-1)} aria-label="روز قبل"><ChevronRight size={16} /></button><DateField className="nutrition-date-field" value={day.date} max={localDateKey()} onChange={(value) => void chooseDate(value)} /><button onClick={() => void navigateDay(1)} disabled={day.date >= localDateKey()} aria-label="روز بعد"><ChevronRight size={16} /></button></div><button className="btn secondary" onClick={() => setTargetsOpen((open) => !open)}><Sparkles size={16} /> هدف‌های امروز</button></div>
      </header>
 

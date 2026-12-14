@@ -4,7 +4,7 @@ import { BrandMark } from '../components/Brand'
 import { Avatar } from '../components/ui/Avatar'
 import { ZentraIcon } from '../components/ui/ZentraIcon'
 import { toFaDigits } from '../lib/format'
-import { NAV_SECTIONS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
+import { NAV_ITEMS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
 
 /**
  * A premium application sidebar, not a list of links.
@@ -13,12 +13,15 @@ import { NAV_SECTIONS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
  * - One active indicator that *moves* between items (Motion's shared-layout
  *   `layoutId`) instead of a hard border on whichever button happens to be
  *   active. Moving is what makes the nav feel like one surface.
- * - Group titles are quiet and only carry information; the account section
- *   no longer repeats destinations (the identity block IS the profile door).
+ * - Flat list, no group titles: the titles (پیگیری/بینش‌ها/…) duplicated
+ *   structure without carrying information, and they cost vertical space the
+ *   nine destinations needed more.
  * - Nine destinations, not sixteen — see NAV_SECTIONS for where the rest live.
  * - The collapse control is a seam pill anchored to the sidebar itself
  *   (vertically centred, half over the edge), not a stray dot in the corner.
  * - Collapsed state is a first-class layout, not a hidden-label state.
+ * - The footer «تقدیم به M 💜» renders in BOTH states: it must always be
+ *   visible (user contract), so it is not gated behind `!collapsed`.
  */
 type SidebarProps = {
   view: View
@@ -40,9 +43,7 @@ export function Sidebar({
   // The merged challenges/achievements page has one entry, so the entry lights
   // up for both of its tabs.
   const active = navOwner(view)
-  const sections = isAdmin
-    ? [...NAV_SECTIONS, { items: [ADMIN_NAV_ITEM] }]
-    : NAV_SECTIONS
+  const items = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
 
   const displayName = (name ?? '').trim()
   const firstName = displayName ? displayName.split(/\s+/)[0] : ''
@@ -101,48 +102,41 @@ export function Sidebar({
       ) : null}
 
       <nav className="sidebar-nav">
-        {sections.map((section, idx) => (
-          <div className="nav-group" key={section.title ?? `sec-${idx}`}>
-            {section.title && !collapsed && (
-              <div className="nav-group-title">{section.title}</div>
-            )}
-            {section.items.map(({ view: key, icon, label }) => {
-              const isActive = active === key
-              return (
-                <button
-                  key={key}
-                  className={`side-item ${isActive ? 'active' : ''}`}
-                  onClick={() => onNavigate(key)}
-                  data-tooltip={label}
-                  aria-current={isActive ? 'page' : undefined}
-                >
-                  {/* One indicator that slides between items rather than a
-                      border that blinks on and off. */}
-                  {isActive && (
-                    <motion.span
-                      layoutId="sidebar-active"
-                      className="side-item-active"
-                      aria-hidden="true"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    />
-                  )}
-                  <ZentraIcon name={icon} size={17} />
-                  {/* The label stays in the DOM even when the rail collapses
-                      (as screen-reader-only text) — otherwise icon-only buttons
-                      have NO accessible name at all (Lighthouse button-name). */}
-                  <span className={collapsed ? 'sr-only' : undefined}>{label}</span>
-                </button>
-              )
-            })}
-          </div>
-        ))}
+        {items.map(({ view: key, icon, label }) => {
+          const isActive = active === key
+          return (
+            <button
+              key={key}
+              className={`side-item ${isActive ? 'active' : ''}`}
+              onClick={() => onNavigate(key)}
+              data-tooltip={label}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              {/* One indicator that slides between items rather than a
+                  border that blinks on and off. */}
+              {isActive && (
+                <motion.span
+                  layoutId="sidebar-active"
+                  className="side-item-active"
+                  aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                />
+              )}
+              <ZentraIcon name={icon} size={17} />
+              {/* The label stays in the DOM even when the rail collapses
+                  (as screen-reader-only text) — otherwise icon-only buttons
+                  have NO accessible name at all (Lighthouse button-name). */}
+              <span className={collapsed ? 'sr-only' : undefined}>{label}</span>
+            </button>
+          )
+        })}
       </nav>
 
-      {!collapsed && (
-        <div className="sidebar-foot">
-          <span className="sf-text">تقدیم به M 💜</span>
-        </div>
-      )}
+      {/* Always rendered — collapsed or not. The footer is a product contract
+          («تقدیم به M 💜» stays visible), not a state of the nav. */}
+      <div className="sidebar-foot">
+        <span className="sf-text">تقدیم به M 💜</span>
+      </div>
     </aside>
   )
 }

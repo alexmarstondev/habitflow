@@ -4,6 +4,12 @@
    deterministic over any scrolled content.
    ============================================================ */
 
+/* Single source of truth for the bar's height: the shell's sidebar stops
+   above it (os.css) so the footer never hides underneath. */
+:root {
+  --rp-bar-h: 66px;
+}
+
 .rp-bar {
   position: fixed;
   inset-inline: 0;
@@ -13,7 +19,7 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--sp-16);
-  height: 66px;
+  height: var(--rp-bar-h);
   padding: 0 var(--sp-20);
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -347,6 +353,9 @@ html[data-window='overlay'] body {
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--ink) 70%, transparent);
+  /* Frameless window: the card IS the drag handle, otherwise the overlay is
+     pinned to the corner with no way to move it. Controls opt out below. */
+  -webkit-app-region: drag;
 }
 
 .ro-art {
@@ -386,6 +395,7 @@ html[data-window='overlay'] body {
   align-items: center;
   gap: 4px;
   flex: none;
+  -webkit-app-region: no-drag;
 }
 
 .ro-controls .rp-play {
@@ -404,6 +414,7 @@ html[data-window='overlay'] body {
   border: 1px solid var(--line);
   border-radius: 50%;
   cursor: pointer;
+  -webkit-app-region: no-drag;
 }
 
 .ro-close:hover {

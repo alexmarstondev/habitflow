@@ -582,17 +582,15 @@ const activeNav = navOwner(view)
       // Pass the optional fields through: this path (FAB / topbar wizard) used
       // to drop description, goal AND reminder entirely — a یادآوری typed into
       // the wizard silently never reached the server, so nothing could fire.
-      const created = await createHabit(value.name.trim(), value.schedule, value.icon || undefined, value.color || undefined, {
+      const category = value.category === 'custom' && value.customCategory.trim()
+        ? `custom:${value.customCategory.trim()}`
+        : value.category
+      await createHabit(value.name.trim(), value.schedule, value.icon || undefined, value.color || undefined, {
         ...(value.description ? { description: value.description } : {}),
         ...(value.goal ? { goal: value.goal } : {}),
         ...(value.reminder ? { reminder: value.reminder } : {}),
+        ...(category ? { category } : {}),
       })
-      if (created?.id) {
-        const key = 'habitflow-habit-categories-v1'
-        const existing = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, string>
-        existing[created.id] = value.category === 'custom' && value.customCategory.trim() ? `custom:${value.customCategory.trim()}` : value.category
-        localStorage.setItem(key, JSON.stringify(existing))
-      }
       setAddOpen(false)
       await load()
     } catch (addError) {
@@ -828,6 +826,11 @@ const activeNav = navOwner(view)
           <Suspense fallback={<PageSkeleton title stats />}>{currentView()}</Suspense>
         </div>
       </main>
+      {/* Mobile hides the sidebar entirely, so the contract footer lives here
+          too: same text, end of content, clear of the fixed bars. */}
+      <div className="sidebar-foot mobile-only">
+        <span className="sf-text">تقدیم به M 💜</span>
+      </div>
       <FocusWidget onNavigate={navigate} />
     </div>
 

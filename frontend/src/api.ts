@@ -75,6 +75,8 @@ export type Habit = {
   description?: string
   goal?: string
   reminder?: string
+  /** Server-stored category value (health/learning/… or custom:<name>). */
+  category?: string
 }
 
 export type HabitSchedule = {
@@ -337,7 +339,7 @@ export const startTelegramLogin = () =>
 export const getTelegramLoginStatus = (requestId: string) =>
   request<TelegramLoginStatus>(`/api/auth/telegram/status?request_id=${encodeURIComponent(requestId)}`)
 
-export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string, extra?: { description?: string; goal?: string; reminder?: string }) {
+export function createHabit(name: string, schedule?: HabitSchedule, icon?: string, color?: string, extra?: { description?: string; goal?: string; reminder?: string; category?: string }) {
   // The save click is the only user gesture that can raise the permission
   // prompt — ask here so every create path (FAB wizard, Habits page, future
   // callers) honours a reminder the moment it is written.
@@ -351,9 +353,9 @@ export function createHabit(name: string, schedule?: HabitSchedule, icon?: strin
 export const getHabits = () =>
   request<{ habits: HabitWithSchedule[] }>('/api/habits')
 
-export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string }) => {
+export const updateHabit = (habitId: string, payload: { name?: string; schedule?: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string; category?: string }) => {
   askReminderPermission(payload.reminder)
-  return request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string } }>(
+  return request<{ ok: boolean; habit: { id: string; name: string; schedule: HabitSchedule; icon?: string; color?: string; description?: string; goal?: string; reminder?: string; category?: string } }>(
     `/api/habits/${encodeURIComponent(habitId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },
   )

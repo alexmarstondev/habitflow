@@ -1239,7 +1239,7 @@ def add_habit(user_id: int, name: str, schedule: Optional[dict] = None, **extra)
     if schedule is not None:
         habit["schedule"] = schedule
 
-    for key in ("icon", "color", "description", "goal", "reminder"):
+    for key in ("icon", "color", "description", "goal", "reminder", "category"):
         val = extra.pop(key, None)
         if val is not None:
             habit[key] = val
@@ -1287,6 +1287,7 @@ def update_habit(
     description: Optional[str] = None,
     goal: Optional[str] = None,
     reminder: Optional[str] = None,
+    category: Optional[str] = None,
 ) -> Optional[dict]:
     habit = find_habit(user_id, habit_id)
     if habit is None:
@@ -1306,6 +1307,8 @@ def update_habit(
         habit["goal"] = goal
     if reminder is not None:
         habit["reminder"] = reminder
+    if category is not None:
+        habit["category"] = category
 
     save_data(data)
     return habit

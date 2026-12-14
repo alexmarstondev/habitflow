@@ -1,5 +1,6 @@
 ﻿.nutrition-page{display:grid;gap: var(--sp-24)}
 .nutrition-header{margin-bottom: 0}
+.nutrition-beta{margin-inline-start: var(--sp-6)}
 .nutrition-header h1 em{font-style:normal;color:var(--accent-bright)}
 .nutrition-skeleton{min-height:420px}
 .nutrition-targets{display:grid;grid-template-columns:1.3fr repeat(4,minmax(100px,1fr)) auto;align-items:end;gap: var(--sp-12);padding: var(--sp-18);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}

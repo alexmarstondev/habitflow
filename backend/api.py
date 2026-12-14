@@ -74,6 +74,9 @@ class HabitPayload(BaseModel):
     description: str = Field(default="", max_length=120)
     goal: str = Field(default="", max_length=80)
     reminder: str = Field(default="", max_length=5)
+    # Client-side category registry values (health/learning/… or custom:<name>).
+    # Stored server-side so web and desktop share one categorisation.
+    category: str = Field(default="", max_length=80)
 
 
 class HabitUpdatePayload(BaseModel):
@@ -84,6 +87,7 @@ class HabitUpdatePayload(BaseModel):
     description: str | None = Field(default=None, max_length=120)
     goal: str | None = Field(default=None, max_length=80)
     reminder: str | None = Field(default=None, max_length=5)
+    category: str | None = Field(default=None, max_length=80)
 
 
 class HabitArchivePayload(BaseModel):
@@ -4019,6 +4023,7 @@ def get_habits(user_id: Optional[int] = Query(default=None), authorization: Opti
         "description": habit.get("description", ""),
         "goal": habit.get("goal", ""),
         "reminder": habit.get("reminder", ""),
+        "category": habit.get("category", ""),
     }
         try:
             row["period"] = period_progress(habit, user.get("days", {}), today)
@@ -4047,6 +4052,7 @@ def create_habit(payload: HabitPayload, user_id: Optional[int] = Query(default=N
         description=payload.description.strip()[:120] or None,
         goal=payload.goal.strip()[:80] or None,
         reminder=payload.reminder.strip()[:5] or None,
+        category=payload.category.strip()[:80] or None,
     )
 
 
@@ -4070,6 +4076,7 @@ def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[in
         description=payload.description.strip()[:120] if payload.description is not None else None,
         goal=payload.goal.strip()[:80] if payload.goal is not None else None,
         reminder=payload.reminder.strip()[:5] if payload.reminder is not None else None,
+        category=payload.category.strip()[:80] if payload.category is not None else None,
     )
     if updated is None:
         raise HTTPException(status_code=404, detail="عادت پیدا نشد.")
@@ -4079,7 +4086,8 @@ def patch_habit(habit_id: str, payload: HabitUpdatePayload, user_id: Optional[in
                                   "color": updated.get("color", ""),
                                   "description": updated.get("description", ""),
                                   "goal": updated.get("goal", ""),
-                                  "reminder": updated.get("reminder", "")}}
+                                  "reminder": updated.get("reminder", ""),
+                                  "category": updated.get("category", "")}}
 
 
 @app.post("/api/habits/{habit_id}/archive")

@@ -51,9 +51,9 @@ function defaultSchedule(type: ScheduleType): HabitSchedule {
 }
 
 /* ============================================================
-   HABIT CATEGORIES — client-persisted (the backend stores
-   habits without a category field yet, so this lives on-device
-   keyed by habit id and degrades gracefully). The category
+   HABIT CATEGORIES — server-persisted (the backend stores a
+   `category` field on each habit, so web and desktop share one
+   categorisation instead of one browser's localStorage). The
    registry itself lives in src/lib/habitCategories.ts.
    ============================================================ */
 
@@ -69,10 +69,6 @@ function loadCategories(): CategoryMap {
   } catch {
     return {}
   }
-}
-
-function persistCategories(map: CategoryMap) {
-  try { localStorage.setItem(CATEGORIES_KEY, JSON.stringify(map)) } catch { /* quota / private mode */ }
 }
 
 function categoryInfo(value: string | undefined | null): typeof HABIT_CATEGORIES[number] | undefined {
@@ -180,7 +176,6 @@ export default function HabitsToday() {
   const [habits, setHabits] = useState<HabitWithSchedule[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
-  const [categories, setCategories] = useState<CategoryMap>(loadCategories)
   const [filter, setFilter] = useState('all')
   const [justDone, setJustDone] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -201,6 +196,34 @@ export default function HabitsToday() {
     getHabits().then((r) => setHabits(r.habits)).catch(() => undefined)
   }
   useEffect(() => { load() }, [])
+
+  // One-time migration: categories used to live in this browser's localStorage,
+  // which is why they vanished between web and desktop. Push any legacy map to
+  // the server for habits that don't have a category yet, then drop the key so
+  // the server is the only source of truth.
+  useEffect(() => {
+    if (!habits.length) return // wait for a real list; a failed fetch keeps the key
+    const legacy = loadCategories()
+    const entries = Object.entries(legacy).filter(([id, value]) =>
+      typeof value === 'string' && value && habits.some((h) => h.id === id && !h.category))
+    if (!entries.length) {
+      if (Object.keys(legacy).length) localStorage.removeItem(CATEGORIES_KEY)
+      return
+    }
+    void (async () => {
+      let allOk = true
+      for (const [id, category] of entries) {
+        try { await updateHabit(id, { category }) } catch { allOk = false /* offline: keep the key and retry next session */ }
+      }
+      // Drop the key only when everything landed, so a failed push isn't
+      // silently thrown away. Habits that already have a server category are
+      // filtered out above, so a retry only repeats what still needs moving.
+      if (allOk) {
+        localStorage.removeItem(CATEGORIES_KEY)
+        load()
+      }
+    })()
+  }, [habits])
 
   // The undo shortcut (Ctrl/Cmd+Shift+Z in App) reversed a toggle
   // server-side — this view owns its own copy of the dashboard, so it must
@@ -300,16 +323,15 @@ export default function HabitsToday() {
     setBusy('add')
     setAddError('')
     try {
-      const created = await createHabit(trimmedName, value.schedule, value.icon || undefined, value.color || undefined, {
+      const category = value.category === 'custom' && value.customCategory.trim()
+        ? `custom:${value.customCategory.trim()}`
+        : value.category
+      await createHabit(trimmedName, value.schedule, value.icon || undefined, value.color || undefined, {
         ...(value.description ? { description: value.description } : {}),
         ...(value.goal ? { goal: value.goal } : {}),
         ...(value.reminder ? { reminder: value.reminder } : {}),
+        ...(category ? { category } : {}),
       })
-      if (created && created.id) {
-        const nextCategories = { ...loadCategories(), [created.id]: value.category === 'custom' && value.customCategory.trim() ? `custom:${value.customCategory.trim()}` : value.category }
-        persistCategories(nextCategories)
-        setCategories(nextCategories)
-      }
       setAddOpen(false)
       load()
     } catch (error) {
@@ -325,7 +347,10 @@ export default function HabitsToday() {
     setEditSchedule(habit.schedule)
     setEditIcon(habit.icon ?? '')
     setEditColor(habit.color ?? '')
-    setEditCategory(categories[habit.id] ?? 'custom')
+    // Legacy custom names (custom:<name>) collapse back onto the «سایر» chip:
+    // the picker only offers the six registry values.
+    const stored = habit.category || 'custom'
+    setEditCategory(stored.startsWith('custom:') ? 'custom' : stored)
     setEditDescription(habit.description ?? '')
     setEditGoal(habit.goal ?? '')
     setEditReminder(habit.reminder ?? '')
@@ -348,10 +373,8 @@ export default function HabitsToday() {
         name: trimmedName, schedule: editSchedule,
         icon: editIcon || undefined, color: editColor || undefined,
         description: editDescription, goal: editGoal, reminder: editReminder,
+        category: editCategory,
       })
-      const nextCategories = { ...categories, [editingId]: editCategory }
-      persistCategories(nextCategories)
-      setCategories(nextCategories)
       setEditingId(null)
       load()
     } catch (error) {
@@ -384,10 +407,6 @@ export default function HabitsToday() {
     setBusy(`delete:${habit.id}`)
     try {
       await deleteHabit(habit.id)
-      const nextCategories = { ...categories }
-      delete nextCategories[habit.id]
-      persistCategories(nextCategories)
-      setCategories(nextCategories)
       load()
     } catch (error) {
       showToast(apiErrorMessage(error, 'حذف عادت انجام نشد.'))
@@ -419,14 +438,16 @@ export default function HabitsToday() {
   const doneToday = stats?.completed_habits ?? 0
   const totalToday = stats?.total_habits ?? 0
 
-  const categoryOf = (id: string): typeof HABIT_CATEGORIES[number] | undefined => categoryInfo(categories[id])
-  const categoryMatches = (id: string, selected: string) => {
-    const value = categories[id] ?? 'custom'
+  // Uncategorised habits behave as «سایر», matching the filter row.
+  const categoryValue = (habit: HabitWithSchedule) => habit.category || 'custom'
+  const categoryOf = (habit: HabitWithSchedule): typeof HABIT_CATEGORIES[number] | undefined => categoryInfo(categoryValue(habit))
+  const categoryMatches = (habit: HabitWithSchedule, selected: string) => {
+    const value = categoryValue(habit)
     return selected === 'custom' ? value === 'custom' || value.startsWith('custom:') : value === selected
   }
   const visibleHabits = filter === 'all'
     ? habits
-    : habits.filter((h) => categoryMatches(h.id, filter))
+    : habits.filter((h) => categoryMatches(h, filter))
 
   return <div className="page-view">
     <header className="page-header">
@@ -481,7 +502,7 @@ export default function HabitsToday() {
           همه {toFa(habits.length)}
         </button>
         {HABIT_CATEGORIES.map((c) => {
-          const count = habits.filter((h) => categoryMatches(h.id, c.value)).length
+          const count = habits.filter((h) => categoryMatches(h, c.value)).length
           if (count === 0) return null
           return (
             <button key={c.value}
@@ -525,7 +546,7 @@ export default function HabitsToday() {
         const completed = Boolean(dashHabit?.completed)
         const info = getScheduleInfo(habit.schedule)
         const streak = dashHabit?.streak
-        const cat = categoryOf(habit.id)
+        const cat = categoryOf(habit)
         const periodLabel = habit.period && habit.period.target > 1
           ? `${toFa(Math.min(habit.period.completed, habit.period.target))}/${toFa(habit.period.target)} این دوره`
           : null

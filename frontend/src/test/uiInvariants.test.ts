@@ -97,13 +97,15 @@ describe('shared UI invariants', () => {
     // Only true pictographic emoji count. Typographic marks (check, star, heart)
     // are part of the product's text voice and stay allowed.
     //
-    // Three deliberate exceptions, all content rather than chrome: theme
+    // Four deliberate exceptions, all content rather than chrome: theme
     // swatches (theme identity is frozen by the directive), the avatar-icon
     // picker (the emoji ARE the user's chosen content), and the
-    // "تقدیم به M 💜" dedication the product requires verbatim.
+    // "تقدیم به M 💜" dedication the product requires verbatim — in the
+    // sidebar, and on mobile (no sidebar exists there) in App.tsx.
     const allowed: Record<string, RegExp> = {
       '/src/lib/theme.ts': /emoji:/,
       '/src/shell/Sidebar.tsx': /تقدیم به M/,
+      '/src/App.tsx': /تقدیم به M/,
       '/src/views/Profile.tsx': /AVATAR_ICON_CHOICES/,
       // The English dictionary carries the dedication verbatim (it is contract
       // copy, not an icon); that is the only in-range emoji it may contain.
