@@ -9,6 +9,11 @@
 :root {
   --rp-bar-h: 66px;
 }
+/* Bar dismissed: the reserved height collapses with it — the sidebar grows
+   to full height and the mobile FAB drops down onto the nav clearance. */
+:root[data-rp-hidden='true'] {
+  --rp-bar-h: 0px;
+}
 
 .rp-bar {
   position: fixed;
@@ -157,6 +162,31 @@
   border-color: var(--line);
 }
 
+/* ---------- dismissed bar: one control to bring it back ---------- */
+.rp-reopen {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--on-accent, var(--ink));
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 14px 30px -16px var(--accent-glow);
+  cursor: pointer;
+  transition: transform var(--motion-fast, .18s) ease, background var(--motion-fast, .18s) ease;
+}
+
+.rp-reopen:hover {
+  background: var(--accent-bright);
+  transform: scale(1.06);
+}
+
 /* ---------- backdrop + station panel ---------- */
 .rp-backdrop {
   position: fixed;
@@ -280,11 +310,16 @@
 
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
+  /* Mobile bar height feeds the same --rp-bar-h the FAB clears against. */
+  :root {
+    --rp-bar-h: 58px;
+  }
+
   /* Sit above the 78px mobile bottom-nav. */
   .rp-bar {
     bottom: 78px;
     grid-template-columns: 1fr auto auto;
-    height: 58px;
+    height: var(--rp-bar-h);
     padding: 0 var(--sp-12);
     border: 1px solid var(--line);
     border-radius: 14px;
@@ -315,6 +350,14 @@
 
   .rp-extra {
     gap: 2px;
+  }
+
+  /* The FAB owns the right side; the reopen control mirrors the bar's
+     former spot on the left, above the bottom-nav. */
+  .rp-reopen {
+    right: auto;
+    left: 14px;
+    bottom: calc(78px + 14px + env(safe-area-inset-bottom));
   }
 }
 

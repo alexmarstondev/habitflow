@@ -68,8 +68,8 @@ describe('radio preferences', () => {
 
   it('round-trips saved preferences', () => {
     const storage = memoryStorage()
-    saveRadioPrefs({ stationId: 'fluid', volume: 0.25, muted: true }, storage)
-    expect(loadRadioPrefs(storage)).toEqual({ stationId: 'fluid', volume: 0.25, muted: true })
+    saveRadioPrefs({ stationId: 'fluid', volume: 0.25, muted: true, hidden: true }, storage)
+    expect(loadRadioPrefs(storage)).toEqual({ stationId: 'fluid', volume: 0.25, muted: true, hidden: true })
     expect(storage.map.has(RADIO_STORAGE_KEY)).toBe(true)
   })
 
@@ -78,9 +78,9 @@ describe('radio preferences', () => {
     expect(loadRadioPrefs(corrupt)).toEqual(RADIO_STORAGE_DEFAULTS)
 
     const bogus = {
-      getItem: () => JSON.stringify({ stationId: 'nope', volume: 42, muted: 'yes' }),
+      getItem: () => JSON.stringify({ stationId: 'nope', volume: 42, muted: 'yes', hidden: 'yes' }),
     }
-    // Out-of-range volume clamps into 0..1; unknown station/muted fall back.
+    // Out-of-range volume clamps into 0..1; unknown station/muted/hidden fall back.
     expect(loadRadioPrefs(bogus)).toEqual({ ...RADIO_STORAGE_DEFAULTS, volume: 1 })
 
     const clamped = { getItem: () => JSON.stringify({ stationId: 'fluid', volume: -3 }) }

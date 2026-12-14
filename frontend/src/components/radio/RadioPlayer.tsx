@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ListMusic, Pause, PictureInPicture2, Play, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { ListMusic, Pause, PictureInPicture2, Play, Radio, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react'
 import {
   RADIO_COMMAND_EVENT,
   RADIO_STATIONS,
@@ -60,6 +60,14 @@ export function RadioPlayer() {
   useEffect(() => {
     playingRef.current = playing
   }, [playing])
+
+  // The bar is dismissible. The shell reserves its height through --rp-bar-h
+  // (sidebar height, mobile FAB clearance), so the hidden state has to reach
+  // the document root or both would keep a 66px ghost strip.
+  useEffect(() => {
+    document.documentElement.dataset.rpHidden = prefs.hidden ? 'true' : 'false'
+    return () => { delete document.documentElement.dataset.rpHidden }
+  }, [prefs.hidden])
 
   const loadNowPlaying = useCallback(async (stationId: string) => {
     setTrackLoading(true)
@@ -233,6 +241,15 @@ export function RadioPlayer() {
       {panelOpen && (
         <button className="rp-backdrop" aria-label="بستن ایستگاه‌ها" onClick={() => setPanelOpen(false)} />
       )}
+      {prefs.hidden ? (
+        <button
+          className="rp-reopen"
+          aria-label="نمایش نوار رادیو"
+          onClick={() => { setPanelOpen(false); persist({ ...prefs, hidden: false }) }}
+        >
+          <Radio size={18} aria-hidden="true" />
+        </button>
+      ) : (
       <section
         className={`rp-bar${panelOpen ? ' panel-open' : ''}`}
         aria-label="پخش‌کننده رادیوی زنترا"
@@ -328,8 +345,16 @@ export function RadioPlayer() {
               <PictureInPicture2 size={15} aria-hidden="true" />
             </button>
           )}
+          <button
+            className="rp-skip rp-hide-btn"
+            aria-label="بستن نوار رادیو"
+            onClick={() => { setPanelOpen(false); persist({ ...prefs, hidden: true }) }}
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
         </div>
       </section>
+      )}
     </>
   )
 }

@@ -155,9 +155,11 @@
 .btn.fab {
   position: fixed;
   right: 18px;
-  /* Clear the persistent radio bar (mobile: bottom 78px, height 58px) — the
-     FAB used to sit inside that band and the bar (z:70) ate every tap. */
-  bottom: calc(78px + 58px + 14px + env(safe-area-inset-bottom));
+  /* Clear the radio bar (mobile: 78px bottom-nav + --rp-bar-h + 14px) — the
+     FAB used to sit inside that band and the bar (z:70) ate every tap. The
+     bar's height collapses to 0 when dismissed, so the FAB drops with it;
+     this button only exists at ≤900px, where --rp-bar-h is 58px (or 0). */
+  bottom: calc(78px + var(--rp-bar-h, 58px) + 14px + env(safe-area-inset-bottom));
   z-index: 40;
   width: 56px;
   height: 56px;

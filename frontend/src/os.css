@@ -18,7 +18,7 @@
      a full-height sidebar put its footer underneath the bar, hiding
      «تقدیم به M 💜». Width is deliberately narrow — the flat list needs
      room for labels, not for group titles. */
-  width:208px;height:calc(100vh - var(--rp-bar-h,66px));padding: var(--sp-18) var(--sp-14);
+  width:180px;height:calc(100vh - var(--rp-bar-h,66px));padding: var(--sp-18) var(--sp-14);
   background:var(--surface);border-left:1px solid var(--line-soft);
   /* Sticky = its own stacking context; without this, the DOM-later .os-main
      paints over everything inside the sidebar — including the seam pill.
@@ -601,7 +601,7 @@
   background:radial-gradient(circle at 92% 0%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 34%),var(--bg);
 }
 .sidebar{
-  width:208px;
+  width:180px;
   padding: var(--sp-18) var(--sp-14);
   background:var(--surface);
   border-left:1px solid var(--line-soft);

@@ -189,11 +189,14 @@
 }
 [data-theme='nature'] {
   --bg:#eef5e8;--surface:#fffdf5;--surface-2:#f6f1df;--elevated:#e5efd9;--line:#cbdcc5;--line-soft:#dfe9d8;
-  --ink:#20352a;--muted:#607263;--accent:#4e9560;--accent-bright:#327746;--accent-soft:#d8ecd8;--accent-glow:rgba(78,149,96,.28);
+  --ink:#20352a;--muted:#5a6b5e;--accent:#4e9560;--accent-bright:#327746;--accent-soft:#d8ecd8;--accent-glow:rgba(78,149,96,.28);
 }
 [data-theme='love'] {
   --bg:#fff5f7;--surface:#fffefe;--surface-2:#fff0f4;--elevated:#ffe3eb;--line:#f1ccd8;--line-soft:#f7dfe7;
-  --ink:#4b2935;--muted:#86606e;--accent:#d96b87;--accent-bright:#bd4d6d;--accent-soft:#f9dce5;--accent-glow:rgba(217,107,135,.3);
+  --ink:#4b2935;--muted:#86606e;--accent:#d96b87;--accent-bright:#c45a78;--accent-soft:#f9dce5;--accent-glow:rgba(217,107,135,.3);
+  /* White text cannot clear AA on either rose stop (3.3:1), so the label ink
+     flips dark and the bright stop is lifted just enough for it to clear. */
+  --on-accent:#1c0509;
 }
 [data-theme='frost'] {
   --bg:#edf7ff;--surface:#ffffff;--surface-2:#f3faff;--elevated:#e0f1ff;--line:#c7e1f2;--line-soft:#dceef9;
@@ -403,7 +406,7 @@
   --bg:#fff4fa;--surface:#fffafd;--surface-2:#fff0f7;--elevated:#ffffff;
   --line:#e9b9d2;--line-soft:#f5d8e7;--ink:#38243a;--muted:#795e76;
   --accent:#d94f9d;--accent-bright:#ee70b5;--accent-soft:#f8d0e5;--accent-glow:rgba(217,79,157,.32);
-  --on-accent:#fff;--success:#4eaf83;--warning:#d99531;--danger:#d85d75;--info:#4a9fc9;
+  --on-accent:#2e0a20;--success:#4eaf83;--warning:#d99531;--danger:#d85d75;--info:#4a9fc9;
   --heat-0:#f9e5ef;--heat-1:#f5c8dd;--heat-2:#eea9cb;--heat-3:#e98dbb;--heat-4:#df6ea8;
   --chart-1:#d94f9d;--chart-2:#8174d8;--chart-3:#d99531;--radius:18px;--radius-lg:26px;--radius-sm:12px;
 }
@@ -420,7 +423,7 @@
   --bg:#fbf4ff;--surface:#fffaff;--surface-2:#f5edff;--elevated:#ffffff;
   --line:#d7bce8;--line-soft:#eee1f7;--ink:#342442;--muted:#725f80;
   --accent:#9556d8;--accent-bright:#b679ee;--accent-soft:#e3d1f7;--accent-glow:rgba(149,86,216,.34);
-  --on-accent:#fff;--success:#4dab83;--warning:#d49439;--danger:#d35b81;--info:#4c9cc8;
+  --on-accent:#050208;--success:#4dab83;--warning:#d49439;--danger:#d35b81;--info:#4c9cc8;
   --heat-0:#f8e5f2;--heat-1:#ead5f4;--heat-2:#d8b6ee;--heat-3:#c996e4;--heat-4:#b777d8;
   --chart-1:#9556d8;--chart-2:#dd70ae;--chart-3:#d49439;--radius:20px;--radius-lg:28px;--radius-sm:13px;
 }
@@ -526,7 +529,7 @@
   --line: #d3e8c8;
   --line-soft: #e9f4e1;
   --ink: #1a2a12;
-  --muted: #5a7a4d;
+  --muted: #54724a;
   --accent: #58cc02;
   --accent-bright: #6fd400;
   --accent-soft: #e4f8d4;
@@ -911,7 +914,7 @@
 
 [data-theme='academia'] {
   --bg: #f2ecdf; --surface: #fffaf0; --surface-2: #f5efe3; --elevated: #ebe0cf;
-  --line: #d4c2aa; --line-soft: #e7dac7; --ink: #34261f; --muted: #786a5d;
+  --line: #d4c2aa; --line-soft: #e7dac7; --ink: #34261f; --muted: #65584c;
   --accent: #8b4f32; --accent-bright: #b36b43; --accent-soft: #ead8c5; --accent-glow: rgba(139,79,50,.24);
   --on-accent: #fffaf0; --success: #50744a; --warning: #b67835; --danger: #a84848;
   --font-sans: 'Vazirmatn', Georgia, serif; --font-display: Georgia, 'Vazirmatn', serif;
@@ -1253,7 +1256,10 @@
 [data-theme] .quick-action:hover { background: linear-gradient(135deg, var(--accent), var(--accent-bright)); color: var(--theme-button-label); box-shadow: 0 10px 24px -14px var(--accent-glow); }
 [data-theme] .side-item.active { color: var(--ink); background: var(--theme-nav-active); }
 [data-theme] .range-tabs > button.active,
-[data-theme] .preset-tab.active { color: var(--theme-button-label); background: var(--theme-highlight-strong); }
+/* The active tab sits on the soft highlight, not on accent fill, so it takes
+   ink — the label token belongs to accent-filled buttons and paired the wrong
+   ink with a mid-tone mix on fourteen themes. */
+[data-theme] .preset-tab.active { color: var(--ink); background: var(--theme-highlight-strong); }
 
 @keyframes theme-drift {
   from { transform: translate3d(-2%, -1%, 0) scale(1); }
@@ -1370,7 +1376,7 @@
   --font-display: 'Estedad', 'Vazirmatn', sans-serif;
   --theme-wallpaper: radial-gradient(circle at 8% 12%, rgba(217,107,135,.22) 0 2px, transparent 3px), radial-gradient(circle at 92% 18%, rgba(217,107,135,.18) 0 2px, transparent 3px), radial-gradient(ellipse at 80% 95%, rgba(255,201,220,.7), transparent 38%), #fff5f7;
   --theme-pattern: radial-gradient(circle, rgba(217,107,135,.15) 0 1px, transparent 1.5px);
-  --theme-highlight: #fff0f4; --theme-highlight-strong: #f7cbd7; --theme-button-label: #fff;
+  --theme-highlight: #fff0f4; --theme-highlight-strong: #f7cbd7;
 }
 [data-theme='love'] .btn3d,
 [data-theme='love'] .btn.primary {

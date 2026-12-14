@@ -67,6 +67,8 @@ export type RadioPrefs = {
   /** 0..1 */
   volume: number
   muted: boolean
+  /** The bottom bar is dismissible; the floating reopen control restores it. */
+  hidden: boolean
 }
 
 export const RADIO_STORAGE_KEY = 'zentra_radio_v1'
@@ -75,6 +77,7 @@ export const RADIO_STORAGE_DEFAULTS: RadioPrefs = {
   stationId: RADIO_DEFAULT_STATION,
   volume: 0.7,
   muted: false,
+  hidden: false,
 }
 
 export function streamUrl(id: string): string {
@@ -106,6 +109,7 @@ export function loadRadioPrefs(storage: Pick<Storage, 'getItem'> = window.localS
           ? Math.min(1, Math.max(0, parsed.volume))
           : RADIO_STORAGE_DEFAULTS.volume,
       muted: typeof parsed?.muted === 'boolean' ? parsed.muted : RADIO_STORAGE_DEFAULTS.muted,
+      hidden: typeof parsed?.hidden === 'boolean' ? parsed.hidden : RADIO_STORAGE_DEFAULTS.hidden,
     }
   } catch {
     return { ...RADIO_STORAGE_DEFAULTS }

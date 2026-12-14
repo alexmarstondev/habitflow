@@ -60,7 +60,7 @@
 .habit-card.is-done .habit-name{color:var(--muted)}
 .habit-card.is-done .habit-check{background:linear-gradient(180deg,var(--accent-bright),var(--accent));border-color:transparent;color:var(--on-accent);box-shadow:0 6px 14px -8px var(--accent-glow)}
 
-.habit-check{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--surface-2);color:var(--accent-bright);transition:transform var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
+.habit-check{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--surface-2);color:var(--muted);transition:transform var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
 .habit-card:hover .habit-check{transform:scale(1.06);border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 
 .habit-main{min-width:0}
