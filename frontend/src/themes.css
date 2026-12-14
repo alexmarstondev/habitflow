@@ -955,6 +955,30 @@
 [data-theme='dark-rpg'] .btn.primary,
 [data-theme='dark-rpg'] .btn3d { border-bottom: 3px solid #6c4192; box-shadow: var(--shadow-tactile); }
 
+/* «چشم شکار» — dead grey-green grime with dried blood: the palette of a
+   surveillance tape. Harsh 3px geometry, mono display type (case-file stamps),
+   scanline grit in the shell, and the eye watermark on the login screen. */
+[data-theme='manhunt'] {
+  --bg: #0e100e; --surface: #161915; --surface-2: #1d211c; --elevated: #252a24;
+  --line: #3a4037; --line-soft: #252924; --ink: #e6e8e1; --muted: #969c8e;
+  --accent: #b03a2f; --accent-bright: #d95b4c; --accent-soft: #381713; --accent-glow: rgba(176,58,47,.32);
+  --on-accent: #f6efec; --success: #7f9c5f; --warning: #c2a15a; --danger: #e0554a;
+  --font-sans: 'Vazirmatn', 'DM Mono', sans-serif; --font-display: 'DM Mono', 'Vazirmatn', monospace;
+  --radius: 3px; --radius-lg: 5px; --radius-sm: 2px; --shadow-card: 0 14px 32px -24px rgba(176,58,47,.35);
+  --shadow-tactile: inset 0 1px 0 rgba(230,232,225,.07), 0 3px 0 #4a1f1a, 0 14px 24px -18px var(--accent-glow);
+  --calendar-cell: #181c17; --calendar-glow: rgba(176,58,47,.5);
+}
+[data-theme='manhunt'] .sidebar { background: linear-gradient(180deg, #171a16, #0e100e); border-inline-start-color: var(--line); }
+[data-theme='manhunt'] .card,
+[data-theme='manhunt'] .settings-card,
+[data-theme='manhunt'] .calendar-stage,
+[data-theme='manhunt'] .calendar-detail,
+[data-theme='manhunt'] .focus-timer-card { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); box-shadow: var(--shadow-card); }
+[data-theme='manhunt'] .btn,
+[data-theme='manhunt'] .btn3d { border-radius: 4px; letter-spacing: .02em; }
+[data-theme='manhunt'] .btn.primary,
+[data-theme='manhunt'] .btn3d { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 10px 22px -16px var(--accent-glow); }
+
 /* -----------------------------------------------------------------------
    Cyberpunk 2077 — Night City theme
    Electric yellow on graphite, cyan/red secondary neon, industrial panels,
@@ -1159,6 +1183,7 @@
 [data-theme='academia'] { --logo-filter: hue-rotate(350deg) saturate(.9); }
 [data-theme='cosmic'] { --logo-filter: hue-rotate(225deg) saturate(1.2); }
 [data-theme='cyber-lab'] { --logo-filter: hue-rotate(145deg) saturate(1.5); }
+[data-theme='manhunt'] { --logo-filter: saturate(.55) hue-rotate(-8deg); }
 [data-theme='cyberpunk-2077'] { --theme-wallpaper: radial-gradient(ellipse at 80% -10%, rgba(5, 217, 232, 0.16), transparent 40%), radial-gradient(ellipse at 6% 100%, rgba(255, 0, 60, 0.12), transparent 40%); --theme-pattern: linear-gradient(rgba(252, 238, 10, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(252, 238, 10, 0.05) 1px, transparent 1px); --theme-card-sheen: linear-gradient(145deg, rgba(252, 238, 10, 0.05), transparent 44%); }
 .theme-logo { filter: var(--logo-filter); transition: filter var(--motion-normal) var(--ease-standard), transform var(--motion-fast) var(--ease-spring); }
 .brand-logo.theme-logo { filter: none; }
@@ -1312,6 +1337,11 @@
   --theme-wallpaper: radial-gradient(circle at 12% 10%, rgba(32,227,194,.1) 0 1px, transparent 2px), radial-gradient(ellipse at 88% -6%, rgba(32,227,194,.22), transparent 36%), linear-gradient(155deg, #071014, #0b1f26);
   --theme-pattern: linear-gradient(rgba(32,227,194,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(32,227,194,.05) 1px, transparent 1px);
   --theme-highlight: #0d2a30; --theme-highlight-strong: #13424a;
+}
+[data-theme='manhunt'] {
+  --theme-wallpaper: radial-gradient(ellipse at 84% -8%, rgba(176,58,47,.16), transparent 42%), radial-gradient(ellipse at 6% 100%, rgba(127,156,95,.1), transparent 46%), linear-gradient(155deg, #0e100e, #131612);
+  --theme-pattern: repeating-linear-gradient(0deg, rgba(230,232,225,.06) 0 1px, transparent 1px 4px);
+  --theme-highlight: #1b1f1a; --theme-highlight-strong: #262b25;
 }
 
 /* Light surfaces need dark ink on secondary/highlight controls. */

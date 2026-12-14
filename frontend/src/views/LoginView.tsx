@@ -261,6 +261,24 @@ export default function LoginView({ onDone }: { onDone: () => void }) {
     </header>
 
     <section className="signin-shell" aria-labelledby="signin-title">
+      {/* «چشم شکار» theme's watermark: an original bloodshot eye, decorative
+          and CSS-gated to that theme (ui.css) so every other login is untouched. */}
+      <div className="signin-eye" aria-hidden="true">
+        <svg viewBox="0 0 240 140" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round">
+          <path d="M14 70C56 20 184 20 226 70 184 120 56 120 14 70Z" />
+          <path d="M28 52C72 22 168 22 212 52" strokeWidth="2" opacity=".55" />
+          <circle cx="120" cy="70" r="34" />
+          <circle cx="120" cy="70" r="14" fill="currentColor" stroke="none" />
+          <g className="eye-veins" strokeWidth="2">
+            <path d="M22 66C40 60 54 62 68 65" />
+            <path d="M26 79C44 85 58 83 70 78" />
+            <path d="M218 66C200 60 186 62 172 65" />
+            <path d="M214 79C196 85 182 83 170 78" />
+            <path d="M78 60C88 58 96 60 102 63" />
+            <path d="M162 80C152 82 144 80 138 77" />
+          </g>
+        </svg>
+      </div>
       <div className="signin-card">
         <span className="section-label">{mode === 'login' ? 'ورود به حساب' : 'ساخت حساب جدید'}</span>
         <h1 id="signin-title">{mode === 'login' ? 'خوش برگشتی.' : 'حساب بساز.'}</h1>

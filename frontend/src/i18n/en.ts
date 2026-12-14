@@ -1707,5 +1707,7 @@ export default {
  "XP رشد": "Growth XP",
  "XP و سطوح": "XP and levels",
  "Zentra | کنترل روزانه": "Zentra | Daily control",
- "زبان انگلیسی": "English language"
+ "زبان انگلیسی": "English language",
+ "چشم شکار": "Hunter's eye",
+ "خاکستریِ مرده و خونِ خشک‌شده؛ چشمی که از تاریکی نگاهت می‌کند": "Dead grey and dried blood; an eye watching from the dark"
 }

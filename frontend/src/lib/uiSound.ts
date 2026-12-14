@@ -31,6 +31,7 @@ const THEME_TONES: Record<string, Tone> = {
   cosmic: { type: 'sine', from: 261, to: 784, gain: 0.08 },
   'cyber-lab': { type: 'square', from: 600, to: 900, gain: 0.07 },
   'dark-rpg': { type: 'triangle', from: 196, to: 147, gain: 0.1 },
+  manhunt: { type: 'sawtooth', from: 174, to: 58, gain: 0.07 },
 }
 
 const DEFAULT_TONE: Tone = { type: 'sine', from: 440, to: 330, gain: 0.09 }

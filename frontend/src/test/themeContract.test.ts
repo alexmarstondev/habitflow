@@ -24,10 +24,10 @@ const SETTINGS = SOURCES['/src/views/SettingsPage.tsx'] ?? ''
 const MIDNIGHT = THEMES.find((theme) => theme.id === 'midnight')
 
 describe('theme catalogue', () => {
-  it('ships exactly eighteen distinct themes', () => {
-    expect(THEMES).toHaveLength(18)
-    expect(new Set(THEMES.map((theme) => theme.id)).size).toBe(18)
-    expect(new Set(THEMES.map((theme) => theme.label)).size).toBe(18)
+  it('ships exactly nineteen distinct themes', () => {
+    expect(THEMES).toHaveLength(19)
+    expect(new Set(THEMES.map((theme) => theme.id)).size).toBe(19)
+    expect(new Set(THEMES.map((theme) => theme.label)).size).toBe(19)
   })
 
   it('gives every theme a non-empty Persian name and description', () => {
@@ -83,7 +83,7 @@ describe('theme catalogue', () => {
   it('groups the gallery by light and dark instead of one flat wall', () => {
     expect(SETTINGS).toMatch(/theme-group-head/)
     expect(SETTINGS).toMatch(/THEMES\.filter\(\(meta\) => meta\.kind === kind\)/)
-    expect(THEMES.filter((theme) => theme.kind === 'dark').length).toBe(11)
+    expect(THEMES.filter((theme) => theme.kind === 'dark').length).toBe(12)
     expect(THEMES.filter((theme) => theme.kind === 'light').length).toBe(7)
   })
 })

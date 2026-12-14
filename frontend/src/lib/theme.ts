@@ -4,7 +4,7 @@ export type ThemeId =
   | 'midnight' | 'spotify' | 'duolingo' | 'ocean' | 'forest'
   | 'tokyo-night' | 'pixel' | 'pastel' | 'duolingo-dark'
   | 'rose-quartz' | 'nature' | 'love' | 'frost' | 'cosmic'
-  | 'cyber-lab' | 'academia' | 'dark-rpg' | 'cyberpunk-2077'
+  | 'cyber-lab' | 'academia' | 'dark-rpg' | 'cyberpunk-2077' | 'manhunt'
 
 export type ThemeMeta = {
   /**
@@ -79,6 +79,7 @@ export const THEMES: ThemeMeta[] = [
   { id: 'cyber-lab', label: 'آزمایشگاه', hint: 'نئونِ فیروزه‌ای؛ داده‌محور و دقیق', kind: 'dark', swatch: { bg: '#071014', surface: '#0d1d22', accent: '#20e3c2', ink: '#e4fffa' } },
   { id: 'academia', label: 'کتابخانه', hint: 'کاغذی و گرم؛ برای مطالعهٔ طولانی', kind: 'light', swatch: { bg: '#f2ecdf', surface: '#fffaf0', accent: '#8b4f32', ink: '#34261f' } },
   { id: 'dark-rpg', label: 'حماسه', hint: 'بنفشِ تیره؛ حماسی و ارتقامحور', kind: 'dark', swatch: { bg: '#100d1a', surface: '#1d1630', accent: '#c084fc', ink: '#f4edff' } },
+  { id: 'manhunt', label: 'چشم شکار', hint: 'خاکستریِ مرده و خونِ خشک‌شده؛ چشمی که از تاریکی نگاهت می‌کند', kind: 'dark', swatch: { bg: '#0e100e', surface: '#161915', accent: '#b03a2f', ink: '#e6e8e1' } },
 ]
 
 export type AppearanceMode = 'light' | 'dark' | 'system'

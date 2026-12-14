@@ -45,7 +45,9 @@ const CSS_HEX_BUDGET: Record<string, number> = {
   // than four identical green circles. These are token definitions in the theme
   // layer, the same category as the accent they sit beside - not a page-level
   // hardcoded colour, which is what this budget exists to catch.
-  'themes.css': 823,
+  // 823 -> 827: the «چشم شکار» (manhunt) theme block — same category, a new
+  // theme's token definitions plus its shell/sidebar treatment.
+  'themes.css': 827,
   // Per-theme atmospheric tints: one hue per theme so a wallpaper is scrimmed
   // in that theme's own colour rather than a neutral grey. This is a theme
   // definition, the same category as the accent it sits beside.
@@ -65,7 +67,7 @@ const TS_HEX_BUDGET: Record<string, number> = {
   'lib/habitCategories.ts': 6,
   'lib/habitIcons.ts': 12,
   'lib/telegram.ts': 1,
-  'lib/theme.ts': 72,
+  'lib/theme.ts': 76,
   'views/ActivityPage.tsx': 5,
   'views/LoginView.tsx': 4,
 }
