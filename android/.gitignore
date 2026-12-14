@@ -3,3 +3,6 @@ build/
 local.properties
 *.iml
 .idea/
+# Release signing material — never committed. CI receives the same bytes as
+# the ZENTRA_KEYSTORE_B64 secret; see README.md § Build.
+keystore/
