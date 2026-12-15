@@ -80,6 +80,16 @@ describe('theme catalogue', () => {
     expect(SETTINGS).toMatch(/tp-cta" style=\{\{ background: meta\.swatch\.accent/)
   })
 
+  it('scopes each card to the theme it sells so radius and type are real', () => {
+    // The card runs inside data-theme={id}: its preview radius and title font
+    // resolve to that theme's tokens instead of the ambient theme's, so the
+    // gallery shows the non-colour personality it is choosing between.
+    expect(SETTINGS).toMatch(/data-theme=\{meta\.id\}/)
+    const profile = SOURCES['/src/views/Profile.css'] ?? ''
+    expect(profile).toMatch(/\.theme-preview \{\s*border-radius: var\(--radius-sm\)/)
+    expect(profile).toMatch(/\.theme-card-title b \{\s*font-family: var\(--font-display\)/)
+  })
+
   it('groups the gallery by light and dark instead of one flat wall', () => {
     expect(SETTINGS).toMatch(/theme-group-head/)
     expect(SETTINGS).toMatch(/THEMES\.filter\(\(meta\) => meta\.kind === kind\)/)

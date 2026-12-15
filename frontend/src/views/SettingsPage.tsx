@@ -389,7 +389,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         {/* Grouped into two families so eighteen palettes read as a choice, not a
             wall. The preview below is drawn from this theme's own four tokens, so
             the card shows exactly what the app will paint — no stock photograph
-            standing in for a palette. */}
+            standing in for a palette. The button also carries data-theme={id},
+            so everything token-driven inside it (preview radius, title type)
+            resolves to THAT theme, not the ambient one. */}
         {(['dark', 'light'] as const).map((kind) => {
           const group = THEMES.filter((meta) => meta.kind === kind)
           return <div className="theme-group" key={kind}>
@@ -401,6 +403,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
         {group.map((meta) => (
           <button key={meta.id} role="radio" aria-checked={theme === meta.id} data-theme-preview={meta.id}
+             data-theme={meta.id}
              className={`theme-card ${theme === meta.id ? 'active' : ''}`}
              onClick={() => onThemeChange(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
