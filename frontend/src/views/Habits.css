@@ -5,7 +5,6 @@
    gets a surface of its own above the list. */
 .habit-command{
   display:grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: var(--sp-16);
   padding: var(--sp-20);
   margin-bottom: var(--sp-18);
@@ -24,7 +23,9 @@
 .habit-command__copy h2{margin: 0;font-size: var(--font-size-h2);line-height:1.25}
 .habit-command__copy p{margin: 0;color: var(--muted);font-size: var(--font-size-body)}
 
-.habit-command__facts{display:grid;gap: var(--sp-12);align-content:center}
+/* Facts sit as a two-up row under the mission copy (they moved inside it in
+   the step-21 declutter — as a second slab column they held the card open). */
+.habit-command__facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap: var(--sp-12);align-content:center}
 .habit-fact{
   display:grid;
   grid-template-columns:auto minmax(0,1fr);
@@ -42,7 +43,7 @@
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 @media (max-width: 900px){
-  .habit-command{grid-template-columns: minmax(0, 1fr);padding: var(--sp-16)}
+  .habit-command{padding: var(--sp-16)}
   /* The FAB is the mobile add button; the full-width header slab was the third
      add affordance on this view (topbar +, slab, FAB). Specificity beats the
      generic `.page-header .btn{width:100%}` regardless of sheet order. */
@@ -50,6 +51,7 @@
 }
 @media (max-width: 560px){
   .habit-command__ring{flex-direction:column;align-items:flex-start;gap: var(--sp-12)}
+  .habit-command__facts{grid-template-columns:1fr}
 }
 
 .habit-cards{display:grid;gap: var(--sp-12);max-width:760px;margin: 0 auto}
@@ -64,10 +66,11 @@
 .habit-card:hover .habit-check{transform:scale(1.06);border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 
 .habit-main{min-width:0}
-.habit-top{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-6);min-width:0}
+.habit-top{display:flex;align-items:center;gap: var(--sp-6);min-width:0}
 .habit-glyph{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line-soft)}
 .habit-name{margin: 0;font-size: var(--font-size-body-plus);font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.habit-index{flex:none;font-size: var(--font-size-caption);color:var(--muted)}
+/* The card's ordinal index (.habit-index) was removed in the step-21
+   declutter: it told the user nothing the list order didn't. */
 .habit-meta{display:flex;flex-wrap:wrap;align-items:center;gap: var(--sp-8);margin-top: var(--sp-8)}
 /* accent-bright on a 12%-accent tint measured 4.29:1 (Lighthouse). The tint is
    the design, so the label takes the ink colour instead — 14:1 on the same
@@ -78,16 +81,12 @@
 .habit-period{font-size: var(--font-size-caption);color:var(--ink);background:var(--surface-2);padding: var(--sp-4) var(--sp-8);border-radius:99px;border:1px solid var(--line)}
 
 .habit-insights{margin-top: var(--sp-14);padding-top: var(--sp-12);border-top:1px solid var(--line-soft)}
-.habit-insights-head,.habit-insights-foot{display:flex;align-items:center;gap: var(--sp-8);color:var(--muted);font-size: var(--font-size-micro-10)}
-.habit-insights-head{justify-content:space-between;margin-bottom: var(--sp-8)}
-.habit-insights-head strong{font-weight:700;color:var(--ink)}
+/* Head + legend (.habit-insights-head/foot) removed in the step-21 declutter:
+   repeated per card they were two rows of chrome above a 15x2 strip. */
 .habit-heatmap{display:grid;grid-template-columns:repeat(15,minmax(7px,1fr));gap: var(--sp-4);max-width:360px}
 .habit-heatmap-cell{display:block;aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--muted) 18%,var(--surface-2));border:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
 .habit-heatmap-cell.is-complete{background:var(--accent);border-color:color-mix(in srgb,var(--accent) 70%,transparent)}
-.habit-heatmap-cell.is-complete.is-light{background:color-mix(in srgb,var(--accent) 48%,var(--surface-2));border-color:transparent}
 .habit-heatmap-cell.is-future{opacity:.45}
-.habit-insights-foot{justify-content:flex-end;margin-top: var(--sp-6)}
-.habit-insights-foot .habit-heatmap-cell{width:9px;height:9px;aspect-ratio:auto}
 
 .weekday-chips{display:flex;gap: var(--sp-4);margin-top: var(--sp-8);flex-wrap:wrap}
 .weekday-chips .chip{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size: var(--font-size-caption);color:var(--muted);transition:all var(--motion-fast) var(--ease-standard)}
@@ -368,7 +367,6 @@
   .habit-main{grid-area:main}
   .habit-tools{grid-area:tools;justify-content:flex-end;align-self:auto}
 }
-.habit-activity-mini{color:var(--accent-bright);font-size: var(--font-size-micro-10);font-family:var(--font-num);font-weight:700}
 
 /* Desktop uses the available width instead of stacking the creation flow. */
 @media (min-width:768px){

@@ -13,7 +13,6 @@ import { useToast } from '../components/ui/useToast'
 import { useConfirm } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageSkeleton } from '../components/ui/PageSkeleton'
-import { ProgressBar } from '../components/ui/ProgressBar'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { StatValue } from '../components/ui/StatValue'
 import { ColorPicker, IconPicker } from '../components/IconColorPicker'
@@ -246,12 +245,11 @@ export default function HabitsToday() {
     if (justDone) animateSuccess('.habit-card.flash .habit-check svg')
   }, [justDone])
 
-  // Today's count ticks through the ProgressBar label while the fill width
-  // stays CSS-owned.
+  // Today's count ticks through the mission line; the ring fill stays CSS-owned.
   const totalHabits = dashboard?.stats.total_habits ?? 0
   const doneHabits = dashboard ? dashboard.stats.completed_habits : null
-  useCountThrough(totalHabits > 0 ? doneHabits : null, '.today-progress .progressbar-head span',
-    (v) => `پیشرفت امروز: ${toFa(Math.round(v))} از ${toFa(totalHabits)}`)
+  useCountThrough(totalHabits > 0 ? doneHabits : null, '.habit-command__copy p',
+    (v) => `${toFa(Math.round(v))} از ${toFa(totalHabits)} عادت برای امروز انجام شده`)
 
   // The flashed habit's streak counts through when the post-toggle refetch
   // lands (the sync render captures the pre-toggle value first).
@@ -476,21 +474,22 @@ export default function HabitsToday() {
                 ? 'یک عادت بساز تا اینجا روزت را ببینی.'
                 : `${toFa(doneToday)} از ${toFa(totalToday)} عادت برای امروز انجام شده`}
             </p>
-          </div>
-        </div>
-
-        <div className="habit-command__facts">
-          <div className="habit-fact">
-            <Flame size={16} />
-            <b className="habit-fact__value"><StatValue value={bestStreak > 0 ? toFa(bestStreak) : null} empty="هنوز شروع نشده" /></b>
-            <small>طولانی‌ترین رشتهٔ فعلی</small>
-            <span>{bestStreakHabit ? bestStreakHabit.name : 'چند روز پیاپی بساز تا اینجا پر شود'}</span>
-          </div>
-          <div className="habit-fact">
-            <CalendarDays size={16} />
-            <b className="habit-fact__value"><StatValue value={monthCompleted > 0 ? toFa(monthCompleted) : null} empty="بدون ثبت" /></b>
-            <small>انجام‌شده در این ماه</small>
-            <span>{monthTotal > 0 ? `از ${toFa(monthTotal)} نوبت` : 'هنوز داده‌ای نیست'}</span>
+            {/* The two proof figures live inside the mission copy: as a second
+                column they were two near-empty boxes holding the slab open. */}
+            <div className="habit-command__facts">
+              <div className="habit-fact">
+                <Flame size={16} />
+                <b className="habit-fact__value"><StatValue value={bestStreak > 0 ? toFa(bestStreak) : null} empty="هنوز شروع نشده" /></b>
+                <small>طولانی‌ترین رشتهٔ فعلی</small>
+                <span>{bestStreakHabit ? bestStreakHabit.name : 'چند روز پیاپی بساز تا اینجا پر شود'}</span>
+              </div>
+              <div className="habit-fact">
+                <CalendarDays size={16} />
+                <b className="habit-fact__value"><StatValue value={monthCompleted > 0 ? toFa(monthCompleted) : null} empty="بدون ثبت" /></b>
+                <small>انجام‌شده در این ماه</small>
+                <span>{monthTotal > 0 ? `از ${toFa(monthTotal)} نوبت` : 'هنوز داده‌ای نیست'}</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -517,16 +516,6 @@ export default function HabitsToday() {
       </div>
     )}
 
-    {/* completed_habits, not stats.progress: the bar and the text must agree.
-        Hidden at 0/0 — an empty page explains itself better than a 0% bar. */}
-    {stats && stats.total_habits > 0 && <ProgressBar
-      className="today-progress"
-      value={percentOf(stats.completed_habits, stats.total_habits)}
-      label={`پیشرفت امروز: ${toFa(stats.completed_habits)} از ${toFa(stats.total_habits)}`}
-      showValue
-      size="sm"
-    />}
-
     {!dashboard && <PageSkeleton />}
     {dashboard && habits.length === 0 && <EmptyState
       variant="illustrated"
@@ -540,7 +529,7 @@ export default function HabitsToday() {
     )}
 
     <div className="habit-cards stagger">
-      {visibleHabits.map((habit, index) => {
+      {visibleHabits.map((habit) => {
         const dashHabit = dashboard?.habits.find((h) => h.id === habit.id)
         const monthHabit = dashboard?.month.habits.find((h) => h.id === habit.id)
         const completed = Boolean(dashHabit?.completed)
@@ -597,7 +586,6 @@ export default function HabitsToday() {
                   {renderHabitIcon(habit.icon, 15)}
                 </span>}
                 <h3 className="habit-name">{habit.name}</h3>
-                <span className="habit-index font-num">{toFa(index + 1)}</span>
               </div>
               <div className="habit-meta">
                 {cat && <span className="habit-cat" style={{ '--cat-color': cat.color } as CSSProperties}>
@@ -608,9 +596,6 @@ export default function HabitsToday() {
                   ? <span className="habit-streak"><Flame size={14} /> <span className="num">{toFa(streak.current)}</span> روز</span>
                   : <span className="habit-streak muted">بدون رشته</span>}
                 {periodLabel && <span className="habit-period">{periodLabel}</span>}
-                {habit.period && <span className="habit-activity-mini" title="فعالیت این عادت در دوره">
-                  فعالیت: {toFa(habit.period.completed)}/{toFa(habit.period.target)}
-                </span>}
               </div>
               {info.days && <WeekdayChips days={info.days} />}
               {monthHabit && dashboard?.today && <HabitHeatmap habit={monthHabit} today={dashboard.today} />}
@@ -663,11 +648,9 @@ function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['
   })
   const completedCount = cells.filter((cell) => cell.completed).length
 
+  // No per-card head or legend: repeated on every card they were two rows of
+  // chrome above a 15x2 strip — the cells plus their accessible label carry it.
   return <div className="habit-insights" aria-label={`فعالیت 30 روز اخیر ${habit.name}`}>
-    <div className="habit-insights-head">
-      <span>فعالیت 30 روز اخیر</span>
-      <strong>{toFa(completedCount)} روز انجام‌شده</strong>
-    </div>
     <div className="habit-heatmap" role="img" aria-label={`${toFa(completedCount)} روز از 30 روز اخیر انجام شده`}>
       {cells.map((cell) => (
         <span
@@ -676,13 +659,6 @@ function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['
           title={`${cell.key}: ${cell.completed ? 'انجام‌شده' : cell.isFuture ? 'آینده' : 'انجام‌نشده'}`}
         />
       ))}
-    </div>
-    <div className="habit-insights-foot">
-      <span>کم</span>
-      <i className="habit-heatmap-cell" />
-      <i className="habit-heatmap-cell is-complete is-light" />
-      <i className="habit-heatmap-cell is-complete" />
-      <span>زیاد</span>
     </div>
   </div>
 }
