@@ -15,8 +15,8 @@ import { NAV_ITEMS, ADMIN_NAV_ITEM, navOwner, type View } from '../lib/nav'
  *   active. Moving is what makes the nav feel like one surface.
  * - Flat list, no group titles: the titles (پیگیری/بینش‌ها/…) duplicated
  *   structure without carrying information, and they cost vertical space the
- *   nine destinations needed more.
- * - Nine destinations, not sixteen — see NAV_SECTIONS for where the rest live.
+ *   destinations needed more.
+ * - Ten destinations, not sixteen — see NAV_SECTIONS for where the rest live.
  * - The collapse control is a seam pill anchored to the sidebar itself
  *   (vertically centred, half over the edge), not a stray dot in the corner.
  * - Collapsed state is a first-class layout, not a hidden-label state.

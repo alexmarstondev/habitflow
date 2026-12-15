@@ -42,6 +42,7 @@ User's 2026-12-09 second feedback round (4 complaints):
 5. ~~Home page polish, especially mobile~~ — **done** (shipped #11): the hero void was `justify-items:start` shrink-wrapping `.hero-copy` to 131px of 304px at ≤620px; now full-width bars/stats, auto-fit statblocks.
 6. ~~Habits page entry/layout pass~~ — **done** (shipped #12): mobile header slab hidden ≤900px (FAB + topbar + in-card CTA remain); desktop keeps the compact button.
 7. **Missing-features list** — user picked (2026-12-09): **Reminders** (done, shipped #13) + **Import/restore data** (done, shipped #14). ~~i18n~~ — **all five `feat/alpha2` feature picks now shipped** (desktop trio `de0897b`, 2FA `023e17b`, offline queue `5bf4cd8`, CSV import `5f7d0c7`, i18n as step 7 below; Android widget shipped as `feat/alpha2` step 2).
+8. **Feature-gap batch + UI asks** (user: «همرو بکن», 2026-12-14, from the great-sites gap analysis): build **water tracking → friend invite links → kudos → reminder snooze → food barcode scan → what's-new dialog → Google Fit** (auto-theme is gap #8 but **already exists** — see step 13). Plus: **ظاهر as a separate section** (done, shipped #13) and **landing page redesign + better copy** (next).
 
 ## In flight — `feat/alpha2` (user's 2026-12-12/13 direction)
 
@@ -51,7 +52,7 @@ User's call: the Evolution Home is dropped (archived, see Git), and the focus is
 
 1. **this step** — direct installer link: `siteData.ts` now exports `INSTALLER_VERSION` (single source, asserted against `desktop/package.json`) and `DOWNLOAD_URL = …/releases/download/v<ver>/Zentra-Setup-<ver>.exe` — GitHub302s straight to the CDN with `content-disposition: attachment`, so one click starts the download (verified: 302 → `release-assets.githubusercontent.com`). Every download CTA (landing ×2, nav, download page, band) uses it same-tab (no blank tab); the changelog card + footer «انتشارها» now point at `RELEASES_URL` (the page) instead. Install-step copy updated («روی دکمهٔ دانلود بزن؛ فایل Setup بلافاصله شروع می‌شود»). New test in `sitePages.test.tsx` pins the URL shape, the version sync and the absence of `target`. **274 tests.**
 
-Next on this branch, in order: ~~Windows app update~~ (done, step 9) → ~~UI fix pass~~ (done, step 10) → ~~Android APK (Play prep)~~ (done, step 11) → ~~appearance pass~~ (done, step 12) → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
+Next on this branch, in order: ~~Windows app update~~ (done, step 9) → ~~UI fix pass~~ (done, step 10) → ~~Android APK (Play prep)~~ (done, step 11) → ~~appearance pass~~ (done, step 12) → ~~ظاهر separate section~~ (done, step 13) → landing redesign → feature-gap batch → Telegram bot → PWA → **`v0.1.0-alpha.2` release (APPROVED)**.
 
 3. **Desktop trio shipped** (user's feature picks 1–3, 2026-12-13):
    - **Ctrl/Cmd+Shift+Z undo** — `api.toggleHabit` records every *successful* toggle in `lib/undo.ts` (the choke point all four views toggle through); the App-level keydown reverses it, toasts «آخرین تیک برداشته شد.», and dispatches `zentra:undone` — App (dashboard), `HabitsToday` and `CalendarPage` each re-read their own copy. A failed undo re-records (retryable) and shows the error banner; typing contexts (inputs/contentEditable) keep their own undo.
@@ -121,12 +122,17 @@ Next on this branch, in order: ~~Windows app update~~ (done, step 9) → ~~UI fi
     - Tests: `radio.test.ts` updated for the new pref (exact `toEqual` + bogus-type fallback) → **320** green; backend untouched (**584**); lint 0 / build 0; hex budget green.
     - QA (Playwright `repro_ui12.mjs`, 27 assertions): sidebar 180 / collapse 72 / no overflow; bar visible → ✕ → out of DOM, `--rp-bar-h=0px`, sidebar 834→900, footer fully visible (882 ≤ 900), reopen bottom-right → reload keeps hidden → reopen restores 66px/834; mobile bar bottom 766 h 58, FAB 150 → hidden → FAB 92, reopen left above nav; zero page errors. **PASS**. FAB paint probe: `.btn` paints a *gradient*, so `backgroundColor` reads transparent — not a bug (dark surface circle, white plus, accent glow, 14px above the bar).
 
+13. **ظاهر as its own sidebar section** (user ask «یه بخش جدا ظاهر از تنظیمات», 2026-12-14): the desktop sidebar gains a 10th door — `{ view: 'appearance', icon: 'appearance', label: 'ظاهر', shortcut: 'G T' }` in the حساب کاربری group **after** تنظیمات (same position the mobile bar already had). `NAV_OWNER` no longer maps `appearance → settings`, so the door lights itself; `/appearance` route, header «ظاهر و تم», gallery + mode switches unchanged, and Settings keeps its in-page appearance card + jump chip (both surfaces work). `Sidebar.tsx` doc comment 9 → 10 destinations; nav.ts comments updated. **Auto-theme checked while here: it already exists** — `appearanceMode: 'light' | 'dark' | 'system'` with a live `matchMedia('(prefers-color-scheme: dark)')` listener in `lib/theme.ts` (re-applies on OS change), offered in Settings, the topbar theme menu and the appearance page — nothing to build for gap #8. QA (`qa_appear_door.mjs`, 12 assertions): door rendered once, order `رقابت و افتخار > تنظیمات > ظاهر`, 10 doors, click → `/appearance`, header «ظاهر و تم», active state on the door itself, gallery present (122 controls), `G T` chord works, Settings keeps `#settings-appearance` + chips, zero page errors. **PASS**. Gates: lint 0 / build 0 / **320**.
+
 ## Queue (next, in order)
 
 - ~~UI fix pass~~ — **done** (shipped #10 above).
 - ~~Android APK (Play prep)~~ — **done** (shipped #11 above): signed AAB in CI, upload keystore + 4 GitHub secrets, `docs/PLAY_CONSOLE.md`.
 - ~~Appearance pass~~ — **done** (shipped #12 above): 19-theme contrast sweep (0 fails), sidebar 180px, closable radio bar.
-- **Next up: Telegram bot** (prod token still blocked — BotFather, see below; the build itself can proceed env-gated) → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site (+ `latest.yml`/blockmap so auto-update works — see step 9). Never claim code signing.
+- ~~ظاهر as its own section~~ — **done** (shipped #13 above).
+- **Next up: landing page redesign** (beauty + real copy, no fake content/claims) — user ask.
+- Then the feature-gap batch (user: «همرو بکن»): **water → invite links → kudos → snooze → barcode → what's-new → Google Fit** (auto-theme already exists).
+- Then: Telegram bot (prod token still blocked — BotFather, see below; the build itself can proceed env-gated) → PWA → **`v0.1.0-alpha.2` full public release (APPROVED)**: GitHub Releases + download link on the site (+ `latest.yml`/blockmap so auto-update works — see step 9). Never claim code signing.
 - **Play listing sub-step** (its own step, whenever the user's Play account exists — it does not block the order above): public privacy policy page, store-listing copy + assets, Data safety / content-rating drafts — `docs/PLAY_CONSOLE.md` §4.
 - Railway volume attach (blocked, see below).
 

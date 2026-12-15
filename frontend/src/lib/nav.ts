@@ -19,9 +19,9 @@ export type NavSection = { title?: string; view?: View; items: NavItem[] }
  * review + social, then account — and every destination that left the sidebar
  * still has its own route and page; only the number of doors shrank:
  *   - پروفایل → the identity block above the nav (one click, both states).
- *   - ظاهر → the topbar theme menu and ⌘K.
  *   - اتصال‌ها → the Settings اتصال‌ها card and ⌘K.
  *   - فعالیت / تقویم / جدول امتیاز / گروه‌ها → ⌘K palette entries.
+ *   (ظاهر has its door back as of 2026-12-14 — user ask.)
  * Icons are ZentraIcon names, so every destination keeps one glyph for one
  * meaning across the sidebar, the mobile bar and Home.
  *
@@ -62,6 +62,10 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'حساب کاربری',
     items: [
       { view: 'settings', icon: 'settings', label: 'تنظیمات', shortcut: 'G S' },
+      // The user's ask (2026-12-14): appearance is a section of its own, not
+      // buried inside Settings — the desktop sidebar gains the door the mobile
+      // bar already had (same position: after تنظیمات).
+      { view: 'appearance', icon: 'appearance', label: 'ظاهر', shortcut: 'G T' },
     ],
   },
 ]
@@ -97,7 +101,7 @@ export const MOBILE_NAV: NavItem[] = [
 
 /**
  * Which nav item owns a view. Delisted views light the door they now live
- * behind (ظاهر/اتصال‌ها → Settings); `achievements` is a tab of the merged
+ * behind (`اتصال‌ها` → Settings); `achievements` is a tab of the merged
  * challenges/achievements destination; `profile` is owned by the sidebar's
  * identity block, which checks the raw view itself. Everything else owns
  * itself. Callers compare against the result instead of the raw view, which
@@ -105,7 +109,6 @@ export const MOBILE_NAV: NavItem[] = [
  */
 const NAV_OWNER: Partial<Record<View, View>> = {
   achievements: 'challenges',
-  appearance: 'settings',
   connections: 'settings',
 }
 export function navOwner(view: View): View {
