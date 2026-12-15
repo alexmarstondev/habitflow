@@ -1789,6 +1789,11 @@ class FriendRespondPayload(BaseModel):
     accept: bool = True
 
 
+class FriendInvitePayload(BaseModel):
+    """rotate=true kills the previously shared link (revoke by replacement)."""
+    rotate: bool = False
+
+
 def _friend_summary(uid: Any) -> dict[str, Any] | None:
     """Public row for one account, or None when it must not be shown."""
     from .domain import levels as _levels
@@ -1935,6 +1940,72 @@ def delete_friend(
     outcome = friends_service.cancel_request(habitflow.data, uid, target)
     if outcome == "not_found":
         raise HTTPException(status_code=404, detail="چنین رابطه‌ای بین شما دو نفر وجود ندارد.")
+    habitflow.save_data(habitflow.data)
+    return {"status": outcome}
+
+
+def _invite_host_or_404(code: str) -> str:
+    """Resolve an invite code to a public account, or 404 with one sentence."""
+    from .services import friends as friends_service
+
+    host = friends_service.find_invite_host(habitflow.data, code)
+    # _friend_summary already refuses guests and deleted accounts, so a code
+    # owned by one of those reads exactly like an unknown code.
+    if host is None or _friend_summary(host) is None:
+        raise HTTPException(status_code=404, detail="این لینک دعوت معتبر نیست یا منقضی شده است.")
+    return host
+
+
+@app.post("/api/friends/invite")
+def post_friend_invite(
+    payload: Optional[FriendInvitePayload] = None,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Get-or-create the caller's invite code; `{rotate: true}` replaces it."""
+    from .services import friends as friends_service
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    code = friends_service.get_or_create_invite(
+        habitflow.data, uid, rotate=bool(payload and payload.rotate)
+    )
+    if code is None:
+        raise HTTPException(status_code=404, detail="حساب کاربری پیدا نشد.")
+    habitflow.save_data(habitflow.data)
+    return {"code": code}
+
+
+@app.get("/api/friends/invite/{code}")
+def get_friend_invite(
+    code: str,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Who shared this link — the accept screen's preview. Read-only."""
+    from .services import friends as friends_service
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    host = _invite_host_or_404(code)
+    row = _friend_summary(host)
+    row["relation"] = friends_service.relation(habitflow.data, uid, host)
+    return row
+
+
+@app.post("/api/friends/invite/{code}/accept")
+def post_friend_invite_accept(
+    code: str,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Open the link: both sides consented, so the friendship is immediate."""
+    from .services import friends as friends_service
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    host = _invite_host_or_404(code)
+    outcome = friends_service.accept_invite(habitflow.data, uid, host)
     habitflow.save_data(habitflow.data)
     return {"status": outcome}
 

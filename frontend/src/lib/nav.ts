@@ -10,6 +10,9 @@ export type View =
   // outside the app shell, like `landing`, but are distinct destinations so
   // each one has a shareable URL.
   | 'features' | 'download' | 'feedback'
+  // Transient screen behind a shared /friend/<code> link — never a nav door,
+  // it only exists while an invite is being opened.
+  | 'friend-invite'
 
 export type NavItem = { view: View; icon: ZentraName; label: string; shortcut?: string }
 export type NavSection = { title?: string; view?: View; items: NavItem[] }

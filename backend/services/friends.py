@@ -14,6 +14,7 @@ auth layer hands out ints for Telegram identities.
 """
 from __future__ import annotations
 
+import secrets
 from datetime import datetime, timezone
 from typing import Any
 
@@ -153,3 +154,60 @@ def relation(data: dict[str, Any], a: Any, b: Any) -> str:
     if _find_request(rows, b, a):
         return "incoming"
     return "none"
+
+
+# --- invite links -----------------------------------------------------------
+# A link is a credential: anyone holding it can become the sharer's friend, so
+# the code is random URL-safe bytes (72 bits — guessing one is not a thing) and
+# rotating it is how a shared-around link gets revoked.
+
+def get_or_create_invite(data: dict[str, Any], uid: Any, rotate: bool = False) -> str | None:
+    """The account's invite code, minted on first ask.
+
+    None only when the account row itself is gone (the endpoint treats that
+    as 404 rather than minting an orphan code).
+    """
+    user = (data.get("users") or {}).get(str(uid))
+    if not isinstance(user, dict):
+        return None
+    stored = user.get("friend_invite")
+    code = stored.get("code") if isinstance(stored, dict) else None
+    if not isinstance(code, str) or not code or rotate:
+        code = secrets.token_urlsafe(9)
+        user["friend_invite"] = {"code": code, "created_at": _now()}
+    return code
+
+
+def find_invite_host(data: dict[str, Any], code: Any) -> str | None:
+    """The uid whose link this is; None for blank or unknown codes."""
+    needle = str(code or "").strip()
+    if not needle:
+        return None
+    for key, user in (data.get("users") or {}).items():
+        if not isinstance(user, dict):
+            continue
+        stored = user.get("friend_invite")
+        if isinstance(stored, dict) and str(stored.get("code") or "") == needle:
+            return key
+    return None
+
+
+def accept_invite(data: dict[str, Any], uid: Any, host: Any) -> str:
+    """Turn an opened link into a friendship.
+
+    Both sides already consented — the host shared the link, the guest clicked
+    it — so no request round-trip is staged: the pair materialises directly,
+    and any standing request between the two is dropped (it would only be a
+    stale row now). Returns self | already_friends | accepted.
+    """
+    a, b = str(uid), str(host)
+    if a == b:
+        return "self"
+    if are_friends(data, a, b):
+        return "already_friends"
+    rows = _requests(data)
+    for row in list(rows):
+        if {str(row.get("from")), str(row.get("to"))} == {a, b}:
+            rows.remove(row)
+    friendships(data)[pair_key(a, b)] = {"created_at": _now()}
+    return "accepted"

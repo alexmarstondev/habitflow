@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Search, UserPlus, Users, X } from 'lucide-react'
+import { Check, Copy, Link2, RefreshCw, Search, UserPlus, Users, X } from 'lucide-react'
 import {
-  apiErrorMessage, getFriends, removeFriend, respondFriendRequest, searchFriends, sendFriendRequest,
+  apiErrorMessage, createFriendInvite, getFriends, removeFriend, respondFriendRequest, searchFriends, sendFriendRequest,
   type FriendUser,
 } from '../api'
 import { Avatar } from '../components/ui/Avatar'
@@ -58,6 +58,46 @@ export default function FriendsPage() {
     return () => window.clearTimeout(id)
   }, [query])
   const found = useApiQuery(qk.friendSearch(term), () => searchFriends(term), { enabled: term.length >= 2 })
+
+  // The invite link is minted once per account (get-or-create on the server),
+  // so mounting the page never invalidates a link someone already shared.
+  const [invite, setInvite] = useState<string | null>(null)
+  const [inviteFailed, setInviteFailed] = useState(false)
+  const [rotating, setRotating] = useState(false)
+  useEffect(() => {
+    let alive = true
+    createFriendInvite()
+      .then((result) => { if (alive) setInvite(result.code) })
+      .catch(() => { if (alive) setInviteFailed(true) })
+    return () => { alive = false }
+  }, [])
+  const inviteLink = invite ? `${window.location.origin}/friend/${invite}` : ''
+
+  async function copyInvite() {
+    if (!inviteLink) return
+    try {
+      if (!navigator.clipboard) throw new Error('clipboard unavailable')
+      await navigator.clipboard.writeText(inviteLink)
+      showToast('کپی شد ✓', 3000, 'ok')
+    } catch {
+      // Denied clipboard is common outside secure contexts — the field stays
+      // selectable, so say that instead of failing silently.
+      showToast('کپی خودکار در دسترس نیست؛ لینک را از کادر انتخاب و کپی کن.', 5000, 'error')
+    }
+  }
+
+  async function rotateInvite() {
+    setRotating(true)
+    try {
+      const result = await createFriendInvite(true)
+      setInvite(result.code)
+      showToast('لینک تازه‌سازی شد؛ لینک قبلی دیگر کار نمی‌کند.', 5000, 'ok')
+    } catch (error) {
+      showToast(apiErrorMessage(error, 'تازه‌سازی انجام نشد؛ دوباره تلاش کن.'), 4500, 'error')
+    } finally {
+      setRotating(false)
+    }
+  }
 
   /** Every mutation ends the same way: one toast + both affected boards refetched. */
   async function act(label: string, run: () => Promise<{ status: string }>, done: string) {
@@ -117,6 +157,28 @@ export default function FriendsPage() {
               ))}</div>
               : <p className="conn-note">کاربری با این نام پیدا نشد. نام کامل یا نام کاربری را امتحان کن.</p>)
             : <p className="conn-note">برای جست‌وجو دست‌کم دو حرف وارد کن.</p>)}
+      </section>
+
+      <section className="conn-card">
+        <div className="conn-head"><Link2 size={16} /><b>دعوت با لینک</b></div>
+        <p className="conn-note">هر کس این لینک را باز کند، مستقیم دوست تو می‌شود.</p>
+        {inviteFailed
+          ? <p className="conn-note">لینک دعوت ساخته نشد؛ بعداً دوباره تلاش کن.</p>
+          : <>
+            <Input
+              readOnly
+              dir="ltr"
+              value={inviteLink}
+              placeholder={invite ? undefined : 'در حال ساخت لینک…'}
+              aria-label="لینک دعوت"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <div className="conn-actions">
+              <Button icon={<Copy size={14} />} disabled={!invite} onClick={() => void copyInvite()}>کپی لینک</Button>
+              <Button variant="ghost" loading={rotating} disabled={!invite}
+                icon={<RefreshCw size={14} />} onClick={() => void rotateInvite()}>تازه‌سازی</Button>
+            </div>
+          </>}
       </section>
 
       <section className="conn-card">

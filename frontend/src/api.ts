@@ -565,6 +565,21 @@ export const respondFriendRequest = (userId: string, accept: boolean) =>
 export const removeFriend = (userId: string) =>
   request<{ status: 'removed' | 'dropped' }>(`/api/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 
+/** Get-or-create the caller's invite code; rotate=true invalidates the old link. */
+export const createFriendInvite = (rotate = false) =>
+  request<{ code: string }>('/api/friends/invite', {
+    method: 'POST', body: JSON.stringify({ rotate }) })
+
+/** Who shared this link — the accept screen's preview (public row + relation). */
+export const getFriendInvite = (code: string) =>
+  request<FriendUser & { relation: NonNullable<FriendUser['relation']> }>(
+    `/api/friends/invite/${encodeURIComponent(code)}`)
+
+/** accepted = friends now · already_friends = a no-op · self = your own link */
+export const acceptFriendInvite = (code: string) =>
+  request<{ status: 'accepted' | 'already_friends' | 'self' }>(
+    `/api/friends/invite/${encodeURIComponent(code)}/accept`, { method: 'POST' })
+
 export type AuthDiag = {
   telegram_webapp_detected: boolean
   init_data_present: boolean

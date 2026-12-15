@@ -62,9 +62,16 @@ const VIEW_BY_PATH: Record<string, View> = {
 }
 function viewFromPath(): View {
   const p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '')
+  // /friend/<code> — the invite code is data in the URL, not a static key.
+  if (p.startsWith('friend/')) return 'friend-invite'
   return VIEW_BY_PATH[p] ?? 'dashboard'
 }
-function pathForView(view: View): string { return view === 'dashboard' ? '/' : '/' + view }
+function pathForView(view: View): string {
+  if (view === 'dashboard') return '/'
+  // The invite screen's code lives in the URL; a path sync must keep it.
+  if (view === 'friend-invite') return window.location.pathname
+  return '/' + view
+}
 
 /** The public site's pages: rendered outside the app shell, like `landing`. */
 const SITE_VIEWS: View[] = ['landing', 'features', 'download', 'about', 'feedback']
@@ -94,6 +101,7 @@ const FocusPage = lazy(() => import('./views/FocusPage'))
 const CompetitionPage = lazy(() => import('./views/CompetitionPage'))
 const ConnectionsPage = lazy(() => import('./views/ConnectionsPage'))
 const FriendsPage = lazy(() => import('./views/FriendsPage'))
+const FriendInvitePage = lazy(() => import('./views/FriendInvitePage'))
 const GroupsView = lazy(() => import('./views/Groups').then((m) => ({ default: m.GroupsView })))
 const CalendarPage = lazy(() => import('./views/CalendarPage'))
 const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
@@ -628,9 +636,11 @@ const activeNav = navOwner(view)
   if (telegramStatus === 'connecting') return <LoadingScreen label="در حال آماده‌سازی…" />
   if (telegramStatus === 'outside' && browserAuth !== 'authenticated') {
     if (browserAuth === 'checking') return <LoadingScreen label="در حال بررسی نشست" />
-    if (!loginRequested) {
+    if (!loginRequested && view !== 'friend-invite') {
       // The tour is the fallback for any anonymous path that isn't one of the
-      // site's own pages, so a mistyped URL still lands somewhere real.
+      // site's own pages, so a mistyped URL still lands somewhere real. An
+      // invite link is the exception: it must reach the sign-in step, with
+      // its code still in the URL, or the link is worthless to a stranger.
       return <Suspense fallback={<LoadingScreen label="زنترا" />}>
         <LandingPage />
       </Suspense>
@@ -683,6 +693,7 @@ const activeNav = navOwner(view)
       case 'achievements': return <CompetitionPage tab="achievements" onTabChange={navigate} />
       case 'connections': return <ConnectionsPage />
       case 'friends': return <FriendsPage />
+      case 'friend-invite': return <FriendInvitePage onNavigate={navigate} />
       case 'groups': return <GroupsView />
       case 'calendar': return <CalendarPage />
       case 'progress': return <ProgressView onNavigate={navigate} />
@@ -707,6 +718,7 @@ const activeNav = navOwner(view)
         habits: 'عادت‌ها', activity: 'فعالیت', checklist: 'چک‌لیست', calendar: 'تقویم',
         progress: 'پیشرفت', profile: 'پروفایل', settings: 'ظاهر و تنظیمات', connections: 'اتصال‌ها',
         friends: 'دوستان',
+        'friend-invite': 'دعوت دوستی',
         groups: 'گروه‌ها', achievements: 'دستاوردها', challenges: 'رقابت و افتخار', analytics: 'تحلیل‌ها',
         leaderboard: 'جدول رتبه‌بندی', calories: 'کالری‌شمار',
       }
