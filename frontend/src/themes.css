@@ -63,7 +63,11 @@
      that want a bespoke scale (Spotify's green, GitHub's classic ramp, …) still
      override these; the rest no longer fall back to a fixed emerald. */
   --heat-0: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  --heat-1: color-mix(in srgb, var(--accent) 34%, var(--surface));
+  /* 34% -> 42%: at 34% the "some activity" cell sat at 1.10-1.30:1 against the
+     empty cell on half the themes — the trace level was invisible, which is the
+     one level a habit graph must show. Sampled in-browser per theme (see
+     HANDOFF step 20); 42% clears 1.35:1 on every base-ramp theme. */
+  --heat-1: color-mix(in srgb, var(--accent) 42%, var(--surface));
   --heat-2: color-mix(in srgb, var(--accent) 56%, var(--surface));
   --heat-3: color-mix(in srgb, var(--accent) 78%, var(--surface));
   --heat-4: var(--accent-bright);
@@ -367,7 +371,7 @@
   --accent-soft: #283255;
   --accent-glow: rgba(122, 162, 247, 0.42);
   --success: #9ece6a; --warning: #e0af68; --danger: #f7768e; --info: #7dcfff;
-  --heat-0: #1a1b26; --heat-1: #2a3550; --heat-2: #3350a0; --heat-3: #3f73d6; --heat-4: #7aa2f7;
+  --heat-0: #1a1b26; --heat-1: #324064; --heat-2: #3350a0; --heat-3: #3f73d6; --heat-4: #7aa2f7;
   --chart-1: #7aa2f7; --chart-2: #9ece6a; --chart-3: #bb9af7;
 }
 
@@ -407,7 +411,7 @@
   --line:#e9b9d2;--line-soft:#f5d8e7;--ink:#38243a;--muted:#795e76;
   --accent:#d94f9d;--accent-bright:#ee70b5;--accent-soft:#f8d0e5;--accent-glow:rgba(217,79,157,.32);
   --on-accent:#2e0a20;--success:#4eaf83;--warning:#d99531;--danger:#d85d75;--info:#4a9fc9;
-  --heat-0:#f9e5ef;--heat-1:#f5c8dd;--heat-2:#eea9cb;--heat-3:#e98dbb;--heat-4:#df6ea8;
+  --heat-0:#f9e5ef;--heat-1:#f0b5d3;--heat-2:#eda3c8;--heat-3:#e98dbb;--heat-4:#df6ea8;
   --chart-1:#d94f9d;--chart-2:#8174d8;--chart-3:#d99531;--radius:18px;--radius-lg:26px;--radius-sm:12px;
 }
 [data-theme='pastel'] .os-shell{background:radial-gradient(circle at 10% 0,#ffe5f1,transparent 34%),var(--bg)}
@@ -424,7 +428,7 @@
   --line:#d7bce8;--line-soft:#eee1f7;--ink:#342442;--muted:#725f80;
   --accent:#9556d8;--accent-bright:#b679ee;--accent-soft:#e3d1f7;--accent-glow:rgba(149,86,216,.34);
   --on-accent:#050208;--success:#4dab83;--warning:#d49439;--danger:#d35b81;--info:#4c9cc8;
-  --heat-0:#f8e5f2;--heat-1:#ead5f4;--heat-2:#d8b6ee;--heat-3:#c996e4;--heat-4:#b777d8;
+  --heat-0:#f8e5f2;--heat-1:#dab8f0;--heat-2:#cfa6ec;--heat-3:#c996e4;--heat-4:#b777d8;
   --chart-1:#9556d8;--chart-2:#dd70ae;--chart-3:#d49439;--radius:20px;--radius-lg:28px;--radius-sm:13px;
 }
 [data-theme='rose-quartz'] .os-shell{background:radial-gradient(circle at 90% 0,#f2ddff,transparent 35%),var(--bg)}
@@ -536,8 +540,9 @@
   --accent-glow: rgba(88, 204, 2, 0.3);
   --on-accent: #1a2a12;
   --success: #58cc02; --warning: #ffb020; --danger: #ff4b4b; --info: #1cb0f6;
-  --heat-0: #e9f4e1; --heat-1: #cdeeb0; --heat-2: #a6e06a; --heat-3: #7bd13a; --heat-4: #58cc02;
-  --heat-perfect: #ffc800;
+  /* Ramp rebuilt: the old one ran 1.14-1.86:1 — a pale wash where "trace"
+     and "perfect" were both invisible and levels 3-4 were the same colour. */
+  --heat-0: #e9f4e1; --heat-1: #a8dd6a; --heat-2: #8ecf3d; --heat-3: #6ab81f; --heat-4: #46ad02;
   --chart-1: #58cc02; --chart-2: #1cb0f6; --chart-3: #ffb020;
   --shadow-card: 0 18px 36px -22px rgba(40, 90, 20, 0.25);
   --radius: 18px;
@@ -549,7 +554,7 @@
   --line:#3d6540;--line-soft:#29452c;--ink:#f2ffe9;--muted:#a8c99d;
   --accent:#78d63a;--accent-bright:#a2ed63;--accent-soft:#315728;--accent-glow:rgba(120,214,58,.34);
   --on-accent:#10200e;--success:#78d63a;--warning:#ffc94d;--danger:#ff7676;--info:#42c8f5;
-  --heat-0:#243a27;--heat-1:#315728;--heat-2:#4a8a38;--heat-3:#69b944;--heat-4:#a2ed63;
+  --heat-0:#243a27;--heat-1:#36602c;--heat-2:#4a8a38;--heat-3:#69b944;--heat-4:#a2ed63;
   --chart-1:#78d63a;--chart-2:#42c8f5;--chart-3:#ffc94d;
   --shadow-card:0 18px 36px -22px rgba(79,180,40,.32);--radius:18px;--radius-lg:26px;--radius-sm:13px;
 }
@@ -622,7 +627,7 @@
   --accent-soft: #123a2b;
   --accent-glow: rgba(52, 211, 153, 0.4);
   --success: #34d399; --warning: #d9b24a; --danger: #fb7185; --info: #7dd3fc;
-  --heat-0: #12241b; --heat-1: #1b4531; --heat-2: #1f6a44; --heat-3: #2f9d68; --heat-4: #4ade80;
+  --heat-0: #12241b; --heat-1: #21563b; --heat-2: #1f6a44; --heat-3: #2f9d68; --heat-4: #4ade80;
   --chart-1: #34d399; --chart-2: #7dd3fc; --chart-3: #d9b24a;
 }
 [data-theme='forest'] .os-shell {
@@ -915,7 +920,10 @@
 [data-theme='academia'] {
   --bg: #f2ecdf; --surface: #fffaf0; --surface-2: #f5efe3; --elevated: #ebe0cf;
   --line: #d4c2aa; --line-soft: #e7dac7; --ink: #34261f; --muted: #65584c;
-  --accent: #8b4f32; --accent-bright: #b36b43; --accent-soft: #ead8c5; --accent-glow: rgba(139,79,50,.24);
+  /* accent-bright is the base ramp's level 4: at its old value it landed
+     3.30:1 against the 78% mix (3.19:1) — two adjacent levels, same colour.
+     Deeper terracotta separates them and still reads as the hover tint. */
+  --accent: #8b4f32; --accent-bright: #a86440; --accent-soft: #ead8c5; --accent-glow: rgba(139,79,50,.24);
   --on-accent: #fffaf0; --success: #50744a; --warning: #b67835; --danger: #a84848;
   --font-sans: 'Vazirmatn', Georgia, serif; --font-display: Georgia, 'Vazirmatn', serif;
   --radius: 5px; --radius-lg: 8px; --radius-sm: 3px; --shadow-card: 2px 5px 0 rgba(120,90,50,.11), 0 15px 30px -24px rgba(70,45,25,.4);
@@ -1381,6 +1389,19 @@
 [data-theme='rose-quartz'] .btn.secondary,
 [data-theme='academia'] .btn.secondary { color: var(--ink); }
 
+/* The gold "perfect day" fill is sampled against the cell, not the page: the
+   shared bright gold sits at 1.16-1.38:1 on every light cell — the celebration
+   state was the least visible level on screen. One deeper amber clears 1.4:1
+   on all seven light themes (sampled per cell in HANDOFF step 20); dark
+   themes keep the bright gold, where it measures 7-12:1. */
+[data-theme='pastel'],
+[data-theme='rose-quartz'],
+[data-theme='nature'],
+[data-theme='love'],
+[data-theme='frost'],
+[data-theme='academia'],
+[data-theme='duolingo'] { --heat-perfect: #d99a00; }
+
 /* Canonical theme identities: each keeps the shared component API but changes
    geometry, tactile feedback and atmosphere instead of only swapping colors. */
 [data-theme='midnight'] .btn3d,
@@ -1724,9 +1745,11 @@
 
   /* Activity heatmap: a restrained red ramp, per THEME_MATRIX.md's
      "restrained red history heatmap". */
+  /* Trace and low lifted: sampled 1.10/1.44:1 against the empty cell — the
+     first two levels were indistinguishable from "nothing happened". */
   --heat-0: #1b1b1e;
-  --heat-1: #3a1f21;
-  --heat-2: #5c2b2b;
+  --heat-1: #582c2c;
+  --heat-2: #683232;
   --heat-3: #8a3a34;
   --heat-4: #b8524a;
 
