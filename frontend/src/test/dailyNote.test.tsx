@@ -12,6 +12,7 @@ vi.mock('../api', async () => {
     getActivity: vi.fn(),
     getNutritionDay: vi.fn(),
     saveNote: vi.fn(),
+    getCalendarHistory: vi.fn(),
   }
 })
 

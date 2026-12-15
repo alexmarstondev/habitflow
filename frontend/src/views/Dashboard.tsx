@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Circle } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Check, Circle, Flame } from 'lucide-react'
 import {
-  getActivity, getDashboard, getDailyReport, getNutritionDay, getOverview, isQueuedOffline, saveNote, toggleHabit,
-  type ActivityEvent, type ActivityRow, type DailyReportResponse,
+  getActivity, getCalendarHistory, getDashboard, getDailyReport, getNutritionDay, getOverview, isQueuedOffline, saveNote, toggleHabit,
+  type ActivityEvent, type ActivityRow, type CalendarHistoryResponse, type CalendarHistoryRow, type DailyReportResponse,
   type DashboardResponse, type LevelInfo,
 } from '../api'
 import { qk, useApiQuery, useRefresh } from '../queries'
@@ -139,7 +139,13 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const { data: overview, isError: overviewFailed } = useApiQuery(qk.overview, getOverview)
   const { data: activity } = useApiQuery(qk.activity(30), () => getActivity(30))
   const { data: nutrition } = useApiQuery(qk.nutritionDay, getNutritionDay)
+  // The year graph reads a 371-day snapshot — 53 whole weeks need the window
+  // start (up to six days before today - 364), so the first column is never
+  // half-empty. A check-off changes today's cell, so the toggle paths below
+  // invalidate it alongside the overview.
+  const yearQuery = useApiQuery(qk.calendar(371), () => getCalendarHistory(371))
   const refreshOverview = useRefresh(qk.overview)
+  const refreshCalendar = useRefresh(qk.calendar(371))
   const error = overviewFailed && !overview ? 'بارگذاری داشبورد ناموفق بود.' : ''
 
   // The last 3–5, not a second full Activity page.
@@ -202,6 +208,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       // that refetch fails the query keeps the data it already holds, so a
       // completed habit can never knock the page over to an error state.
       void refreshOverview()
+      void refreshCalendar()
     } catch (reason) {
       // Queued offline: the optimistic state above stays — it is what becomes
       // true as soon as the connection is back.
@@ -235,6 +242,7 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
       setBoard(fresh)
       onDashboardChanged?.(fresh)
       void refreshOverview()
+      void refreshCalendar()
       if (nowDone) {
         notifyNative('habits', 'عادت ثبت شد', target.name)
         if (document.documentElement.dataset.motion !== 'reduced') {
@@ -279,12 +287,17 @@ export default function Dashboard({ onNavigate, data, loading, unread, onDateCha
   const level: LevelInfo = profile.level
   const stats = board.stats
   const firstName = profile.display_name.trim().split(/\s+/)[0] || ''
-  const weeklyAverage = week.length ? Math.round(week.reduce((sum, row) => sum + row.score, 0) / week.length) : 0
   const submitted = profile.today.submitted
   const streak = profile.checkin_streak.current
   const jalali = board.jalali_today?.replaceAll('-', ' / ') ?? ''
   const viewingToday = board.selected_date === board.today
   const selectedDateLabel = viewingToday ? 'امروز' : board.selected_jalali_date
+  // The streak card's "today" line: this week's row for today when the
+  // overview carries one, else today's own stats — never the stats of a day
+  // being reviewed, which would claim today's streak on yesterday's work.
+  const todayRow = week.find((row) => row.date === board.today)
+  const todayDone = Boolean(todayRow && todayRow.score > 0)
+    || (viewingToday && (stats.completed_items > 0 || focus.today_minutes > 0 || submitted))
   const pendingChecklist = board.checklist.filter((item) => !item.done).length
   const pendingHabits = stats.total_habits - stats.completed_habits
 // Calories are a beta destination, and the backend happily answers with a
@@ -334,7 +347,6 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
         firstName={firstName}
         jalali={jalali}
         level={level}
-        streak={streak}
         unread={unread}
         board={board}
         selectedDateLabel={selectedDateLabel}
@@ -375,12 +387,19 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
           />
         </div>
 
+        {/* The year graph gets its own full-width row: it is Home's second
+            signature surface, and boxing it into a column shrank 53 weeks of
+            history into an unreadable strip. In the DOM it follows the
+            actions, so a phone reaches the CTA before the graph. */}
+        <YearHeatmap history={yearQuery.data} failed={yearQuery.isError} />
+
         <div className="home-rail">
-          <MomentumCard
+          <StreakCard
             streak={streak}
             best={profile.checkin_streak.best}
-            weekly={weeklyAverage}
-            hasWeekData={week.length > 0}
+            week={week}
+            today={board.today}
+            todayDone={todayDone}
           />
 
           <WeeklyRhythm week={week} />
@@ -400,8 +419,9 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
 }
 
 /* -------------------------------------------------------------------------
-   1 — Personal header: who I am, real status, real date. No brand slogans,
-   no level titles, no stock copy — name, numbers and the day selector only.
+   1 — Personal header: the day first (that is what this screen is for), the
+   person's name as the identity line. No welcome, no brand slogans, no level
+   titles — the date, the name and the day selector only.
    ------------------------------------------------------------------------- */
 function HomeHeader({
   profile, firstName, jalali, level, unread, board,
@@ -411,7 +431,6 @@ function HomeHeader({
   firstName: string
   jalali: string
   level: LevelInfo
-  streak: number
   unread: number
   board: DashboardResponse
   selectedDateLabel: string
@@ -423,7 +442,7 @@ function HomeHeader({
   return (
     <header className="home-header">
       {/* The masthead owns the mountain artwork (the one place it exists) and
-          the greeting above it: content is lifted with z-index, the art is
+          the date above it: content is lifted with z-index, the art is
           masked so it fades out before the cards below. */}
       <WelcomeArt />
       {/* Name comes from content (sr-only + the avatar), never an aria-label
@@ -433,15 +452,18 @@ function HomeHeader({
         <Avatar photoUrl={profile.photo_url} icon={profile.avatar_icon} name={profile.display_name} size={56} ring />
       </button>
       <div className="home-id">
-        <h1>{firstName ? `خوش آمدی، ${firstName}` : 'خوش آمدی'}</h1>
-        <p>
+        {/* The identity line, not a greeting: the person is named without the
+            welcome that used to push the real date down the hierarchy. */}
+        {firstName && <span className="home-id-name">{firstName}</span>}
+        <h1>
+          {viewingToday ? 'امروز' : 'مرور'}{' '}
           {/* The date, never the progress: the hero ring already reports how
               far today has come, and two percentages on one screen disagree
               the moment either of them lags behind. */}
           {viewingToday
-            ? (jalali && <span className="home-id-date">امروز {jalali}</span>)
-            : <span className="home-id-date">مرور {selectedDateLabel}</span>}
-        </p>
+            ? (jalali && <span className="home-id-date">{jalali}</span>)
+            : <span className="home-id-date">{selectedDateLabel}</span>}
+        </h1>
       </div>
       <div className="home-meta">
         <div className="home-chips">
@@ -648,22 +670,83 @@ function QuickActions({ onNavigate, focusMinutes, habits, checklist, caloriesAct
 }
 
 /* -------------------------------------------------------------------------
-   5 — Momentum: current streak, personal best and this week's consistency,
-   as one compact surface (not three cards).
+   5 — Streak: the streak experience. The current run is the dominant number,
+   beside the personal best; this week appears as seven real day-bars, today
+   states whether it is logged, and the next milestone shows how far the run
+   still has to go — one surface, not a row of dashboard digits.
    ------------------------------------------------------------------------- */
-function MomentumCard({ streak, best, weekly, hasWeekData }: { streak: number; best: number; weekly: number; hasWeekData: boolean }) {
-  useCountThrough(streak, '.momentum-figures div:nth-child(1) b', (v) => toFaDigits(String(Math.round(v))))
-  useCountThrough(best, '.momentum-figures div:nth-child(2) b', (v) => toFaDigits(String(Math.round(v))))
-  useCountThrough(weekly, '.momentum-figures div:nth-child(3) b', (v) => `${toFaDigits(String(Math.round(v)))}%`)
+
+/** Milestone ladder: reachable early, then spaced so each new one is a real
+ *  achievement rather than an increment. */
+const MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365]
+
+function StreakCard({ streak, best, week, today, todayDone }: {
+  streak: number
+  best: number
+  week: ActivityRow[]
+  today: string
+  todayDone: boolean
+}) {
+  useCountThrough(streak, '.momentum-count', (v) => toFaDigits(String(Math.round(v))))
+  const hasWeekData = week.length > 0
+  const rowByDay = new Map(week.map((row) => [parseDay(row.date).getDay(), row]))
+  const next = MILESTONES.find((milestone) => milestone > streak) ?? null
+  const reached = MILESTONES.includes(streak) ? streak : null
+  const base = [...MILESTONES].reverse().find((milestone) => milestone <= streak) ?? 0
+  const progress = next ? Math.round(((streak - base) / (next - base)) * 100) : 0
   return (
     <section className="home-momentum" aria-label="استمرار">
-      <span className="home-label">استمرار</span>
-      <div className="momentum-figures">
-        <div><b>{toFaDigits(String(streak))}</b><span>روز جاری</span></div>
-        <div><b>{toFaDigits(String(best))}</b><span>بهترین رکورد</span></div>
-        <div><b>{toFaDigits(String(weekly))}%</b><span>این هفته</span></div>
+      <div className="momentum-head">
+        <span className="home-label">استمرار</span>
+        <Flame size={16} aria-hidden="true" />
       </div>
-      <ProgressBar label="نظم این هفته" value={weekly} showValue size="sm" />
+
+      <div className="momentum-hero">
+        <b className="momentum-count">{toFaDigits(String(streak))}</b>
+        <div className="momentum-hero-copy">
+          <span>روز جاری</span>
+          <small>{`بهترین رکورد ${toFaDigits(String(best))} روز`}</small>
+        </div>
+        {/* Reaching a milestone is reported exactly when the run sits on it —
+            a claim the data itself makes, never a celebration for yesterday. */}
+        {reached !== null && (
+          <span className="momentum-badge">{`پل ${toFaDigits(String(reached))} ثبت شد`}</span>
+        )}
+      </div>
+
+      {/* This week as seven real bars, شنبه → جمعه: the weekly indicator is
+          the days you actually showed up, not an average of them. */}
+      <div className="momentum-week">
+        {WEEK_RHYTHM.map(({ day, label, name }) => {
+          const row = rowByDay.get(day)
+          const future = Boolean(row && row.date > today)
+          const active = Boolean(row && row.score > 0)
+          return (
+            <span key={day}
+              className={`momentum-day${active ? ' is-active' : ''}${future ? ' is-future' : ''}`}
+              title={name}>
+              <i aria-hidden="true" />
+              {label}
+            </span>
+          )
+        })}
+      </div>
+
+      <p className={`momentum-today${todayDone ? ' is-done' : ''}`}>
+        {todayDone ? <Check size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}
+        {todayDone ? 'امروز ثبت شد' : 'امروز هنوز ثبت نشده'}
+      </p>
+
+      {next !== null && (
+        <div className="momentum-next">
+          <ProgressBar
+            label={`${toFaDigits(String(next - streak))} روز تا پل ${toFaDigits(String(next))}`}
+            value={progress}
+            showValue
+            size="sm"
+          />
+        </div>
+      )}
       {!hasWeekData && <small className="momentum-empty">هنوز داده‌ای برای این هفته ثبت نشده.</small>}
     </section>
   )
@@ -710,6 +793,152 @@ function WeeklyRhythm({ week }: { week: ActivityRow[] }) {
           <p>هنوز چیزی برای این هفته ثبت نشده.</p>
           <span>با انجام یک عادت، یک تست یا یک جلسه تمرکز، ریتم هفته از همین‌جا شکل می‌گیرد.</span>
         </div>
+      )}
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
+   6a — Year graph: the last twelve months as one GitHub-style contribution
+   grid. Every cell is a real day from /api/calendar/history — habit
+   completion sets the intensity, focus minutes and checklist keep a day
+   that had other work from reading as empty. Month labels appear only
+   where they fit, and the hovered day is spelled out above the grid
+   rather than living in a tooltip alone.
+   ------------------------------------------------------------------------- */
+
+const YEAR_MONTH = new Intl.DateTimeFormat(PERSIAN_LATN, { month: 'long' })
+const YEAR_DAY = new Intl.DateTimeFormat(PERSIAN_LATN, { month: 'long', day: 'numeric' })
+const YEAR_MONTH_KEY = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric' })
+
+type YearCell = { date: string; level: string; title: string | null }
+
+function yearLevel(row: CalendarHistoryRow | undefined, future: boolean): string {
+  if (future) return 'is-future'
+  if (!row) return 'is-off'
+  const pct = percentOf(row.completed, row.total_habits)
+  const active = pct > 0 || (row.focus_minutes ?? 0) > 0 || (row.checklist?.done ?? 0) > 0
+  if (!active) return 'is-off'
+  if (row.total_habits > 0 && pct === 100) return 'is-perfect'
+  if (pct >= 75) return 'is-high'
+  if (pct >= 50) return 'is-mid'
+  if (pct >= 25) return 'is-low'
+  return 'is-trace'
+}
+
+/** One line of real detail for a day: habits first, then the other work that
+ *  day — each combination is its own sentence so no branch invents a number. */
+function yearDetail(row: CalendarHistoryRow | undefined, date: string): string {
+  const day = YEAR_DAY.format(parseDay(date))
+  if (!row) return `${day} · بدون فعالیت`
+  const focus = row.focus_minutes ?? 0
+  const listed = row.checklist?.done ?? 0
+  const pct = percentOf(row.completed, row.total_habits)
+  if (row.total_habits > 0 && pct > 0) {
+    const habits = `${toFaDigits(row.completed)} / ${toFaDigits(row.total_habits)} عادت`
+    return focus > 0
+      ? `${day} · ${habits} · ${toFaDigits(focus)} دقیقه تمرکز`
+      : `${day} · ${habits}`
+  }
+  if (focus > 0) return `${day} · ${toFaDigits(focus)} دقیقه تمرکز`
+  if (listed > 0) return `${day} · ${toFaDigits(listed)} مورد چک‌لیست`
+  return `${day} · بدون فعالیت`
+}
+
+/**53 whole weeks, Saturday → Friday, aligned to the Persian week. */
+function buildYear(history: CalendarHistoryResponse | undefined) {
+  if (!history) return null
+  const byDate = new Map(history.days.map((row) => [row.date, row]))
+  const end = parseDay(history.today)
+  end.setDate(end.getDate() + ((5 - end.getDay() + 7) % 7))
+  const start = parseDay(history.today)
+  start.setDate(start.getDate() - 364)
+  start.setDate(start.getDate() - ((start.getDay() + 1) % 7))
+  const cells: YearCell[] = []
+  const marks: { col: number; label: string }[] = []
+  const cursor = new Date(start)
+  let col = -1
+  let lastMark = -99
+  let monthKey = ''
+  let activeDays = 0
+  while (cursor <= end) {
+    if (cursor.getDay() === 6) col += 1
+    const date = isoDay(cursor)
+    const row = byDate.get(date)
+    const future = date > history.today
+    const key = YEAR_MONTH_KEY.format(cursor)
+    if (key !== monthKey) {
+      monthKey = key
+      // A Persian month name is wider than its ~4.3 columns, so a label only
+      // lands when the previous one has room to clear — months alternate
+      // instead of colliding, and future months are never labelled.
+      if (!future && col - lastMark >= 6) {
+        lastMark = col
+        marks.push({ col, label: YEAR_MONTH.format(cursor) })
+      }
+    }
+    const level = yearLevel(row, future)
+    if (level !== 'is-off' && level !== 'is-future') activeDays += 1
+    cells.push({ date, level, title: future ? null : yearDetail(row, date) })
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return { cols: col + 1, cells, marks, activeDays }
+}
+
+function YearHeatmap({ history, failed }: { history?: CalendarHistoryResponse; failed?: boolean }) {
+  const [hover, setHover] = useState<string | null>(null)
+  const model = useMemo(() => buildYear(history), [history])
+  const readout = hover ?? (model ? `${toFaDigits(model.activeDays)} روز فعال` : '')
+  return (
+    <section className="home-year" aria-label="نمودار فعالیت سال اخیر">
+      <div className="year-head">
+        <span className="home-label">سال اخیر</span>
+        <span className="year-readout">{readout}</span>
+      </div>
+
+      {failed ? (
+        /* status, not alert: the graph failing must be visible without
+           hijacking the page's alert channel, which in-place form errors own. */
+        <p className="year-fallback" role="status">نمودار سال بارگذاری نشد.</p>
+      ) : !model ? (
+        <Skeleton height="118px" />
+      ) : (
+        <>
+          <div className="year-scroll">
+            <div className="year-body">
+              <div className="year-months" style={{ gridTemplateColumns: `repeat(${model.cols}, minmax(0, 1fr))` }}>
+                {model.marks.map((mark) => (
+                  <span key={mark.col} style={{ gridColumn: mark.col + 1 }}>{mark.label}</span>
+                ))}
+              </div>
+              <div className="year-days" aria-hidden="true">
+                {WEEK_RHYTHM.map(({ day, label }) => <span key={day}>{label}</span>)}
+              </div>
+              <div
+                className="year-cells"
+                style={{ gridTemplateColumns: `repeat(${model.cols}, minmax(0, 1fr))` }}
+                role="img"
+                aria-label="نمودار فعالیت سال اخیر"
+              >
+                {model.cells.map((cell) => (
+                  <span
+                    key={cell.date}
+                    className={`year-cell ${cell.level}`}
+                    title={cell.title ?? undefined}
+                    onMouseEnter={cell.title ? () => setHover(cell.title) : undefined}
+                    onMouseLeave={cell.title ? () => setHover(null) : undefined}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="year-legend" aria-hidden="true">
+            <span>کم</span>
+            <i className="is-trace" /><i className="is-low" /><i className="is-mid" />
+            <i className="is-high" /><i className="is-perfect" />
+            <span>زیاد</span>
+          </div>
+        </>
       )}
     </section>
   )

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery as render } from './utils'
 import Dashboard from '../views/Dashboard'
 
@@ -11,10 +11,11 @@ vi.mock('../api', async () => {
     getGoals: vi.fn(),
     getActivity: vi.fn(),
     getNutritionDay: vi.fn(),
+    getCalendarHistory: vi.fn(),
   }
 })
 
-import { getActivity, getGoals, getNutritionDay, getOverview } from '../api'
+import { getActivity, getCalendarHistory, getGoals, getNutritionDay, getOverview } from '../api'
 
 const LEVEL = {
   level: 1, title: 'Rookie', emoji: '🌱', xp_total: 50, xp_into_level: 50,
@@ -82,6 +83,10 @@ describe('Home structure — rebuilt hierarchy', () => {
 // The hero is the one dominant surface, so it spans the whole grid rather than
 // sitting inside a column - that is what removed the dead quadrant.
 expect(grid!.querySelector(':scope > .home-hero')).not.toBeNull()
+
+// …and the year graph is a full-width row of its own beneath it:53 weeks of
+// history squeezed into one column renders as an unreadable strip.
+expect(grid!.querySelector(':scope > .home-year')).not.toBeNull()
 
 // Primary: next action → quick actions.
 expect(primary!.querySelector('.home-next')).not.toBeNull()
@@ -203,5 +208,90 @@ describe('Home item 7 — recent activity', () => {
     await waitFor(() => expect(document.querySelectorAll('.activity-event')).toHaveLength(5))
     expect(screen.getByText('عادت 0')).toBeInTheDocument()
     expect(screen.queryByText('عادت 5')).toBeNull()
+  })
+})
+
+/** A year of real-shaped days: perfect, partial, focus-only and empty. */
+function yearHistory() {
+  const days: unknown[] = []
+  for (let back = 380; back >= 0; back--) {
+    const date = new Date(2026, 9, 1)
+    date.setDate(date.getDate() - back)
+    const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    days.push({
+      date: iso,
+      completed: back % 3 === 0 ? 3 : back % 7 === 0 ? 1 : 0,
+      total_habits: 3,
+      habits: [],
+      focus_minutes: back % 5 === 0 ? 25 : 0,
+      checklist: back % 4 === 0 ? { done: 2, total: 2 } : null,
+      calories: null,
+    })
+  }
+  return { today: '2026-10-01', days, habits: [], metrics: {} }
+}
+
+describe('Home redesign — header without the welcome', () => {
+  it('leads with the day and names the person instead of greeting them', async () => {
+    mockEmptyHome()
+    renderHome()
+    await whenLoaded()
+
+    expect(document.body.textContent).not.toContain('خوش آمدی')
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading.textContent).toContain('امروز')
+    expect(heading.textContent).toContain('1405 / 07 / 09')
+    expect(document.querySelector('.home-id-name')?.textContent).toBe('Sara')
+  })
+})
+
+describe('Home redesign — the streak surface', () => {
+  it('shows the run, the best, this week, today and the next milestone in one card', async () => {
+    mockEmptyHome()
+    renderHome()
+    await whenLoaded()
+
+    const card = document.querySelector('.home-momentum')!
+    // OVERVIEW: check-in streak 3 current / 12 best.
+    expect(card.querySelector('.momentum-count')?.textContent).toBe('3')
+    expect(card.textContent).toContain('بهترین رکورد 12 روز')
+    // Twelve sits exactly on a ladder rung, so the run reports it.
+    expect(card.textContent).toContain('پل 3 ثبت شد')
+    // This week as seven day-bars, شنبه → جمعه.
+    expect(card.querySelectorAll('.momentum-day')).toHaveLength(7)
+    // BOARD has two of three items done today → today is logged.
+    expect(card.textContent).toContain('امروز ثبت شد')
+    // The next rung after 3 is 7, so four days remain.
+    expect(card.textContent).toContain('4 روز تا پل 7')
+    // No week rows yet says so instead of drawing an empty chart.
+    expect(card.textContent).toContain('هنوز داده‌ای برای این هفته ثبت نشده.')
+  })
+})
+
+describe('Home redesign — year contribution graph', () => {
+  it('draws whole weeks from calendar history with month labels and intensity', async () => {
+    mockEmptyHome()
+    vi.mocked(getCalendarHistory).mockResolvedValue(yearHistory() as never)
+    renderHome()
+
+    await waitFor(() => expect(document.querySelectorAll('.year-cell').length).toBeGreaterThan(364))
+
+    const cells = document.querySelector('.year-cells')!
+    // Whole weeks only: every column holds exactly seven days.
+    expect(cells.children.length % 7).toBe(0)
+    expect(cells.children.length).toBeLessThanOrEqual(54 * 7)
+    // The mocked days include full-completion days → the top heat level exists.
+    expect(cells.querySelectorAll('.year-cell.is-perfect').length).toBeGreaterThan(0)
+    // Days beyond today (the current week's tail) are drawn but never coloured.
+    expect(cells.querySelectorAll('.year-cell.is-future').length).toBeGreaterThan(0)
+    // Month labels appear where there is room for them.
+    expect(document.querySelectorAll('.year-months span').length).toBeGreaterThanOrEqual(5)
+    // The default readout summarises; the hovered day replaces it in place.
+    expect(document.querySelector('.year-readout')?.textContent).toContain('روز فعال')
+    const perfect = cells.querySelector('.year-cell.is-perfect') as HTMLElement
+    fireEvent.mouseOver(perfect)
+    expect(document.querySelector('.year-readout')?.textContent).toContain('3 / 3 عادت')
+    fireEvent.mouseOut(perfect)
+    expect(document.querySelector('.year-readout')?.textContent).toContain('روز فعال')
   })
 })

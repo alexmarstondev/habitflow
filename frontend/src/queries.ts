@@ -37,6 +37,7 @@ export const qk = {
   overview: ['overview'] as const,
   goals: ['goals'] as const,
   activity: (days: number) => ['activity', days] as const,
+  calendar: (days: number) => ['calendar', days] as const,
   nutritionDay: ['nutrition', 'day'] as const,
   dashboard: ['dashboard'] as const,
   me: ['me'] as const,

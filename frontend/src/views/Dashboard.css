@@ -143,19 +143,21 @@
   letter-spacing: -.035em;
 }
 
-.home-id p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px 12px;
-  margin: 7px 0 0;
+/* The identity line above the date: the person is named, never greeted. */
+.home-id-name {
+  display: block;
+  margin: 0 0 3px;
   color: var(--muted);
-  font-size: var(--font-size-secondary);
+  font-size: var(--font-size-label);
+  font-weight: 650;
 }
 
 .home-id-date {
   color: var(--muted);
   font-family: var(--font-num);
+  /* The date stays whole: if it cannot sit beside "امروز" it drops to its own
+     line instead of stranding the day number. */
+  white-space: nowrap;
 }
 
 .home-chips {
@@ -615,9 +617,10 @@
   color: var(--accent-bright);
 }
 
-/* ---------- Right rail ---------- */
+/* ---------- Shared card chrome: rail cards and the full-width year graph ---------- */
 
 .home-momentum,
+.home-year,
 .home-week,
 .home-note,
 .home-activity {
@@ -707,36 +710,116 @@
   padding: 20px;
 }
 
-.momentum-figures {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
+.momentum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
 }
 
-.momentum-figures div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding-inline: 13px;
-  border-inline-start: 1px solid var(--line-soft);
+.momentum-head svg {
+  color: var(--accent-bright);
 }
 
-.momentum-figures div:first-child {
-  border-inline-start: 0;
-  padding-inline-start: 0;
+/* The run itself is the surface's dominant number — a streak reads as one
+   figure with context around it, never as one digit among three. */
+.momentum-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-14);
 }
 
-.momentum-figures b {
+.momentum-count {
   color: var(--ink);
   font-family: var(--font-num);
-  font-size: clamp(23px, 2vw, 31px);
+  font-size: clamp(40px, 3.4vw, 52px);
   font-weight: 760;
-  letter-spacing: -.03em;
+  line-height: .96;
+  letter-spacing: -.04em;
 }
 
-.momentum-figures span {
+.momentum-hero-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.momentum-hero-copy span {
+  color: var(--ink);
+  font-size: var(--font-size-secondary);
+  font-weight: 650;
+}
+
+.momentum-hero-copy small {
   color: var(--muted);
   font-size: var(--font-size-micro-10);
+}
+
+/* Milestone feedback: the run is sitting exactly on a ladder rung. */
+.momentum-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  font-size: var(--font-size-label);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* This week as seven day-bars, شنبه → جمعه — presence on each day, not an
+   average that a single strong day can hide behind. */
+.momentum-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-6);
+}
+
+.momentum-day {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+
+.momentum-day i {
+  width: 100%;
+  height: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+}
+
+.momentum-day.is-active i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.momentum-day.is-future i {
+  background: transparent;
+  border-style: dashed;
+}
+
+.momentum-today {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-secondary);
+}
+
+.momentum-today.is-done {
+  color: var(--success);
+}
+
+.momentum-next {
+  display: grid;
+  gap: 2px;
 }
 
 .home-momentum .progressbar {
@@ -748,6 +831,126 @@
   font-size: var(--font-size-caption);
   line-height: 1.7;
 }
+
+/* ---------- Year contribution graph: the last twelve months ---------- */
+
+.home-year {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+.year-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-12);
+}
+
+/* The hovered day is read out here, in place — detail that only exists in a
+   tooltip is detail most people never see. */
+.year-readout {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  text-align: end;
+}
+
+.year-fallback {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-size-caption);
+}
+
+/* Horizontal scroll keeps every cell legible on a phone instead of squeezing
+   53 weeks into 390px. */
+.year-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.year-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-6);
+  min-width: 620px;
+}
+
+/* Month labels share the cells' column template, so a label lands exactly on
+   the week its month begins; in RTL the name grows leftward over its own
+   month, in LTR rightward — the start edge is always the month boundary. */
+.year-months {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  column-gap: var(--sp-4);
+  height: 15px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.year-days {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, 12px);
+  row-gap: var(--sp-4);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 12px;
+  text-align: center;
+}
+
+.year-cells {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 12px);
+  row-gap: var(--sp-4);
+  column-gap: var(--sp-4);
+}
+
+.year-cell {
+  min-width: 0;
+  background: var(--calendar-cell);
+  border-radius: 3px;
+}
+
+.year-cell.is-trace { background: var(--heat-1); }
+.year-cell.is-low { background: var(--heat-2); }
+.year-cell.is-mid { background: var(--heat-3); }
+.year-cell.is-high { background: var(--heat-4); }
+.year-cell.is-perfect { background: var(--heat-perfect); }
+.year-cell.is-future { background: transparent; }
+
+.year-cell[title]:hover {
+  outline: 1px solid var(--muted);
+  outline-offset: 1px;
+}
+
+.year-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+
+.year-legend i {
+  width: 10px;
+  height: 10px;
+  background: var(--calendar-cell);
+  border-radius: 3px;
+}
+
+.year-legend i.is-trace { background: var(--heat-1); }
+.year-legend i.is-low { background: var(--heat-2); }
+.year-legend i.is-mid { background: var(--heat-3); }
+.year-legend i.is-high { background: var(--heat-4); }
+.year-legend i.is-perfect { background: var(--heat-perfect); }
 
 /* ---------- weekly chart ---------- */
 
@@ -1006,9 +1209,17 @@
    the radio card left) sized the rows by the taller side and left a hole
    under primary; paired rows balance within ~20px of each other. */
 @media (min-width: 1181px) {
+  /* The year graph owns a full-width row of its own, so the paired rows below
+     keep their balance: decisions opposite the streak, rhythm opposite the
+     note, activity across the foot. */
+  .home-year {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
   .home-primary {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
   }
 
   .home-rail {
@@ -1017,25 +1228,25 @@
 
   .home-momentum {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
     align-self: start;
   }
 
   .home-week {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 4;
     align-self: start;
   }
 
   .home-note {
     grid-column: 2;
-    grid-row: 3;
+    grid-row: 4;
     align-self: start;
   }
 
   .home-activity {
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 5;
     grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
     align-items: start;
   }
@@ -1129,7 +1340,7 @@
     font-size: clamp(23px, 7vw, 29px);
   }
 
-  .home-id p {
+  .home-id-name {
     font-size: var(--font-size-label);
   }
 
@@ -1200,13 +1411,14 @@
   }
 
   .home-momentum,
+  .home-year,
   .home-week,
   .home-activity {
     padding: 16px;
   }
 
-  .momentum-figures b {
-    font-size: 24px;
+  .momentum-count {
+    font-size: 40px;
   }
 
   .activity-event {
@@ -1239,14 +1451,6 @@
 
   .hero-continue {
     width: 100%;
-  }
-
-  .momentum-figures {
-    gap: 0;
-  }
-
-  .momentum-figures div {
-    padding-inline: 9px;
   }
 }
 
