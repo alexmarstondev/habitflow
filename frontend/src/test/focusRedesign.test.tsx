@@ -50,6 +50,9 @@ const EMPTY_HISTORY = {
   summary: { today_minutes: 0, week_minutes: 0, total_minutes: 0, sessions_count: 0 },
 }
 
+/** The session the mock server currently holds (null until one is created). */
+let liveServerSession: { id: string; status: string; planned_duration: number } | null = null
+
 /**
  * Finish a part the way a user does, so the report opens the way it opens in
  * the product — unacknowledged, with the alarm still live.
@@ -71,6 +74,12 @@ async function finishALivePart(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /پایان پارت/ }))
   await user.click(await screen.findByRole('button', { name: /تایید/ }))
   return screen.findByText('PART COMPLETE')
+}
+
+/** Acknowledge the alarm, then take the full-report route of the fork. */
+async function openFullReport(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'فهمیدم' }))
+  await user.click(await screen.findByRole('button', { name: /گزارش کامل/ }))
 }
 
 /** A finished part, restored from the draft the page writes mid-report. */
@@ -102,9 +111,17 @@ beforeEach(() => {
   cancelFocusTimer()
   api.getFocusDayHistory.mockResolvedValue(EMPTY_HISTORY)
   api.getFocusHistory.mockResolvedValue(EMPTY_HISTORY)
-  api.getActiveFocusSession.mockResolvedValue({ session: null })
+  /* The server echoes its own state: a session created moments ago is the
+     session getActiveFocusSession returns, so the re-sync on status change
+     (FocusPage line ~384) sees a live id instead of treating the brand-new
+     session as a phantom and dropping it. */
+  liveServerSession = null
+  api.createFocusSession.mockImplementation(async () => {
+    liveServerSession = { id: 'srv-new', status: 'active', planned_duration: 25 }
+    return { session: liveServerSession, duplicate: false }
+  })
+  api.getActiveFocusSession.mockImplementation(async () => ({ session: liveServerSession }))
   api.getDailyReport.mockResolvedValue({ date: '2026-03-10', text: '', stats: { progress: 0 }, submitted: false })
-  api.createFocusSession.mockResolvedValue({ session: { id: 'srv-new', status: 'active', planned_duration: 25 }, duplicate: false })
   api.completeActiveFocusSession.mockResolvedValue({ session: { id: 'srv-redesign-1', minutes: 15, xp: 30 }, summary: EMPTY_HISTORY.summary })
 })
 
@@ -231,9 +248,13 @@ describe('Focus redesign — the test review', () => {
     await screen.findByTestId('test-result-step')
     const step = screen.getByTestId('test-result-step')
     const input = (name: string) => step.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement
-    await user.type(input('کل تست'), '5')
-    await user.type(input('درست'), '3')
-    await user.type(input('غلط'), '1')
+
+    /* fireEvent rather than user.type: the controlled input re-renders on every
+       keystroke, and a character-by-character driver races that re-render
+       under load — the same trap the native-controls test documents below. */
+    fireEvent.change(input('کل تست'), { target: { value: '5' } })
+    fireEvent.change(input('درست'), { target: { value: '3' } })
+    fireEvent.change(input('غلط'), { target: { value: '1' } })
 
     const relations = step.querySelector('.test-relations')!
     expect(relations.textContent).toContain('زده = درست + غلط')
@@ -292,7 +313,7 @@ describe('Focus redesign — quality', () => {
   it('is a five-point judgement with words, not a number to count up to', async () => {
     const user = userEvent.setup()
     await finishALivePart(user)
-    await user.click(await screen.findByRole('button', { name: 'فهمیدم' }))
+    await openFullReport(user)
 
     const scale = await screen.findByRole('radiogroup', { name: 'کیفیت این پارت' })
     const options = within(scale).getAllByRole('radio')
@@ -308,7 +329,7 @@ describe('Focus redesign — quality', () => {
   it('preselects nothing, because a rating the user never gave is not a rating', async () => {
     const user = userEvent.setup()
     await finishALivePart(user)
-    await user.click(await screen.findByRole('button', { name: 'فهمیدم' }))
+    await openFullReport(user)
 
     const scale = await screen.findByRole('radiogroup', { name: 'کیفیت این پارت' })
     expect(within(scale).getAllByRole('radio').filter((node) => node.getAttribute('aria-checked') === 'true')).toHaveLength(0)
@@ -317,7 +338,7 @@ describe('Focus redesign — quality', () => {
   it('marks exactly one option once chosen', async () => {
     const user = userEvent.setup()
     await finishALivePart(user)
-    await user.click(await screen.findByRole('button', { name: 'فهمیدم' }))
+    await openFullReport(user)
 
     const scale = await screen.findByRole('radiogroup', { name: 'کیفیت این پارت' })
     await user.click(within(scale).getByRole('radio', { name: /عالی/ }))
@@ -344,6 +365,12 @@ describe('Focus redesign — the alarm comes before any form', () => {
     await finishALivePart(user)
 
     await user.click(screen.getByRole('button', { name: 'فهمیدم' }))
+    // First the fork — both routes are offered, neither report field yet.
+    await screen.findByRole('button', { name: /ثبت سریع/ })
+    expect(screen.getByRole('button', { name: /گزارش کامل/ })).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('در این پارت چه کاری انجام دادی؟')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /گزارش کامل/ }))
     await screen.findByPlaceholderText('در این پارت چه کاری انجام دادی؟')
     expect(screen.queryByRole('button', { name: 'فهمیدم' })).toBeNull()
   })
@@ -396,11 +423,59 @@ describe('Focus redesign — no browser-default controls', () => {
   it('builds the quality choice from buttons, not a native control', async () => {
     const user = userEvent.setup()
     await finishALivePart(user)
-    await user.click(screen.getByRole('button', { name: 'فهمیدم' }))
+    await openFullReport(user)
 
     const scale = await screen.findByRole('radiogroup', { name: 'کیفیت این پارت' })
     // A radiogroup of real buttons: no hidden radio input, no range slider.
     expect(scale.querySelector('input')).toBeNull()
     expect(scale.querySelectorAll('button[role="radio"]')).toHaveLength(5)
+  })
+})
+
+describe('Focus redesign — one click starts', () => {
+  it('starts a part without any form filled in', async () => {
+    const user = userEvent.setup()
+    renderPage(<FocusPage />)
+
+    // No switch to pick, no field gating the button: it is live on arrival.
+    await user.click(await screen.findByRole('button', { name: /شروع پارت/ }))
+
+    // Exact name: the alarm's own control is titled "توقف موقت زنگ".
+    expect(await screen.findByRole('button', { name: 'توقف موقت' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /پایان پارت/ })).toBeInTheDocument()
+    // Nothing was filled in, so the session is what it plainly is.
+    expect(api.createFocusSession).toHaveBeenCalledWith(expect.objectContaining({ mode: 'simple' }))
+  })
+
+  it('keeps the study details a drawer away, not in the way', async () => {
+    const user = userEvent.setup()
+    renderPage(<FocusPage />)
+
+    // A fresh account sees no identity fields — one summary line instead.
+    expect(await screen.findByText('جزئیات پارت')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('مثلاً فیزیک')).toBeNull()
+
+    await user.click(screen.getByText('جزئیات پارت'))
+    expect(await screen.findByPlaceholderText('مثلاً فیزیک')).toBeInTheDocument()
+  })
+})
+
+describe('Focus redesign — the save fork', () => {
+  it('saves in one tap with the defaults, never opening the report form', async () => {
+    const user = userEvent.setup()
+    await finishALivePart(user)
+    await user.click(await screen.findByRole('button', { name: 'فهمیدم' }))
+    await user.click(await screen.findByRole('button', { name: /ثبت سریع/ }))
+
+    await waitFor(() => expect(api.completeActiveFocusSession).toHaveBeenCalled())
+    expect(api.completeActiveFocusSession.mock.calls[0][0]).toBe('srv-new')
+    const payload = api.completeActiveFocusSession.mock.calls[0][1]
+    // Defaults mean defaults: no rating, no counts — the form was never shown.
+    expect(payload.quality).toBeUndefined()
+    expect(payload.tests_total).toBeUndefined()
+
+    // With the save confirmed, neither the fork nor its draft survives.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /گزارش کامل/ })).toBeNull())
+    expect(window.localStorage.getItem('zentra-focus-pending-report-v1')).toBeNull()
   })
 })

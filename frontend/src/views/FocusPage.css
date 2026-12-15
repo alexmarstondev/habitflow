@@ -79,7 +79,16 @@
 
 .focus-controls{display:flex;gap: var(--sp-10);flex-wrap:wrap;justify-content:center}
 .focus-controls .btn{min-width:120px}
-.focus-mode-switch{width:max-content;max-width:100%;margin: 0 0 var(--sp-14)}
+/* The study notes are a drawer: one line to open, fields only when opened. */
+.study-details{width:min(560px,100%);margin:0 auto;text-align:start}
+.study-details>summary{display:flex;align-items:center;gap:var(--sp-8);min-height:44px;padding:var(--sp-10) var(--sp-14);list-style:none;cursor:pointer;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:var(--font-size-caption);transition:border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard)}
+.study-details>summary::-webkit-details-marker{display:none}
+.study-details>summary::before{content:"▾";color:var(--muted);transition:transform var(--motion-fast) var(--ease-standard)}
+.study-details[open]>summary{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.study-details[open]>summary::before{transform:rotate(-90deg)}
+.study-details>summary b{color:inherit;font-size:var(--font-size-caption)}
+.study-details>summary small{margin-inline-start:auto;color:var(--muted);font-size:var(--font-size-micro-10)}
+.study-details .study-fields{margin-top:var(--sp-10)}
 .study-fields{display:grid;gap: var(--sp-14);width:min(560px,100%);padding: var(--sp-18);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:var(--radius);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 /* Subject and objective are what the part *is*, so they lead the panel and get
    real labels rather than relying on a placeholder to name the field. */
@@ -227,7 +236,7 @@
 .alarm-settings .fs-mute.on{color:var(--accent-bright);border-color:var(--accent)}
 
 @media (max-width:560px){
-  .focus-mode-switch{width:100%}.focus-mode-switch button{flex:1}
+  .study-details{width:100%}
   .focus-timer-card{min-width:0;width:100%;box-sizing:border-box;padding: var(--sp-20) var(--sp-10) var(--sp-18);gap: var(--sp-16)}
   .focus-stage{gap: var(--sp-12);margin-bottom: var(--sp-18)}
   .focus-ring-wrap{width:min(220px,66vw);padding: var(--sp-4)}
@@ -420,3 +429,35 @@
 @media (max-width:380px){
   .test-entry-grid{grid-template-columns:1fr}
 }
+
+/* ── Redesigned Focus: disclosures, the save fork, mid-session intent ── */
+/* The soundscape head is a summary now: one row until opened, and the row
+   always names what (if anything) is playing. */
+.fs-details{display:grid;gap:var(--sp-10);align-content:start}
+.fs-details>summary{list-style:none;cursor:pointer}
+.fs-details>summary::-webkit-details-marker{display:none}
+.fs-details>summary .fs-state{margin-inline-start:auto;color:var(--muted);font-size:var(--font-size-micro-10);font-weight:600}
+.fs-details[open]>summary{padding-bottom:var(--sp-4);border-bottom:1px solid var(--line-soft)}
+.fs-details[open]>summary .fs-state{color:var(--accent-bright)}
+
+/* History waits off the timer screen: the ring is the page. */
+.focus-history-details>summary{list-style:none;cursor:pointer}
+.focus-history-details>summary::-webkit-details-marker{display:none}
+.focus-history-details>summary .history-caret{margin-inline-start:auto;color:var(--muted);font-style:normal;transition:transform var(--motion-fast) var(--ease-standard)}
+.focus-history-details[open]>summary .history-caret{transform:rotate(-180deg)}
+.focus-history-tools{display:flex;justify-content:flex-end;margin-bottom:var(--sp-10)}
+.focus-history-tools .btn{font-size:var(--font-size-caption)}
+
+/* The end-of-session fork: quick save first, the full report second. */
+.report-choice{display:grid;gap:var(--sp-14);padding:var(--sp-16) 0 var(--sp-6)}
+.rc-copy{display:grid;gap:var(--sp-6);text-align:center}
+.rc-copy b{color:var(--ink);font-size:var(--font-size-body-plus)}
+.rc-copy span{color:var(--muted);font-size:var(--font-size-caption);line-height:1.7}
+.rc-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-10)}
+.rc-actions .btn{display:grid;grid-template-columns:auto 1fr;align-items:center;justify-content:center;gap:var(--sp-4) var(--sp-8);padding:var(--sp-14) var(--sp-12);min-height:64px}
+.rc-actions .btn span{font-size:var(--font-size-body);font-weight:700}
+.rc-actions .btn small{grid-column:1/-1;color:inherit;opacity:.75;font-size:var(--font-size-micro-10);font-weight:600}
+@media (max-width:480px){.rc-actions{grid-template-columns:1fr}}
+
+/* Intent, typed while the ring is already turning. */
+.focus-intent{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}

@@ -121,6 +121,7 @@ describe('Focus state machine', () => {
   })
 
   it('keeps the draft across a failed save, and replays the same session id on retry', async () => {
+    const user = userEvent.setup()
     const draft = {
       minutes: 25, label: 'جلسه', targetMinutes: 25, actualSeconds: 1500, focusSeconds: 1500,
       pausedSeconds: 0, startedAt: '2026-03-10T09:35:00.000Z', endedAt: '2026-03-10T10:00:00.000Z',
@@ -129,6 +130,10 @@ describe('Focus state machine', () => {
 
     api.completeFocus.mockRejectedValueOnce(new Error('network'))
     const first = render(<FocusPage />)
+    // The completion screen waits for a choice now — nothing is saved
+    // silently, so the test saves the way a user does: quick save.
+    await user.click(await screen.findByRole('button', { name: 'فهمیدم' }))
+    await user.click(await screen.findByRole('button', { name: /ثبت سریع/ }))
     await waitFor(() => expect(api.completeFocus).toHaveBeenCalled())
 
     // The draft is the only surviving copy, so it must outlive the failure.
