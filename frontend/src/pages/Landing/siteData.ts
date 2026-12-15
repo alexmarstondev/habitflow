@@ -1,5 +1,5 @@
 import {
-  Apple, CalendarCheck, ListChecks, Repeat, Timer, TrendingUp,
+  Apple, CalendarCheck, ListChecks, Radio, Repeat, Timer, TrendingUp, Trophy, Users,
 } from 'lucide-react'
 
 /**
@@ -50,6 +50,9 @@ export const TOOLS = [
   { icon: Apple, title: 'تغذیه', body: 'وعده‌ها، درشت‌مغذی‌ها و کالری روزانه بدون محاسبهٔ دستی.' },
   { icon: CalendarCheck, title: 'برنامه‌ریز', body: 'روز و هفته‌ات را خودت بچین؛ کارهای انجام‌نشده به فردا می‌روند.' },
   { icon: TrendingUp, title: 'گزارش‌ها', body: 'روند هفتگی، تحلیل و مقایسه با هفتهٔ قبل از دادهٔ خودت.' },
+  { icon: Radio, title: 'رادیو', body: 'رادیوی ۲۴ ساعته با پخش از داخل خود برنامه؛ مهمانِ همیشه‌روشن میز کارت.' },
+  { icon: Trophy, title: 'رقابت و افتخار', body: 'جدول امتیاز، چالش و مدال برای روزهایی که پایشان ایستادی.' },
+  { icon: Users, title: 'دوستان', body: 'دوست پیدا کن و پیشرفت امروزش را زنده ببین؛ رقابت با کسانی که می‌شناسی.' },
 ]
 
 /**

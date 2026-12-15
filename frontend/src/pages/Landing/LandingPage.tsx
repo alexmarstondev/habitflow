@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Apple, ArrowLeft, Download, Flame, Play, Radio, Repeat, Timer, Trophy } from 'lucide-react'
+import { Apple, ArrowLeft, Download, Flame, Languages, Palette, Play, Radio, Repeat, Timer, Trophy, WifiOff } from 'lucide-react'
 import { SiteFoot, SiteNav } from './SiteChrome'
 import { enterApp, DOWNLOAD_URL, TOOLS, type SiteLink } from './siteData'
 import { BrandMark } from '../../components/Brand'
+import { toFaDigits } from '../../lib/format'
+import { THEMES } from '../../lib/theme'
 import './LandingPage.css'
 
 /** Section anchors that only exist on this page; everything else links out. */
@@ -15,8 +17,16 @@ const LANDING_LINKS: SiteLink[] = [
 
 const STEPS = [
   { n: '۱', title: 'وارد شو', body: 'با تلگرام، ایمیل یا مستقیم به‌عنوان مهمان؛ بدون فرم طولانی.' },
-  { n: '۲', title: 'امروزت را بچین', body: 'عادت‌هایت را انتخاب کن، کارهای مهم را مشخص کن و تمرکزت را شروع کن.' },
-  { n: '۳', title: 'رشدت را ببین', body: 'هر روز یک اسلاید از پیشرفتت؛ استریک، دقیقه‌های تمرکز و هفته‌ای که پشت سر گذاشتی.' },
+  { n: '۲', title: 'امروزت را بچین', body: 'عادت‌ها و کارهای مهم را انتخاب کن، تمرکزت را شروع کن و تیک اول را بزن.' },
+  { n: '۳', title: 'رشدت را ببین', body: 'استریک، دقیقه‌های تمرکز و هفته‌ای که گذراندی — همه جلوی چشمت، نه در حافظه‌ات.' },
+]
+
+/** Real, checkable facts about the product — the hero's trust row. */
+const FACTS = [
+  { icon: Palette, label: `${toFaDigits(THEMES.length)} تم` },
+  { icon: Radio, label: 'رادیوی ۲۴/۷' },
+  { icon: WifiOff, label: 'آفلاین‌محور' },
+  { icon: Languages, label: 'فارسی و انگلیسی' },
 ]
 
 const FAQ = [
@@ -72,8 +82,8 @@ export default function LandingPage() {
               <span className="lh-mask"><span>آگاهانه‌تر بساز.</span></span>
             </h1>
             <p className="lh-sub">
-              عادت‌ها، تمرکز، تغذیه و رادیو در یک فضای کار شخصی. کارهای امروزت را
-              انجام بده، ریتمت را نگه دار و ببین کجای مسیر ایستاده‌ای.
+              عادت‌ها، تمرکز، تغذیه و رادیو — همه در یک فضای کار شخصی که مال خودت است.
+              هر روز تیک بزن، ریتمت را نگه دار و ببین از دیروزت چقدر جلوتر افتاده‌ای.
             </p>
             <div className="lh-actions">
               <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL}>
@@ -83,6 +93,11 @@ export default function LandingPage() {
                 وارد شو <ArrowLeft size={16} />
               </button>
             </div>
+            <ul className="lh-facts" aria-label="ویژگی‌های کلیدی">
+              {FACTS.map(({ icon: Icon, label }) => (
+                <li key={label} className="lh-fact"><Icon size={13} aria-hidden="true" />{label}</li>
+              ))}
+            </ul>
             <p className="lh-meta">ویندوز ۱۰ و ۱۱ · نسخهٔ آلفا · رایگان</p>
           </div>
 
@@ -146,13 +161,15 @@ export default function LandingPage() {
           <div className="lh-head">
             <span className="lh-kicker">EVERYDAY TOOLS</span>
             <h2>یک اپ، همهٔ روزت.</h2>
-            <p>هر بخش واقعی است؛ همان چیزی که بعد از ورود می‌بینی، همین‌جاست.</p>
+            <p>این‌ها شعار نیست؛ همان بخش‌هایی است که بعد از ورود، درست جلوی چشمت می‌آید.</p>
           </div>
           <div className="lh-grid-3">
             {TOOLS.map(({ icon: Icon, title, body }) => (
               <article key={title} className="lh-card">
-                <span className="lh-card__icon"><Icon size={18} /></span>
-                <b>{title}</b>
+                <span className="lh-card__head">
+                  <span className="lh-card__icon"><Icon size={18} /></span>
+                  <b>{title}</b>
+                </span>
                 <p>{body}</p>
               </article>
             ))}
@@ -181,7 +198,7 @@ export default function LandingPage() {
           <div className="lh-download__inner">
             <span className="lh-kicker">ALPHA</span>
             <h2>نسخهٔ آلفا آمادهٔ امتحان است.</h2>
-            <p>اولین نسخهٔ ویندوز منتشر شده؛ چیزی اگر لنگ زد، بگو تا درستش کنیم.</p>
+            <p>همین حالا قابل دانلود است؛ اگر باگی دیدی یا چیزی کم بود، بگو تا برای نسخهٔ بعدی درستش کنیم.</p>
             <div className="lh-actions lh-actions--center">
               <a className="lh-cta lh-cta--lg" href={DOWNLOAD_URL}>
                 دانلود برای ویندوز <Download size={16} />

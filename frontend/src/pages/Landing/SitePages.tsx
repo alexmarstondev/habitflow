@@ -12,6 +12,8 @@ import {
   ISSUES_URL, REPO_URL, FOOT_LINKS, TOOLS, type SiteLink,
 } from './siteData'
 import type { View } from '../../lib/nav'
+import { toFaDigits } from '../../lib/format'
+import { THEMES } from '../../lib/theme'
 import './LandingPage.css'
 import './SitePages.css'
 
@@ -60,7 +62,7 @@ const EXTRA = [
   { icon: Medal, title: 'جدول امتیاز', body: 'مقایسهٔ هفتگی با دیگران، از روی همان امتیازهایی که در برنامه ثبت کرده‌ای.' },
   { icon: Users, title: 'گروه‌ها', body: 'با دوانت گروه بساز و پیشرفت گروهی را دنبال کن.' },
   { icon: Radio, title: 'رادیو', body: 'پخش‌کنندهٔ موسیقی بی‌کلام برای تمرکز، با کنترل پخش از هر صفحه.' },
-  { icon: Palette, title: 'پوسته‌ها', body: '۱۸ تم برای روز و شب؛ هر کدام با رنگ و فضای خودش.' },
+  { icon: Palette, title: 'پوسته‌ها', body: `${toFaDigits(THEMES.length)} تم برای روز و شب؛ هر کدام با رنگ و فضای خودش.` },
   { icon: Save, title: 'پشتیبان‌گیری', body: 'ذخیرهٔ خودکار داده‌ها و نسخهٔ پشتیبان روی همان رایانه؛ بدون ابر.' },
 ]
 
@@ -81,8 +83,10 @@ function FeaturesPage() {
         <div className="lh-grid-3">
           {TOOLS.map(({ icon: Icon, title, body }) => (
             <article key={title} className="lh-card">
-              <span className="lh-card__icon"><Icon size={18} /></span>
-              <b>{title}</b>
+              <span className="lh-card__head">
+                <span className="lh-card__icon"><Icon size={18} /></span>
+                <b>{title}</b>
+              </span>
               <p>{body}</p>
             </article>
           ))}

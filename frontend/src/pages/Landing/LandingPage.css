@@ -13,10 +13,21 @@
   min-height: 100vh;
   color: var(--ink);
   font-family: var(--font-sans);
+  /* Public-site copy isn't draggable/selectable (no selection-drag ghost);
+     form fields re-enable it below. */
+  user-select: none;
+  -webkit-user-select: none;
   background:
     radial-gradient(ellipse at 85% -10%, color-mix(in srgb, var(--accent-bright) 16%, transparent) 0, transparent 44%),
     radial-gradient(ellipse at -10% 30%, color-mix(in srgb, var(--accent) 12%, transparent) 0, transparent 46%),
     var(--bg);
+}
+/* Form fields stay selectable — visitors must be able to write feedback. */
+.lh-page input,
+.lh-page textarea,
+.lh-page select {
+  user-select: text;
+  -webkit-user-select: text;
 }
 /* Slow atmosphere drift behind everything; skipped under reduced motion. */
 .lh-page::before {
@@ -72,14 +83,19 @@
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   box-shadow: 0 26px 48px -34px color-mix(in srgb, var(--accent-glow) 60%, transparent);
 }
-.lh-card b { font-size: var(--font-size-label); font-weight: 700; }
+.lh-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-10, 10px);
+}
+.lh-card__head b { font-size: var(--font-size-label); font-weight: 700; }
 .lh-card p { margin: 0; color: var(--muted); font-size: var(--font-size-label); line-height: 1.9; }
 .lh-card__icon {
   display: grid;
   place-items: center;
+  flex: none;
   width: 38px;
   height: 38px;
-  margin-bottom: var(--sp-8, 8px);
   color: var(--accent-bright);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
@@ -151,6 +167,7 @@
 
 /* ---- hero ---- */
 .lh-hero {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
   align-items: center;
@@ -158,6 +175,21 @@
   width: min(100% - 40px, var(--lh-max));
   margin: 0 auto;
   padding: clamp(44px, 7vw, 96px) 0 clamp(36px, 5vw, 64px);
+}
+/* Faint dot grid behind the hero — depth without a wallpaper. Negative
+   z-index keeps it under every child; masked so it fades at the edges.
+   The mask only reads alpha — any opaque token paints it. */
+.lh-hero::before {
+  content: '';
+  position: absolute;
+  inset: -6% -14%;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--muted) 34%, transparent) 1px, transparent 1.4px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 42%, var(--ink) 0, transparent 78%);
+  mask-image: radial-gradient(ellipse 62% 58% at 50% 42%, var(--ink) 0, transparent 78%);
+  opacity: .55;
 }
 .lh-hero__copy { display: grid; gap: var(--sp-16, 16px); justify-items: start; }
 .lh-hero h1 {
@@ -185,6 +217,29 @@
   line-height: 2;
 }
 .lh-meta { margin: 0; color: var(--muted); font-size: var(--font-size-micro-10, 12px); letter-spacing: .3px; }
+
+/* Hero trust row: real, checkable facts (no logos, no invented numbers). */
+.lh-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8, 8px);
+  margin: var(--sp-4, 4px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lh-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: var(--font-size-micro-10, 12px);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill, 999px);
+}
+.lh-fact svg { color: var(--accent-bright); }
 
 /* ---- app window mock ---- */
 .lh-hero__visual { position: relative; min-width: 0; }
