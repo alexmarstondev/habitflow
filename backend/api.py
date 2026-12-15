@@ -215,6 +215,11 @@ class NutritionWeightPayload(BaseModel):
     date: str | None = Field(default=None, max_length=10)
 
 
+class NutritionWaterPayload(BaseModel):
+    ml: float = Field(ge=-2000, le=2000)
+    date: str | None = Field(default=None, max_length=10)
+
+
 class NutritionCustomFoodPayload(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     category: str = Field(default="غذای سفارشی", max_length=40)
@@ -920,6 +925,18 @@ def log_nutrition_weight(payload: NutritionWeightPayload, user_id: Optional[int]
         raise HTTPException(status_code=422, detail=str(error)) from error
     habitflow.save_data(habitflow.data)
     return {"ok": True, "entry": entry}
+
+
+@app.post("/api/nutrition/water")
+def log_nutrition_water(payload: NutritionWaterPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_registered_user(user_id, authorization, session_token)
+    from .services.nutrition import add_water
+
+    if payload.date:
+        parse_date(payload.date)
+    total = add_water(habitflow.get_user(user_id), payload.ml, day=payload.date)
+    habitflow.save_data(habitflow.data)
+    return {"ok": True, "water_ml": total, "date": payload.date or habitflow.today_key()}
 
 
 @app.post("/api/nutrition/entries")

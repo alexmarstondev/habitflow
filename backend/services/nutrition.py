@@ -72,7 +72,12 @@ def normalize_query(value: str) -> str:
 
 def ensure_nutrition(user: dict[str, Any]) -> dict[str, Any]:
     ensure_latest_user_shape(user)
-    return user["nutrition"]
+    nutrition = user["nutrition"]
+    # Per-day water counters (ml). Created on first read so existing JSON
+    # stores pick the feature up with no migration.
+    if not isinstance(nutrition.get("water"), dict):
+        nutrition["water"] = {}
+    return nutrition
 
 
 def _food_by_id(user: dict[str, Any], food_id: str) -> dict[str, Any] | None:
@@ -240,7 +245,17 @@ def day_payload(user: dict[str, Any], day: str | None = None) -> dict[str, Any]:
         "favorites": nutrition.get("favorites", []),
         "recent": nutrition.get("recent", []),
         "weight_log": list(nutrition.get("weight_log", []))[-30:],
+        "water_ml": round(float(nutrition.get("water", {}).get(day, 0)), 1),
     }
+
+
+def add_water(user: dict[str, Any], ml: float, day: str | None = None) -> float:
+    """Add ``ml`` to a day's water counter; a negative corrects, floor at 0."""
+    nutrition = ensure_nutrition(user)
+    day = day or date.today().isoformat()
+    water = nutrition["water"]
+    water[day] = round(max(0.0, float(water.get(day, 0)) + float(ml)), 1)
+    return water[day]
 
 
 def range_summary(user: dict[str, Any], start: str, end: str) -> dict[str, Any]:

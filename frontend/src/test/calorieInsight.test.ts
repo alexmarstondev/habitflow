@@ -19,6 +19,7 @@ function day(over: Partial<NutritionDay['totals']> = {}, targets?: Partial<Nutri
     meals: {} as NutritionDay['meals'],
     favorites: [],
     recent: [],
+    water_ml: 0,
   }
 }
 

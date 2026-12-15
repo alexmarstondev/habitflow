@@ -874,6 +874,7 @@ export type NutritionDay = {
   totals: NutritionTargets; remaining: NutritionTargets
   meals: Record<NutritionEntry['meal'], NutritionMeal>
   favorites: string[]; recent: string[]
+  water_ml: number
 }
 export const getNutritionFoods = (query = '', limit = 12) =>
   request<{ foods: FoodResult[]; categories: string[] }>(`/api/nutrition/foods?query=${encodeURIComponent(query)}&limit=${limit}`)
@@ -881,6 +882,11 @@ export const createNutritionCustomFood = (payload: { name: string; category: str
   request<{ ok: true; food: FoodResult }>('/api/nutrition/custom-foods', { method: 'POST', body: JSON.stringify(payload) })
 export const getNutritionDay = (date?: string) =>
   request<NutritionDay>(`/api/nutrition/day${date ? `?date=${encodeURIComponent(date)}` : ''}`)
+
+export const logWater = (ml: number, date?: string) =>
+  request<{ ok: true; water_ml: number; date: string }>('/api/nutrition/water', {
+    method: 'POST', body: JSON.stringify(date ? { ml, date } : { ml }),
+  })
 
 export type NutritionRangeSummary = {
   from: string

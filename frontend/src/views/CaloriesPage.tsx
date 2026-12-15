@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Apple, ChevronDown, ChevronRight, Coffee, Moon, Pencil, Plus, Search, Sparkles, Star, Sun, Trash2, X } from 'lucide-react'
+import { Apple, ChevronDown, ChevronRight, Coffee, Minus, Moon, Pencil, Plus, Search, Sparkles, Star, Sun, Trash2, X } from 'lucide-react'
 import {
   addNutritionEntry, createNutritionCustomFood, deleteNutritionEntry, getNutritionDay, getNutritionFoods,
-  getNutritionProfile, saveNutritionProfile, setNutritionFavorite,
+  getNutritionProfile, logWater, saveNutritionProfile, setNutritionFavorite,
   updateNutritionEntry, updateNutritionTargets, type FoodResult, type NutritionDay, type NutritionEntry,
   type NutritionProfile, type NutritionTargets,
 } from '../api'
@@ -65,6 +65,7 @@ export default function CaloriesPage() {
   const [editing, setEditing] = useState<NutritionEntry | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [waterBusy, setWaterBusy] = useState(false)
   const [error, setError] = useState('')
   const [targetsOpen, setTargetsOpen] = useState(false)
   const [targets, setTargets] = useState<NutritionTargets | null>(null)
@@ -125,6 +126,9 @@ export default function CaloriesPage() {
   const consumed = day?.totals.calories ?? 0
   const target = day?.targets.calories ?? 0
   const macroRead = macroInsight(day)
+  // Number.isFinite, not a plain read: a payload from before the water field
+  // existed must render 0, not NaN.
+  const waterMl = day && Number.isFinite(day.water_ml) ? day.water_ml : 0
 
   // Ring centre and macro numbers tick through on day change / new entry
   // (the ring arc and the macro bars are chart/CSS-owned).
@@ -149,6 +153,21 @@ export default function CaloriesPage() {
     const input = document.querySelector<HTMLInputElement>('.food-search input')
     input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     input?.focus()
+  }
+
+  /** Water: a per-day millilitre counter — quick adds, one correction step. */
+  async function addWater(ml: number) {
+    if (waterBusy || !day) return
+    setWaterBusy(true)
+    try {
+      const result = await logWater(ml, day.date)
+      setDay({ ...day, water_ml: result.water_ml })
+      setError('')
+    } catch {
+      setError('ثبت آب انجام نشد. دوباره تلاش کن.')
+    } finally {
+      setWaterBusy(false)
+    }
   }
 
   async function addFood() {
@@ -306,6 +325,16 @@ export default function CaloriesPage() {
       <div className="nutrition-ring"><RingChart data={[{ label: 'مصرف', value: Math.max(consumed, 0), maxValue: Math.max(target, consumed, 1) }]} size={136} strokeWidth={11} animationDuration={700} className="bklit-chart nutrition-ring-chart"><Ring index={0} /></RingChart><div className="nutrition-ring-center"><b>{faNumber(Math.max(remaining, 0))}</b><small>کالری باقی‌مانده</small></div></div>
       <div className="nutrition-summary-copy"><span className="section-label">TODAY'S FUEL</span><h2>{remaining >= 0 ? `${faNumber(consumed)} کالری مصرف شده` : `${faNumber(Math.abs(remaining))} کالری عبور کرده‌ای`}</h2><p>{consumed === 0 ? 'اولین وعده‌ات را ثبت کن تا تصویر امروز شکل بگیرد.' : 'هدف امروز را با چند ثبت دقیق دنبال کن.'}</p>{macroRead && <p className="nutrition-macro-insight">{macroRead}</p>}</div>
       <div className="macro-strip">{(['protein', 'carbs', 'fat'] as const).map((key) => <div key={key}><span>{key === 'protein' ? 'پروتئین' : key === 'carbs' ? 'کربوهیدرات' : 'چربی'}</span><b><span className="macro-num">{faNumber(day.totals[key])}</span><small> / {faNumber(day.targets[key])} گرم</small></b>              <i><em style={{ width: `${percentOf(day.totals[key], day.targets[key])}%` }} /></i></div>)}</div>
+    </section>
+
+    <section className="nutrition-water">
+      <div className="nutrition-water-copy"><span className="section-label">WATER</span><h2>آب امروز</h2>
+        <b className="nutrition-water-total">{faNumber(Math.round(waterMl))}<small> میلی‌لیتر</small></b></div>
+      <div className="nutrition-water-actions">
+        <button type="button" className="btn ghost" disabled={waterBusy} onClick={() => void addWater(250)}><Plus size={14} /> 250 لیوان</button>
+        <button type="button" className="btn ghost" disabled={waterBusy} onClick={() => void addWater(500)}><Plus size={14} /> 500 بطری</button>
+        <button type="button" className="btn ghost" disabled={waterBusy || waterMl <= 0} onClick={() => void addWater(-250)}><Minus size={14} /> 250</button>
+      </div>
     </section>
 
      <section className="nutrition-add">

@@ -132,8 +132,11 @@ describe('Focus state machine', () => {
     const first = render(<FocusPage />)
     // The completion screen waits for a choice now — nothing is saved
     // silently, so the test saves the way a user does: quick save.
-    await user.click(await screen.findByRole('button', { name: 'فهمیدم' }))
-    await user.click(await screen.findByRole('button', { name: /ثبت سریع/ }))
+    // Generous timeout: the draft restores through two setTimeout(0) hops, and
+    // a loaded machine (gates run build + suite together) can stretch that past
+    // the 1s default — the assertion is the same, just patient.
+    await user.click(await screen.findByRole('button', { name: 'فهمیدم' }, { timeout: 5000 }))
+    await user.click(await screen.findByRole('button', { name: /ثبت سریع/ }, { timeout: 5000 }))
     await waitFor(() => expect(api.completeFocus).toHaveBeenCalled())
 
     // The draft is the only surviving copy, so it must outlive the failure.

@@ -122,3 +122,17 @@ def test_unknown_portion_unit_returns_400_from_the_api():
         "food_id": "polo", "meal": "lunch", "quantity": 1, "unit": "hand",
     })
     assert response.status_code == 400, response.text
+
+
+def test_water_log_accumulates_per_day_corrects_and_bounds_input():
+    client = _client("water-user")
+    assert client.get("/api/nutrition/day").json()["water_ml"] == 0
+    for _ in range(3):
+        assert client.post("/api/nutrition/water", json={"ml": 250}).status_code == 200
+    assert client.get("/api/nutrition/day").json()["water_ml"] == 750
+    # A correction floors the day at zero instead of going negative.
+    assert client.post("/api/nutrition/water", json={"ml": -2000}).status_code == 200
+    assert client.get("/api/nutrition/day").json()["water_ml"] == 0
+    # Out-of-range amounts are rejected, not silently clamped.
+    assert client.post("/api/nutrition/water", json={"ml": 5000}).status_code == 422
+    assert client.post("/api/nutrition/water", json={"ml": -5000}).status_code == 422
