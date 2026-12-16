@@ -1144,6 +1144,10 @@ const intent = sessionName.trim() || subject.trim() || objective.trim() || label
           </div>
         </div>
 
+        {/* Everything the ring does not own sits in one control column beside
+            it: the stage uses the full width instead of centering a 240px ring
+            in a 1100px card, and the row below the ring keeps its own rhythm. */}
+        <div className="focus-timer-body">
         <div className="presets">
           {PRESETS.map((m) => (
             <button key={m} className={`preset-tab ${preset === m && phase === 'idle' ? 'active' : ''}`}
@@ -1234,6 +1238,7 @@ const intent = sessionName.trim() || subject.trim() || objective.trim() || label
           {displayPhase !== 'idle' && <button className="btn ghost" onClick={abort}>لغو</button>}
         </div>
         <p className="focus-note">جلسه خودکار تمام می‌شود؛ بعد از پایان بین ثبت سریع و گزارش کامل انتخاب می‌کنی.</p>
+        </div>
       </section>
 
       <aside className="focus-soundscape glass">

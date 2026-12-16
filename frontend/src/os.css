@@ -234,7 +234,10 @@
 .heat-legend .heat-cell{width:11px;height:11px}
 
 /* ---------- focus mode ---------- */
-.focus-view{display:grid;justify-items:start}
+/* .focus-view is owned by views/FocusPage.css (display:block). This stale
+   grid rule is gone: its `display` was overridden, but `justify-items:start`
+   still leaked through and shrink-wrapped the header, actions bar and
+   history to content width instead of the page column. */
 .focus-card{width:100%;max-width:560px;display:grid;gap: var(--sp-16);padding: var(--sp-30);border:1px solid var(--border);border-radius:24px;background:var(--surface);box-shadow:var(--shadow-card)}
 .glass{background:var(--surface-overlay);backdrop-filter:blur(10px)}
 .presets{display:flex;align-items:center;gap: var(--sp-8);flex-wrap:wrap}

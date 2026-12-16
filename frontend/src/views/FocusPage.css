@@ -2,22 +2,38 @@
 .focus-view{display:block}
 .focus-head{margin-bottom: var(--sp-12)}
 
+/* One stage, one panel: the timer is the page's single elevated focal point
+   and the soundscape is one framed rack beneath it. Two side-by-side cards of
+   equal weight gave the page no hierarchy — and stretching the timer to the
+   soundscape's height (the chip wrap + nine tiles made it ~900px tall) left
+   the ring floating in a void, since its row was `1fr` of that slack. */
 .focus-stage{
-  display:grid;gap: var(--sp-16);align-items:stretch;
-  grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);
+  display:grid;gap: var(--sp-16);
+  grid-template-columns:minmax(0,1fr);
   margin-bottom: var(--sp-18);
 }
-@media (max-width:880px){.focus-stage{grid-template-columns:1fr}}
 
+/* Ring | control column: two children, so the ring centres against the body's
+   own height instead of a `1fr` row absorbing the card's stretched slack. */
 .focus-timer-card{
-  position:relative;display:grid;justify-items:center;grid-template-rows:1fr auto auto auto auto;gap: var(--sp-14);
-  padding: var(--sp-20) var(--sp-20) var(--sp-18);text-align:center;overflow:hidden;
+  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);
+  align-items:center;gap: var(--sp-24);
+  padding: var(--sp-22) var(--sp-24);text-align:center;overflow:hidden;
   background:linear-gradient(160deg,color-mix(in srgb,var(--surface) 92%,transparent),color-mix(in srgb,var(--surface-2) 72%,transparent));
   border:1px solid var(--line);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);
   transition:border-color var(--motion-normal) var(--ease-standard),box-shadow var(--motion-normal) var(--ease-standard);
 }
-.focus-timer-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 48%)}
+/* The accent glow sits over the ring — the start side under RTL, overhead
+   once the card stacks. */
+.focus-timer-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 84% 48%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 46%)}
+/* The control column: same centred rhythm the card used to apply to every
+   child directly, now scoped to the ring's neighbour. */
+.focus-timer-body{display:grid;justify-items:center;gap: var(--sp-14);width:100%;min-width:0}
+@media (max-width:880px){
+  .focus-timer-card{grid-template-columns:minmax(0,1fr);gap: var(--sp-16)}
+  .focus-timer-card::before{background:radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 46%)}
+}
 .focus-timer-card.is-running{
   border-color:color-mix(in srgb,var(--accent) 40%,var(--line));
   animation:focus-card-breathe 4s var(--ease-in-out) infinite;
@@ -29,11 +45,10 @@
   50%{box-shadow:0 0 56px 8px color-mix(in srgb,var(--accent) 30%,transparent)}
 }
 
-/* 310px left the ring floating in a card taller than its contents needed, and
-   pushed the primary controls below the fold on a 900px laptop. 240 keeps the
-   remaining time the loudest element while letting the whole workspace sit in
-   one screen. */
-.focus-ring-wrap{position:relative;display:grid;place-items:center;align-self:center;width:min(240px,58vw);aspect-ratio:1;padding: var(--sp-8)}
+/* The ring shares the stage with the control column, so it can be the loudest
+   element on the page without pushing the controls below the fold — the card's
+   height is the body's, no longer a stretched `1fr` row. */
+.focus-ring-wrap{position:relative;display:grid;place-items:center;align-self:center;width:min(300px,60vw);aspect-ratio:1;padding: var(--sp-8)}
 .focus-ring{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .focus-ring-bg{fill:none;stroke:color-mix(in srgb,var(--line) 82%,transparent);stroke-width:9;opacity:0.65}
 .focus-ring-fg{
@@ -74,7 +89,7 @@
 .preset-tab:active{transform:translateY(1px)}
 .preset-tab.active{color:var(--on-accent);background:linear-gradient(135deg,var(--accent-bright),var(--accent));border-color:transparent;box-shadow:0 4px 14px -4px var(--accent-glow)}
 
-.focus-label{width:min(420px,90%);padding: var(--sp-12) var(--sp-16);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size: var(--font-size-secondary);text-align:center;transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
+.focus-label{width:min(440px,100%);padding: var(--sp-12) var(--sp-16);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);font-size: var(--font-size-secondary);text-align:center;transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
 .focus-label:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 
 .focus-controls{display:flex;gap: var(--sp-10);flex-wrap:wrap;justify-content:center}
@@ -102,7 +117,7 @@
 /* The pre-part question: "does this part have a test?" Two explicit choices,
    not a four-way enum — and each one says what it will mean later, so the
    answer is not a guess. */
-.part-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap: var(--sp-10)}
+.part-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap: var(--sp-10);width:min(560px,100%);margin-inline:auto}
 .part-option{
   display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
   gap: var(--sp-4) var(--sp-10);
@@ -123,7 +138,7 @@
 .part-option.active small{opacity:.8}
 
 /* The planned test count only exists when the answer makes it meaningful. */
-.planned-tests{display:grid;gap: var(--sp-8);justify-items:start}
+.planned-tests{display:grid;gap: var(--sp-8);justify-items:start;width:min(560px,100%);margin-inline:auto}
 .planned-tests>span{color:var(--muted);font-size: var(--font-size-caption)}
 .planned-tests .number-stepper{width:min(220px,100%)}
 .focus-cta{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap: var(--sp-8);min-width:min(340px,100%);padding: var(--sp-16) var(--sp-22);color:var(--on-accent);background:linear-gradient(135deg,var(--accent-bright),var(--accent));border:0;border-radius:16px;font:800 15px var(--font-sans);cursor:pointer;box-shadow:0 12px 30px -12px var(--accent-glow);transition:transform .2s var(--ease-out-back),box-shadow .2s ease}
@@ -159,7 +174,10 @@
 .focus-note{display:flex;align-items:center;gap: var(--sp-6);margin: 0;color:var(--muted);font-size: var(--font-size-micro-10)}
 
 /* soundscape panel */
-.focus-soundscape{display:grid;gap: var(--sp-10);padding: var(--sp-16);align-content:start;border-radius:var(--radius-lg)}
+/* One framed rack, full width: the panel earns its border by holding dense
+   controls (stations, tiles, volume, alarm), and its contents read top-down
+   as a single column rather than a narrow sidebar fighting the stage. */
+.focus-soundscape{display:grid;gap: var(--sp-12);padding: var(--sp-18) var(--sp-20);align-content:start;border-radius:var(--radius-lg)}
 .fs-head{display:flex;align-items:center;gap: var(--sp-8);font-size: var(--font-size-body);color:var(--ink)}
 .fs-head b{font-family:var(--font-display)}
 /* 24/7 radio, part of the soundscape panel. */
@@ -178,7 +196,11 @@
 .fs-radio-copy{display:grid;gap:1px;flex:1;min-width:0}
 .fs-radio-copy b{color:var(--ink);font-size: var(--font-size-caption);font-weight:800}
 .fs-radio-copy small{color:var(--muted);font-size: var(--font-size-micro-9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Full-width rack: nine ambience tiles read as one soundboard row. auto-fit
+   keeps a filtered subset (2–4 tiles) stretched across the panel instead of
+   leaving the grid's empty columns behind. */
 .fs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap: var(--sp-8)}
+@media (min-width:1181px){.fs-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}}
 .fs-tile{
   /* Grid rather than an absolutely-positioned action strip: the strip sat on top
      of .fs-tile-main and left only a 17.9px sliver of it clickable (Lighthouse
@@ -246,7 +268,7 @@
   .focus-controls .btn{min-width:0;flex:1;padding-inline: var(--sp-8);font-size: var(--font-size-caption)}
   .focus-note{max-width:100%;font-size: var(--font-size-micro-9);line-height:1.7;text-align:center}
   .focus-soundscape{min-width:0;width:100%;box-sizing:border-box;padding: var(--sp-14)}
-  .fs-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap: var(--sp-8)}
+  .fs-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap: var(--sp-8)}
   .fs-tile{min-width:0;padding: var(--sp-12) var(--sp-6);font-size: var(--font-size-micro-10)}
   .fs-volume{width:100%;box-sizing:border-box}
   .focus-history-head{align-items:flex-start;gap: var(--sp-10)}.focus-history-head .btn{padding: var(--sp-8) var(--sp-10)}
@@ -287,14 +309,14 @@
 .study-fields textarea{min-height:72px;resize:vertical}
 .study-numbers{display:grid;grid-template-columns:repeat(4,1fr);gap: var(--sp-8)}
 @media (max-width:560px){.study-numbers{grid-template-columns:repeat(2,1fr)}}
-.focus-actions-bar{display:flex;align-items:stretch;justify-content:space-between;gap: var(--sp-12);margin:-4px 0 18px}
-/* Today's total sits in the bar as its own quiet figure: the timer is the
-   biggest number on the page, and without this there is no way to see what has
-   already been done today. */
+.focus-actions-bar{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-12);margin:-4px 0 18px}
+/* Today's total is an editorial figure, not a card: the stage below owns the
+   page's framed surfaces, and a bordered box around one number was a fourth
+   rectangle competing with them. */
 .focus-today-total{
   display:grid;grid-template-columns:auto auto;align-items:baseline;gap:0 var(--sp-6);
-  align-content:center;flex:none;padding: var(--sp-10) var(--sp-16);
-  border:1px solid var(--line-soft);border-radius:var(--radius);background:var(--surface);
+  align-content:center;flex:none;padding:0;
+  border:0;background:transparent;
 }
 .focus-today-total span{grid-column:1/-1;color:var(--muted);font-size: var(--font-size-micro-10)}
 .focus-today-total b{color:var(--accent-bright);font:800 var(--font-size-secondary) var(--font-num);font-variant-numeric:tabular-nums}

@@ -343,13 +343,17 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
 
   const show = (s: 'account' | 'security' | 'notifications' | 'data' | 'appearance') => !section || section === s
 
-  // Section 9.19, revised by user ask («کنترل واقعی در تنظیمات نیست»): the
-  // appearance controls render on their dedicated route AND inside the main
-  // Settings page — each view renders the card exactly once, so nothing is
-  // duplicated on a single page. Account/Security/Notifications/Data stay in
-  // Settings only.
+  // Section 9.19, revised twice. First by user ask («کنترل واقعی در تنظیمات
+  // نیست»): real controls had to exist in Settings. Then by user ask
+  // («تنظیمات قسمت ظاهرش کامل همش تکراریه»): rendering the SAME card on both
+  // routes duplicated the gallery and the toggles across pages. The split:
+  // /appearance owns the picker (mode + gallery), Settings owns a read-only
+  // status row plus the behaviour controls — every block renders on exactly
+  // one route. Account/Security/Notifications/Data stay in Settings only.
   const appearanceOnly = section === 'appearance'
   const settingsOnly = section !== 'appearance'
+  const activeTheme = THEMES.find((meta) => meta.id === theme) ?? THEMES[0]
+  const modeLabel = appearanceMode === 'light' ? 'روشن' : appearanceMode === 'dark' ? 'تاریک' : 'سیستم'
 
   return <div className="page-view settings-view">
     {!section && <header className="page-header">
@@ -378,9 +382,26 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       ))}
     </nav>}
 
-    {/* ---------- Appearance / Theme Gallery — on its own route and inside
-         the main Settings page (each view renders it exactly once). ---------- */}
+    {/* ---------- Appearance — one block per route (user: «تنظیمات قسمت ظاهرش
+         کامل همش تکراریه»). The main Settings page gets a status row of what
+         is active plus the behaviour controls («کنترل واقعی در تنظیمات نیست»);
+         /appearance owns the picker — mode + gallery. ---------- */}
     {show('appearance') && <section className="settings-card wide appearance-card" id="settings-appearance">
+      {settingsOnly && <div className="appearance-status">
+        <span className="theme-swatches" aria-hidden="true">
+          <span style={{ background: activeTheme.swatch.bg }} />
+          <span style={{ background: activeTheme.swatch.surface }} />
+          <span style={{ background: activeTheme.swatch.accent }} />
+          <span style={{ background: activeTheme.swatch.ink }} />
+        </span>
+        <span className="appearance-status-text">
+          <b>{activeTheme.label}</b>
+          <small>{modeLabel}</small>
+        </span>
+        <Button variant="secondary" onClick={() => onNavigate?.('appearance')}>رفتن به ظاهر و تم‌ها</Button>
+      </div>}
+
+      {appearanceOnly && <>
        <div className="appearance-mode" role="radiogroup" aria-label="حالت ظاهر">
          <button type="button" role="radio" aria-checked={appearanceMode === 'light'} className={appearanceMode === 'light' ? 'active' : ''} onClick={() => onAppearanceModeChange('light')}><Sun size={16} /> روشن</button>
          <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={16} /> تاریک</button>
@@ -439,6 +460,9 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         </div>
           </div>
         })}
+      </>}
+
+      {settingsOnly && <>
       <div className="toggle-row motion-row">
         <Switch label="کاهش حرکت و انیمیشن" checked={reducedMotion}
           onChange={toggleMotion} />
@@ -458,12 +482,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <div className="toggle-row motion-row">
         <Switch label="زبان انگلیسی" checked={lang === 'en'} onChange={(on) => switchLang(on ? 'en' : 'fa')} />
       </div>
-      {settingsOnly && autostart !== null && (
+      {autostart !== null && (
         <div className="toggle-row motion-row">
           <Switch label="اجرای خودکار زنترا هنگام روشن شدن سیستم" description="پنجره زنترا خودکار باز می‌شود؛ فقط در نسخهٔ ویندوز."
             checked={autostart} onChange={toggleAutostart} />
         </div>
       )}
+      </>}
     </section>}
 
     {/* ---------- Account ---------- */}

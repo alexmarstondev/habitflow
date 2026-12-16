@@ -560,7 +560,10 @@
 .home-quick {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  /* The four doors share one row divided by hairlines — not four separate
+     boxes. This is the single biggest source of the old "card card card":
+     four identical rectangles sitting side by side. */
+  gap: 0;
 }
 
 /* Icon + a two-line copy block: the title says what it does, the hint says where
@@ -591,22 +594,25 @@
   justify-content: start;
   gap: 10px;
   min-height: 56px;
-  padding: 10px 12px;
+  padding: 10px 14px;
   color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-md);
+  background: transparent;
+  border: 0;
+  border-inline-start: 1px solid var(--line-soft);
+  border-radius: 0;
   cursor: pointer;
   text-align: start;
   transition:
     background 180ms ease,
-    border-color 180ms ease,
     transform 160ms cubic-bezier(.22,1,.36,1);
 }
 
+.home-quick button:first-child {
+  border-inline-start: 0;
+}
+
 .home-quick button:hover {
-  background: var(--surface);
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
 .home-quick button:active {
@@ -617,18 +623,34 @@
   color: var(--accent-bright);
 }
 
-/* ---------- Shared card chrome: rail cards and the full-width year graph ---------- */
+/* ---------- Surface hierarchy ----------
+   Every block used to share one card chrome — border + surface + radius — so
+   the screen read as a wall of identical rectangles (the "card card card" the
+   redesign had to break). There are now three tiers instead of one:
+     · the hero is the single elevated stage (see .home-hero),
+     · the year graph is the one framed data panel — it earns a frame because
+       it is a dense 53-week grid that needs an edge to contain it,
+     · everything else is an OPEN editorial block: no box, no shadow, no
+       border — separated by whitespace and its own section label. This is
+       what removes four boxes from the rail at a stroke. */
 
-.home-momentum,
-.home-year,
-.home-week,
-.home-note,
-.home-activity {
+.home-year {
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 2%, transparent);
+}
+
+.home-momentum,
+.home-week,
+.home-note,
+.home-activity {
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* ---------- Daily note ---------- */
@@ -1202,57 +1224,46 @@
 
 /* ---------- responsive ---------- */
 
-/* Wide screens only: the rail stops being a separate column and its cards join
-   the main grid, which lets Recent activity span the page.
-   Placement is one card per column per row — the old arrangement (primary
-   spanning two rows next to a three-card stack, ~530px of blank column when
-   the radio card left) sized the rows by the taller side and left a hole
-   under primary; paired rows balance within ~20px of each other. */
+/* Wide screens: a clean vertical stack of full-width bands — the hero stage,
+   the year panel, one command band, then ONE grouped 2×2 panel holding the
+   four supporting surfaces. The old `display: contents` scatter threw the
+   rail's cards into uneven grid cells, which left ragged heights, floating
+   borderless blocks and empty quadrants; folding them into a single panel
+   with hairline dividers restores alignment and removes four boxes at once. */
 @media (min-width: 1181px) {
-  /* The year graph owns a full-width row of its own, so the paired rows below
-     keep their balance: decisions opposite the streak, rhythm opposite the
-     note, activity across the foot. */
   .home-year {
     grid-column: 1 / -1;
     grid-row: 2;
   }
 
+  /* Command band: the single decision beside the four doors, side by side so
+     the full width is used without four stretched boxes. */
   .home-primary {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 3;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    align-items: stretch;
   }
 
+  /* One panel, not four cards: the 1px gaps expose the container's line
+     colour as hairline dividers between the cells. */
   .home-rail {
-    display: contents;
-  }
-
-  .home-momentum {
-    grid-column: 2;
-    grid-row: 3;
-    align-self: start;
-  }
-
-  .home-week {
-    grid-column: 1;
-    grid-row: 4;
-    align-self: start;
-  }
-
-  .home-note {
-    grid-column: 2;
-    grid-row: 4;
-    align-self: start;
-  }
-
-  .home-activity {
     grid-column: 1 / -1;
-    grid-row: 5;
-    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-    align-items: start;
+    grid-row: 4;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line-soft);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 2%, transparent);
   }
 
-  .home-activity > .sectionhead {
-    grid-column: 1 / -1;
+  .home-rail > * {
+    background: var(--surface);
+    min-width: 0;
+    align-self: stretch;
   }
 }
 
@@ -1408,6 +1419,14 @@
 
   .home-quick {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-8);
+  }
+
+  /* In a wrapped 2×2 grid a leading hairline would land mid-row, so the
+     dividers are dropped and the doors separate by gap instead. */
+  .home-quick button {
+    border-inline-start: 0;
+    padding-inline: 0;
   }
 
   .home-momentum,
