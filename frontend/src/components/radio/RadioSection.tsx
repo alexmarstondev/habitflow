@@ -11,11 +11,11 @@ import {
 } from '../../lib/radio'
 
 /**
- * The 24/7 radios, living inside Focus › محیط صوتی — the one place in the app
- * where you go to choose what to listen to while you work. This is only the
- * face: the shared <audio> element and station switching stay with the root
- * RadioPlayer, driven through the same command/state events the Home card and
- * the desktop overlay use, so playback keeps running if you leave the page.
+ * The bundled radio stations, living inside Focus › محیط صوتی — the one place
+ * in the app where you go to choose what to listen to while you work. This is
+ * only the face: the shared <audio> element and station switching stay with
+ * the root RadioPlayer, driven through the same command/state events the
+ * desktop overlay uses, so playback keeps running if you leave the page.
  */
 export function RadioSection() {
   const [prefs] = useState(() => loadRadioPrefs())
@@ -31,14 +31,13 @@ export function RadioSection() {
   const station = stationById(state?.stationId ?? prefs.stationId)
   const playing = state?.playing ?? false
   const trackLine = state?.track ? describeTrack(state.track) : null
-  const line = trackLine ?? (playing ? 'پخش زندهٔ ایستگاه در جریان است' : `${station.genre} · پخش ۲۴ ساعته`)
+  const line = trackLine ?? `${station.genre} · پخش ۲۴ ساعته`
 
   return (
     <section className="fs-radio" aria-label="رادیوی زنترا">
       <div className="fs-radio-head">
         <ListMusic size={15} aria-hidden="true" />
         <b>رادیوی ۲۴ ساعته</b>
-        <span className="fs-radio-live" aria-hidden="true"><i />زنده</span>
       </div>
       <div className="fs-radio-stations" role="radiogroup" aria-label="ایستگاه‌های رادیو">
         {RADIO_STATIONS.map((item) => (

@@ -53,9 +53,8 @@ export function RadioOverlay() {
     if (state?.loading) return 'در حال دریافت…'
     const trackLine = describeTrack(state?.track ?? undefined)
     if (trackLine) return trackLine
-    if (playing) return 'پخش زندهٔ ایستگاه در جریان است'
     return `${station.genre} · پخش ۲۴ ساعته`
-  }, [playing, state?.loading, state?.track, station.genre])
+  }, [state?.loading, state?.track, station.genre])
 
   const send = (command: RadioCommand) => desktop?.pushRadioCommand(command)
   const cycle = (step: 1 | -1) => {

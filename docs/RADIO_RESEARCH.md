@@ -7,12 +7,16 @@ read on the date above.
 
 ## What ships today
 
-- **Music radio** — fixed bottom bar (`components/radio/RadioPlayer.tsx`),
-  16 SomaFM stations with Persian titles (`lib/radio.ts`), a Home card,
-  media-key integration, and a backend proxy:
-  `GET /api/radio/stream/{station}` re-streams `https://ice1.somafm.com/{id}-128-mp3`;
-  `GET /api/radio/nowplaying/{station}` re-posts `https://somafm.com/songs/{id}.json`.
-  (Shipped earlier: commits `de98705`, `1ca399b`; HANDOFF §5.)
+- **Music radio — bundled, no third-party streams** (rewritten 2026-12-15,
+  HANDOFF step 24): four stations (`relaxed`/`bright`/`night`/`dream`) over
+  13 CC BY 4.0 tracks by Kevin MacLeod, trimmed to ~110s excerpts and shipped
+  inside the app (`frontend/public/audio/music/`, provenance in that folder's
+  README + `docs/THIRD_PARTY_ASSETS.md`). The SomaFM backend proxy and
+  `nowplaying` endpoint are **deleted** — Finding 2's violations are gone.
+  Playback is a plain `<audio>` element cycling each station's playlist in
+  `components/radio/RadioPlayer.tsx`; `lib/radio.ts` holds the registry and
+  has no network code at all. Attribution (incompetech.com + CC BY 4.0) shows
+  in the station panel, the Focus section and Settings → درباره.
 - **Focus ambience (the "ambient audio" half)** — eight bundled MP3s in
   `frontend/public/audio/` plus browser-generated Web Audio layers.
   Provenance is recorded in `frontend/public/audio/README.txt`: bundled from
@@ -124,8 +128,8 @@ Implications:
 
 ## Decision
 
-**Option 4a — bundle explicitly licensed tracks** (chosen 2026-12-15,
-implementation parked as the next queue item after the redesign pass):
+**Option 4a — bundle explicitly licensed tracks** (chosen and shipped
+2026-12-15, HANDOFF step 24):
 
 - **Source:** Incompetech (Kevin MacLeod, CC BY 4.0) — attribution required,
   commercial use permitted; no platform restrictions. The SomaFM proxy and
@@ -138,5 +142,7 @@ implementation parked as the next queue item after the redesign pass):
   so a streaming source cannot even be evaluated today. Bundled files are
   offline- and Iran-proof and match how Focus ambience already ships.
 
-Full rewrite scope (`lib/radio.ts`, `RadioPlayer`, `RadioSection`,
-`RadioOverlay`, `radio.test.ts`) lives in the HANDOFF queue.
+Shipped: `lib/radio.ts` (stations/playlists, no network), `RadioPlayer`
+(playlist cycling, `onEnded` advance, credits), `RadioSection`/`RadioOverlay`
+(live-stream fallback removed), `radio.test.ts` (local-path registry contract),
+backend proxy + `test_radio_proxy.py` deleted.

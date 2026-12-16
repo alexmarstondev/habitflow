@@ -241,6 +241,23 @@
   font-size: 11px;
 }
 
+/* CC BY 4.0 credit, shown where the stations are chosen. */
+.rp-credit {
+  margin: 0 0 var(--sp-12);
+  color: color-mix(in srgb, var(--muted) 60%, var(--ink));
+  font-size: 10.5px;
+}
+
+.rp-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rp-credit a:hover {
+  color: var(--ink);
+}
+
 .rp-station-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

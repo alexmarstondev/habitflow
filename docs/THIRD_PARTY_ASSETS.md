@@ -107,6 +107,38 @@ and the table is the accurate record.
 | `spotify.webp` | [page](https://wordpress.org/photos/photo/80469de45c/) | A cluster of small green buds sits among rich dark green leaves. The tightly packed buds are spherical and in early growth. A dark background highlights the fresh foliage. | Mutebi Ivan Junior | cc0 | 2026-10-10 | [file](https://pd.w.org/2026/04/80469de45c8e32e01.21776918-2048x1151.jpg) |
 | `tokyo-night.webp` | [page](https://www.rawpixel.com/image/5939817/restaurant-night-tokyo-japan) | Restaurant at Night, Tokyo, Japan | — | cc0 | 2026-10-10 | [file](https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvc2sxMDY0MC1pbWFnZS1rd3luc2FqcS5qcGc.jpg) |
 
+## Radio music (CC BY 4.0)
+
+Bundled music for Zentra Radio (`frontend/public/audio/music/`), shipped with
+the app — no runtime hotlinking, no third-party streams. All 13 tracks are by
+**Kevin MacLeod (incompetech.com)** under **CC BY 4.0** (commercial use
+allowed, attribution required — credited in the station panel, Focus › رادیوی
+۲۴ ساعته and Settings → درباره). Each file is trimmed to a ~110s excerpt with a
+3s fade-out and transcoded to ~112 kbps stereo MP3 with title/artist tags via
+`ffmpeg` (from the `imageio-ffmpeg` wheel — no system ffmpeg needed).
+
+| File | Title | Station | Source |
+|---|---|---|---|
+| `airport-lounge.mp3` | Airport Lounge | relaxed | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Airport%20Lounge.mp3) |
+| `bossa-antigua.mp3` | Bossa Antigua | relaxed | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3) |
+| `easy-lemon.mp3` | Easy Lemon | relaxed | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Easy%20Lemon.mp3) |
+| `carefree.mp3` | Carefree | bright | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3) |
+| `life-of-riley.mp3` | Life of Riley | bright | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Life%20of%20Riley.mp3) |
+| `sneaky-snitch.mp3` | Sneaky Snitch | bright | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sneaky%20Snitch.mp3) |
+| `electrodoodle.mp3` | Electrodoodle | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Electrodoodle.mp3) |
+| `rhinoceros.mp3` | Rhinoceros | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Rhinoceros.mp3) |
+| `severe-tire-damage.mp3` | Severe Tire Damage | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Severe%20Tire%20Damage.mp3) |
+| `blue-sizzle.mp3` | Blue Sizzle | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Blue%20Sizzle.mp3) |
+| `gymnopedie-no-2.mp3` | Gymnopedie No. 2 | dream | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gymnopedie%20No%202.mp3) |
+| `dreamy-flashback.mp3` | Dreamy Flashback | dream | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dreamy%20Flashback.mp3) |
+| `dream-culture.mp3` | Dream Culture | dream | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dream%20Culture.mp3) |
+
+Official CC BY attribution text (shown in-app as links):
+
+> "{title}" Kevin MacLeod (incompetech.com)
+> / Licensed under Creative Commons: By Attribution 4.0 License
+> / http://creativecommons.org/licenses/by/4.0/
+
 ## Themes
 
 | Theme id | Atmosphere | Focal point |

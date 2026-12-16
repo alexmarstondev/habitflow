@@ -697,6 +697,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     {!section && <section className="settings-card" id="settings-about">
       <b><Info size={14} /> درباره</b>
       <p className="settings-p">زنترا — سیستم رشد شخصی<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
+      {/* Music credit — CC BY 4.0 requires it; English on purpose (proper
+          nouns + licence name, no translation layer needed). */}
+      <p className="settings-p">
+        <a href="https://incompetech.com" target="_blank" rel="noreferrer">Music: Kevin MacLeod (incompetech.com)</a>
+        {' · '}
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+      </p>
     </section>}
 
     {/* Top level on purpose: inside the connections card this flash only ever

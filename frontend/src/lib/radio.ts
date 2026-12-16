@@ -1,25 +1,33 @@
 /**
- * ZENTRA Radio — 24/7 music stations.
+ * ZENTRA Radio — bundled stations, no third-party streams.
  *
- * Both the MP3 stream and the now-playing metadata are proxied through our
- * own backend (`/api/radio/...`): SomaFM's hosts are slow or blocked in
- * Iran, so the browser only ever talks to our origin. The backend holds the
- * upstream allowlist and does the actual fetching.
+ * Every track ships with the app (`public/audio/music/`, provenance in that
+ * folder's README and in docs/THIRD_PARTY_ASSETS.md): Kevin MacLeod's
+ * Incompetech catalogue under CC BY 4.0, trimmed to short excerpts. The old
+ * design proxied SomaFM through our backend — their TOS now forbids exactly
+ * that (research + decision in docs/RADIO_RESEARCH.md) — so the proxy is gone
+ * and playback is a plain <audio> element cycling each station's playlist.
  *
  * Design rules for this module:
  *  - Pure + testable: no DOM access except localStorage through safe guards.
- *  - Never throw on bad storage or network — return safe defaults / null and
- *    let the UI show an honest state instead of hiding failures.
+ *  - Never throw on bad storage or bad ids — return safe defaults and let
+ *    the UI show an honest state instead of hiding failures.
  */
 
-import { apiUrl } from '../api'
+/** What a track line is made of — also the desktop overlay payload shape. */
+export type NowPlayingTrack = { title: string; artist: string }
+
+export type RadioTrack = NowPlayingTrack & {
+  /** Bundled file under `public/` — same-origin path, never a remote host. */
+  src: string
+}
 
 export type RadioStation = {
-  /** ASCII id — also the SomaFM channel id (used in the stream + songs URL). */
+  /** ASCII id — the persisted preference and the playlist key. */
   id: string
   /** User-facing Persian name. */
   title: string
-  /** Persian genre label. */
+  /** Persian mood/genre label. */
   genre: string
   /** Persian one-line description. */
   description: string
@@ -28,39 +36,71 @@ export type RadioStation = {
    * which the UI-invariant suite (rightly) reserves for content, not chrome.
    */
   mark: string
-  /** URL of our own backend's streaming proxy for this station. */
-  stream: string
+  /** Ordered playlist; playback wraps through it forever. */
+  tracks: RadioTrack[]
 }
 
-export const SONGS_URL = '/api/radio/nowplaying'
+/** One bundled file. Titles stay in their original English. */
+const track = (file: string, title: string): RadioTrack => ({
+  src: `/audio/music/${file}.mp3`,
+  title,
+  artist: 'Kevin MacLeod',
+})
 
-/** Raw definitions; `stream` is derived so the id is the single source of truth. */
-const STATION_DEFS: Array<Omit<RadioStation, 'stream'>> = [
-  { id: 'groovesalad', title: 'گروو سالاد', genre: 'چیل‌داون', mark: '♫', description: 'بیت‌های آرام اتمبین و داون‌تیمپو برای آرامش کامل.' },
-  { id: 'fluid', title: 'فلوید', genre: 'چیل بیت', mark: '≈', description: 'هیپ‌هاپ اینسترومنتال و سولوی الکترونیک؛ شبیه‌ترین حس به لوفی بیت‌ها.' },
-  { id: 'beatblender', title: 'بیت بلندر', genre: 'دیپ هاوس', mark: '♬', description: 'ترکیب دیروقتِ دیپ‌هاوس و داون‌تیمپوی چیل.' },
-  { id: 'dronezone', title: 'درون زون', genre: 'اتمبین', mark: '✦', description: 'بافت‌های جوّی با بیت‌های ملایم؛ برای تمرکز عمیق.' },
-  { id: 'spacestation', title: 'ایستگاه فضا', genre: 'اسپیس', mark: '✶', description: 'الکترونیک میان‌ریتم و فضایی برای پرواز با ذهن.' },
-  { id: 'thetrip', title: 'تریپ', genre: 'پروگرسیو', mark: '◉', description: 'هاوس پیشرو و ترنس برای انرژی گرفتن در کار.' },
-  { id: 'poptron', title: 'پاپ‌ترن', genre: 'ایندی پاپ', mark: '⚡', description: 'الکتروپاپ و دیسکوی ایندی با درخشش پاپ.' },
-  { id: 'indiepop', title: 'ایندی پاپ', genre: 'راک', mark: '♩', description: 'پاپ‌راک ایندی تازه و کلاسیک برای روحیهٔ خوب.' },
-  { id: 'lush', title: 'لش', genre: 'وکال چیل', mark: '❀', description: 'وکال‌های نرم و زنانه با رنگ الکترونیک.' },
-  { id: 'sonicuniverse', title: 'سونیک یونیورس', genre: 'جاز', mark: '♪', description: 'جاز ماجراجو و مدرن؛ از سنت به آینده.' },
-  { id: 'secretagent', title: 'مأمور مخفی', genre: 'لانج', mark: '☯', description: 'موسیقی مرموز و شیک برای زندگی استایل مأموریتی.' },
-  { id: 'illstreet', title: 'ایلین استریت', genre: 'لایف‌استایل', mark: '◆', description: 'اگزوتیکای وینتیج و پات پد کلاسیک دیروقت.' },
-  { id: 'u80s', title: 'زیرزمینی ۸۰', genre: 'سینث‌پاپ', mark: '▶', description: 'سینث‌پاپ اوایل هشتاد و نیویویو.' },
-  { id: 'metal', title: 'متال دتکتور', genre: 'متال', mark: '✹', description: 'از بلک تا پروگرسیو، ثش تا استانر — همهٔ زیرخاکی‌ها.' },
-  { id: 'defcon', title: 'دیف‌کان', genre: 'هکتیوا', mark: '⌘', description: 'موسیقی هکرها؛ الکترونیک برای شب‌بیداری کدنویسی.' },
-  { id: 'bossa', title: 'بوسا بی‌اوند', genre: 'بوسانوا', mark: '✿', description: 'ریتم‌های نرم برزیلی؛ سامبا و بوسانوا برای حال خوش.' },
+export const RADIO_STATIONS: RadioStation[] = [
+  {
+    id: 'relaxed',
+    title: 'آرام',
+    genre: 'ریلکس',
+    mark: '≈',
+    description: 'پیانوی برقی و گیتار سبک؛ موسیقی‌ای که حواست را پرت نمی‌کند.',
+    tracks: [
+      track('airport-lounge', 'Airport Lounge'),
+      track('bossa-antigua', 'Bossa Antigua'),
+      track('easy-lemon', 'Easy Lemon'),
+    ],
+  },
+  {
+    id: 'bright',
+    title: 'شاد',
+    genre: 'آپ‌بیت',
+    mark: '✦',
+    description: 'یوکلیلی، زنگوله و ملودی‌های بازیگوش برای روحیهٔ خوب.',
+    tracks: [
+      track('carefree', 'Carefree'),
+      track('life-of-riley', 'Life of Riley'),
+      track('sneaky-snitch', 'Sneaky Snitch'),
+    ],
+  },
+  {
+    id: 'night',
+    title: 'شب',
+    genre: 'الکترونیک',
+    mark: '☾',
+    description: 'سینث‌پاپ، دان‌تیمپو و پدهای تیره؛ برای شب‌های کدنویسی.',
+    tracks: [
+      track('electrodoodle', 'Electrodoodle'),
+      track('rhinoceros', 'Rhinoceros'),
+      track('severe-tire-damage', 'Severe Tire Damage'),
+      track('blue-sizzle', 'Blue Sizzle'),
+    ],
+  },
+  {
+    id: 'dream',
+    title: 'رؤیا',
+    genre: 'رویایی',
+    mark: '✧',
+    description: 'پیانوی نرم و هارپِ رؤیایی؛ برای غرق شدن در کار.',
+    tracks: [
+      track('gymnopedie-no-2', 'Gymnopedie No. 2'),
+      track('dreamy-flashback', 'Dreamy Flashback'),
+      track('dream-culture', 'Dream Culture'),
+    ],
+  },
 ]
 
-export const RADIO_STATIONS: RadioStation[] = STATION_DEFS.map((station) => ({
-  ...station,
-  stream: streamUrl(station.id),
-}))
-
-// Guard against a broken edit: every station must be complete and unique.
-export const RADIO_DEFAULT_STATION = 'groovesalad'
+// Guard against a broken edit: the default must be one of the stations above.
+export const RADIO_DEFAULT_STATION = 'relaxed'
 
 export type RadioPrefs = {
   stationId: string
@@ -80,19 +120,22 @@ export const RADIO_STORAGE_DEFAULTS: RadioPrefs = {
   hidden: false,
 }
 
-export function streamUrl(id: string): string {
-  return apiUrl(`/api/radio/stream/${id}`)
-}
-
-export function songsUrl(id: string): string {
-  return apiUrl(`${SONGS_URL}/${id}`)
-}
-
 export function stationById(id: string): RadioStation {
   return (
     RADIO_STATIONS.find((station) => station.id === id) ??
     RADIO_STATIONS.find((station) => station.id === RADIO_DEFAULT_STATION)!
   )
+}
+
+/**
+ * The playlist entry at `index`, wrapped — a stale index (station switched
+ * under a paused player, corrupt storage) must never render as "no track".
+ */
+export function trackAt(station: RadioStation, index: number): RadioTrack | null {
+  const count = station.tracks.length
+  if (count === 0) return null
+  const wrapped = ((index % count) + count) % count
+  return station.tracks[wrapped]
 }
 
 export function loadRadioPrefs(storage: Pick<Storage, 'getItem'> = window.localStorage): RadioPrefs {
@@ -127,44 +170,6 @@ export function saveRadioPrefs(
   }
 }
 
-export type NowPlayingTrack = { title: string; artist: string }
-
-export type NowPlaying = {
-  stationId: string
-  /** Most recent first. */
-  tracks: NowPlayingTrack[]
-}
-
-/**
- * Fetch what a station is playing right now. Returns `null` (never throws)
- * when the network or the payload is unusable, so the UI can say
- * "در دسترس نیست" instead of pretending.
- */
-export async function fetchNowPlaying(
-  id: string,
-  fetcher: typeof fetch = fetch,
-): Promise<NowPlaying | null> {
-  try {
-    const response = await fetcher(songsUrl(id), { cache: 'no-store' })
-    if (!response.ok) return null
-    const data = (await response.json()) as {
-      songs?: Array<{ title?: unknown; artist?: unknown }>
-    }
-    const songs = Array.isArray(data?.songs) ? data.songs : []
-    const tracks = songs
-      .filter((song) => typeof song?.title === 'string' && song.title.length > 0)
-      .slice(0, 3)
-      .map((song) => ({
-        title: String(song.title),
-        artist: typeof song.artist === 'string' ? song.artist : '',
-      }))
-    if (tracks.length === 0) return null
-    return { stationId: id, tracks }
-  } catch {
-    return null
-  }
-}
-
 export function describeTrack(track: NowPlayingTrack | undefined): string | null {
   if (!track) return null
   const artist = track.artist.trim()
@@ -174,8 +179,8 @@ export function describeTrack(track: NowPlayingTrack | undefined): string | null
 }
 
 /**
- * Cross-component bus: the Home radio card and the shell player stay in sync
- * without prop-drilling through the route tree. DOM CustomEvents only —
+ * Cross-component bus: the Focus radio section and the shell player stay in
+ * sync without prop-drilling through the route tree. DOM CustomEvents only —
  * works in tests with a jsdom window.
  */
 export type RadioStateEventDetail = {

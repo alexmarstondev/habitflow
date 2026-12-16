@@ -5,26 +5,24 @@ import {
   RADIO_STATIONS,
   describeTrack,
   emitRadioState,
-  fetchNowPlaying,
   loadRadioPrefs,
   saveRadioPrefs,
   stationById,
-  streamUrl,
+  trackAt,
   type NowPlayingTrack,
   type RadioCommand,
 } from '../../lib/radio'
 import './radio.css'
 
-const NOW_PLAYING_POLL_MS = 60_000
-
 /** True only inside the Electron shell — the bridge is injected by preload. */
 const hasDesktopBridge = typeof window !== 'undefined' && Boolean(window.zentraDesktop)
 
 /**
- * The 24/7 radio bar. One shared <audio> element for the whole shell,
- * preferences persisted, now-playing polled from the station's public JSON.
- * Never autoplays (browser policy) and never hides playback failures —
- * errors surface inline in the bar.
+ * The radio bar. One shared <audio> element for the whole shell playing the
+ * bundled station playlists (see lib/radio.ts), preferences persisted,
+ * never autoplays (browser policy) and never hides playback failures —
+ * errors surface inline in the bar. When a track ends the next one starts
+ * immediately, so a station runs without gaps.
  */
 export function RadioPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -32,13 +30,15 @@ export function RadioPlayer() {
 
   const [prefs, setPrefs] = useState(() => loadRadioPrefs())
   const [playing, setPlaying] = useState(false)
-  const [track, setTrack] = useState<NowPlayingTrack | null>(null)
+  /** Position inside the current station's playlist. */
+  const [trackIndex, setTrackIndex] = useState(0)
   const [trackLoading, setTrackLoading] = useState(false)
-  const [trackUnavailable, setTrackUnavailable] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
 
   const station = stationById(prefs.stationId)
+  // The index can trail one render behind a station switch — wrap, never miss.
+  const track = trackAt(station, trackIndex)
 
   const persist = useCallback((next: typeof prefs) => {
     setPrefs(next)
@@ -69,44 +69,44 @@ export function RadioPlayer() {
     return () => { delete document.documentElement.dataset.rpHidden }
   }, [prefs.hidden])
 
-  const loadNowPlaying = useCallback(async (stationId: string) => {
-    setTrackLoading(true)
-    const now = await fetchNowPlaying(stationId)
-    setTrackLoading(false)
-    if (now) {
-      setTrack(now.tracks[0] ?? null)
-      setTrackUnavailable(false)
-    } else {
-      setTrack(null)
-      setTrackUnavailable(true)
-    }
-  }, [])
-
-  const startPlayback = useCallback(
-    async (targetId?: string) => {
+  /** Load `station:track` into the element if it is not already there, play. */
+  const playIndex = useCallback(
+    async (stationId: string, index: number) => {
       const audio = audioRef.current
       if (!audio) return
-      const id = targetId ?? prefs.stationId
-      if (audio.dataset.station !== id) {
-        audio.dataset.station = id
-        audio.src = streamUrl(id)
+      const next = trackAt(stationById(stationId), index)
+      if (!next) return
+      const key = `${stationId}:${index}`
+      if (audio.dataset.key !== key) {
+        audio.dataset.key = key
+        audio.src = next.src
       }
       try {
         await audio.play()
         setError(null)
         setPlaying(true)
         playingRef.current = true
-        broadcast(true, track, false, id)
-        void loadNowPlaying(id)
+        broadcast(true, next, false, stationId)
       } catch {
-        // Autoplay-policy block or a dead stream — say it, don't swallow it.
+        // Autoplay-policy block or an unreadable file — say it, don't swallow it.
         setPlaying(false)
         playingRef.current = false
         setError('پخش انجام نشد؛ دوباره تلاش کن یا ایستگاه دیگری را انتخاب کن.')
-        broadcast(false, track, false, id)
+        broadcast(false, next, false, stationId)
       }
     },
-    [broadcast, loadNowPlaying, prefs.stationId, track],
+    [broadcast],
+  )
+
+  const startPlayback = useCallback(
+    (targetId?: string) => {
+      const id = targetId ?? prefs.stationId
+      // A command naming another station starts it at track 1; replaying the
+      // current one continues from where it stopped.
+      const index = targetId && targetId !== prefs.stationId ? 0 : trackIndex
+      return playIndex(id, index)
+    },
+    [playIndex, prefs.stationId, trackIndex],
   )
 
   const pausePlayback = useCallback(() => {
@@ -119,15 +119,13 @@ export function RadioPlayer() {
   const selectStation = useCallback(
     (id: string) => {
       const wasPlaying = playingRef.current
-      const next = { ...prefs, stationId: id }
-      persist(next)
+      persist({ ...prefs, stationId: id })
       setPanelOpen(false)
-      setTrack(null)
-      setTrackUnavailable(false)
-      if (wasPlaying) void startPlayback(id)
-      else broadcast(false, null, false, id)
+      setTrackIndex(0)
+      if (wasPlaying) void playIndex(id, 0)
+      else broadcast(false, trackAt(stationById(id), 0), false, id)
     },
-    [broadcast, persist, prefs, startPlayback],
+    [broadcast, persist, prefs, playIndex],
   )
 
   const cycleStation = useCallback(
@@ -144,21 +142,38 @@ export function RadioPlayer() {
     else void startPlayback()
   }, [pausePlayback, startPlayback])
 
-  // One command vocabulary for every source: the Home card (DOM event) and
-  // the desktop overlay window (IPC) both end up here.
+  // Track ended → the next one starts at once; a station never runs dry.
+  const onTrackEnded = useCallback(() => {
+    const current = stationById(prefs.stationId)
+    if (current.tracks.length === 0) return
+    const nextIndex = (trackIndex + 1) % current.tracks.length
+    setTrackIndex(nextIndex)
+    void playIndex(prefs.stationId, nextIndex)
+  }, [playIndex, prefs.stationId, trackIndex])
+
+  // One command vocabulary for every source: the Focus section (DOM event)
+  // and the desktop overlay window (IPC) both end up here.
   const handleCommand = useCallback(
     (command?: RadioCommand | null) => {
       if (!command) return
       if (command.type === 'toggle') toggle()
       else if (command.type === 'pause') pausePlayback()
-      else if (command.type === 'play') void startPlayback(command.stationId)
+      else if (command.type === 'play') {
+        // Naming another station adopts it as the preference too — otherwise
+        // the Focus chips and the overlay would play one station while the
+        // bar (and the next reload) still believed the old one.
+        if (command.stationId && command.stationId !== prefs.stationId) {
+          persist({ ...prefs, stationId: command.stationId })
+        }
+        void startPlayback(command.stationId)
+      }
       else if (command.type === 'next') cycleStation(1)
       else if (command.type === 'status') broadcast(playingRef.current, track, false, prefs.stationId)
     },
-    [broadcast, cycleStation, pausePlayback, prefs.stationId, startPlayback, toggle, track],
+    [broadcast, cycleStation, pausePlayback, persist, prefs, startPlayback, toggle, track],
   )
 
-  // Commands from anywhere else in the app (Home card, overlay, desktop shell).
+  // Commands from anywhere else in the app (Focus section, overlay, desktop shell).
   useEffect(() => {
     const onCommand = (event: Event) => handleCommand((event as CustomEvent<RadioCommand>).detail)
     window.addEventListener(RADIO_COMMAND_EVENT, onCommand)
@@ -169,18 +184,7 @@ export function RadioPlayer() {
     }
   }, [handleCommand])
 
-  // Now-playing ticker: only while audio is actually running.
-  useEffect(() => {
-    if (!playing) return
-    const kickoff = window.setTimeout(() => { void loadNowPlaying(prefs.stationId) }, 0)
-    const timer = window.setInterval(() => { void loadNowPlaying(prefs.stationId) }, NOW_PLAYING_POLL_MS)
-    return () => {
-      window.clearTimeout(kickoff)
-      window.clearInterval(timer)
-    }
-  }, [playing, prefs.stationId, loadNowPlaying])
-
-  // Broadcast every state change so Home/overlay cards stay in sync.
+  // Broadcast every state change so Focus/overlay cards stay in sync.
   useEffect(() => {
     emitRadioState({ stationId: prefs.stationId, playing, track, loading: trackLoading })
   }, [prefs.stationId, playing, track, trackLoading])
@@ -195,8 +199,8 @@ export function RadioPlayer() {
 
   // Initial state broadcast so late subscribers can ask-and-receive.
   useEffect(() => {
-    broadcast(playingRef.current, null, false, prefs.stationId)
-  }, [broadcast, prefs.stationId])
+    broadcast(playingRef.current, track, false, prefs.stationId)
+  }, [broadcast, prefs.stationId, track])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -222,20 +226,19 @@ export function RadioPlayer() {
 
   const trackLine = useMemo(() => {
     if (trackLoading && playing) return 'در حال دریافت…'
-    const line = describeTrack(track ?? undefined)
-    if (line) return line
-    if (trackUnavailable && playing) return 'پخش زندهٔ ایستگاه در جریان است'
-    return `${station.genre} · پخش ۲۴ ساعته`
-  }, [playing, station.genre, track, trackLoading, trackUnavailable])
+    return describeTrack(track ?? undefined) ?? `${station.genre} · پخش ۲۴ ساعته`
+  }, [playing, station.genre, track, trackLoading])
 
   return (
     <>
       <audio
         ref={audioRef}
         preload="none"
-        onEnded={() => { setPlaying(false); playingRef.current = false }}
+        onWaiting={() => setTrackLoading(true)}
+        onCanPlay={() => setTrackLoading(false)}
+        onEnded={onTrackEnded}
         onError={() => {
-          if (playingRef.current) setError('ارتباط با ایستگاه قطع شد؛ بعداً دوباره تلاش کن.')
+          if (playingRef.current) setError('پخش انجام نشد؛ دوباره تلاش کن یا ایستگاه دیگری را انتخاب کن.')
         }}
       />
       {panelOpen && (
@@ -259,6 +262,12 @@ export function RadioPlayer() {
             <b>ایستگاه‌ها</b>
             <span>۲۴ ساعته، رایگان، بدون وقفه</span>
           </div>
+          {/* CC BY 4.0 owes the credit where the music is chosen. */}
+          <p className="rp-credit">
+            <a href="https://incompetech.com" target="_blank" rel="noreferrer">Kevin MacLeod (incompetech.com)</a>
+            {' · '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+          </p>
           <div className="rp-station-grid">
             {RADIO_STATIONS.map((item) => (
               <button

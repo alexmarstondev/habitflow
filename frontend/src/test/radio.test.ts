@@ -5,13 +5,19 @@ import {
   RADIO_STORAGE_DEFAULTS,
   RADIO_STORAGE_KEY,
   describeTrack,
-  fetchNowPlaying,
   loadRadioPrefs,
   saveRadioPrefs,
-  songsUrl,
   stationById,
-  streamUrl,
+  trackAt,
 } from '../lib/radio'
+
+/**
+ * The bundled files, listed by Vite (not node:fs — the app tsconfig is
+ * browser-typed on purpose). Root-absolute, same pattern the other suites use.
+ */
+const ON_DISK = Object.keys(import.meta.glob('/public/audio/music/*.mp3')).map(
+  (key) => key.split('/').pop() ?? key,
+)
 
 describe('radio station registry', () => {
   it('has unique ASCII ids', () => {
@@ -20,15 +26,25 @@ describe('radio station registry', () => {
     for (const id of ids) expect(id).toMatch(/^[a-z0-9]+$/)
   })
 
-  it('every stream targets our own proxy, never SomaFM directly', () => {
+  it('plays only bundled files — no remote hosts anywhere', () => {
     for (const station of RADIO_STATIONS) {
-      expect(station.stream).toBe(streamUrl(station.id))
-      expect(station.stream).toMatch(/\/api\/radio\/stream\/[a-z0-9]+$/)
-      expect(station.stream).not.toContain('somafm.com')
+      expect(station.tracks.length).toBeGreaterThan(0)
+      for (const track of station.tracks) {
+        expect(track.src).toMatch(/^\/audio\/music\/[a-z0-9-]+\.mp3$/)
+        expect(track.src).not.toMatch(/^https?:/)
+      }
     }
   })
 
-  it('carries complete Persian-facing copy and typographic art', () => {
+  it('every referenced file exists in public/audio/music, and the folder holds no orphans', () => {
+    const referenced = RADIO_STATIONS.flatMap((station) =>
+      station.tracks.map((track) => track.src.split('/').pop()),
+    )
+    expect(referenced.length).toBeGreaterThan(0)
+    expect([...ON_DISK].sort()).toEqual([...referenced].sort())
+  })
+
+  it('carries complete Persian-facing copy, typographic art and a real credit', () => {
     for (const station of RADIO_STATIONS) {
       expect(station.title.trim().length).toBeGreaterThan(1)
       expect(station.genre.trim().length).toBeGreaterThan(0)
@@ -37,6 +53,7 @@ describe('radio station registry', () => {
       // Station chrome uses typographic marks, never pictographic emoji
       // (the UI-invariant rule reserves emoji for content, not chrome).
       expect(station.mark).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u)
+      for (const track of station.tracks) expect(track.artist).toBe('Kevin MacLeod')
     }
   })
 
@@ -44,10 +61,20 @@ describe('radio station registry', () => {
     expect(stationById(RADIO_DEFAULT_STATION).id).toBe(RADIO_DEFAULT_STATION)
     expect(stationById('does-not-exist').id).toBe(RADIO_DEFAULT_STATION)
   })
+})
 
-  it('builds the now-playing endpoint from the station id', () => {
-    expect(songsUrl('fluid')).toMatch(/\/api\/radio\/nowplaying\/fluid$/)
-    expect(songsUrl('fluid')).not.toContain('somafm.com')
+describe('playlist position', () => {
+  const station = RADIO_STATIONS[0]
+
+  it('wraps past the end and before the start', () => {
+    const last = station.tracks.length - 1
+    expect(trackAt(station, last + 1)).toEqual(station.tracks[0])
+    expect(trackAt(station, -1)).toEqual(station.tracks[last])
+    expect(trackAt(station, 999)).toEqual(station.tracks[999 % station.tracks.length])
+  })
+
+  it('returns null only for an empty playlist', () => {
+    expect(trackAt({ ...station, tracks: [] }, 0)).toBeNull()
   })
 })
 
@@ -68,8 +95,8 @@ describe('radio preferences', () => {
 
   it('round-trips saved preferences', () => {
     const storage = memoryStorage()
-    saveRadioPrefs({ stationId: 'fluid', volume: 0.25, muted: true, hidden: true }, storage)
-    expect(loadRadioPrefs(storage)).toEqual({ stationId: 'fluid', volume: 0.25, muted: true, hidden: true })
+    saveRadioPrefs({ stationId: 'night', volume: 0.25, muted: true, hidden: true }, storage)
+    expect(loadRadioPrefs(storage)).toEqual({ stationId: 'night', volume: 0.25, muted: true, hidden: true })
     expect(storage.map.has(RADIO_STORAGE_KEY)).toBe(true)
   })
 
@@ -83,46 +110,15 @@ describe('radio preferences', () => {
     // Out-of-range volume clamps into 0..1; unknown station/muted/hidden fall back.
     expect(loadRadioPrefs(bogus)).toEqual({ ...RADIO_STORAGE_DEFAULTS, volume: 1 })
 
-    const clamped = { getItem: () => JSON.stringify({ stationId: 'fluid', volume: -3 }) }
+    const clamped = { getItem: () => JSON.stringify({ stationId: 'night', volume: -3 }) }
     expect(loadRadioPrefs(clamped).volume).toBe(0)
-    expect(loadRadioPrefs(clamped).stationId).toBe('fluid')
+    expect(loadRadioPrefs(clamped).stationId).toBe('night')
   })
 })
 
-describe('now playing', () => {
-  const jsonResponse = (payload: unknown, ok = true) =>
-    ({ ok, json: async () => payload }) as Response
-
-  it('parses the station songs payload (most recent first)', async () => {
-    const fetcher = async () =>
-      jsonResponse({
-        songs: [
-          { title: 'Jelly Dub', artist: 'Coppe' },
-          { title: 'Revolution', artist: 'Chris Coco' },
-        ],
-      })
-    const now = await fetchNowPlaying('groovesalad', fetcher)
-    expect(now?.stationId).toBe('groovesalad')
-    expect(now?.tracks[0]).toEqual({ title: 'Jelly Dub', artist: 'Coppe' })
-    expect(now?.tracks).toHaveLength(2)
-  })
-
-  it('returns null instead of throwing on HTTP and network failures', async () => {
-    expect(await fetchNowPlaying('fluid', async () => jsonResponse({}, false))).toBeNull()
-    expect(
-      await fetchNowPlaying('fluid', async () => {
-        throw new Error('offline')
-      }),
-    ).toBeNull()
-  })
-
-  it('returns null when the payload has no usable tracks', async () => {
-    expect(await fetchNowPlaying('fluid', async () => jsonResponse({ songs: [] }))).toBeNull()
-    expect(await fetchNowPlaying('fluid', async () => jsonResponse({}))).toBeNull()
-  })
-
-  it('formats a track line for display', () => {
-    expect(describeTrack({ title: 'Jelly Dub', artist: 'Coppe' })).toBe('Coppe — Jelly Dub')
+describe('track lines', () => {
+  it('formats artist — title for display', () => {
+    expect(describeTrack({ title: 'Airport Lounge', artist: 'Kevin MacLeod' })).toBe('Kevin MacLeod — Airport Lounge')
     expect(describeTrack({ title: 'Untitled', artist: '' })).toBe('Untitled')
     expect(describeTrack(undefined)).toBeNull()
     expect(describeTrack({ title: '   ', artist: 'X' })).toBeNull()

@@ -184,8 +184,6 @@
 .fs-radio{display:grid;gap: var(--sp-8);padding-bottom: var(--sp-10);border-bottom:1px solid var(--line-soft)}
 .fs-radio-head{display:flex;align-items:center;gap: var(--sp-6);color:var(--ink);font-size: var(--font-size-caption);font-weight:700}
 .fs-radio-head svg{color:var(--accent-bright)}
-.fs-radio-live{display:inline-flex;align-items:center;gap:5px;margin-inline-start:auto;color:var(--muted);font-size: var(--font-size-micro-9);font-weight:700;letter-spacing:.06em}
-.fs-radio-live i{width:6px;height:6px;border-radius:50%;background:var(--accent-bright);box-shadow:0 0 8px color-mix(in srgb, var(--accent) 60%, transparent)}
 .fs-radio-stations{display:flex;flex-wrap:wrap;gap: 6px}
 .fs-radio-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-pill);font-size: var(--font-size-micro-10);font-weight:700;cursor:pointer;transition:color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard)}
 .fs-radio-chip:hover{color:var(--ink);border-color:color-mix(in srgb, var(--accent) 45%, var(--line))}
