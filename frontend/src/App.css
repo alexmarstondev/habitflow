@@ -204,7 +204,6 @@
   .bottom-nav{box-shadow:0 -8px 24px -16px rgba(0,0,0,.7)}
 }
 
-
 /* ---- branded loader: the mark rises, an accent highlight orbits it ---- */
 
 .loading-screen{
@@ -258,8 +257,6 @@
 @media (prefers-reduced-motion: reduce){
   .loading-aura,.loading-orbit,.loading-mark,.loading-wordmark,.loading-label{animation:none!important;transform:none!important;translate:none!important}
 }
-
-.add-habit-modal-head{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-12)}
 .add-habit-name{display:grid;gap: var(--sp-8);margin-top: var(--sp-8);color:var(--ink);font-size: var(--font-size-secondary);font-weight:700}
 .add-habit-name input{width:100%;padding: var(--sp-14) var(--sp-16);color:var(--ink);background:var(--surface-2);border:2px solid var(--line);border-radius:14px;font-size: var(--font-size-body-plus)}
 .add-habit-name input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}

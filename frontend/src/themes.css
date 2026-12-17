@@ -728,16 +728,6 @@
   border-color: #d3e8c8;
   box-shadow: 0 4px 0 #d3e8c8, 0 14px 28px -22px rgba(49, 112, 20, .4);
 }
-[data-theme='duolingo'] .habit-create-modal {
-  border-color: #d3e8c8;
-  box-shadow: 0 7px 0 #d3e8c8, 0 30px 60px -28px rgba(49, 112, 20, .45);
-}
-[data-theme='duolingo'] .habit-create-submit {
-  min-height: 50px;
-  border-bottom: 4px solid #3d9900;
-  box-shadow: 0 4px 0 #3d9900;
-  font-weight: 800;
-}
 [data-theme='duolingo'] .btn3d,
 [data-theme='duolingo'] .btn.primary {
   border-radius: 16px;
@@ -866,13 +856,6 @@
   background: linear-gradient(135deg, var(--accent-bright), var(--accent));
   border-color: var(--accent);
   box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 72%, #55204b), 0 12px 24px -14px var(--accent-glow);
-}
-[data-theme='pastel'] .habit-create-preview,
-[data-theme='rose-quartz'] .habit-create-preview {
-  background:
-    radial-gradient(circle at 50% 15%, color-mix(in srgb, var(--preview-color, var(--accent)) 24%, transparent), transparent 58%),
-    repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 4%, transparent) 0 10px, transparent 10px 20px),
-    var(--surface-2);
 }
 [data-theme='spotify'] .os-shell,
 [data-theme='tokyo-night'] .os-shell,
