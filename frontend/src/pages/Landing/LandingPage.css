@@ -74,9 +74,9 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)), var(--surface) 60%);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg, 18px);
-  transition: transform var(--motion-med, .3s) var(--ease-standard, ease),
-    border-color var(--motion-med, .3s) var(--ease-standard, ease),
-    box-shadow var(--motion-med, .3s) var(--ease-standard, ease);
+  transition: transform var(--motion-normal, .3s) var(--ease-standard, ease),
+    border-color var(--motion-normal, .3s) var(--ease-standard, ease),
+    box-shadow var(--motion-normal, .3s) var(--ease-standard, ease);
 }
 .lh-card:hover {
   transform: translateY(-3px);

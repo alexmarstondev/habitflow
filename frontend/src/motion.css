@@ -2,8 +2,8 @@
    Zentra — Motion System (coherent, single source of truth)
    ===========================================================================
    Tokens (defined in :root via themes.css):
-     --motion-fast:    140ms   micro interactions (hover, press, toggle)
-     --motion-normal:  220ms   standard (modal, card, input focus)
+     --motion-fast:    160ms   micro interactions (hover, press, toggle)
+     --motion-normal:  240ms   standard (modal, card, input focus)
      --motion-slow:    360ms   page transitions, shell boot
      --ease-standard:  standard easing
      --ease-emphasized: emphasized easing
