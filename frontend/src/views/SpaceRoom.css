@@ -1,0 +1,35 @@
+/* Spaces v1 — per-group focus room (SpaceRoom.tsx). Token-only, zero hex. */
+.space-room{display:grid;gap: var(--sp-16)}
+.space-loading{color:var(--muted);font-size:var(--font-size-secondary);padding: var(--sp-24) 0}
+.space-head{display:flex;align-items:flex-end;justify-content:space-between;gap: var(--sp-12);flex-wrap:wrap;margin-bottom: var(--sp-4)}
+.space-head h2{margin: var(--sp-4) 0 0;font-size: var(--font-size-h3)}
+.space-sub{margin: var(--sp-4) 0 0;color:var(--muted);font-size: var(--font-size-secondary)}
+.space-link{display:inline-flex;align-items:center;gap: var(--sp-6);padding: var(--sp-6) var(--sp-10);border:1px solid var(--line);border-radius: var(--radius-pill);color:var(--muted);font-size: var(--font-size-caption);white-space:nowrap}
+.space-link.is-live{color:var(--accent-bright);border-color:var(--accent-glow);background:var(--accent-soft)}
+.space-grid{display:grid;grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr);gap: var(--sp-12)}
+.space-card{background:var(--surface);border:1px solid var(--line);border-radius: var(--radius-lg);padding: var(--sp-16)}
+.space-timer-card{display:flex;flex-direction:column;align-items:flex-start;gap: var(--sp-10)}
+.space-clock{font-family:var(--font-display);font-size:clamp(40px, 6vw, 64px);font-weight:700;line-height:1;letter-spacing:1px;color:var(--ink)}
+.space-timer-meta{margin:0;color:var(--muted);font-size: var(--font-size-secondary)}
+.space-idle-copy{margin:0;color:var(--muted);font-size: var(--font-size-secondary);line-height:1.8;max-width:46ch}
+.space-start-row{display:flex;gap: var(--sp-8);flex-wrap:wrap}
+.space-roster{list-style:none;margin: var(--sp-10) 0 0;padding:0;display:grid;gap: var(--sp-8)}
+.space-person{display:flex;align-items:center;gap: var(--sp-10);padding: var(--sp-8);border:1px solid var(--line-soft);border-radius: var(--radius-md);background:var(--surface-2)}
+.space-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius: var(--radius-pill);background:var(--elevated);color:var(--ink);font-weight:700;font-size: var(--font-size-caption)}
+.space-person.is-focusing .space-avatar{background:var(--accent-soft);color:var(--accent-bright)}
+.space-person-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size: var(--font-size-secondary)}
+.space-person-state{display:inline-flex;align-items:center;gap: var(--sp-4);color:var(--muted);font-size: var(--font-size-caption);white-space:nowrap}
+.space-person.is-focusing .space-person-state{color:var(--accent-bright)}
+.space-empty{margin: var(--sp-10) 0 0;color:var(--muted);font-size: var(--font-size-secondary)}
+.space-chat-head{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-8);flex-wrap:wrap}
+.space-chat-head small{color:var(--muted);font-size: var(--font-size-caption)}
+.space-messages{margin: var(--sp-12) 0;display:grid;gap: var(--sp-6);max-height:260px;overflow-y:auto;padding: var(--sp-10);border:1px solid var(--line-soft);border-radius: var(--radius-md);background:var(--surface-2)}
+.space-msg{justify-self:start;display:flex;flex-wrap:wrap;align-items:baseline;gap: var(--sp-8);padding: var(--sp-6) var(--sp-10);border-radius: var(--radius-sm);background:var(--surface);font-size: var(--font-size-secondary);max-width:85%}
+.space-msg b{font-size: var(--font-size-caption);color:var(--muted)}
+.space-msg.is-me{justify-self:end;border:1px solid var(--accent-glow);background:var(--accent-soft)}
+.space-msg.is-me b{color:var(--accent-bright)}
+.space-notice{margin:0 0 var(--sp-8);padding: var(--sp-8) var(--sp-10);border-radius: var(--radius-sm);border:1px solid var(--danger);color:var(--danger);font-size: var(--font-size-caption)}
+.space-composer{display:flex;gap: var(--sp-8);align-items:center}
+.space-input{flex:1;min-width:0;padding: var(--sp-10) var(--sp-12);border:1px solid var(--line);border-radius: var(--radius-md);background:var(--surface-2);color:var(--ink);font:inherit;font-size: var(--font-size-secondary)}
+.space-input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:760px){.space-grid{grid-template-columns:1fr}.space-msg{max-width:95%}}

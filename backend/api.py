@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 import jdatetime
 from urllib.request import urlopen
-from fastapi import Body, Cookie, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import Body, Cookie, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -1510,6 +1510,159 @@ def remove_group_member(chat_id: str, target_uid: str, user_id: Optional[int] = 
         raise HTTPException(status_code=404, detail="عضو پیدا نشد.")
     habitflow.save_data(habitflow.data)
     return {"ok": True}
+
+
+# ============================================================
+# SPACES API — per-group focus rooms (docs/SPACES_RESEARCH.md)
+# ============================================================
+
+
+class SpaceTimerPayload(BaseModel):
+    action: Literal["start", "stop"]
+    length_min: Optional[int] = None
+
+
+class SpaceMessagePayload(BaseModel):
+    text: str = Field(default="", max_length=600)
+
+
+def _space_identity(chat_id: str, user_id: Any) -> tuple[str, str, str]:
+    """Authorize a room request; return (group title, caller key, display name)."""
+    from .services.groups import active_members, display_name, member_lookup_keys
+
+    group = _user_group_or_403(chat_id, user_id)
+    uid = str(user_id)
+    members = active_members(group)
+    keys = member_lookup_keys(uid, habitflow.get_user(uid))
+    found = next((key for key in keys if key in members), None)
+    if found is not None:
+        name = display_name(members[found], found)
+    else:
+        name = (habitflow.get_user(uid).get("display_name") or "").strip() or "عضو گروه"
+    return str(group.get("title") or "اتاق تمرکز"), found or uid, name
+
+
+def _raise_space(error: Any) -> None:
+    raise HTTPException(status_code=error.code, detail=error.detail)
+
+
+@app.get("/api/spaces/{chat_id}")
+def get_space_room(chat_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """REST snapshot — also the degraded fallback when the WebSocket is blocked."""
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services import spaces
+
+    title, ukey, _name = _space_identity(chat_id, user_id)
+    return spaces.service.snapshot(chat_id, ukey, title=title)
+
+
+@app.post("/api/spaces/{chat_id}/heartbeat")
+def heartbeat_space_room(chat_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services import spaces
+
+    title, ukey, name = _space_identity(chat_id, user_id)
+    spaces.service.touch(chat_id, ukey, name)
+    return spaces.service.snapshot(chat_id, ukey, title=title)
+
+
+@app.post("/api/spaces/{chat_id}/leave")
+def leave_space_room(chat_id: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services import spaces
+
+    title, ukey, _name = _space_identity(chat_id, user_id)
+    spaces.service.leave(chat_id, ukey)
+    return spaces.service.snapshot(chat_id, ukey, title=title)
+
+
+@app.post("/api/spaces/{chat_id}/timer")
+def space_room_timer(chat_id: str, payload: SpaceTimerPayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services import spaces
+
+    title, ukey, name = _space_identity(chat_id, user_id)
+    try:
+        if payload.action == "start":
+            spaces.service.start_timer(chat_id, ukey, name, int(payload.length_min or 0))
+        else:
+            spaces.service.stop_timer(chat_id)
+    except spaces.SpaceError as error:
+        _raise_space(error)
+    return spaces.service.snapshot(chat_id, ukey, title=title)
+
+
+@app.post("/api/spaces/{chat_id}/messages")
+def space_room_message(chat_id: str, payload: SpaceMessagePayload, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    user_id = require_authenticated_user(user_id, authorization, session_token)
+    from .services import spaces
+
+    title, ukey, name = _space_identity(chat_id, user_id)
+    try:
+        spaces.service.add_message(chat_id, ukey, name, payload.text)
+    except spaces.SpaceError as error:
+        _raise_space(error)
+    return spaces.service.snapshot(chat_id, ukey, title=title)
+
+
+@app.websocket("/api/spaces/ws/{chat_id}")
+async def spaces_room_socket(websocket: WebSocket, chat_id: str) -> None:
+    """Room socket: heartbeat + live snapshot stream (single process, in-memory).
+
+    The server loop ticks every 0.75s: refreshes the caller's presence and
+    pushes a snapshot whenever the room version moved (timer/chat/presence).
+    Incoming frames are the same small commands as the REST endpoints.
+    """
+    from .services import spaces
+
+    viewer = _user_from_session(websocket.cookies.get(SESSION_COOKIE))
+    if viewer is None:
+        await websocket.close(code=4401)
+        return
+    try:
+        title, ukey, name = _space_identity(chat_id, viewer)
+    except HTTPException as exc:
+        await websocket.close(code=4403 if exc.status_code == 403 else 4404)
+        return
+    await websocket.accept()
+    spaces.service.touch(chat_id, ukey, name, ws=True)
+    sent_version = -1
+    try:
+        while True:
+            event: Any = None
+            try:
+                event = await asyncio.wait_for(websocket.receive_json(), timeout=0.75)
+            except asyncio.TimeoutError:
+                event = None
+            except WebSocketDisconnect:
+                break
+            except Exception:
+                event = None  # malformed frame — ignore; the heartbeat still runs
+            spaces.service.touch(chat_id, ukey, name, ws=True)
+            if isinstance(event, dict):
+                kind = event.get("type")
+                try:
+                    if kind == "timer" and event.get("action") == "start":
+                        spaces.service.start_timer(chat_id, ukey, name, int(event.get("length_min") or 0))
+                    elif kind == "timer" and event.get("action") == "stop":
+                        spaces.service.stop_timer(chat_id)
+                    elif kind == "message":
+                        spaces.service.add_message(chat_id, ukey, name, str(event.get("text") or ""))
+                    elif kind == "leave":
+                        spaces.service.leave(chat_id, ukey)
+                        break
+                except spaces.SpaceError as error:
+                    await websocket.send_json({"type": "error", "code": error.code, "detail": error.detail})
+                except (TypeError, ValueError):
+                    pass
+            snapshot = spaces.service.snapshot(chat_id, ukey, title=title)
+            if snapshot["version"] != sent_version:
+                sent_version = snapshot["version"]
+                await websocket.send_json({"type": "snapshot", **snapshot})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        spaces.service.release_ws(chat_id, ukey)
 
 
 # ============================================================

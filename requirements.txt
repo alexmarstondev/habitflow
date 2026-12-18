@@ -2,6 +2,8 @@ fastapi==0.141.1
 python-dotenv==1.2.2
 python-telegram-bot[job-queue]==22.8
 uvicorn==0.52.3
+# Spaces v1 room sockets — uvicorn needs a WS protocol package (plain uvicorn has none).
+websockets==17.4
 jdatetime==5.2.0
 tzdata==2025.2
 # Used unconditionally by backend/api.py (FastAPI TestClient + webhook checks).

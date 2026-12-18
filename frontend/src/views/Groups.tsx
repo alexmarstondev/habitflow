@@ -13,8 +13,9 @@ import { ProgressBar } from '../components/ui/ProgressBar'
 import { StatValue } from '../components/ui/StatValue'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { formatNumber, percentOf, toFaDigits } from '../lib/format'
+import { SpaceRoom } from './SpaceRoom'
 
-type GroupTab = 'overview' | 'members' | 'activity' | 'leaderboard' | 'challenges' | 'settings'
+type GroupTab = 'overview' | 'members' | 'activity' | 'leaderboard' | 'challenges' | 'space' | 'settings'
 
 const ROLE_LABELS: Record<string, string> = { owner: 'مالک', admin: 'ادمین', member: 'عضو' }
 
@@ -175,7 +176,7 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
        ))}
      </div>
 
-    <nav className="group-section-tabs" aria-label="بخش‌های گروه">{([['overview', 'نمای کلی'], ['members', 'اعضا'], ['activity', 'فعالیت'], ['leaderboard', 'جدول'], ['challenges', 'چالش‌ها'], ['settings', 'تنظیمات']] as [GroupTab, string][]).map(([value, label]) => <button key={value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{label}</button>)}</nav>
+    <nav className="group-section-tabs" aria-label="بخش‌های گروه">{([['overview', 'نمای کلی'], ['members', 'اعضا'], ['activity', 'فعالیت'], ['leaderboard', 'جدول'], ['challenges', 'چالش‌ها'], ['space', 'اتاق تمرکز'], ['settings', 'تنظیمات']] as [GroupTab, string][]).map(([value, label]) => <button key={value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{label}</button>)}</nav>
 
     {group && tab === 'overview' && <section className={'group-status ' + (submitted ? 'done' : '')}>
 
@@ -218,6 +219,8 @@ export function GroupsView({ telegramName }: { telegramName?: string }) {
     </>}
 
     {tab === 'challenges' && <section className="challenge-card"><div className="challenge-head"><span className="section-label">GROUP CHALLENGE</span><ListChecks size={14} /></div>{detail?.challenges.map((challenge) => <div key={challenge.id}><h3>{challenge.title}</h3><p>{challenge.description}</p><ProgressBar value={percentOf(challenge.progress_value, challenge.goal_value)} /><small>{toFaDigits(challenge.progress_value)}/{toFaDigits(challenge.goal_value)} · {toFaDigits(challenge.participant_count)} عضو</small></div>)}</section>}
+
+    {tab === 'space' && selected && <section className="space-panel"><SpaceRoom key={selected} chatId={selected} /></section>}
 
     {tab === 'settings' && <section className="settings-card">
       <b><Clock size={14} /> تنظیمات گروه</b>

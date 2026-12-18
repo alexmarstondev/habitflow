@@ -702,6 +702,52 @@ export const removeGroupMember = (chatId: string, userId: string) =>
   request<{ ok: boolean }>(`/api/groups/${encodeURIComponent(chatId)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 
 // ============================================================
+// SPACES — per-group focus rooms (docs/SPACES_RESEARCH.md)
+// ============================================================
+
+export type SpacePresence = { user_id: string; name: string; since: number | null; state: 'focusing' | 'idle'; is_me: boolean }
+export type SpaceMessage = { id: string; user_id: string; name: string; text: string; at: number; is_me: boolean }
+export type SpaceTimer = { length_min: number; started_at: number; ends_at: number; started_by: string; started_by_name: string }
+export type SpaceSnapshot = {
+  chat_id: string; title: string; version: number; server_now: number
+  lengths: number[]; timer: SpaceTimer | null; presence: SpacePresence[]; messages: SpaceMessage[]
+}
+
+export const getSpaceRoom = (chatId: string) =>
+  request<SpaceSnapshot>(`/api/spaces/${encodeURIComponent(chatId)}`)
+
+/** Joins presence if absent and refreshes the heartbeat; also the poll fallback. */
+export const heartbeatSpaceRoom = (chatId: string) =>
+  request<SpaceSnapshot>(`/api/spaces/${encodeURIComponent(chatId)}/heartbeat`, { method: 'POST' })
+
+export const leaveSpaceRoom = (chatId: string) =>
+  request<SpaceSnapshot>(`/api/spaces/${encodeURIComponent(chatId)}/leave`, { method: 'POST' })
+
+export const startSpaceTimer = (chatId: string, lengthMin: number) =>
+  request<SpaceSnapshot>(`/api/spaces/${encodeURIComponent(chatId)}/timer`, {
+    method: 'POST', body: JSON.stringify({ action: 'start', length_min: lengthMin }),
+  })
+
+export const stopSpaceTimer = (chatId: string) =>
+  request<SpaceSnapshot>(`/api/spaces/${encodeURIComponent(chatId)}/timer`, {
+    method: 'POST', body: JSON.stringify({ action: 'stop' }),
+  })
+
+export const sendSpaceMessage = (chatId: string, text: string) =>
+  request<SpaceSnapshot>(`/api/spaces/${encodeURIComponent(chatId)}/messages`, {
+    method: 'POST', body: JSON.stringify({ text }),
+  })
+
+/** WebSocket URL for the room: same origin in production, API origin in dev. */
+export function spaceSocketUrl(chatId: string): string {
+  const url = apiUrl(`/api/spaces/ws/${encodeURIComponent(chatId)}`)
+  const absolute = /^https?:\/\//i.test(url)
+    ? url
+    : `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`
+  return absolute.replace(/^http/i, 'ws')
+}
+
+// ============================================================
 // PERSONAL GROWTH OS API
 // ============================================================
 
