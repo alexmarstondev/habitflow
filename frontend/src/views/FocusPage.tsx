@@ -30,6 +30,8 @@ import {
   saveFavorites, saveLoops, saveTrackVolumes, type AlarmSettings, type SoundTrack,
 } from '../lib/soundscape'
 import Illustration from '../components/Illustration'
+import { FocusSceneLayer, ScenePicker } from './focus/FocusScene'
+import { readStoredScene, storeScene, type SceneId } from './focus/sceneRegistry'
 import { animatePageEnter, useCountThrough } from '../lib/motion/anime'
 import { NumberStepper } from '../components/ui/NumberStepper'
 import { QualityBadge, QualityScale } from '../components/ui/QualityScale'
@@ -140,6 +142,9 @@ export default function FocusPage() {
      history opens only when someone asks for it. */
   const [soundOpen, setSoundOpen] = useState(true)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // The timer's environment (brief section C): one persisted pick, defaulting
+  // to the rainy library the design reference shows.
+  const [scene, setScene] = useState<SceneId>(readStoredScene)
   const [alarmSettings, setAlarmSettings] = useState<AlarmSettings>(() => getFocusAlarmSettings())
   /* Part reminders (Focus redesign, §8). Derived from the part's own length
      and individually switchable, so a long block can carry a midpoint nudge
@@ -1119,11 +1124,13 @@ const intent = sessionName.trim() || subject.trim() || objective.trim() || label
         <b>{toFaDigits(todayMinutes)}</b>
         <small>دقیقه</small>
       </div>
+      <ScenePicker scene={scene} onPick={(id) => { setScene(id); storeScene(id) }} />
       <button className="btn report-entry" onClick={() => void openDailyReport()}>گزارش روز <small>کپی / دانلود</small></button>
     </div>
 
     <div className="focus-stage">
-      <section className={`focus-timer-card glass ${studyActive ? 'is-study' : 'is-simple'} is-${displayPhase}`}>
+      <section className={`focus-timer-card glass ${studyActive ? 'is-study' : 'is-simple'} is-${displayPhase}${scene !== 'none' ? ' has-scene' : ''}`}>
+        <FocusSceneLayer id={scene} />
         <div className="focus-ring-wrap" aria-label={`زمان باقی‌مانده ${mm}:${ss}`}>
           <svg className="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
             <circle className="focus-ring-bg" cx="120" cy="120" r="110" />

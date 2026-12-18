@@ -307,7 +307,7 @@
 .study-fields textarea{min-height:72px;resize:vertical}
 .study-numbers{display:grid;grid-template-columns:repeat(4,1fr);gap: var(--sp-8)}
 @media (max-width:560px){.study-numbers{grid-template-columns:repeat(2,1fr)}}
-.focus-actions-bar{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-12);margin:-4px 0 18px}
+.focus-actions-bar{position:relative;display:flex;align-items:center;justify-content:space-between;gap: var(--sp-12);margin:-4px 0 18px}
 /* Today's total is an editorial figure, not a card: the stage below owns the
    page's framed surfaces, and a bordered box around one number was a fourth
    rectangle competing with them. */
@@ -481,3 +481,49 @@
 
 /* Intent, typed while the ring is already turning. */
 .focus-intent{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+
+/* ---------------- Focus scenes (brief section C) --------------------------
+   The environment lives INSIDE the timer card — illustration contained to one
+   section, the repo's art direction (see themes.atmosphere.css) — so the ring
+   floats in a place while the racks and history keep their plain surfaces.
+   Artwork palette lives in views/focus/scenes/*.svg (outside the hex scan);
+   everything here is token-only. */
+.focus-scene{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none;
+  /* Own compositing layer: the scene's CSS loops (rain, twinkle, mist) must
+     not re-raster the card's static content every frame — without this the
+     whole card repaints behind a backdrop-filter and the UI visibly lags. */
+  transform:translateZ(0);will-change:transform;contain:paint}
+.focus-scene svg{display:block;width:100%;height:100%}
+/* Theme-aware scrim: the scene tints toward the surface so ink-coloured digits
+   and labels stay readable in every theme, dark or light. */
+.focus-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 16%,transparent),color-mix(in srgb,var(--bg) 46%,transparent))}
+/* The artwork fully covers the card, so the glass blur is invisible — but a
+   backdrop-filter under an animating child forces the whole card to be
+   re-blurred/re-rastered every frame (visible lag, and screenshots capture
+   half-painted frames). Drop it while a scene is on. */
+.focus-timer-card.has-scene{backdrop-filter:none;-webkit-backdrop-filter:none}
+.focus-timer-card.has-scene > *:not(.focus-scene){position:relative;z-index:1}
+.focus-timer-card.has-scene::before{z-index:1}
+
+/* Scene chooser: one summary row in the actions bar, a floating strip of live
+   thumbnails below it. Native <details> — keyboard-operable for free. */
+/* The strip anchors to the actions bar (not this narrow summary) so its
+   auto margins centre it on the whole row at any viewport width. */
+.scene-details{display:block}
+.scene-details>summary{list-style:none;cursor:pointer;color:var(--muted);transition:color var(--motion-fast) var(--ease-standard)}
+.scene-details>summary::-webkit-details-marker{display:none}
+.scene-details>summary::-moz-list-box{display:none}
+.scene-details>summary:hover{color:var(--ink)}
+.scene-details[open]>summary{color:var(--accent-bright)}
+.scene-strip{position:absolute;top:calc(100% + var(--sp-8));inset-inline:0;margin-inline:auto;width:max-content;max-width:min(660px,92vw);display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-10);padding:var(--sp-12);background:var(--surface-overlay);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);z-index:8}
+.scene-thumb{display:grid;width:106px;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2);cursor:pointer;transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
+.scene-thumb:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.scene-thumb.is-active{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.scene-thumb-art{display:block;height:58px;overflow:hidden}
+.scene-thumb-art-inner{display:block;height:100%}
+.scene-thumb-art-inner svg{display:block;width:100%;height:100%}
+.scene-thumb-none{display:flex;align-items:center;justify-content:center;height:58px;color:var(--muted);font-weight:700;background:repeating-linear-gradient(45deg,var(--surface) 0 6px,var(--surface-2) 6px 12px)}
+.scene-thumb-label{display:block;padding:var(--sp-6) var(--sp-4);font-size:var(--font-size-micro-10);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scene-thumb.is-active .scene-thumb-label{color:var(--ink);font-weight:700}
+/* Thumbnails are previews: the scene's own loops stay frozen here. */
+.scene-strip *{animation:none!important}

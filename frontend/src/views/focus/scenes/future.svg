@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" class="fsc fsc-future" aria-hidden="true">
+  <defs>
+    <linearGradient id="fsc-fut-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#090b16"/><stop offset="1" stop-color="#06070f"/>
+    </linearGradient>
+    <linearGradient id="fsc-fut-horizon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#35e0d0" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#35e0d0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#35e0d0" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="fsc-fut-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#35e0d0" stop-opacity="0.26"/><stop offset="1" stop-color="#35e0d0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .fsc-future .fsc-tw{animation:fsc-twinkle 4s ease-in-out infinite}
+    .fsc-future .fsc-panel{animation:fsc-panel 7s ease-in-out infinite alternate}
+    @keyframes fsc-twinkle{0%,100%{opacity:.3}50%{opacity:.85}}
+    @keyframes fsc-panel{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+  </style>
+  <rect width="800" height="400" fill="url(#fsc-fut-sky)"/>
+  <!-- stars -->
+  <g fill="#dbe6ff">
+    <circle class="fsc-tw" cx="90" cy="56" r="1.7" style="animation-delay:-.4s"/>
+    <circle class="fsc-tw" cx="220" cy="110" r="1.4" style="animation-delay:-1.9s"/>
+    <circle class="fsc-tw" cx="380" cy="48" r="1.6" style="animation-delay:-3s"/>
+    <circle class="fsc-tw" cx="540" cy="92" r="1.5" style="animation-delay:-1.2s"/>
+    <circle class="fsc-tw" cx="700" cy="60" r="1.8" style="animation-delay:-2.4s"/>
+    <circle class="fsc-tw" cx="760" cy="150" r="1.4" style="animation-delay:-3.6s"/>
+    <circle class="fsc-tw" cx="150" cy="170" r="1.3" style="animation-delay:-.9s"/>
+  </g>
+  <!-- horizon glow -->
+  <ellipse cx="400" cy="244" rx="360" ry="90" fill="url(#fsc-fut-glow)"/>
+  <rect x="0" y="240" width="800" height="2.5" fill="url(#fsc-fut-horizon)"/>
+  <!-- perspective grid floor -->
+  <g stroke="#35e0d0" stroke-opacity="0.16" stroke-width="1.4">
+    <line x1="-320" y1="400" x2="400" y2="242"/>
+    <line x1="-140" y1="400" x2="400" y2="242"/>
+    <line x1="20" y1="400" x2="400" y2="242"/>
+    <line x1="170" y1="400" x2="400" y2="242"/>
+    <line x1="300" y1="400" x2="400" y2="242"/>
+    <line x1="400" y1="400" x2="400" y2="242"/>
+    <line x1="500" y1="400" x2="400" y2="242"/>
+    <line x1="630" y1="400" x2="400" y2="242"/>
+    <line x1="780" y1="400" x2="400" y2="242"/>
+    <line x1="930" y1="400" x2="400" y2="242"/>
+    <line x1="1120" y1="400" x2="400" y2="242"/>
+    <line x1="0" y1="256" x2="800" y2="256"/>
+    <line x1="0" y1="274" x2="800" y2="274"/>
+    <line x1="0" y1="300" x2="800" y2="300"/>
+    <line x1="0" y1="336" x2="800" y2="336"/>
+    <line x1="0" y1="382" x2="800" y2="382"/>
+  </g>
+  <!-- floating panels -->
+  <g fill="none" stroke="#35e0d0" stroke-opacity="0.5" stroke-width="2">
+    <g class="fsc-panel">
+      <rect x="84" y="64" width="156" height="94" rx="8" fill="#35e0d0" fill-opacity="0.05"/>
+      <line x1="104" y1="94" x2="204" y2="94" stroke-opacity="0.35"/>
+      <line x1="104" y1="114" x2="176" y2="114" stroke-opacity="0.35"/>
+      <line x1="104" y1="134" x2="192" y2="134" stroke-opacity="0.35"/>
+      <circle cx="222" cy="80" r="4" fill="#ff5f56" fill-opacity="0.85" stroke="none"/>
+    </g>
+    <g class="fsc-panel" style="animation-delay:-3.5s">
+      <rect x="588" y="48" width="146" height="86" rx="8" fill="#35e0d0" fill-opacity="0.05"/>
+      <line x1="606" y1="76" x2="704" y2="76" stroke-opacity="0.35"/>
+      <line x1="606" y1="96" x2="672" y2="96" stroke-opacity="0.35"/>
+      <line x1="606" y1="116" x2="690" y2="116" stroke-opacity="0.35"/>
+    </g>
+    <g class="fsc-panel" style="animation-delay:-5.2s">
+      <rect x="330" y="106" width="132" height="72" rx="8" fill="#35e0d0" fill-opacity="0.05"/>
+      <line x1="348" y1="132" x2="442" y2="132" stroke-opacity="0.35"/>
+      <line x1="348" y1="152" x2="412" y2="152" stroke-opacity="0.35"/>
+    </g>
+  </g>
+  <!-- distant craft crossing the sky -->
+  <line x1="620" y1="196" x2="676" y2="190" stroke="#dbe6ff" stroke-opacity="0.5" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

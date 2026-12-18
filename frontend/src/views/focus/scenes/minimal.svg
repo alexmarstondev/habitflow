@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" class="fsc fsc-minimal" aria-hidden="true">
+  <defs>
+    <radialGradient id="fsc-min-room" cx="0.46" cy="0.4" r="0.85">
+      <stop offset="0" stop-color="#12141a"/><stop offset="1" stop-color="#07080b"/>
+    </radialGradient>
+    <linearGradient id="fsc-min-beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8ecf4" stop-opacity="0.1"/><stop offset="1" stop-color="#e8ecf4" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .fsc-minimal .fsc-tw{animation:fsc-twinkle 6s ease-in-out infinite}
+    @keyframes fsc-twinkle{0%,100%{opacity:.25}50%{opacity:.7}}
+  </style>
+  <rect width="800" height="400" fill="url(#fsc-min-room)"/>
+  <!-- one soft light beam from the ceiling -->
+  <path d="M330 0h120l96 400H234z" fill="url(#fsc-min-beam)"/>
+  <!-- floor -->
+  <rect x="0" y="304" width="800" height="96" fill="#0a0b0f"/>
+  <line x1="0" y1="304" x2="800" y2="304" stroke="#171922" stroke-width="2"/>
+  <!-- thin shelf with a single standing book -->
+  <g>
+    <rect x="64" y="196" width="176" height="6" rx="2" fill="#14161d"/>
+    <rect x="96" y="164" width="14" height="32" fill="#0d0f14"/>
+    <rect x="114" y="170" width="11" height="26" fill="#101319"/>
+    <rect x="132" y="166" width="13" height="30" fill="#0c0e13"/>
+  </g>
+  <!-- plant silhouette -->
+  <g fill="#06070a">
+    <path d="M676 372l10-64h44l10 64z"/>
+    <ellipse cx="694" cy="300" rx="10" ry="30" transform="rotate(-24 694 300)"/>
+    <ellipse cx="722" cy="298" rx="10" ry="32" transform="rotate(20 722 298)"/>
+    <ellipse cx="708" cy="284" rx="9" ry="30"/>
+    <ellipse cx="678" cy="312" rx="8" ry="24" transform="rotate(-48 678 312)"/>
+    <ellipse cx="738" cy="314" rx="8" ry="24" transform="rotate(46 738 314)"/>
+  </g>
+  <!-- one mote of dust in the light -->
+  <circle class="fsc-tw" cx="396" cy="180" r="1.8" fill="#e8ecf4" style="animation-delay:-2s"/>
+  <circle class="fsc-tw" cx="428" cy="252" r="1.4" fill="#e8ecf4" style="animation-delay:-4.4s"/>
+</svg>

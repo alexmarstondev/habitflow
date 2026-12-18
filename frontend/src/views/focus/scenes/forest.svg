@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" class="fsc fsc-forest" aria-hidden="true">
+  <defs>
+    <linearGradient id="fsc-forest-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1219"/><stop offset="1" stop-color="#07100c"/>
+    </linearGradient>
+    <linearGradient id="fsc-forest-mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cfe4d8" stop-opacity="0"/><stop offset="0.5" stop-color="#cfe4d8" stop-opacity="0.13"/><stop offset="1" stop-color="#cfe4d8" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="fsc-forest-window" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb45c" stop-opacity="0.55"/><stop offset="1" stop-color="#ffb45c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .fsc-forest .fsc-tw{animation:fsc-twinkle 4.2s ease-in-out infinite}
+    .fsc-forest .fsc-mist{animation:fsc-mist 14s ease-in-out infinite alternate}
+    .fsc-forest .fsc-fly{animation:fsc-fly 6s ease-in-out infinite}
+    @keyframes fsc-twinkle{0%,100%{opacity:.3}50%{opacity:.85}}
+    @keyframes fsc-mist{from{transform:translateX(-22px)}to{transform:translateX(22px)}}
+    @keyframes fsc-fly{0%,100%{transform:translate(0,0);opacity:.35}50%{transform:translate(10px,-8px);opacity:.9}}
+  </style>
+  <rect width="800" height="400" fill="url(#fsc-forest-sky)"/>
+  <!-- moon and stars -->
+  <circle cx="150" cy="76" r="22" fill="#e8ecf4" opacity="0.9"/>
+  <circle cx="142" cy="70" r="22" fill="#0a1219"/>
+  <circle class="fsc-tw" cx="300" cy="58" r="1.8" fill="#dbe6ff" style="animation-delay:-1s"/>
+  <circle class="fsc-tw" cx="420" cy="96" r="1.6" fill="#dbe6ff" style="animation-delay:-2.6s"/>
+  <circle class="fsc-tw" cx="600" cy="52" r="1.9" fill="#dbe6ff" style="animation-delay:-3.4s"/>
+  <circle class="fsc-tw" cx="700" cy="120" r="1.5" fill="#dbe6ff" style="animation-delay:-.6s"/>
+  <!-- far pines -->
+  <g fill="#0d1a13">
+    <path d="M40 268l44-96 44 96zM150 268l38-84 38 84zM250 268l44-94 44 94zM360 268l36-80 36 80zM460 268l44-92 44 92zM570 268l38-84 38 84zM670 268l46-98 46 98z"/>
+  </g>
+  <!-- mist band over far pines -->
+  <rect class="fsc-mist" x="-30" y="216" width="860" height="70" fill="url(#fsc-forest-mist)"/>
+  <!-- mid pines -->
+  <g fill="#0a140e">
+    <path d="M-20 316l56-120 56 120zM120 316l48-104 48 104zM256 316l56-118 56 118zM410 316l46-98 46 98zM540 316l56-116 56 116zM690 316l50-108 50 108z"/>
+  </g>
+  <rect class="fsc-mist" x="-30" y="268" width="860" height="56" fill="url(#fsc-forest-mist)" style="animation-delay:-7s"/>
+  <!-- cabin with lit window -->
+  <g>
+    <ellipse cx="590" cy="300" rx="110" ry="66" fill="url(#fsc-forest-window)"/>
+    <path d="M520 300l70-56 70 56z" fill="#060d09"/>
+    <rect x="534" y="298" width="112" height="72" fill="#050a07"/>
+    <rect x="560" y="316" width="34" height="30" rx="2" fill="#ffb45c"/>
+    <line x1="577" y1="316" x2="577" y2="346" stroke="#8a5a24" stroke-width="3"/>
+    <line x1="560" y1="331" x2="594" y2="331" stroke="#8a5a24" stroke-width="3"/>
+    <rect x="614" y="330" width="22" height="40" fill="#04080a"/>
+    <rect x="646" y="262" width="16" height="30" fill="#060d09"/>
+  </g>
+  <!-- front pines -->
+  <g fill="#050b08">
+    <path d="M-40 400l70-150 70 150zM110 400l60-130 60 130zM660 400l64-138 64 138z"/>
+  </g>
+  <!-- ground -->
+  <rect x="0" y="368" width="800" height="32" fill="#04080a"/>
+  <!-- fireflies -->
+  <circle class="fsc-fly" cx="470" cy="320" r="2.4" fill="#ffd9a0" style="animation-delay:-1s"/>
+  <circle class="fsc-fly" cx="512" cy="348" r="2" fill="#ffd9a0" style="animation-delay:-3.4s"/>
+  <circle class="fsc-fly" cx="690" cy="316" r="2.2" fill="#ffd9a0" style="animation-delay:-5s"/>
+</svg>
