@@ -102,7 +102,7 @@ const THEME_SWEEP_MS = 700
 /** The very first paint must not ease in from the stylesheet defaults. */
 let themeSeen = false
 
-function transitionToTheme(theme: ThemeId): void {
+function transitionToTheme(theme: ThemeId, bloom = true): void {
   const root = document.documentElement
   const meta = THEMES.find((item) => item.id === theme)
 
@@ -131,6 +131,9 @@ function transitionToTheme(theme: ThemeId): void {
   // and dissolves, so a theme change always announces itself. Mounted after
   // apply() so var(--accent) is already the new colour; removal is timer-driven
   // (animationend does not fire in jsdom) and stacking sweeps are dropped.
+  // Live preview skips the bloom: clicking through the gallery is not a
+  // committed change yet, and a sweep per card would strobe.
+  if (!bloom) return
   document.querySelectorAll('.theme-sweep').forEach((node) => node.remove())
   const sweep = document.createElement('div')
   sweep.className = 'theme-sweep'
@@ -169,6 +172,17 @@ export function applyTheme(theme: ThemeId): void {
   transitionToTheme(theme)
   writeStorage(THEME_KEY, theme)
   writeStorage(APPEARANCE_MODE_KEY, meta.kind)
+}
+
+/**
+ * Paint a theme without writing it to storage — live preview-before-apply.
+ * The DOM recolours (and THEME_CHANGE_EVENT fires so artwork swaps), but the
+ * saved choice stays put until applyTheme() commits it or the caller restores
+ * the previous theme. Skips the announcement bloom (see transitionToTheme).
+ */
+export function previewTheme(theme: ThemeId): void {
+  if (!THEMES.some((item) => item.id === theme)) return
+  transitionToTheme(theme, false)
 }
 
 export function applyAppearanceMode(mode: AppearanceMode): void {

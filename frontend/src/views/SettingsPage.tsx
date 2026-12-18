@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Bell, Check, Copy, Download, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, Upload, User } from 'lucide-react'
+import { Bell, Check, Copy, Download, Eye, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, Upload, User } from 'lucide-react'
 import {
   apiErrorMessage,
   attachEmail, deleteAccount, disableTwoFactor, enableTwoFactor, exportAccountData,
@@ -21,6 +21,7 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
+import { ThemeArtwork } from '../components/ThemeArtwork'
 import './Profile.css'
 
 type SettingsSection = 'account' | 'security' | 'notifications' | 'data' | 'appearance'
@@ -69,13 +70,18 @@ type SettingsPageProps = {
   onCollapseChange: (value: boolean) => void
   section?: SettingsSection
   theme?: ThemeId
+  /** Theme currently tried on (painted live, not saved) — preview-before-apply. */
+  previewThemeId?: ThemeId | null
+  onThemePreview?: (id: ThemeId) => void
+  onThemePreviewApply?: () => void
+  onThemePreviewCancel?: () => void
   appearanceMode?: AppearanceMode
   onThemeChange?: (id: ThemeId) => void
   onAppearanceModeChange?: (mode: AppearanceMode) => void
   onNavigate?: (view: View) => void
 }
 
-export default function SettingsPage({ collapsed, onCollapseChange, section, theme = 'midnight', appearanceMode = 'dark', onThemeChange = () => undefined, onAppearanceModeChange = () => undefined, onNavigate }: SettingsPageProps) {
+export default function SettingsPage({ collapsed, onCollapseChange, section, theme = 'midnight', previewThemeId = null, onThemePreview, onThemePreviewApply = () => undefined, onThemePreviewCancel = () => undefined, appearanceMode = 'dark', onThemeChange = () => undefined, onAppearanceModeChange = () => undefined, onNavigate }: SettingsPageProps) {
   const [me, setMe] = useState<{ display_name: string; username?: string; user_id: string; photo_url?: string | null; avatar_icon?: string | null } | null>(null)
   const [nameEditing, setNameEditing] = useState(false)
   const [nameDraft, setNameDraft] = useState('')
@@ -353,6 +359,11 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   const appearanceOnly = section === 'appearance'
   const settingsOnly = section !== 'appearance'
   const activeTheme = THEMES.find((meta) => meta.id === theme) ?? THEMES[0]
+  // A preview equal to the applied theme is not a pending choice.
+  const pendingPreview = previewThemeId && previewThemeId !== theme ? previewThemeId : null
+  const previewMeta = pendingPreview ? THEMES.find((meta) => meta.id === pendingPreview) ?? null : null
+  const shownTheme = pendingPreview ?? theme
+  const pickTheme = onThemePreview ?? onThemeChange
   const modeLabel = appearanceMode === 'light' ? 'روشن' : appearanceMode === 'dark' ? 'تاریک' : 'سیستم'
 
   return <div className="page-view settings-view">
@@ -364,7 +375,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         used to live *inside* the card, so the themes page opened with a
         bordered form instead of a title. */}
     {appearanceOnly && <header className="page-header">
-      <div><span className="section-label">APPEARANCE</span><h1>ظاهر و تم</h1><p className="page-sub">حالت روشن، تاریک یا هماهنگ با دستگاه را انتخاب کن؛ انتخاب تو ذخیره می‌شود و همان لحظه اعمال می‌گردد.</p></div>
+      <div><span className="section-label">APPEARANCE</span><h1>ظاهر و تم</h1><p className="page-sub">حالت روشن، تاریک یا هماهنگ با دستگاه را انتخاب کن؛ روی هر تم بزن تا اول پیش‌نمایش ببینی، بعد اعمال کنی.</p></div>
     </header>}
 
     {/* A long all-in-one page needs a way in: six chips that scroll to each
@@ -407,6 +418,23 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
          <button type="button" role="radio" aria-checked={appearanceMode === 'dark'} className={appearanceMode === 'dark' ? 'active' : ''} onClick={() => onAppearanceModeChange('dark')}><Moon size={16} /> تاریک</button>
          <button type="button" role="radio" aria-checked={appearanceMode === 'system'} className={appearanceMode === 'system' ? 'active' : ''} onClick={() => onAppearanceModeChange('system')}><Monitor size={16} /> سیستم</button>
        </div>
+        {/* Preview-before-apply bar. Sticky under the shell topbar while the
+            gallery is scrolled, so the commit and cancel actions stay in reach
+            beside whichever card was clicked; the page around the gallery has
+            already recoloured live (not saved). */}
+        {previewMeta && <div className="theme-preview-bar">
+          <span className="theme-preview-bar-copy" role="status" aria-live="polite">
+            <Eye size={15} aria-hidden="true" />
+            <span className="theme-preview-bar-text">
+              <b>{previewMeta.label}</b>
+              <span>پیش‌نمایش زنده — هنوز اعمال نشده</span>
+            </span>
+          </span>
+          <span className="theme-preview-bar-actions">
+            <Button variant="primary" onClick={onThemePreviewApply}>اعمال این تم</Button>
+            <Button variant="secondary" onClick={onThemePreviewCancel}>انصراف</Button>
+          </span>
+        </div>}
         {/* Grouped into two families so eighteen palettes read as a choice, not a
             wall. The preview below is drawn from this theme's own four tokens, so
             the card shows exactly what the app will paint — no stock photograph
@@ -423,11 +451,12 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         </div>
         <div className="theme-gallery" role="radiogroup" aria-label="انتخاب تم">
         {group.map((meta) => (
-          <button key={meta.id} role="radio" aria-checked={theme === meta.id} data-theme-preview={meta.id}
+          <button key={meta.id} role="radio" aria-checked={shownTheme === meta.id} data-theme-preview={meta.id}
              data-theme={meta.id}
-             className={`theme-card ${theme === meta.id ? 'active' : ''}`}
-             onClick={() => onThemeChange(meta.id)}>
+             className={`theme-card ${theme === meta.id ? 'active' : ''}${pendingPreview === meta.id ? ' is-preview' : ''}`}
+             onClick={() => pickTheme(meta.id)}>
             <span className="theme-preview" style={{ background: meta.swatch.bg }}>
+              <ThemeArtwork themeId={meta.id} />
               <span className="tp-stage">
                 <span className="tp-rail" style={{ background: meta.swatch.surface }} />
                 <span className="tp-panel" style={{ background: meta.swatch.surface }}>
@@ -455,6 +484,7 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
               </div>
             </div>
             {theme === meta.id && <Check size={14} className="theme-check" />}
+            {pendingPreview === meta.id && <Eye size={14} className="theme-preview-mark" aria-hidden="true" />}
           </button>
         ))}
         </div>

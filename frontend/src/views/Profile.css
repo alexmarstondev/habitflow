@@ -158,12 +158,47 @@
   text-align: right;
 }
 
-/* The preview is a hint of the palette, not the subject of the card: 104px made
-   it the loudest element in an otherwise text-led card. */
+/* The preview carries a hand-authored scene in the theme's own tokens (ThemeArtwork)
+   with a compact app card floating over it, so the card sells a look, not a flat
+   skeleton. 96px keeps the scene legible without outshouting the theme name. */
 .theme-gallery .theme-card .theme-preview {
-  height: 62px;
+  height: 96px;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+/* The floating mini-app card (rail + panel + meter + CTA) sits bottom inline-end
+   over the artwork. Its colours are still the inline swatch from the contract. */
+.theme-gallery .theme-card .tp-stage {
+  inset: auto;
+  inset-inline-end: 9px;
+  bottom: 10px;
+  width: 46%;
+  height: 56px;
+  gap: 4px;
+  padding: 0;
+}
+.theme-gallery .theme-card .tp-rail {
+  flex: 0 0 11px;
+  border-radius: 4px;
+}
+.theme-gallery .theme-card .tp-panel {
+  align-content: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.45);
+}
+.theme-gallery .theme-card .tp-line {
+  height: 4px;
+}
+.theme-gallery .theme-card .tp-meter {
+  height: 5px;
+}
+.theme-gallery .theme-card .tp-cta {
+  height: 12px;
+  width: 36px;
+  margin-top: 0;
+  border-radius: 4px;
 }
 
 /* Each card runs inside its own data-theme scope (SettingsPage), so these
@@ -218,11 +253,106 @@
   border-color: var(--accent);
 }
 
+/* Previewing is NOT applied: show an accent-bright rim and an eye badge, no
+   check mark. The committed card keeps the solid accent edge + check. */
+.theme-gallery .theme-card.is-preview {
+  border-color: var(--accent-bright);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-bright) 45%, transparent);
+}
+.theme-preview-mark {
+  position: absolute;
+  top: 9px;
+  inset-inline-start: 9px;
+  box-sizing: content-box;
+  padding: 4px;
+  color: var(--on-accent);
+  background: var(--accent-bright);
+  border-radius: 50%;
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.55);
+}
+
+/* Live preview-before-apply bar. Sticky under the shell topbar so the commit /
+   cancel actions stay reachable while the gallery scrolls; the page has already
+   recoloured to the previewed theme behind it. */
+.theme-preview-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-10);
+  margin: var(--sp-12) 0 var(--sp-6);
+  padding: var(--sp-10) var(--sp-12);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: var(--radius);
+  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: preview-bar-in var(--motion-fast) var(--ease-standard);
+}
+@keyframes preview-bar-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.theme-preview-bar-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--font-size-caption);
+}
+.theme-preview-bar-copy > svg {
+  flex: 0 0 auto;
+  color: var(--accent-bright);
+}
+.theme-preview-bar-text {
+  display: grid;
+  gap: 1px;
+  line-height: 1.45;
+}
+.theme-preview-bar-text b {
+  font-family: var(--font-display);
+  font-size: var(--font-size-label);
+}
+.theme-preview-bar-text > span {
+  color: color-mix(in srgb, var(--muted) 70%, var(--ink));
+  font-size: var(--font-size-micro-10);
+}
+.theme-preview-bar-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+}
+@media (max-width: 720px) {
+  .theme-preview-bar {
+    top: 88px;
+    align-items: stretch;
+  }
+  .theme-preview-bar-copy {
+    flex: 1 1 100%;
+  }
+  .theme-preview-bar-actions {
+    width: 100%;
+  }
+  .theme-preview-bar-actions > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .theme-gallery .theme-card,
   .theme-gallery .theme-card .theme-preview,
   .theme-gallery .theme-card::after {
     transition-duration: 0.001s;
+  }
+  .theme-preview-bar {
+    animation: none;
   }
 }
 

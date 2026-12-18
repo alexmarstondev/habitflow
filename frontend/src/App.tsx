@@ -22,7 +22,7 @@ import { RadioOverlay } from './components/radio/RadioOverlay'
 import { getTelegramWebApp } from './lib/telegram'
 import { initFocusTimerEngine, useFocusTimer } from './lib/focusTimer'
 import { retryPendingFocusSaves } from './lib/focusRecovery'
-import { THEMES, applyAppearanceMode, applyTheme, applyReduceMotion, getReduceMotion, getStoredAppearanceMode, getStoredTheme, THEME_CHANGE_EVENT, type AppearanceMode, type ThemeId } from './lib/theme'
+import { THEMES, applyAppearanceMode, applyTheme, previewTheme, applyReduceMotion, getReduceMotion, getStoredAppearanceMode, getStoredTheme, THEME_CHANGE_EVENT, type AppearanceMode, type ThemeId } from './lib/theme'
 import { Switch } from './components/ui/Switch'
 import { PageSkeleton } from './components/ui/PageSkeleton'
 import { updateWithViewTransition } from './lib/viewTransition'
@@ -169,6 +169,9 @@ const activeNav = navOwner(view)
 
   const [reportOpen, setReportOpen] = useState(false)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
+  // Uncommitted theme being tried on from the Appearance gallery. Painted live
+  // (previewTheme) but never saved; null means nothing is pending.
+  const [themePreview, setThemePreview] = useState<ThemeId | null>(null)
   const [appearanceMode, setAppearanceMode] = useState<AppearanceMode>(() => getStoredAppearanceMode())
   const [reducedMotion, setReducedMotion] = useState(() => getReduceMotion())
   const [unread, setUnread] = useState(0)
@@ -209,6 +212,27 @@ const activeNav = navOwner(view)
     return () => window.removeEventListener(THEME_CHANGE_EVENT, syncAppearance)
   }, [])
 
+  // Preview-before-apply safety net: leaving the Appearance page or pressing
+  // Escape abandons an unconfirmed preview, so the session never keeps a theme
+  // the user did not actually apply.
+  useEffect(() => {
+    if (view === 'appearance') return
+    if (themePreview === null) return
+    previewTheme(theme)
+    setThemePreview(null)
+  }, [view, themePreview, theme])
+
+  useEffect(() => {
+    if (themePreview === null) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      previewTheme(theme)
+      setThemePreview(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [themePreview, theme])
+
   // The frameless desktop shell draws its caption buttons over the top-right
   // corner — keep that strip on the active theme's tokens instead of the boot
   // colour. No bridge on the web, so this is a no-op there.
@@ -219,7 +243,7 @@ const activeNav = navOwner(view)
     const bg = styles.getPropertyValue('--bg').trim()
     const ink = styles.getPropertyValue('--ink').trim()
     if (bg && ink) desktop.setCaptionStyle(bg, ink)
-  }, [theme, appearanceMode])
+  }, [theme, themePreview, appearanceMode])
 
   // ---- Telegram WebApp detection (unchanged contract) ----
   useEffect(() => {
@@ -460,13 +484,40 @@ const activeNav = navOwner(view)
   function pickTheme(id: ThemeId) {
     applyTheme(id)
     setThemeState(id)
+    setThemePreview(null)
     const selected = THEMES.find((meta) => meta.id === id)
     if (selected) setAppearanceMode(selected.kind)
+  }
+
+  // Gallery card click: try the theme on without saving it. Clicking the
+  // already-applied card simply drops a pending preview of some other theme.
+  function chooseThemePreview(id: ThemeId) {
+    if (id === theme) {
+      if (themePreview !== null) {
+        previewTheme(theme)
+        setThemePreview(null)
+      }
+      return
+    }
+    previewTheme(id)
+    setThemePreview(id)
+  }
+
+  function cancelThemePreview() {
+    if (themePreview === null) return
+    previewTheme(theme)
+    setThemePreview(null)
+  }
+
+  function applyThemePreview() {
+    if (themePreview === null) return
+    pickTheme(themePreview)
   }
 
   function pickAppearanceMode(mode: AppearanceMode) {
     applyAppearanceMode(mode)
     setAppearanceMode(mode)
+    setThemePreview(null)
   }
 
   function requireAccount() {
@@ -709,7 +760,7 @@ const activeNav = navOwner(view)
       case 'calories': return <CaloriesPage />
       case 'profile': return <ProfileView onNavigate={navigate} />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
-      case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
+      case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} previewThemeId={themePreview} onThemePreview={chooseThemePreview} onThemePreviewApply={applyThemePreview} onThemePreviewCancel={cancelThemePreview} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
       case 'admin': return <AdminPage />
     }
 

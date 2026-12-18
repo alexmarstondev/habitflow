@@ -1,0 +1,43 @@
+/* ThemeArtwork — paint only. Every colour is a token of the card's own
+   [data-theme] scope, so no scene carries a hardcoded palette and the hex
+   budget stays untouched. Geometry lives in ThemeArtwork.tsx. */
+
+.theme-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.theme-art .ta-glow { fill: var(--accent-glow); }
+.theme-art .ta-orb { fill: var(--accent-bright); }
+.theme-art .ta-orb-soft { fill: color-mix(in srgb, var(--accent-bright) 62%, var(--surface-2)); }
+.theme-art .ta-accent { fill: var(--accent); }
+.theme-art .ta-ink { fill: var(--ink); }
+.theme-art .ta-void { fill: var(--bg); }
+.theme-art .ta-far { fill: color-mix(in srgb, var(--surface-2) 62%, var(--bg)); }
+.theme-art .ta-mid { fill: color-mix(in srgb, var(--surface-2) 88%, var(--bg)); }
+.theme-art .ta-near { fill: var(--surface-2); }
+.theme-art .ta-front { fill: color-mix(in srgb, var(--surface-2) 82%, var(--ink) 8%); }
+.theme-art .ta-sea { fill: color-mix(in srgb, var(--surface-2) 55%, var(--bg)); }
+
+.theme-art .ta-stroke {
+  fill: none;
+  stroke: var(--accent-bright);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+.theme-art .ta-stroke-ink {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.theme-art .ta-stroke-dim {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
