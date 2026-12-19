@@ -36,6 +36,10 @@ export type FiredStore = {
 
 const REMINDER_PATTERN = /^([01]?\d|2[0-3]):([0-5]\d)$/
 const FIRED_PREFIX = 'zentra_reminder_fired_v1'
+const SNOOZE_PREFIX = 'zentra_reminder_snooze_v1'
+
+/** One snooze tap postpones a reminder by this many minutes. */
+export const SNOOZE_MINUTES = 10
 
 /**
  * Returns a canonical `HH:MM`, or null when the stored value is not a real
@@ -62,6 +66,10 @@ export function dateKeyOf(now: Date): string {
 
 export function firedKey(dateKey: string, habitId: string): string {
   return `${FIRED_PREFIX}:${dateKey}:${habitId}`
+}
+
+export function snoozeKey(dateKey: string, habitId: string): string {
+  return `${SNOOZE_PREFIX}:${dateKey}:${habitId}`
 }
 
 /**
@@ -109,18 +117,62 @@ export function markFired(store: FiredStore, dateKey: string, habitId: string): 
 }
 
 /**
- * Drop keys from other days. The key itself already contains the date, so this
- * is a bounded sweep rather than a growth leak — a long-lived profile would
- * otherwise accumulate one key per habit per day forever.
+ * Postpone a reminder for `minutes` from `now`. Returns the epoch-ms end of
+ * the snooze, or null when storage refused the write — callers keep the
+ * banner up in that case instead of pretending the snooze was saved.
+ */
+export function snoozeReminder(
+  store: FiredStore,
+  dateKey: string,
+  habitId: string,
+  now: Date = new Date(),
+  minutes: number = SNOOZE_MINUTES,
+): number | null {
+  const until = now.getTime() + minutes * 60_000
+  try {
+    store.setItem(snoozeKey(dateKey, habitId), String(until))
+    pruneFired(store, dateKey)
+    return until
+  } catch {
+    return null
+  }
+}
+
+/** Epoch-ms when a pending snooze ends, or null when none is stored. */
+export function getSnoozeUntil(store: FiredStore, dateKey: string, habitId: string): number | null {
+  try {
+    const raw = store.getItem(snoozeKey(dateKey, habitId))
+    if (raw === null || raw === '') return null
+    const until = Number(raw)
+    return Number.isFinite(until) && until > 0 ? until : null
+  } catch {
+    return null
+  }
+}
+
+export function clearSnooze(store: FiredStore, dateKey: string, habitId: string): void {
+  try {
+    store.removeItem(snoozeKey(dateKey, habitId))
+  } catch {
+    // Removing a consumed snooze is hygiene; the fired key already blocks repeats.
+  }
+}
+
+/**
+ * Drop fired keys and snoozes from other days. The keys already contain the
+ * date, so this is a bounded sweep rather than a growth leak — a long-lived
+ * profile would otherwise accumulate state per habit per day forever.
  */
 export function pruneFired(store: FiredStore, keepDateKey: string): void {
   try {
+    const prefixes = [`${FIRED_PREFIX}:`, `${SNOOZE_PREFIX}:`]
+    const keep = [`${FIRED_PREFIX}:${keepDateKey}:`, `${SNOOZE_PREFIX}:${keepDateKey}:`]
     const doomed: string[] = []
     for (let index = 0; index < store.length; index += 1) {
       const key = store.key(index)
-      if (key && key.startsWith(`${FIRED_PREFIX}:`) && !key.startsWith(`${FIRED_PREFIX}:${keepDateKey}:`)) {
-        doomed.push(key)
-      }
+      if (!key) continue
+      const owned = prefixes.some((prefix) => key.startsWith(prefix))
+      if (owned && !keep.some((prefix) => key.startsWith(prefix))) doomed.push(key)
     }
     for (const key of doomed) store.removeItem(key)
   } catch {

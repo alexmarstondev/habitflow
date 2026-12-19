@@ -266,7 +266,14 @@
 .guest-locked-view h1,.guest-locked-view p,.guest-locked-view small,.guest-locked-view .section-label,.guest-locked-view button{position:relative;z-index:1}.guest-locked-view h1{max-width:620px;margin: 0}.guest-locked-view p{max-width:520px;margin: 0;color:var(--muted);line-height:1.9}.guest-locked-view small{color:var(--muted)}.guest-locked-cta{min-width:220px}.guest-locked-glow{position:absolute;z-index:-1;width:260px;height:260px;border-radius:50%;background:var(--accent-glow);filter:blur(38px);animation:guest-glow 4s ease-in-out infinite alternate}@keyframes guest-glow{from{transform:scale(.8);opacity:.45}to{transform:scale(1.25);opacity:.8}}
 /* In-app reminder banner — the delivery path when the browser has no
    notification permission (Settings' denied/unsupported copy promises it).
-   Same shape as .error-banner; colours are all theme vars (0 hex). */
-.reminder-banner{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-10);width:calc(100% - 40px);margin:15px auto -15px;padding:var(--sp-12);border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:var(--radius-md);color:var(--ink);text-align:right;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:var(--font-size-caption);cursor:pointer}
+   Snooze and dismiss are separate actions: the banner itself is not a button,
+   so reading the copy can never burn the day's reminder by accident.
+   Colours are all theme vars (0 hex). */
+.reminder-banner{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-10);width:calc(100% - 40px);margin:15px auto -15px;padding:var(--sp-10) var(--sp-12);border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:var(--radius-md);color:var(--ink);text-align:right;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:var(--font-size-caption)}
+.reminder-banner-copy{flex:1 1 220px;min-width:0;line-height:1.7}
 .reminder-banner b{color:var(--accent-bright);font-weight:760}
 .reminder-banner svg{flex:none;color:var(--accent-bright)}
+.reminder-banner-actions{display:flex;align-items:center;gap:var(--sp-6);margin-inline-start:auto}
+.reminder-banner .reminder-snooze{padding:var(--sp-6) var(--sp-10);font-size:var(--font-size-micro-10);font-weight:700;white-space:nowrap}
+.reminder-banner .reminder-snooze svg{width:14px;height:14px}
+@media (max-width:520px){.reminder-banner{width:calc(100% - 24px);padding:var(--sp-10)}.reminder-banner-copy{flex-basis:100%}.reminder-banner-actions{width:100%;justify-content:space-between}}

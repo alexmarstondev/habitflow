@@ -282,14 +282,14 @@ describe('in-app delivery when the browser has no permission', () => {
       }],
     } as unknown as Awaited<ReturnType<typeof getHabits>>)
 
-    const received: CustomEvent<{ name: string; reminder?: string | null }>[] = []
-    const onReminder = (event: Event) => received.push(event as CustomEvent<{ name: string; reminder?: string | null }>)
+    const received: CustomEvent<{ id: string; name: string; reminder?: string | null; day: string }>[] = []
+    const onReminder = (event: Event) => received.push(event as CustomEvent<{ id: string; name: string; reminder?: string | null; day: string }>)
     window.addEventListener('zentra:reminder', onReminder)
 
     render(<ReminderProbe />)
 
     await waitFor(() => expect(received).toHaveLength(1))
-    expect(received[0].detail).toEqual({ name: 'آب خوردن', reminder: hhmm })
+    expect(received[0].detail).toEqual({ id: 'inapp-h1', name: 'آب خوردن', reminder: hhmm, day: dateKeyOf(now) })
 
     window.removeEventListener('zentra:reminder', onReminder)
   })

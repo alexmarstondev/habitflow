@@ -27,6 +27,8 @@ import { Switch } from './components/ui/Switch'
 import { PageSkeleton } from './components/ui/PageSkeleton'
 import { updateWithViewTransition } from './lib/viewTransition'
 import { useReminders } from './lib/useReminders'
+import { snoozeReminder } from './lib/reminders'
+import { ReminderBanner, type ReminderNotice } from './components/ReminderBanner'
 import { pushWidgetStats } from './lib/native'
 import { initMediaKeys } from './lib/mediaKeys'
 import { initOfflineQueue, OFFLINE_QUEUED_EVENT, QUEUE_SYNCED_EVENT } from './lib/offlineQueue'
@@ -188,15 +190,27 @@ const activeNav = navOwner(view)
   // when the browser has no notification permission. Persists until dismissed
   // — a ping that auto-hides while the user is away from the screen is a ping
   // they never saw, and the once-a-day key means it will not come back.
-  const [reminderNotice, setReminderNotice] = useState<{ name: string; reminder?: string | null } | null>(null)
+  const [reminderNotice, setReminderNotice] = useState<ReminderNotice | null>(null)
   useEffect(() => {
     const onReminder = (event: Event) => {
-      const detail = (event as CustomEvent<{ name: string; reminder?: string | null }>).detail
-      if (detail?.name) setReminderNotice({ name: detail.name, reminder: detail.reminder })
+      const detail = (event as CustomEvent<ReminderNotice>).detail
+      if (detail?.id && detail?.day && detail?.name) setReminderNotice(detail)
     }
     window.addEventListener('zentra:reminder', onReminder)
     return () => window.removeEventListener('zentra:reminder', onReminder)
   }, [])
+  const snoozeReminderNotice = () => {
+    if (!reminderNotice) return
+    const until = snoozeReminder(window.localStorage, reminderNotice.day, reminderNotice.id, new Date())
+    if (until === null) {
+      // Storage blocked: keep the banner up rather than dismiss a reminder the
+      // scheduler will not be able to bring back.
+      showNotice('ذخیرهٔ یادآوری ممکن نشد؛ حافظهٔ مرورگر در دسترس نیست.', 4500, 'error')
+      return
+    }
+    setReminderNotice(null)
+    showNotice('یادآوری ۱۰ دقیقه دیگر دوباره می‌آید.', 3500, 'ok')
+  }
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
     localStorage.getItem('hf_onboarded') === '1')
   const [onboardingResolved, setOnboardingResolved] = useState(false)
@@ -880,11 +894,11 @@ const activeNav = navOwner(view)
       {notice && <Toast message={notice} tone={noticeTone} onDismiss={dismissNotice} />}
 
       {reminderNotice && (
-        <button className="reminder-banner" onClick={() => setReminderNotice(null)}>
-          <Bell size={16} />
-          <span><b>یادآوری:</b> {reminderNotice.name}{reminderNotice.reminder ? ` — موعد ${reminderNotice.reminder}` : ''} رسید.</span>
-          <X size={16} />
-        </button>
+        <ReminderBanner
+          notice={reminderNotice}
+          onSnooze={snoozeReminderNotice}
+          onDismiss={() => setReminderNotice(null)}
+        />
       )}
 
       {guestMode && <div className="guest-banner"><span>حالت مهمان فعال است؛ تمرکز و رادیو آزادند و برای استفاده از بقیهٔ بخش‌ها حساب بساز.</span><button onClick={() => { window.location.hash = 'login'; void logout().then(() => window.location.reload()) }}>ورود / ثبت‌نام</button></div>}
