@@ -729,6 +729,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
       <p className="settings-p">زنترا — سیستم رشد شخصی<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
       {/* Music credit — CC BY 4.0 requires it; English on purpose (proper
           nouns + licence name, no translation layer needed). */}
+      {/* Open Food Facts barcode data — ODbL attribution (English on purpose:
+          proper noun + licence name, same as the music credit below). */}
+      <p className="settings-p">
+        <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Product data: Open Food Facts</a>
+        {' · '}
+        <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL 1.0</a>
+      </p>
       <p className="settings-p">
         <a href="https://incompetech.com" target="_blank" rel="noreferrer">Music: Kevin MacLeod (incompetech.com)</a>
         {' · '}

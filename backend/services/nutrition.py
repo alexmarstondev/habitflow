@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 from datetime import date, datetime
 from functools import lru_cache
+import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
+import httpx
 from fastapi import HTTPException
 
 from ..migrations import ensure_latest_user_shape
@@ -115,6 +118,7 @@ def food_result(food: dict[str, Any], quantity: float = 1, unit: str | None = No
         "carbs": round(carbs * scale, 1),
         "fat": round(fat * scale, 1),
         "portions": [{"unit": u, "label": l, "grams": g} for u, l, g in food["portions"]],
+        **({"barcode": food["barcode"]} if food.get("barcode") else {}),
     }
 
 
@@ -143,7 +147,143 @@ def search_foods(
     return [food_result(food) for food in sorted(rows, key=sort_key)[: max(1, min(limit, 50))]]
 
 
-def create_custom_food(user: dict[str, Any], *, name: str, category: str, calories: float, protein: float, carbs: float, fat: float) -> dict[str, Any]:
+# ---------------------------------------------------------------------------
+# Barcode lookup — Open Food Facts proxy (docs/NUTRITION_RESEARCH.md #4)
+# ---------------------------------------------------------------------------
+# OFF is keyless and free for reads, requires a descriptive User-Agent and
+# allows 15 product reads/min/IP (never search-as-you-type). Its data is ODbL
+# and attributed in Settings → درباره. Iran coverage is thin (~642 products),
+# so every miss degrades to manual entry instead of guessing numbers.
+OFF_PRODUCT_URL = os.getenv("OFF_API_URL", "https://world.openfoodfacts.org/api/v3/product").rstrip("/")
+OFF_USER_AGENT = "Zentra/0.1.0-alpha.2 (https://github.com/alexmarstondev/habitflow)"
+OFF_FIELDS = "code,product_name,product_name_fa,product_name_en,generic_name,brands,quantity,nutriments"
+OFF_TIMEOUT_SECONDS = 8.0
+OFF_SOURCE = "Open Food Facts"
+BARCODE_LENGTHS = {8, 12, 13, 14}   # EAN-8, UPC-A, EAN-13, GTIN-14
+
+
+def normalize_barcode(raw: str) -> str:
+    """Strip spaces/hyphens; accept only 8/12/13/14 ASCII digits (GS1 lengths)."""
+    cleaned = "".join(ch for ch in str(raw or "") if ch not in " \t-")
+    if len(cleaned) > 14 or not cleaned.isascii() or not cleaned.isdigit() or len(cleaned) not in BARCODE_LENGTHS:
+        raise HTTPException(status_code=422, detail="بارکد باید ۸ تا ۱۴ رقم باشد.")
+    return cleaned
+
+
+def _finite_number(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        if isinstance(value, str):
+            value = value.strip().replace(",", ".")
+            if not value:
+                return None
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number < 0:
+        return None
+    return number
+
+
+def _clean_text(value: Any, limit: int) -> str:
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split())[:limit].strip()
+
+
+def _off_http_get(barcode: str) -> tuple[int, Any]:
+    with httpx.Client(timeout=OFF_TIMEOUT_SECONDS) as client:
+        response = client.get(
+            f"{OFF_PRODUCT_URL}/{barcode}",
+            params={"fields": OFF_FIELDS},
+            headers={"User-Agent": OFF_USER_AGENT, "Accept": "application/json"},
+        )
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    return response.status_code, body
+
+
+def _fetch_off_product(barcode: str, fetch: Callable[[str], tuple[int, Any]] | None = None) -> tuple[int, Any]:
+    """One off-box read; any transport failure becomes "no answer"."""
+    try:
+        return (fetch or _off_http_get)(barcode)
+    except Exception:   # noqa: BLE001 — proxy: upstream failures must degrade, not 500
+        return 0, None
+
+
+def barcode_per_100g(product: dict[str, Any]) -> dict[str, float] | None:
+    """Per-100 g energy/macros from an OFF product; None when energy is absent.
+
+    OFF stores values as strings or numbers, sometimes with a comma decimal,
+    and kJ-only energy on some products. Missing macros count as 0 g — the same
+    convention nutrition labels use — but missing energy never invents a value.
+    """
+    nutriments = product.get("nutriments")
+    if not isinstance(nutriments, dict):
+        return None
+    calories = _finite_number(nutriments.get("energy-kcal_100g"))
+    if calories is None:
+        kilojoules = _finite_number(nutriments.get("energy_100g"))
+        if kilojoules is None:
+            return None
+        calories = kilojoules / 4.184
+    calories = round(min(float(MAX_CALORIES_PER_100G), calories), 1)
+    if calories <= 0:
+        return None
+    protein = _finite_number(nutriments.get("proteins_100g"))
+    if protein is None:
+        protein = _finite_number(nutriments.get("protein_100g"))
+    return {
+        "calories": calories,
+        "protein": round(min(100.0, protein or 0.0), 1),
+        "carbs": round(min(100.0, _finite_number(nutriments.get("carbohydrates_100g")) or 0.0), 1),
+        "fat": round(min(100.0, _finite_number(nutriments.get("fat_100g")) or 0.0), 1),
+    }
+
+
+def lookup_barcode(raw: str, *, fetch: Callable[[str], tuple[int, Any]] | None = None) -> dict[str, Any]:
+    """Proxy one Open Food Facts product read for a barcode.
+
+    Never raises for upstream problems: callers get ``found: False`` with an
+    honest ``reason`` (``not_found`` / ``no_nutrition`` / ``unavailable``) so the
+    UI can fall back to manual entry. ``name``/``brand``/``quantity`` are filled
+    whenever OFF knows the product (useful to prefill quick-add on no_nutrition).
+    """
+    barcode = normalize_barcode(raw)
+    result: dict[str, Any] = {
+        "barcode": barcode, "found": False, "reason": "", "name": "", "brand": "",
+        "quantity": "", "per_100g": None, "source": OFF_SOURCE,
+    }
+    status_code, body = _fetch_off_product(barcode, fetch)
+    if status_code == 404:
+        return {**result, "reason": "not_found"}
+    if status_code != 200 or not isinstance(body, dict):
+        return {**result, "reason": "unavailable"}
+    product = body.get("product")
+    if not isinstance(product, dict):
+        return {**result, "reason": "not_found" if body.get("status") == "failure" else "unavailable"}
+    name = (
+        _clean_text(product.get("product_name"), 80)
+        or _clean_text(product.get("product_name_fa"), 80)
+        or _clean_text(product.get("product_name_en"), 80)
+        or _clean_text(product.get("generic_name"), 80)
+        or f"محصول {barcode}"
+    )
+    brand = _clean_text(str(product.get("brands") or "").split(",")[0], 40)
+    quantity = _clean_text(product.get("quantity"), 40)
+    per_100g = barcode_per_100g(product)
+    if per_100g is None:
+        return {**result, "reason": "no_nutrition", "name": name, "brand": brand, "quantity": quantity}
+    return {
+        **result, "found": True, "reason": "", "name": name, "brand": brand,
+        "quantity": quantity, "per_100g": per_100g,
+    }
+
+
+def create_custom_food(user: dict[str, Any], *, name: str, category: str, calories: float, protein: float, carbs: float, fat: float, barcode: str = "") -> dict[str, Any]:
     nutrition = ensure_nutrition(user)
     clean_name = name.strip()[:80]
     if not clean_name:
@@ -151,20 +291,31 @@ def create_custom_food(user: dict[str, Any], *, name: str, category: str, calori
     bounded_calories = max(0, min(MAX_CALORIES_PER_100G, round(float(calories), 1)))
     if bounded_calories <= 0:
         raise HTTPException(status_code=422, detail="کالری هر ۱۰۰ گرم باید بین ۱ و ۹۰۰ باشد.")
+    clean_barcode = normalize_barcode(barcode) if str(barcode or "").strip() else ""
+    per_100g = (
+        bounded_calories,
+        max(0, min(100, round(float(protein), 1))),
+        max(0, min(100, round(float(carbs), 1))),
+        max(0, min(100, round(float(fat), 1))),
+    )
+    clean_category = category.strip()[:40] or "غذای سفارشی"
+    custom_foods = nutrition.setdefault("custom_foods", [])
+    if clean_barcode:
+        # Re-scanning the same product refreshes its saved row instead of piling up duplicates.
+        existing = next((food for food in custom_foods if isinstance(food, dict) and food.get("barcode") == clean_barcode), None)
+        if existing is not None:
+            existing.update({"name": clean_name, "category": clean_category, "per_100g": per_100g})
+            return food_result(existing)
     stamp = datetime.now().timestamp()
     food = {
         "id": f"custom-{base64.urlsafe_b64encode(f'{clean_name}:{stamp}'.encode()).decode().rstrip('=')[:16]}",
         "name": clean_name,
-        "category": category.strip()[:40] or "غذای سفارشی",
-        "per_100g": (
-            bounded_calories,
-            max(0, min(500, round(float(protein), 1))),
-            max(0, min(1000, round(float(carbs), 1))),
-            max(0, min(300, round(float(fat), 1))),
-        ),
+        "category": clean_category,
+        "per_100g": per_100g,
         "portions": [("g", "۱۰۰ گرم", 100), ("piece", "۱ واحد", 100)],
+        "barcode": clean_barcode,
     }
-    nutrition.setdefault("custom_foods", []).append(food)
+    custom_foods.append(food)
     return food_result(food)
 
 

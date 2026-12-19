@@ -929,7 +929,7 @@ export type NutritionPortion = { unit: string; label: string; grams: number }
 export type FoodResult = {
   id: string; name: string; category: string; unit: string; portion: string
   quantity: number; grams: number; calories: number; protein: number; carbs: number; fat: number
-  portions: NutritionPortion[]; favorite: boolean
+  portions: NutritionPortion[]; favorite: boolean; barcode?: string
 }
 export type NutritionEntry = {
   id: string; date: string; meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'
@@ -946,7 +946,21 @@ export type NutritionDay = {
 }
 export const getNutritionFoods = (query = '', limit = 12) =>
   request<{ foods: FoodResult[]; categories: string[] }>(`/api/nutrition/foods?query=${encodeURIComponent(query)}&limit=${limit}`)
-export const createNutritionCustomFood = (payload: { name: string; category: string; calories: number; protein: number; carbs: number; fat: number }) =>
+export type BarcodePer100g = { calories: number; protein: number; carbs: number; fat: number }
+/** Result of one Open Food Facts barcode lookup proxied by the backend. */
+export type BarcodeLookup = {
+  barcode: string
+  found: boolean
+  reason: '' | 'not_found' | 'no_nutrition' | 'unavailable'
+  name: string
+  brand: string
+  quantity: string
+  per_100g: BarcodePer100g | null
+  source: string
+}
+export const lookupNutritionBarcode = (barcode: string) =>
+  request<BarcodeLookup>(`/api/nutrition/barcode/${encodeURIComponent(barcode)}`)
+export const createNutritionCustomFood = (payload: { name: string; category: string; calories: number; protein: number; carbs: number; fat: number; barcode?: string }) =>
   request<{ ok: true; food: FoodResult }>('/api/nutrition/custom-foods', { method: 'POST', body: JSON.stringify(payload) })
 export const getNutritionDay = (date?: string) =>
   request<NutritionDay>(`/api/nutrition/day${date ? `?date=${encodeURIComponent(date)}` : ''}`)

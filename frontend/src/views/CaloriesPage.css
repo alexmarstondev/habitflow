@@ -49,3 +49,36 @@
 .meal-entry-actions{align-items:center;gap: var(--sp-6)}
 .meal-add{display:flex;align-items:center;justify-content:center;gap: var(--sp-6);width:100%;margin-top: var(--sp-10);padding: var(--sp-8);color:color-mix(in srgb,var(--accent-bright) 45%,var(--ink));background:transparent;border:1px dashed var(--line);border-radius:8px;font:500 11px var(--font-sans);cursor:pointer;transition:background-color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
 .meal-add:hover{background:color-mix(in srgb, var(--accent) 10%, transparent);border-color:var(--accent)}
+
+/* Food barcode lookup — Open Food Facts proxy (tokens only) */
+.barcode-body{display:grid;gap: var(--sp-14)}
+.barcode-lead{margin:0;color:var(--muted);font-size: var(--font-size-caption);line-height:1.9}
+.barcode-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap: var(--sp-10)}
+.barcode-field{display:grid;gap: var(--sp-6);color:var(--muted);font-size: var(--font-size-caption)}
+.barcode-input{display:flex;align-items:center;gap: var(--sp-8);padding:0 var(--sp-12);color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:10px}
+.barcode-input:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
+.barcode-input input{width:100%;min-width:0;padding: var(--sp-12) 0;color:var(--ink);background:transparent;border:0;outline:0;font:500 13px var(--font-mono);text-align:left}
+.barcode-camera{display:grid;gap: var(--sp-10);justify-items:start}
+.barcode-video{width:100%;max-height:220px;object-fit:cover;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius)}
+.barcode-video.is-hidden{display:none}
+.barcode-hint,.barcode-scanning,.barcode-message{display:flex;align-items:flex-start;gap: var(--sp-8);margin:0;color:var(--muted);font-size: var(--font-size-caption);line-height:1.8}
+.barcode-message{color:var(--danger)}
+.barcode-product{display:grid;gap: var(--sp-12);padding: var(--sp-16);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius)}
+.barcode-product-head{display:flex;align-items:flex-start;justify-content:space-between;gap: var(--sp-10)}
+.barcode-product-head h3{margin: var(--sp-4) 0 0;font-size: var(--font-size-secondary);overflow-wrap:anywhere}
+.barcode-product-meta{margin: var(--sp-4) 0 0;color:var(--muted);font-size: var(--font-size-caption)}
+.barcode-macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap: var(--sp-8);margin:0}
+.barcode-macros>div{display:grid;gap: var(--sp-4);padding: var(--sp-10);background:var(--surface);border:1px solid var(--line-soft);border-radius:10px}
+.barcode-macros dt{color:var(--muted);font-size: var(--font-size-micro-10)}
+.barcode-macros dd{margin:0;font:600 15px var(--font-num)}
+.barcode-per{margin:0;color:var(--muted);font-size: var(--font-size-caption);line-height:1.8}
+.barcode-product-actions{display:flex;align-items:center;flex-wrap:wrap;gap: var(--sp-10)}
+.barcode-source{display:inline-flex;align-items:center;gap: var(--sp-4);color:var(--muted);font-size: var(--font-size-caption);text-decoration:underline;text-underline-offset:3px}
+.barcode-source:hover{color:var(--accent-bright)}
+.barcode-empty{display:grid;gap: var(--sp-10);padding: var(--sp-16);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);font-size: var(--font-size-caption)}
+.barcode-empty>svg{color:var(--muted)}
+.barcode-empty b{font-size: var(--font-size-label)}
+.barcode-empty p{margin: var(--sp-4) 0 0;color:var(--muted);line-height:1.8}
+.barcode-empty>.btn,.barcode-empty-actions{justify-self:start}
+.barcode-empty-actions{display:flex;flex-wrap:wrap;gap: var(--sp-8)}
+@media (max-width:600px){.barcode-form{grid-template-columns:1fr}.barcode-macros{grid-template-columns:repeat(2,minmax(0,1fr))}}

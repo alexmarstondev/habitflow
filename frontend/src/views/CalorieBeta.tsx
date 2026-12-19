@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  BookOpen, ChartPie, GlassWater, House, Info, RefreshCw, Scale, Search, Star, UtensilsCrossed,
+  BookOpen, ChartPie, GlassWater, House, Info, RefreshCw, ScanBarcode, Scale, Search, Star, UtensilsCrossed,
 } from 'lucide-react'
 import { getNutritionFoods, type FoodResult } from '../api'
 import { Badge } from '../components/ui/Badge'
@@ -52,6 +52,11 @@ const ROADMAP = [
     icon: Star,
     title: 'غذای سفارشی و محبوب‌ها',
     body: 'هر غذایی که در کاتالوگ نیست را خودت با مقدارهایش ثبت کن؛ محبوب‌ها و اخیرها همیشه دم دست‌اند.',
+  },
+  {
+    icon: ScanBarcode,
+    title: 'ثبت با بارکد محصول',
+    body: 'بارکد بسته را دستی وارد کن یا با دوربین اسکن کن؛ مقدارهای هر ۱۰۰ گرم از Open Food Facts خوانده می‌شود و اگر محصولی پیدا نشد، دستی ثبتش می‌کنی.',
   },
 ] as const
 
@@ -292,7 +297,7 @@ export default function CalorieBetaPage({ onNavigate }: { onNavigate: (view: Vie
         </div>
         <p className="cb-roadmap-foot">
           <Info size={14} aria-hidden="true" />
-          <span>در نقشهٔ راه: اسکن بارکد محصولات از Open Food Facts؛ اگر محصولی پیدا نشد، ثبت سریع دستی.</span>
+          <span>اسکن بارکد محصولات با Open Food Facts انجام می‌شود؛ اگر محصولی پیدا نشد، ثبت سریع دستی جایگزین است.</span>
         </p>
       </section>
 

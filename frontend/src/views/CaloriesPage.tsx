@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Apple, ChevronDown, ChevronRight, Coffee, Minus, Moon, Pencil, Plus, Search, Sparkles, Star, Sun, Trash2, X } from 'lucide-react'
+import { Apple, ChevronDown, ChevronRight, Coffee, Minus, Moon, Pencil, Plus, ScanBarcode, Search, Sparkles, Star, Sun, Trash2, X } from 'lucide-react'
 import {
   addNutritionEntry, createNutritionCustomFood, deleteNutritionEntry, getNutritionDay, getNutritionFoods,
   getNutritionProfile, logWater, saveNutritionProfile, setNutritionFavorite,
@@ -16,6 +16,7 @@ import { PageSkeleton } from '../components/ui/PageSkeleton'
 import { Modal } from '../components/ui/Modal'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Toast } from '../components/ui/Toast'
+import { FoodBarcodeModal } from '../components/FoodBarcodeModal'
 import { NutritionOnboarding } from '../components/calories/NutritionOnboarding'
 import { RingChart } from '../components/ui/charts/ring-chart'
 import { Ring } from '../components/ui/charts/ring'
@@ -73,6 +74,7 @@ export default function CaloriesPage() {
   const [foodFilter, setFoodFilter] = useState<'all' | 'favorites' | 'recent'>('all')
   const [openMeals, setOpenMeals] = useState<Record<NutritionEntry['meal'], boolean>>({ breakfast: true, lunch: true, dinner: true, snack: true })
   const [customOpen, setCustomOpen] = useState(false)
+  const [barcodeOpen, setBarcodeOpen] = useState(false)
   const [customFood, setCustomFood] = useState({ name: '', category: 'غذای سفارشی', calories: 0, protein: 0, carbs: 0, fat: 0 })
   const [profile, setProfile] = useState<NutritionProfile | null | undefined>(undefined)
   const [profileBusy, setProfileBusy] = useState(false)
@@ -265,6 +267,20 @@ export default function CaloriesPage() {
     try { await loadDay(value) } catch { setError('گزارش این روز در دسترس نیست.') } finally { setLoading(false) }
   }
 
+  /** Barcode lookup → saved to the user's foods → selected (1 × 100 g default). */
+  function pickBarcodeFood(food: FoodResult) {
+    chooseFood(food)
+    setFoods((current) => [food, ...current.filter((item) => item.id !== food.id)])
+    setBarcodeOpen(false)
+  }
+
+  /** Barcode miss / missing values → the custom-food modal, optionally with the real name. */
+  function quickAddFromBarcode(prefill: { name: string }) {
+    setBarcodeOpen(false)
+    setCustomFood({ name: prefill.name.slice(0, 80), category: 'بارکد', calories: 0, protein: 0, carbs: 0, fat: 0 })
+    setCustomOpen(true)
+  }
+
   async function saveCustomFood() {
     if (busy || !customFood.name.trim()) return
     setBusy(true)
@@ -338,7 +354,7 @@ export default function CaloriesPage() {
     </section>
 
      <section className="nutrition-add">
-        <div className="nutrition-add-head"><div><span className="section-label">QUICK ADD</span><h2>چی خوردی؟</h2></div><div className="nutrition-add-actions"><Button variant="ghost" onClick={() => setCustomOpen(true)} icon={<Plus size={14} />}>غذای سفارشی</Button><SegmentedControl label="وعده" value={meal} onChange={setMeal} options={meals.map(({ key, label }) => ({ value: key, label }))} /></div></div>
+        <div className="nutrition-add-head"><div><span className="section-label">QUICK ADD</span><h2>چی خوردی؟</h2></div><div className="nutrition-add-actions"><Button variant="ghost" onClick={() => setBarcodeOpen(true)} icon={<ScanBarcode size={14} />}>ثبت با بارکد</Button><Button variant="ghost" onClick={() => setCustomOpen(true)} icon={<Plus size={14} />}>غذای سفارشی</Button><SegmentedControl label="وعده" value={meal} onChange={setMeal} options={meals.map(({ key, label }) => ({ value: key, label }))} /></div></div>
         <div className="nutrition-food-filters"><SegmentedControl label="فیلتر غذاها" value={foodFilter} onChange={setFoodFilter} options={[{ value: 'all', label: 'همه' }, { value: 'favorites', label: 'محبوب‌ها' }, { value: 'recent', label: 'اخیر' }]} /></div>
       <div className="food-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جستجوی فارسی؛ مثلاً قورمه، کباب یا ماست" aria-label="جستجوی غذا" /></div>
       {/* role="group" + buttons: listbox demanded option children, and the rows
@@ -397,6 +413,7 @@ export default function CaloriesPage() {
          })}
        </div>
      </section>
+     {barcodeOpen && <FoodBarcodeModal open onClose={() => setBarcodeOpen(false)} onPicked={pickBarcodeFood} onQuickAdd={quickAddFromBarcode} />}
      {customOpen && <Modal open onClose={() => setCustomOpen(false)} title="غذای سفارشی" className="nutrition-custom-modal">
        <span className="section-label">CUSTOM FOOD</span>
        <p className="modal-subtitle">مقادیر را برای 100 گرم یا یک واحد وارد کن.</p>

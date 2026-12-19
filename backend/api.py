@@ -225,6 +225,8 @@ class NutritionCustomFoodPayload(BaseModel):
     protein: float = Field(ge=0, le=100)
     carbs: float = Field(ge=0, le=100)
     fat: float = Field(ge=0, le=100)
+    # Optional GS1 barcode for foods saved from an Open Food Facts lookup.
+    barcode: str = Field(default="", max_length=14)
 
 
 def _client_ip(request: Request) -> str:
@@ -853,10 +855,24 @@ def create_nutrition_custom_food(payload: NutritionCustomFoodPayload, user_id: O
     user_id = require_registered_user(user_id, authorization, session_token)
     from .services.nutrition import create_custom_food
 
-    food = create_custom_food(habitflow.get_user(user_id), name=payload.name, category=payload.category, calories=payload.calories, protein=payload.protein, carbs=payload.carbs, fat=payload.fat)
+    food = create_custom_food(habitflow.get_user(user_id), name=payload.name, category=payload.category, calories=payload.calories, protein=payload.protein, carbs=payload.carbs, fat=payload.fat, barcode=payload.barcode)
     food["favorite"] = False
     habitflow.save_data(habitflow.data)
     return {"ok": True, "food": food}
+
+
+@app.get("/api/nutrition/barcode/{barcode}")
+def nutrition_barcode(barcode: str, user_id: Optional[int] = Query(default=None), authorization: Optional[str] = Header(default=None), session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE)) -> dict[str, Any]:
+    """Barcode → per-100 g product values, proxied from Open Food Facts (keyless, ODbL).
+
+    One explicit scan/entry is one OFF read (their rate limit); misses and
+    upstream failures come back as ``found: false`` with a reason so the client
+    falls back to manual entry. Nothing is stored on behalf of the lookup.
+    """
+    require_registered_user(user_id, authorization, session_token)
+    from .services.nutrition import lookup_barcode
+
+    return lookup_barcode(barcode)
 
 
 @app.get("/api/nutrition/day")
@@ -932,7 +948,7 @@ def log_nutrition_water(payload: NutritionWaterPayload, user_id: Optional[int] =
 
     if payload.date:
         parse_date(payload.date)
-    total = add_water(habitflow.get_user(user_id), payload.ml, day=payload.date)
+    total = add_water(habitflow.get_user(user_id), payload.ml, day=payload.date or habitflow.today_key())
     habitflow.save_data(habitflow.data)
     return {"ok": True, "water_ml": total, "date": payload.date or habitflow.today_key()}
 
