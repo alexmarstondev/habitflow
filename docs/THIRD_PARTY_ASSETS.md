@@ -110,28 +110,23 @@ and the table is the accurate record.
 ## Radio music (CC BY 4.0)
 
 Bundled music for Zentra Radio (`frontend/public/audio/music/`), shipped with
-the app — no runtime hotlinking, no third-party streams. All 13 tracks are by
+the app — no runtime hotlinking, no third-party streams. All 37 tracks are by
 **Kevin MacLeod (incompetech.com)** under **CC BY 4.0** (commercial use
-allowed, attribution required — credited in the station panel, Focus › رادیوی
-۲۴ ساعته and Settings → درباره). Each file is trimmed to a ~110s excerpt with a
-3s fade-out and transcoded to ~112 kbps stereo MP3 with title/artist tags via
-`ffmpeg` (from the `imageio-ffmpeg` wheel — no system ffmpeg needed).
+allowed, attribution required — credited in the Audio Studio station cards and
+Now Playing dock, the bottom bar station panel, and Settings → درباره). They
+form 12 curated stations across six listening categories (Lo-fi, Deep Focus,
+Ambient, Electronic, Jazz, Relaxation), two stations per category; the registry
+lives in `frontend/src/lib/radio.ts`.
 
-| File | Title | Station | Source |
-|---|---|---|---|
-| `airport-lounge.mp3` | Airport Lounge | relaxed | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Airport%20Lounge.mp3) |
-| `bossa-antigua.mp3` | Bossa Antigua | relaxed | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3) |
-| `easy-lemon.mp3` | Easy Lemon | relaxed | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Easy%20Lemon.mp3) |
-| `carefree.mp3` | Carefree | bright | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3) |
-| `life-of-riley.mp3` | Life of Riley | bright | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Life%20of%20Riley.mp3) |
-| `sneaky-snitch.mp3` | Sneaky Snitch | bright | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sneaky%20Snitch.mp3) |
-| `electrodoodle.mp3` | Electrodoodle | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Electrodoodle.mp3) |
-| `rhinoceros.mp3` | Rhinoceros | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Rhinoceros.mp3) |
-| `severe-tire-damage.mp3` | Severe Tire Damage | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Severe%20Tire%20Damage.mp3) |
-| `blue-sizzle.mp3` | Blue Sizzle | night | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Blue%20Sizzle.mp3) |
-| `gymnopedie-no-2.mp3` | Gymnopedie No. 2 | dream | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gymnopedie%20No%202.mp3) |
-| `dreamy-flashback.mp3` | Dreamy Flashback | dream | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dreamy%20Flashback.mp3) |
-| `dream-culture.mp3` | Dream Culture | dream | [page](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dream%20Culture.mp3) |
+Every file ships as an excerpt — 100 seconds for the 24 tracks added in the
+Audio Studio step, ~110 seconds for the original 13 — with a 3-second
+fade-out, transcoded to stereo MP3 (96–112 kbps) with title/artist tags via
+`ffmpeg` (from the `imageio-ffmpeg` wheel — no system ffmpeg needed).
+The 24 newer source downloads are Incompetech's MP3s (`Gymnopedie No. 1` is
+served as `Gymnopedie No 1.mp3`).
+
+''' + "
+".join(table) + '''
 
 Official CC BY attribution text (shown in-app as links):
 

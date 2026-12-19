@@ -1,0 +1,101 @@
+/* StationArt — paint only. Every station scene is drawn from theme tokens
+   (the same rule ThemeArtwork follows), so the art follows all 19 themes and
+   the hex budget stays untouched. Geometry lives in StationArt.tsx. */
+
+.sa {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 24% 16%, color-mix(in srgb, var(--sa-tint, var(--accent)) 40%, transparent), transparent 56%),
+    radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--sa-hi, var(--accent-bright)) 26%, transparent), transparent 58%),
+    linear-gradient(155deg, color-mix(in srgb, var(--sa-tint, var(--accent)) 22%, var(--surface-2)), color-mix(in srgb, var(--bg) 58%, var(--surface)) 58%, color-mix(in srgb, var(--sa-hi, var(--accent-bright)) 24%, var(--surface)));
+}
+
+.sa svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The lamp / accent token is the scene's bright side — each station borrows
+   the semantic token that matches its mood, never a raw colour. */
+.sa-lofi-night,
+.sa-ambientdrift,
+.sa-electro-energy,
+.sa-synthnight {
+  --sa-tint: var(--info);
+  --sa-hi: var(--info);
+}
+
+.sa-electro-energy,
+.sa-synthnight {
+  --sa-warn: var(--danger);
+}
+
+.sa-jazz-lounge,
+.sa-jazz-after-hours,
+.sa-relax-morning,
+.sa-relax-evening {
+  --sa-tint: var(--warning);
+  --sa-hi: var(--warning);
+}
+
+.sa-deep-focus,
+.sa-study-piano,
+.sa-ambient-dream {
+  --sa-tint: var(--accent-bright);
+}
+
+.sa-soft {
+  fill: color-mix(in srgb, var(--sa-tint, var(--accent)) 30%, var(--surface));
+}
+
+.sa-shape {
+  fill: color-mix(in srgb, var(--ink) 22%, var(--surface));
+}
+
+.sa-glow {
+  fill: color-mix(in srgb, var(--sa-hi, var(--accent-bright)) 42%, transparent);
+}
+
+.sa-hi {
+  fill: var(--sa-hi, var(--accent-bright));
+}
+
+.sa-star {
+  fill: var(--ink);
+  opacity: 0.78;
+}
+
+.sa-cut {
+  fill: var(--sa-bg, var(--surface));
+}
+
+.sa-warn {
+  fill: var(--sa-warn, var(--warning));
+}
+
+.sa-line,
+.sa-line-hi,
+.sa-line-warn {
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sa-line {
+  stroke: color-mix(in srgb, var(--ink) 56%, var(--muted));
+}
+
+.sa-line-hi {
+  stroke: var(--sa-hi, var(--accent-bright));
+}
+
+.sa-line-warn {
+  stroke: var(--sa-warn, var(--warning));
+}

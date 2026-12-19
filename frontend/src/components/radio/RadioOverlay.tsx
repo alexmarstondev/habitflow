@@ -8,6 +8,7 @@ import {
   type RadioCommand,
 } from '../../lib/radio'
 import type { RadioStatePayload } from '../../lib/desktop'
+import { StationArt } from './StationArt'
 import './radio.css'
 
 /**
@@ -65,7 +66,7 @@ export function RadioOverlay() {
 
   return (
     <div className="ro-root" dir="rtl">
-      <span className="rp-art ro-art" aria-hidden="true">{station.mark}</span>
+      <span className="rp-art ro-art" aria-hidden="true"><StationArt id={station.art} /></span>
       <span className="ro-copy">
         <b>{station.title}</b>
         <small>{desktop ? line : 'پنجرهٔ شناور فقط در نسخهٔ دسکتاپ در دسترس است.'}</small>

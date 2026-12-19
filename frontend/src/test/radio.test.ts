@@ -1,15 +1,21 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import {
+  RADIO_CATEGORIES,
   RADIO_DEFAULT_STATION,
   RADIO_STATIONS,
   RADIO_STORAGE_DEFAULTS,
   RADIO_STORAGE_KEY,
+  categoryTitle,
   describeTrack,
   loadRadioPrefs,
   saveRadioPrefs,
   stationById,
+  stationsInCategory,
   trackAt,
 } from '../lib/radio'
+import { StationArt } from '../components/radio/StationArt'
 
 /**
  * The bundled files, listed by Vite (not node:fs — the app tsconfig is
@@ -24,6 +30,41 @@ describe('radio station registry', () => {
     const ids = RADIO_STATIONS.map((station) => station.id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const id of ids) expect(id).toMatch(/^[a-z0-9]+$/)
+  })
+
+  it('navigates six named categories, each with at least two stations', () => {
+    expect(RADIO_CATEGORIES).toHaveLength(6)
+    const ids = RADIO_CATEGORIES.map((category) => category.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const category of RADIO_CATEGORIES) {
+      expect(category.title.trim().length).toBeGreaterThan(1)
+      expect(categoryTitle(category.id)).toBe(category.title)
+      const members = stationsInCategory(category.id)
+      expect(members.length).toBeGreaterThanOrEqual(2)
+      for (const station of members) expect(station.category).toBe(category.id)
+    }
+    // Every station sits in one of the categories (nothing unreachable).
+    expect(RADIO_CATEGORIES.flatMap((category) => stationsInCategory(category.id))).toHaveLength(
+      RADIO_STATIONS.length,
+    )
+  })
+
+  it('gives every station its own artwork scene that actually exists', () => {
+    const arts = RADIO_STATIONS.map((station) => station.art)
+    expect(new Set(arts).size).toBe(arts.length)
+    for (const art of arts) {
+      expect(art).toMatch(/^[a-z0-9-]+$/)
+      // StationArt falls back to lofi-study for unknown keys, so a real scene
+      // is the one that paints the requested id's own class.
+      const html = renderToStaticMarkup(createElement(StationArt, { id: art }))
+      expect(html).toContain(`sa-${art}`)
+    }
+  })
+
+  it('builds each station as a real playlist and never reuses a track file', () => {
+    const files = RADIO_STATIONS.flatMap((station) => station.tracks.map((track) => track.src))
+    for (const station of RADIO_STATIONS) expect(station.tracks.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(files).size).toBe(files.length)
   })
 
   it('plays only bundled files — no remote hosts anywhere', () => {
@@ -95,8 +136,8 @@ describe('radio preferences', () => {
 
   it('round-trips saved preferences', () => {
     const storage = memoryStorage()
-    saveRadioPrefs({ stationId: 'night', volume: 0.25, muted: true, hidden: true }, storage)
-    expect(loadRadioPrefs(storage)).toEqual({ stationId: 'night', volume: 0.25, muted: true, hidden: true })
+    saveRadioPrefs({ stationId: 'lofinight', volume: 0.25, muted: true, hidden: true }, storage)
+    expect(loadRadioPrefs(storage)).toEqual({ stationId: 'lofinight', volume: 0.25, muted: true, hidden: true })
     expect(storage.map.has(RADIO_STORAGE_KEY)).toBe(true)
   })
 
@@ -110,9 +151,9 @@ describe('radio preferences', () => {
     // Out-of-range volume clamps into 0..1; unknown station/muted/hidden fall back.
     expect(loadRadioPrefs(bogus)).toEqual({ ...RADIO_STORAGE_DEFAULTS, volume: 1 })
 
-    const clamped = { getItem: () => JSON.stringify({ stationId: 'night', volume: -3 }) }
+    const clamped = { getItem: () => JSON.stringify({ stationId: 'lofinight', volume: -3 }) }
     expect(loadRadioPrefs(clamped).volume).toBe(0)
-    expect(loadRadioPrefs(clamped).stationId).toBe('night')
+    expect(loadRadioPrefs(clamped).stationId).toBe('lofinight')
   })
 })
 

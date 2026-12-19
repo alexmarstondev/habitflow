@@ -40,7 +40,6 @@ import { Toast } from '../components/ui/Toast'
 import { useToast } from '../components/ui/useToast'
 import { useConfirm } from '../components/ui/ConfirmDialog'
 import { Modal } from '../components/ui/Modal'
-import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { DailyReportDialog } from '../components/DailyReportDialog'
 import { RadioSection } from '../components/radio/RadioSection'
 import { StudyDistribution } from './focus/StudyDistribution'
@@ -86,20 +85,15 @@ const SOUNDS: (Omit<SoundTrack, 'isFavorite'> & { id: SoundKey; icon: LucideIcon
   { id: 'fire', name: 'آتش', category: 'fireplace', url: '/audio/fire.mp3', icon: Flame },
 ]
 
-/** Phase 19 ambience groups. `SoundCategory` stays the internal contract; these
- *  are the four choices a listener actually makes between. */
-type SoundFilter = 'all' | 'nature' | 'indoor' | 'noise'
-const SOUND_FILTERS: { value: SoundFilter; label: string }[] = [
-  { value: 'all', label: 'همه' },
-  { value: 'nature', label: 'طبیعت' },
-  { value: 'indoor', label: 'فضای داخلی' },
-  { value: 'noise', label: 'نویز' },
+/** The ambience library, grouped by where a sound comes from — the three
+ *  choices a listener actually makes between. Groups are shown together as
+ *  labelled racks so nothing hides behind a filter tab. */
+type AmbienceGroup = { id: 'nature' | 'indoor' | 'noise'; title: string; hint: string; keys: SoundKey[] }
+const AMBIENCE_GROUPS: AmbienceGroup[] = [
+  { id: 'nature', title: 'طبیعت', hint: 'باران، جنگل و اقیانوس', keys: ['rain', 'forest', 'ocean'] },
+  { id: 'indoor', title: 'فضای داخلی', hint: 'کافه، کتابخانه، اتاق مطالعه و آتش', keys: ['cafe', 'library', 'keyboard', 'fire'] },
+  { id: 'noise', title: 'نویز', hint: 'نویز قهوه‌ای و نویز سفید', keys: ['brown', 'white'] },
 ]
-const SOUND_GROUPS: Record<Exclude<SoundFilter, 'all'>, SoundKey[]> = {
-  nature: ['rain', 'forest', 'ocean'],
-  indoor: ['cafe', 'fire', 'library', 'keyboard'],
-  noise: ['brown', 'white'],
-}
 
 type StudyDraft = {
   sessionName?: string
@@ -211,10 +205,6 @@ export default function FocusPage() {
   const [dailyReportOpen, setDailyReportOpen] = useState(false)
 
   const [sound, setSound] = useState<SoundKey | null>(null)
-  const [soundFilter, setSoundFilter] = useState<SoundFilter>('all')
-  const visibleSounds = soundFilter === 'all'
-    ? SOUNDS
-    : SOUND_GROUPS[soundFilter].map((key) => SOUNDS.find((s) => s.id === key)!).filter(Boolean)
   const [trackVolumes, setTrackVolumes] = useState<Record<string, number>>(() => loadTrackVolumes())
   const [favorites, setFavorites] = useState<string[]>(() => loadFavorites())
   const [loops, setLoops] = useState<Record<string, boolean>>(() => loadLoops())
@@ -1254,64 +1244,86 @@ const intent = sessionName.trim() || subject.trim() || objective.trim() || label
             anything) is playing right now. */}
         <details className="fs-details" open={soundOpen}>
           <summary className="fs-head" onClick={(event) => { event.preventDefault(); setSoundOpen((open) => !open) }}>
-            <Waves size={16} /> <b>محیط صوتی</b>
+            <span className="fs-head-icon" aria-hidden="true"><Waves size={16} /></span>
+            <b>محیط صوتی</b>
+            <small className="fs-head-sub">استودیوی صدا</small>
             <small className="fs-state">{sound ? SOUNDS.find((track) => track.id === sound)?.name : 'بی‌صدا'}</small>
           </summary>
-        {/* The 24/7 radios belong to the soundscape: same ear, same panel —
-            tiles for generated ambience below, live stations above. */}
-        <RadioSection />
-        {/* Phase 19 asks for a category-filterable ambience grid. Nine tracks in
-            one flat list is a wall to scan, so they are grouped by what a listener
-            is actually choosing between rather than by the internal enum. */}
-        <SegmentedControl
-          className="fs-filter"
-          label="دستهٔ صدا"
-          value={soundFilter}
-          onChange={setSoundFilter}
-          options={SOUND_FILTERS}
-        />
-        <div className="fs-grid">
-          {visibleSounds.map((s) => {
-            const Icon = s.icon
-            const isFav = favorites.includes(s.id)
-            const loopOn = loops[s.id] !== false
-            const isActive = sound === s.id
-            return (
-              <div key={s.id} className={`fs-tile${isActive ? ' active' : ''}${isFav ? ' is-fav' : ''}`}>
-                <div className="fs-tile-actions">
-                  <button type="button" className={`fs-fav${isFav ? ' on' : ''}`} aria-pressed={isFav}
-                    aria-label={`علاقه‌مندی ${s.name}`} title="علاقه‌مندی"
-                    onClick={() => toggleFavorite(s.id)}>
-                    <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
-                  </button>
-                  <button type="button" className={`fs-loop${loopOn ? ' on' : ''}`} aria-pressed={loopOn}
-                    aria-label={`تکرار ${s.name}`} title="تکرار پخش"
-                    onClick={() => toggleLoop(s.id)}>
-                    <Repeat size={14} />
-                  </button>
+        {/* Two separate racks, never one mixed control wall: radio discovery
+            and station playback on one side, the ambience mixer on the other.
+            Each has its own volume and neither stops the other. */}
+        <div className="studio-grid">
+          <RadioSection />
+          <section className="studio-ambience" aria-label="صداهای محیطی">
+            <header className="amb-head">
+              <span className="amb-head-icon" aria-hidden="true"><Waves size={15} /></span>
+              <span className="amb-head-copy">
+                <b>صداهای محیطی</b>
+                <small>کنار رادیو پخش می‌شوند؛ هر صدا تکرار و میزان صدای مستقل دارد</small>
+              </span>
+              <span className={`amb-state${sound ? ' on' : ''}`}>
+                {sound ? SOUNDS.find((track) => track.id === sound)?.name : 'بی‌صدا'}
+              </span>
+            </header>
+            {AMBIENCE_GROUPS.map((group) => (
+              <div key={group.id} className="amb-group">
+                <div className="amb-group-head">
+                  <b>{group.title}</b>
+                  <small>{group.hint}</small>
                 </div>
-                <button type="button" className="fs-tile-main" onClick={() => void toggleSound(s.id)}>
-                  <Icon size={18} />
-                  <span>{s.name}</span>
-                  {isActive && <span className="fs-eq"><i /><i /><i /></span>}
-                </button>
+                <div className={`fs-grid amb-grid amb-${group.id}`}>
+                  {group.keys.map((key) => {
+                    const s = SOUNDS.find((entry) => entry.id === key)!
+                    const Icon = s.icon
+                    const isFav = favorites.includes(key)
+                    const loopOn = loops[key] !== false
+                    const isActive = sound === key
+                    return (
+                      <div key={key} className={`fs-tile${isActive ? ' active' : ''}${isFav ? ' is-fav' : ''}`}>
+                        <div className="fs-tile-actions">
+                          <button type="button" className={`fs-fav${isFav ? ' on' : ''}`} aria-pressed={isFav}
+                            aria-label={`علاقه‌مندی ${s.name}`} title="علاقه‌مندی"
+                            onClick={() => toggleFavorite(key)}>
+                            <Star size={14} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
+                          </button>
+                          <button type="button" className={`fs-loop${loopOn ? ' on' : ''}`} aria-pressed={loopOn}
+                            aria-label={`تکرار ${s.name}`} title="تکرار پخش"
+                            onClick={() => toggleLoop(key)}>
+                            <Repeat size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                        <button type="button" className="fs-tile-main" aria-pressed={isActive} onClick={() => void toggleSound(key)}>
+                          <span className="fs-tile-icon" aria-hidden="true"><Icon size={18} /></span>
+                          <span className="fs-tile-name">{s.name}</span>
+                          {isActive && <span className="fs-eq" aria-hidden="true"><i /><i /><i /></span>}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
-            )
-          })}
-        </div>
-        <div className="fs-volume">
-          <button className="fs-mute" onClick={() => applyMute(!muted)} aria-label="بی‌صدا">
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
-          <Slider
-            className="focus-volume-slider"
-            value={muted ? 0 : activeVolume}
-            min={0}
-            max={1}
-            step={0.01}
-            onChange={applyVolume}
-            label={sound ? `میزان صدا — ${SOUNDS.find((t) => t.id === sound)?.name ?? ''}` : 'میزان صدا'}
-          />
+            ))}
+            <div className="fs-volume amb-volume">
+              <button
+                type="button"
+                className={`fs-mute${muted ? ' on' : ''}`}
+                onClick={() => applyMute(!muted)}
+                aria-label={muted ? 'روشن کردن صدای محیط' : 'بی‌صدا کردن صدای محیط'}
+                aria-pressed={muted}
+              >
+                {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+              </button>
+              <Slider
+                className="focus-volume-slider"
+                value={muted ? 0 : activeVolume}
+                min={0}
+                max={1}
+                step={0.01}
+                onChange={applyVolume}
+                label={sound ? `میزان صدای محیط — ${SOUNDS.find((t) => t.id === sound)?.name ?? ''}` : 'میزان صدای محیط'}
+              />
+            </div>
+          </section>
         </div>
         {/* Set-once preferences live behind a native disclosure: the left rail
             stays a player, not a control panel. */}

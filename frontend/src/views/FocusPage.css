@@ -180,25 +180,8 @@
 .focus-soundscape{display:grid;gap: var(--sp-12);padding: var(--sp-18) var(--sp-20);align-content:start;border-radius:var(--radius-lg)}
 .fs-head{display:flex;align-items:center;gap: var(--sp-8);font-size: var(--font-size-body);color:var(--ink)}
 .fs-head b{font-family:var(--font-display)}
-/* 24/7 radio, part of the soundscape panel. */
-.fs-radio{display:grid;gap: var(--sp-8);padding-bottom: var(--sp-10);border-bottom:1px solid var(--line-soft)}
-.fs-radio-head{display:flex;align-items:center;gap: var(--sp-6);color:var(--ink);font-size: var(--font-size-caption);font-weight:700}
-.fs-radio-head svg{color:var(--accent-bright)}
-.fs-radio-stations{display:flex;flex-wrap:wrap;gap: 6px}
-.fs-radio-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-pill);font-size: var(--font-size-micro-10);font-weight:700;cursor:pointer;transition:color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard)}
-.fs-radio-chip:hover{color:var(--ink);border-color:color-mix(in srgb, var(--accent) 45%, var(--line))}
-.fs-radio-chip.active{color:var(--ink);background:color-mix(in srgb, var(--accent) 14%, var(--surface-2));border-color:color-mix(in srgb, var(--accent-bright) 60%, transparent)}
-.fs-radio-mark{font-size: var(--font-size-micro-10);line-height:1}
-.fs-radio-bar{display:flex;align-items:center;gap: var(--sp-8);padding: 6px 8px;background:var(--surface-2);border:1px solid var(--line);border-radius: var(--radius-sm)}
-.fs-radio-bar .rp-play{width:34px;height:34px;flex:none}
-.fs-radio-copy{display:grid;gap:1px;flex:1;min-width:0}
-.fs-radio-copy b{color:var(--ink);font-size: var(--font-size-caption);font-weight:800}
-.fs-radio-copy small{color:var(--muted);font-size: var(--font-size-micro-9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Full-width rack: nine ambience tiles read as one soundboard row. auto-fit
-   keeps a filtered subset (2–4 tiles) stretched across the panel instead of
-   leaving the grid's empty columns behind. */
-.fs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap: var(--sp-8)}
-@media (min-width:1181px){.fs-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}}
+/* Full-width ambience rack: rows read as a mixer, one sound per line. */
+.fs-grid{display:grid;grid-template-columns:1fr;gap: var(--sp-6)}
 .fs-tile{
   /* Grid rather than an absolutely-positioned action strip: the strip sat on top
      of .fs-tile-main and left only a 17.9px sliver of it clickable (Lighthouse
@@ -527,3 +510,78 @@
 .scene-thumb.is-active .scene-thumb-label{color:var(--ink);font-weight:700}
 /* Thumbnails are previews: the scene's own loops stay frozen here. */
 .scene-strip *{animation:none!important}
+
+
+/* ============================================================
+   Audio Studio — shell + ambience rack.
+   The radio half lives in components/radio/radio.css; this half
+   only owns the shared shell and the grouped ambience mixer.
+   ============================================================ */
+.focus-soundscape{padding:var(--sp-18)}
+.fs-head-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));border:1px solid color-mix(in srgb,var(--accent) 26%,var(--line));border-radius:10px}
+.fs-head-sub{color:var(--muted);font-size:var(--font-size-micro-10);font-weight:600}
+.fs-details{gap:var(--sp-12)}
+
+.studio-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,.92fr);gap:var(--sp-16);align-items:stretch}
+@media (max-width:1100px){.studio-grid{grid-template-columns:1fr}}
+
+.studio-ambience{
+  display:grid;gap:var(--sp-12);align-content:start;min-width:0;padding:var(--sp-18);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--surface) 72%,var(--surface-2)),var(--surface-2));
+  border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);
+}
+.amb-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--sp-10)}
+.amb-head-icon{display:grid;place-items:center;width:34px;height:34px;color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:11px}
+.amb-head-copy{display:grid;gap:2px;min-width:0}
+.amb-head-copy b{color:var(--ink);font-family:var(--font-display);font-size:var(--font-size-body-plus);font-weight:800;letter-spacing:-.01em}
+.amb-head-copy small{color:var(--muted);font-size:var(--font-size-micro-10);line-height:1.6}
+.amb-state{padding:4px 9px;color:var(--muted);background:color-mix(in srgb,var(--surface) 55%,var(--surface-2));border:1px solid var(--line-soft,var(--line));border-radius:var(--radius-pill);font-size:var(--font-size-micro-9);font-weight:700;white-space:nowrap}
+.amb-state.on{color:var(--on-accent,var(--ink));background:linear-gradient(135deg,var(--accent),var(--accent-bright));border-color:transparent;box-shadow:0 8px 18px -10px var(--accent-glow)}
+
+.amb-group{display:grid;gap:6px}
+.amb-group + .amb-group{padding-top:var(--sp-12);border-top:1px solid var(--line-soft,var(--line))}
+.amb-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.amb-group-head b{color:var(--ink);font-size:var(--font-size-caption);font-weight:800}
+.amb-group-head small{color:var(--muted);font-size:var(--font-size-micro-9);line-height:1.5;text-align:end}
+
+/* The grouped tiles are horizontal mixer rows: one sound per line, full width. */
+.amb-grid{display:grid !important;grid-template-columns:1fr !important;gap:var(--sp-6) !important}
+.fs-tile{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;
+  padding:4px 6px;overflow:visible;border-radius:12px;
+  background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--line-soft,var(--line));
+}
+.fs-tile:hover{transform:none;box-shadow:none;border-color:color-mix(in srgb,var(--accent) 38%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.fs-tile.active{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent-bright) 52%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-bright) 26%,transparent)}
+.fs-tile-actions{grid-column:2;grid-row:1;display:flex;align-items:center;gap:2px;z-index:2;opacity:.8;pointer-events:auto;transition:opacity var(--motion-fast) var(--ease-standard)}
+.fs-tile:hover .fs-tile-actions,.fs-tile:focus-within .fs-tile-actions{opacity:1}
+.fs-tile-main{
+  grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:flex-start;gap:8px;
+  width:100%;min-height:40px;padding:4px 2px;color:inherit;background:none;border:0;
+  font:inherit;text-align:start;cursor:pointer;
+}
+.fs-tile-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;color:var(--accent-bright);background:color-mix(in srgb,var(--accent) 11%,var(--surface-2));border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line));border-radius:9px;transition:color var(--motion-fast) var(--ease-standard),background-color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
+.fs-tile:hover .fs-tile-icon{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.fs-tile.active .fs-tile-icon{color:var(--on-accent,var(--ink));background:linear-gradient(135deg,var(--accent),var(--accent-bright));border-color:transparent}
+.fs-tile-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--font-size-caption);font-weight:650}
+.fs-tile:hover .fs-tile-name,.fs-tile.active .fs-tile-name{color:var(--ink)}
+.fs-tile.active .fs-tile-name{font-weight:800}
+.fs-tile .fs-eq{position:static;inset:auto;height:12px;margin-inline-start:auto}
+.fs-tile-actions .fs-fav,.fs-tile-actions .fs-loop{width:28px;height:28px;border-radius:8px}
+@media (pointer:coarse){.fs-tile-actions .fs-fav,.fs-tile-actions .fs-loop{width:34px;height:34px}.fs-fav::after,.fs-loop::after{display:none}}
+
+.amb-volume{display:flex;align-items:flex-end;gap:8px;padding-top:var(--sp-12);border-top:1px solid var(--line-soft,var(--line))}
+.amb-volume .fs-mute{width:34px;height:34px;color:var(--muted);background:color-mix(in srgb,var(--surface) 60%,var(--surface-2));border:1px solid var(--line);border-radius:10px}
+.amb-volume .fs-mute:hover{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.amb-volume .fs-mute.on{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 42%,var(--line))}
+.amb-volume .slider{flex:1;min-width:0}
+.amb-volume .slider-input{width:100%}
+
+@media (max-width:560px){
+  .focus-soundscape{padding:var(--sp-14)}
+  .studio-grid{gap:var(--sp-12)}
+  .audio-radio,.studio-ambience{padding:var(--sp-14)}
+}
+html[data-motion='reduced'] .fs-tile-icon,
+html[data-motion='reduced'] .fs-tile-actions{transition:none}
+

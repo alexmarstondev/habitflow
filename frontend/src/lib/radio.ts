@@ -7,6 +7,8 @@
  * design proxied SomaFM through our backend — their TOS now forbids exactly
  * that (research + decision in docs/RADIO_RESEARCH.md) — so the proxy is gone
  * and playback is a plain <audio> element cycling each station's playlist.
+ * Lofi Girl is not licensed for in-app use either (same research file), so
+ * the Lo-fi stations below are curated from the licensed catalogue instead.
  *
  * Design rules for this module:
  *  - Pure + testable: no DOM access except localStorage through safe guards.
@@ -22,9 +24,35 @@ export type RadioTrack = NowPlayingTrack & {
   src: string
 }
 
+/** The six listening categories the Audio Studio navigates by. */
+export type RadioCategoryId = 'lofi' | 'focus' | 'ambient' | 'electronic' | 'jazz' | 'relax'
+
+export type RadioCategory = {
+  id: RadioCategoryId
+  /** User-facing Persian category name. */
+  title: string
+}
+
+export const RADIO_CATEGORIES: RadioCategory[] = [
+  { id: 'lofi', title: 'لو-فای' },
+  { id: 'focus', title: 'تمرکز عمیق' },
+  { id: 'ambient', title: 'امبینت' },
+  { id: 'electronic', title: 'الکترونیک' },
+  { id: 'jazz', title: 'جاز' },
+  { id: 'relax', title: 'آرامش' },
+]
+
 export type RadioStation = {
   /** ASCII id — the persisted preference and the playlist key. */
   id: string
+  /** Listening category — grouping for the Audio Studio navigation. */
+  category: RadioCategoryId
+  /**
+   * Artwork scene key (see components/radio/StationArt.tsx). Kept separate
+   * from `id` so the card, the Now Playing row and the bottom bar all draw the
+   * same identity without importing the station module there.
+   */
+  art: string
   /** User-facing Persian name. */
   title: string
   /** Persian mood/genre label. */
@@ -32,8 +60,8 @@ export type RadioStation = {
   /** Persian one-line description. */
   description: string
   /**
-   * Station glyph. Typographic marks only — never pictographic emoji,
-   * which the UI-invariant suite (rightly) reserves for content, not chrome.
+   * Typographic fallback mark — never pictographic emoji, which the
+   * UI-invariant suite (rightly) reserves for content, not chrome.
    */
   mark: string
   /** Ordered playlist; playback wraps through it forever. */
@@ -47,13 +75,133 @@ const track = (file: string, title: string): RadioTrack => ({
   artist: 'Kevin MacLeod',
 })
 
+/**
+ * Twelve curated stations, two per category. Every station is built from
+ * tracks whose actual feel/instrumentation (Incompetech catalogue metadata)
+ * matches the label — no station is padded to inflate the count.
+ */
 export const RADIO_STATIONS: RadioStation[] = [
   {
-    id: 'relaxed',
-    title: 'آرام',
-    genre: 'ریلکس',
-    mark: '≈',
-    description: 'پیانوی برقی و گیتار سبک؛ موسیقی‌ای که حواست را پرت نمی‌کند.',
+    id: 'lofistudy',
+    category: 'lofi',
+    art: 'lofi-study',
+    title: 'لو-فای مطالعه',
+    genre: 'لو-فای · ۱۰۰ بیت',
+    mark: '◐',
+    description: 'بیت‌های گرم و آرام برای خواندن، نوشتن و مرور.',
+    tracks: [
+      track('chill-wave', 'Chill Wave'),
+      track('late-night-radio', 'Late Night Radio'),
+      track('dream-catcher', 'Dream Catcher'),
+    ],
+  },
+  {
+    id: 'lofinight',
+    category: 'lofi',
+    art: 'lofi-night',
+    title: 'شب‌های لو-فای',
+    genre: 'چیل‌اوت شبانه',
+    mark: '☾',
+    description: 'سینث‌های خواب‌آلود و ریتم کند برای شب‌های دیروقت.',
+    tracks: [
+      track('soporific', 'Soporific'),
+      track('limit-70', 'Limit 70'),
+      track('hypnothis', 'Hypnothis'),
+    ],
+  },
+  {
+    id: 'deepfocus',
+    category: 'focus',
+    art: 'deep-focus',
+    title: 'تمرکز عمیق',
+    genre: 'الکترونیک بی‌کلام',
+    mark: '◎',
+    description: 'پدهای آرام و ریتم ثابت؛ حواس‌پرتی را خاموش می‌کند.',
+    tracks: [
+      track('deliberate-thought', 'Deliberate Thought'),
+      track('immersed', 'Immersed'),
+      track('floating-cities', 'Floating Cities'),
+    ],
+  },
+  {
+    id: 'studypiano',
+    category: 'focus',
+    art: 'study-piano',
+    title: 'پیانوی مطالعه',
+    genre: 'پیانوی تنها',
+    mark: '♩',
+    description: 'پیانوی بی‌شتاب برای ساعت‌های طولانی مطالعه.',
+    tracks: [
+      track('meditation-impromptu-01', 'Meditation Impromptu 01'),
+      track('gymnopedie-no-2', 'Gymnopedie No. 2'),
+      track('gymnopedie-no-1', 'Gymnopedie No. 1'),
+    ],
+  },
+  {
+    id: 'ambientdrift',
+    category: 'ambient',
+    art: 'ambient-drift',
+    title: 'شناوری در فضا',
+    genre: 'امبینت فضایی',
+    mark: '≋',
+    description: 'پدهای کشیده و بی‌وزن؛ مثل شناور بودن در مدار.',
+    tracks: [
+      track('jellyfish-in-space', 'Jellyfish in Space'),
+      track('soaring', 'Soaring'),
+      track('infinite-perspective', 'Infinite Perspective'),
+    ],
+  },
+  {
+    id: 'ambientdream',
+    category: 'ambient',
+    art: 'ambient-dream',
+    title: 'رؤیای امبینت',
+    genre: 'امبینت رؤیایی',
+    mark: '✧',
+    description: 'لایه‌های نرم و هارپ برای غرق شدن در رؤیا.',
+    tracks: [
+      track('dreamy-flashback', 'Dreamy Flashback'),
+      track('silver-blue-light', 'Silver Blue Light'),
+      track('numinous-shine', 'Numinous Shine'),
+    ],
+  },
+  {
+    id: 'electroenergy',
+    category: 'electronic',
+    art: 'electro-energy',
+    title: 'الکترونیک پرانرژی',
+    genre: 'سینث‌پاپ · پرانرژی',
+    mark: '⌁',
+    description: 'سینث‌های تند و ریتم‌های پرانرژی برای کدنویسی شبانه.',
+    tracks: [
+      track('electrodoodle', 'Electrodoodle'),
+      track('neon-laser-horizon', 'Neon Laser Horizon'),
+      track('digital-lemonade', 'Digital Lemonade'),
+      track('laser-groove', 'Laser Groove'),
+    ],
+  },
+  {
+    id: 'synthnight',
+    category: 'electronic',
+    art: 'synth-night',
+    title: 'سینت‌ویو شب',
+    genre: 'سایبر و سینت‌ویو',
+    mark: '▲',
+    description: 'باس‌لاین‌های تیره و پدهای نئونی با حال‌وهوای دههٔ هشتاد.',
+    tracks: [
+      track('rhinoceros', 'Rhinoceros'),
+      track('severe-tire-damage', 'Severe Tire Damage'),
+      track('blue-sizzle', 'Blue Sizzle'),
+    ],
+  },
+  {
+    id: 'jazzlounge',
+    category: 'jazz',
+    art: 'jazz-lounge',
+    title: 'لانژ جاز',
+    genre: 'جاز نرم · کافه',
+    mark: '✦',
+    description: 'پیانوی لانژ، ویبرافون و بوسانووا؛ موسیقی‌ای که حواست را پرت نمی‌کند.',
     tracks: [
       track('airport-lounge', 'Airport Lounge'),
       track('bossa-antigua', 'Bossa Antigua'),
@@ -61,11 +209,27 @@ export const RADIO_STATIONS: RadioStation[] = [
     ],
   },
   {
-    id: 'bright',
-    title: 'شاد',
-    genre: 'آپ‌بیت',
-    mark: '✦',
-    description: 'یوکلیلی، زنگوله و ملودی‌های بازیگوش برای روحیهٔ خوب.',
+    id: 'jazzafterhours',
+    category: 'jazz',
+    art: 'jazz-after-hours',
+    title: 'جاز بعد از کار',
+    genre: 'جاز شبانه',
+    mark: '♫',
+    description: 'ساکسوفون و پیانوی بارِ دیروقت برای شب‌های آرام.',
+    tracks: [
+      track('night-in-venice', 'Night in Venice'),
+      track('jazz-brunch', 'Jazz Brunch'),
+      track('cool-vibes', 'Cool Vibes'),
+    ],
+  },
+  {
+    id: 'relaxmorning',
+    category: 'relax',
+    art: 'relax-morning',
+    title: 'صبح روشن',
+    genre: 'آکوستیک · شاد',
+    mark: '☀',
+    description: 'گیتار، یوکلیلی و ملودی‌های بازیگوش برای شروع سرحال روز.',
     tracks: [
       track('carefree', 'Carefree'),
       track('life-of-riley', 'Life of Riley'),
@@ -73,34 +237,33 @@ export const RADIO_STATIONS: RadioStation[] = [
     ],
   },
   {
-    id: 'night',
-    title: 'شب',
-    genre: 'الکترونیک',
-    mark: '☾',
-    description: 'سینث‌پاپ، دان‌تیمپو و پدهای تیره؛ برای شب‌های کدنویسی.',
+    id: 'relaxevening',
+    category: 'relax',
+    art: 'relax-evening',
+    title: 'غروب آرام',
+    genre: 'پیانو و امواج',
+    mark: '☽',
+    description: 'ملودی‌های نرم پایان روز برای رها کردن ذهن.',
     tracks: [
-      track('electrodoodle', 'Electrodoodle'),
-      track('rhinoceros', 'Rhinoceros'),
-      track('severe-tire-damage', 'Severe Tire Damage'),
-      track('blue-sizzle', 'Blue Sizzle'),
-    ],
-  },
-  {
-    id: 'dream',
-    title: 'رؤیا',
-    genre: 'رویایی',
-    mark: '✧',
-    description: 'پیانوی نرم و هارپِ رؤیایی؛ برای غرق شدن در کار.',
-    tracks: [
-      track('gymnopedie-no-2', 'Gymnopedie No. 2'),
-      track('dreamy-flashback', 'Dreamy Flashback'),
       track('dream-culture', 'Dream Culture'),
+      track('sincerely', 'Sincerely'),
+      track('enchanted-journey', 'Enchanted Journey'),
     ],
   },
 ]
 
 // Guard against a broken edit: the default must be one of the stations above.
-export const RADIO_DEFAULT_STATION = 'relaxed'
+export const RADIO_DEFAULT_STATION = 'lofistudy'
+
+/** Stations inside a category, in registry order. */
+export function stationsInCategory(category: RadioCategoryId): RadioStation[] {
+  return RADIO_STATIONS.filter((station) => station.category === category)
+}
+
+/** The category label for an id (falls back to the raw id). */
+export function categoryTitle(category: RadioCategoryId): string {
+  return RADIO_CATEGORIES.find((item) => item.id === category)?.title ?? category
+}
 
 export type RadioPrefs = {
   stationId: string
@@ -188,6 +351,16 @@ export type RadioStateEventDetail = {
   playing: boolean
   track: NowPlayingTrack | null
   loading: boolean
+  /** Radio's own volume (0..1) — independent from the ambience volume. */
+  volume?: number
+  muted?: boolean
+  /** Playback failure message, when the bar has one to show. */
+  error?: string | null
+  /** Position inside the station's playlist (wrapped, 0-based). */
+  trackIndex?: number
+  /** Seconds into the current track and the track's full length. */
+  time?: number
+  duration?: number
 }
 
 export const RADIO_STATE_EVENT = 'zentra:radio:state'
@@ -197,7 +370,17 @@ export type RadioCommand =
   | { type: 'toggle' }
   | { type: 'play'; stationId?: string }
   | { type: 'pause' }
+  /** Move to the next station (bottom bar / overlay). */
   | { type: 'next' }
+  /** Move to the previous station. */
+  | { type: 'prev' }
+  /** Advance inside the current station's playlist. */
+  | { type: 'skip-track'; step: 1 | -1 }
+  /** Jump to a specific track in a station's playlist. */
+  | { type: 'play-track'; stationId?: string; index: number }
+  /** Radio volume only — never touches the ambience soundscape. */
+  | { type: 'volume'; volume: number }
+  | { type: 'mute' }
   /** Ask the player to re-broadcast its current state (for late subscribers). */
   | { type: 'status' }
 
