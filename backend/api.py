@@ -1982,11 +1982,16 @@ def get_friends(
     that lists other people's friendships.
     """
     from .services import friends as friends_service
+    from .services import kudos as kudos_service
 
     uid = require_registered_user(user_id, authorization, session_token)
     buckets = friends_service.lists(habitflow.data, uid)
+    friends = _friend_rows(buckets["friends"])
+    cheered = kudos_service.sent_today(habitflow.data, uid, habitflow.today_key())
+    for row in friends:
+        row["kudos_sent"] = row["user_id"] in cheered
     return {
-        "friends": _friend_rows(buckets["friends"]),
+        "friends": friends,
         "incoming": _friend_rows(buckets["incoming"]),
         "outgoing": _friend_rows(buckets["outgoing"]),
     }
@@ -2093,6 +2098,56 @@ def delete_friend(
         raise HTTPException(status_code=404, detail="چنین رابطه‌ای بین شما دو نفر وجود ندارد.")
     habitflow.save_data(habitflow.data)
     return {"status": outcome}
+
+
+@app.post("/api/friends/{target_uid}/kudos")
+def post_friend_kudos(
+    target_uid: str,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Send one friend a daily kudos — delivered as an in-app notification.
+
+    Only accepted friends can be cheered; the same pair is limited to once per
+    day (Tehran day boundary), and the notification carries the recipient's
+    real check-in streak when they have one.
+    """
+    from .services import friends as friends_service
+    from .services import kudos as kudos_service
+    from .services.personal_os import add_notification
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    target = target_uid.strip()
+    if target == str(uid):
+        raise HTTPException(status_code=400, detail="نمی‌توانی به خودت آفرین بگویی.")
+    users = habitflow.data.get("users") or {}
+    target_user = users.get(target)
+    if not isinstance(target_user, dict) or habitflow.is_deleted_account(target_user) or target_user.get("guest") is True:
+        raise HTTPException(status_code=404, detail="چنین کاربری پیدا نشد.")
+    if not friends_service.are_friends(habitflow.data, uid, target):
+        raise HTTPException(status_code=403, detail="فقط به دوستانت می‌توانی آفرین بگویی.")
+
+    outcome = kudos_service.record(habitflow.data, uid, target, today=habitflow.today_key())
+    if outcome == "already":
+        return {"status": "already"}
+
+    sender_user = users.get(str(uid)) if isinstance(users.get(str(uid)), dict) else {}
+    sender_name = habitflow.resolved_display_name(sender_user) or "یک دوست"
+    streak = int(target_user.get("checkin_streak_current", 0) or 0)
+    text = (
+        f"{streak} روز پشت‌سرهم — ادامه بده!"
+        if streak > 0 else
+        "یک تشویق کوچک برای ادامهٔ امروز."
+    )
+    add_notification(
+        target_user,
+        kind="kudos",
+        title=f"{sender_name} بهت آفرین گفت",
+        text=text,
+    )
+    habitflow.save_data(habitflow.data)
+    return {"status": "sent"}
 
 
 def _invite_host_or_404(code: str) -> str:

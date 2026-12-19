@@ -540,6 +540,8 @@ export type FriendUser = {
   streak: number
   /** Present on search results only: how this account stands with the viewer. */
   relation?: 'friend' | 'outgoing' | 'incoming' | 'none'
+  /** Present on accepted friends in GET /api/friends: today's kudos already sent. */
+  kudos_sent?: boolean
 }
 
 export type FriendsResponse = {
@@ -564,6 +566,11 @@ export const respondFriendRequest = (userId: string, accept: boolean) =>
 
 export const removeFriend = (userId: string) =>
   request<{ status: 'removed' | 'dropped' }>(`/api/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' })
+
+/** One-tap daily encouragement to a friend — delivered to their notification centre. */
+export const sendKudos = (userId: string) =>
+  request<{ status: 'sent' | 'already' }>(
+    `/api/friends/${encodeURIComponent(userId)}/kudos`, { method: 'POST' })
 
 /** Get-or-create the caller's invite code; rotate=true invalidates the old link. */
 export const createFriendInvite = (rotate = false) =>

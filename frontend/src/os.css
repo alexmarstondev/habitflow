@@ -348,6 +348,9 @@
 .friend-list{display:grid;gap: var(--sp-8)}
 .friend-list .listrow{background:transparent}
 .friend-list .listrow .btn{flex:none}
+.friend-list .friend-actions{display:inline-flex;align-items:center;gap: var(--sp-4);flex:none}
+.friend-kudos:not(:disabled){color:var(--accent)}
+.friend-kudos:disabled{color:var(--muted)}
 .conn-form input{flex:1;padding: var(--sp-8) var(--sp-12);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;font-size: var(--font-size-label);direction:ltr}
 .conn-form button{display:inline-flex;align-items:center;gap: var(--sp-6);padding: var(--sp-8) var(--sp-14);color:var(--on-accent);background:linear-gradient(135deg,var(--accent),var(--accent-bright));border:0;border-radius:9px;font-size: var(--font-size-caption);cursor:pointer}
 .conn-snapshot{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap: var(--sp-8)}
@@ -590,6 +593,9 @@
   .wr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .bar-chart{height:180px}
   .section-label{font-size: var(--font-size-micro);letter-spacing:.8px}
+  /* Friend rows: two actions can't share the name line at narrow widths. */
+  .friend-list .friend-row{flex-wrap:wrap}
+  .friend-list .friend-actions{width:100%;justify-content:flex-end;margin-top: var(--sp-4)}
 }
 
 @media (max-width:420px){

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Copy, Link2, RefreshCw, Search, UserPlus, Users, X } from 'lucide-react'
+import { Check, Copy, Heart, Link2, RefreshCw, Search, UserPlus, Users, X } from 'lucide-react'
 import {
-  apiErrorMessage, createFriendInvite, getFriends, removeFriend, respondFriendRequest, searchFriends, sendFriendRequest,
+  apiErrorMessage, createFriendInvite, getFriends, removeFriend, respondFriendRequest, searchFriends, sendFriendRequest, sendKudos,
   type FriendUser,
 } from '../api'
 import { Avatar } from '../components/ui/Avatar'
@@ -113,6 +113,24 @@ export default function FriendsPage() {
     }
   }
 
+  /** Send a friend one kudos for today; the server limits it to once per day. */
+  async function giveKudos(user: FriendUser) {
+    setBusy(`kudos:${user.user_id}`)
+    try {
+      const result = await sendKudos(user.user_id)
+      showToast(
+        result.status === 'already' ? 'امروز به این دوست آفرین گفته‌ای.' : 'آفرین فرستاده شد.',
+        4000,
+        'ok',
+      )
+      await refreshFriends()
+    } catch (error) {
+      showToast(apiErrorMessage(error, 'آفرین فرستاده نشد؛ دوباره تلاش کن.'), 4500, 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const data = friends.data
   return <div className="page-view friends-view">
     <header className="page-header">
@@ -202,8 +220,16 @@ export default function FriendsPage() {
               ? <EmptyState variant="compact" title="هنوز دوستی نداری."
                 description="با جست‌وجوی نام یا @نام کاربری، اولین دوستت را پیدا کن." />
               : <div className="friend-list">{data.friends.map((user) => userRow(user,
-                <Button variant="ghost" loading={busy === `remove:${user.user_id}`}
-                  onClick={() => void act(`remove:${user.user_id}`, () => removeFriend(user.user_id), 'دوستی حذف شد.')}>حذف دوستی</Button>,
+                <span className="friend-actions">
+                  <Button variant="ghost" className="friend-kudos" loading={busy === `kudos:${user.user_id}`}
+                    disabled={user.kudos_sent}
+                    icon={user.kudos_sent ? <Check size={14} /> : <Heart size={14} />}
+                    onClick={() => void giveKudos(user)}>
+                    {user.kudos_sent ? 'آفرین گفتی' : 'آفرین'}
+                  </Button>
+                  <Button variant="ghost" loading={busy === `remove:${user.user_id}`}
+                    onClick={() => void act(`remove:${user.user_id}`, () => removeFriend(user.user_id), 'دوستی حذف شد.')}>حذف دوستی</Button>
+                </span>,
               ))}</div>}
       </section>
 
