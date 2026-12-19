@@ -31,6 +31,7 @@ import { pushWidgetStats } from './lib/native'
 import { initMediaKeys } from './lib/mediaKeys'
 import { initOfflineQueue, OFFLINE_QUEUED_EVENT, QUEUE_SYNCED_EVENT } from './lib/offlineQueue'
 import { recordToggle, takeLastToggle } from './lib/undo'
+import { canUseCalorieTracker } from './lib/calorieBeta'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -108,6 +109,7 @@ const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default:
 const SettingsPage = lazy(() => import('./views/SettingsPage'))
 const ProgressView = lazy(() => import('./views/Progress'))
 const CaloriesPage = lazy(() => import('./views/CaloriesPage'))
+const CalorieBetaPage = lazy(() => import('./views/CalorieBeta'))
 const AdminPage = lazy(() => import('./views/AdminPage'))
 
 function FocusWidget({ onNavigate }: { onNavigate: (view: View) => void }) {
@@ -753,11 +755,13 @@ const activeNav = navOwner(view)
       case 'download':
       case 'about':
       case 'feedback': return <SiteRoute view={view} />
-      // The real calorie tracker - onboarding gate, ring, food search with
-      // favourites/recent, custom foods, per-meal editing. It was fully built and
-      // fully backed by /api/nutrition/*, but the route pointed at a "coming soon"
-      // placeholder instead, so the whole feature was unreachable.
-      case 'calories': return <CaloriesPage />
+      // The calorie tracker is in Beta (Section H): admins keep the real page
+      // for QA, everyone else gets the read-only preview so the unfinished
+      // tracker is never presented as a working log. Implementation, API and
+      // stored records stay intact behind lib/calorieBeta.ts.
+      case 'calories': return canUseCalorieTracker(isAdmin)
+        ? <CaloriesPage />
+        : <CalorieBetaPage onNavigate={navigate} />
       case 'profile': return <ProfileView onNavigate={navigate} />
       case 'settings': return <SettingsPage collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
       case 'appearance': return <SettingsPage section="appearance" collapsed={sidebarCollapsed} onCollapseChange={(v) => { setSidebarCollapsed(v); localStorage.setItem('hf_sidebar_collapsed', v ? '1' : '0') }} theme={theme} previewThemeId={themePreview} onThemePreview={chooseThemePreview} onThemePreviewApply={applyThemePreview} onThemePreviewCancel={cancelThemePreview} appearanceMode={appearanceMode} onThemeChange={pickTheme} onAppearanceModeChange={pickAppearanceMode} onNavigate={navigate} />
