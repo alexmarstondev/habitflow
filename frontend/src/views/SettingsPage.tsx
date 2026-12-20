@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Bell, Check, Copy, Download, Eye, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sparkles, Sun, Trash2, Upload, User } from 'lucide-react'
+import { Bell, Check, Copy, Download, Eye, Footprints, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sparkles, Sun, Trash2, Upload, User } from 'lucide-react'
 import {
   apiErrorMessage,
   attachEmail, deleteAccount, disableTwoFactor, enableTwoFactor, exportAccountData,
-  getLinkStatus, getTwoFactorStatus,
+  getGoogleHealthStatus, getLinkStatus, getTwoFactorStatus,
+  disconnectGoogleHealth,
   importAccountData,
   importHabitCsv,
   setupTwoFactor,
+  startGoogleHealthConnect, syncGoogleHealth,
   updateMe,
-  type LinkStatus, type TwoFactorStatus,
+  type GoogleHealthStatus, type LinkStatus, type TwoFactorStatus,
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
 import { getLang, switchLang } from '../i18n/runtime'
+import { PERSIAN_LATN } from '../lib/format'
 import { browserNotificationPermission, requestBrowserNotificationPermission, type BrowserPermission } from '../lib/notify'
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
 import type { View } from '../lib/nav'
@@ -25,6 +28,12 @@ import { ThemeArtwork } from '../components/ThemeArtwork'
 import './Profile.css'
 
 type SettingsSection = 'account' | 'security' | 'notifications' | 'data' | 'appearance'
+
+// Dates inside the Google Health summary — Persian calendar, Latin digits,
+// the format.ts rule for every Intl call in the app.
+const healthDateFmt = new Intl.DateTimeFormat(PERSIAN_LATN, { year: 'numeric', month: 'long', day: 'numeric' })
+const healthStampFmt = new Intl.DateTimeFormat(PERSIAN_LATN, { dateStyle: 'medium', timeStyle: 'short' })
+const healthDay = (iso: string) => healthDateFmt.format(new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso))
 
 /**
  * Real states of the browser permission, and copy that never promises more than
@@ -92,6 +101,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   // until the bridge answers — and never renders outside the app.
   const [autostart, setAutostart] = useState<boolean | null>(null)
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
+  // Google Health (steps + weight): null until /api/google-health/status
+  // answers — the row renders only when the deployment has it configured.
+  const [health, setHealth] = useState<GoogleHealthStatus | null>(null)
+  const [healthBusy, setHealthBusy] = useState(false)
+  // Disconnect forgets tokens *and* the synced window, so it gets the same
+  // two-step confirmation as the other destructive actions on this page.
+  const [healthDisconnecting, setHealthDisconnecting] = useState(false)
   // Two-factor: null until /api/auth/2fa answers (never renders for guests).
   const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null)
   const [tfSecret, setTfSecret] = useState('')
@@ -120,7 +136,68 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     import('../api').then(({ getMe }) => getMe().then(setMe).catch(() => undefined))
     getLinkStatus().then(setLinkStatus).catch(() => setLinkStatus(null))
     getTwoFactorStatus().then(setTwoFactor).catch(() => setTwoFactor(null))
+    // Unconfigured deployments answer configured:false — the row then never
+    // renders, exactly like the login screen's mode-gated buttons.
+    getGoogleHealthStatus().then(setHealth).catch(() => setHealth(null))
   }, [])
+
+  // The OAuth callback lands on /settings?health=ok|denied|failed; each value
+  // becomes one honest toast and the flag is scrubbed from the address bar so
+  // a reload never replays it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const flag = params.get('health')
+    if (!flag) return
+    params.delete('health')
+    const query = params.toString()
+    window.history.replaceState(
+      null, '',
+      window.location.pathname + (query ? `?${query}` : '') + window.location.hash,
+    )
+    if (flag === 'ok') showToast('Google Health متصل شد.', 4000, 'ok')
+    else if (flag === 'denied') showToast('اتصال Google Health لغو شد.', 4000, 'info')
+    else showToast('اتصال Google Health انجام نشد.', 4000, 'error')
+  }, [showToast])
+
+  // Real OAuth hop: the backend answers with Google's consent URL and the
+  // browser leaves for it — nothing here can fake a connection.
+  async function connectHealth() {
+    try {
+      const { url } = await startGoogleHealthConnect()
+      window.location.href = url
+    } catch (error) {
+      showToast(apiErrorMessage(error, 'اتصال Google Health انجام نشد.'), 4000, 'error')
+    }
+  }
+
+  async function syncHealth() {
+    setHealthBusy(true)
+    try {
+      const next = await syncGoogleHealth()
+      setHealth(next)
+      showToast('همگام‌سازی انجام شد.', 4000, 'ok')
+    } catch (error) {
+      // The server's honest message (unreachable / expired / not connected);
+      // the previous window stays on screen — no zeros standing in for a failure.
+      showToast(apiErrorMessage(error, 'همگام‌سازی انجام نشد.'), 5000, 'error')
+    } finally {
+      setHealthBusy(false)
+    }
+  }
+
+  async function removeHealth() {
+    setHealthBusy(true)
+    try {
+      await disconnectGoogleHealth()
+      setHealth((prev) => (prev ? { ...prev, connected: false, synced_at: null, steps: [], weight: [] } : prev))
+      setHealthDisconnecting(false)
+      showToast('اتصال Google Health قطع شد.', 4000, 'ok')
+    } catch (error) {
+      showToast(apiErrorMessage(error, 'اتصال Google Health قطع نشد.'), 4000, 'error')
+    } finally {
+      setHealthBusy(false)
+    }
+  }
 
   useEffect(() => {
     const bridge = window.zentraDesktop
@@ -637,6 +714,54 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
             : <small>وصل نیست — با فرم زیر اضافه کن</small>}
         </div>
       </>}
+
+      {/* Google Health (the Google Fit successor): read-only steps + weight.
+          Renders only when the backend reports the deployment configured —
+          an unconfigured install shows nothing rather than a dead button. */}
+      {health?.configured && (
+        <div className={`link-account-row health-row ${health.connected ? 'connected' : ''}`}>
+          <span><Footprints size={14} /> Google Health</span>
+          {!health.connected && (
+            <div className="health-conn">
+              <small>قدم و وزن را از Google Health می‌خواند؛ فقط خواندنی است.</small>
+              <Button variant="secondary" disabled={healthBusy}
+                onClick={() => void connectHealth()} icon={<Footprints size={14} />}>
+                اتصال Google Health
+              </Button>
+            </div>
+          )}
+          {health.connected && (
+            <div className="health-conn">
+              {health.steps.length > 0 && (
+                <small>{`آخرین قدم: ${health.steps[0].steps} در ${healthDay(health.steps[0].date)}`}</small>
+              )}
+              {health.weight.length > 0 && (
+                <small>{`آخرین وزن: ${health.weight[0].kg} کیلوگرم`}</small>
+              )}
+              {health.steps.length === 0 && health.weight.length === 0 && (
+                <small>هنوز داده‌ای از Google Health نیومده.</small>
+              )}
+              {health.synced_at && (
+                <small>{`آخرین همگام‌سازی: ${healthStampFmt.format(new Date(health.synced_at))}`}</small>
+              )}
+              {healthDisconnecting ? (
+                <div className="health-confirm">
+                  <small>اتصال قطع شود؟ دادهٔ همگام‌شدهٔ قدم و وزن پاک می‌شود.</small>
+                  <div className="health-actions">
+                    <Button variant="danger" disabled={healthBusy} onClick={() => void removeHealth()}>قطع شود</Button>
+                    <Button variant="ghost" disabled={healthBusy} onClick={() => setHealthDisconnecting(false)}>لغو</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="health-actions">
+                  <Button variant="secondary" loading={healthBusy} onClick={() => void syncHealth()}>همگام‌سازی</Button>
+                  <Button variant="ghost" onClick={() => setHealthDisconnecting(true)}>قطع اتصال</Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {!linkStatus?.email.connected && <>
         <div className="conn-form link-email-form">

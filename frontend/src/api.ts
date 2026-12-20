@@ -1244,6 +1244,28 @@ export type LinkStatus = {
 export const getLinkStatus = () => request<LinkStatus>('/api/account/links/status')
 
 // ============================================================
+// GOOGLE HEALTH (read-only steps + weight; the Google Fit successor)
+// ============================================================
+
+export type GoogleHealthStatus = {
+  /** Deployment gate: false = no client configured, the row must not render. */
+  configured: boolean
+  connected: boolean
+  synced_at: string | null
+  steps: { date: string; steps: number }[]
+  weight: { date: string; kg: number }[]
+}
+
+export const getGoogleHealthStatus = () => request<GoogleHealthStatus>('/api/google-health/status')
+
+/** The Google consent URL — the caller navigates to it (a real OAuth hop). */
+export const startGoogleHealthConnect = () => request<{ url: string }>('/api/google-health/connect')
+
+export const syncGoogleHealth = () => request<GoogleHealthStatus>('/api/google-health/sync', { method: 'POST' })
+
+export const disconnectGoogleHealth = () => request<{ ok: boolean }>('/api/google-health/disconnect', { method: 'POST' })
+
+// ============================================================
 // TELEGRAM DESKTOP LINKING (secure code flow)
 // ============================================================
 

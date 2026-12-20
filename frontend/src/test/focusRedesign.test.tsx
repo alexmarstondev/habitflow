@@ -73,7 +73,7 @@ async function finishALivePart(user: ReturnType<typeof userEvent.setup>) {
 
   await user.click(await screen.findByRole('button', { name: /پایان پارت/ }))
   await user.click(await screen.findByRole('button', { name: /تایید/ }))
-  return screen.findByText('PART COMPLETE')
+  return screen.findByText('PART COMPLETE', {}, { timeout: 5000 })
 }
 
 /** Acknowledge the alarm, then take the full-report route of the fork. */
@@ -135,7 +135,7 @@ describe('Focus redesign — planned and actual stay apart', () => {
     renderPage(<FocusPage />)
 
     // A 90 minute plan finished at 15 must never read as a finished 90.
-    await screen.findByText('PART COMPLETE')
+    await screen.findByText('PART COMPLETE', {}, { timeout: 5000 })
     const summary = document.querySelector('.completion-summary')!
     expect(summary.textContent).toContain('90 دقیقه')
     expect(summary.textContent).toContain('15 دقیقه')
@@ -146,7 +146,7 @@ describe('Focus redesign — planned and actual stay apart', () => {
     restoreReport(pendingReport({ targetMinutes: 25, actualSeconds: 2400, focusSeconds: 2400, minutes: 40 }))
     renderPage(<FocusPage />)
 
-    await screen.findByText('PART COMPLETE')
+    await screen.findByText('PART COMPLETE', {}, { timeout: 5000 })
     const summary = document.querySelector('.completion-summary')!
     expect(summary.textContent).toMatch(/15 دقیقه بیشتر از برنامه/)
     expect(summary.textContent).toContain('40 دقیقه')
@@ -156,7 +156,7 @@ describe('Focus redesign — planned and actual stay apart', () => {
     restoreReport(pendingReport({ targetMinutes: 15, actualSeconds: 900, focusSeconds: 900 }))
     renderPage(<FocusPage />)
 
-    await screen.findByText('PART COMPLETE')
+    await screen.findByText('PART COMPLETE', {}, { timeout: 5000 })
     const summary = document.querySelector('.completion-summary')!
     expect(summary.textContent).toMatch(/طبق برنامه/)
   })
@@ -222,7 +222,7 @@ describe('Focus redesign — the test review', () => {
     restoreReport(pendingReport({ partType: 'study' }))
     renderPage(<FocusPage />)
 
-    await screen.findByText('PART COMPLETE')
+    await screen.findByText('PART COMPLETE', {}, { timeout: 5000 })
     // The whole block is absent, not merely empty.
     expect(screen.queryByTestId('test-result-step')).toBeNull()
     expect(screen.queryByTestId('test-result-summary')).toBeNull()

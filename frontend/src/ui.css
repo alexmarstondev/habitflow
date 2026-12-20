@@ -499,6 +499,13 @@
 /* ---------- Settings link rows ---------- */
 .link-account-row{display:flex;align-items:center;justify-content:space-between;gap: var(--sp-10);padding: var(--sp-12) var(--sp-14);margin-bottom: var(--sp-8);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:12px;font-size: var(--font-size-label);color:var(--muted)}
 .link-account-row.connected{border-color:var(--accent-soft);color:var(--ink)}
+/* Google Health: label plus a stacked summary/actions column (tokens only). */
+.health-row{flex-wrap:wrap}
+.health-conn{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-6);text-align:end;min-width:0}
+.health-conn small{color:var(--muted);font-size:var(--font-size-caption);line-height:1.7}
+.health-actions{display:flex;gap:var(--sp-6);flex-wrap:wrap;justify-content:flex-end}
+.health-confirm{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-6)}
+@media (max-width:640px){.health-conn{width:100%;align-items:stretch}.health-actions{width:100%}.health-actions .btn{flex:1}}
 .link-email-form{grid-template-columns:1fr 1fr auto}
 @media (max-width:640px){.link-email-form{grid-template-columns:1fr}}
 .motion-row{margin-top: var(--sp-12)}

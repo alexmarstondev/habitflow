@@ -3424,6 +3424,7 @@ def auth_modes() -> dict[str, Any]:
     google = bool(os.getenv("GOOGLE_CLIENT_ID", "").strip() and os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
     telegram_bot = bool(os.getenv("BOT_TOKEN", "").strip())
     from .services import phone_auth as _phone_auth
+    from .services import google_health as _google_health
 
     return {
         "telegram": True,
@@ -3431,6 +3432,10 @@ def auth_modes() -> dict[str, Any]:
         "email": True,
         "telegram_bot": telegram_bot,
         "phone": _phone_auth.enabled(),
+        # Not a sign-in method — a connection capability, reported here so one
+        # call answers "what is this deployment configured for?" (Google Fit's
+        # successor; docs/GOOGLE_FIT_RESEARCH.md).
+        "google_health": _google_health.enabled(),
     }
 
 
@@ -3713,6 +3718,222 @@ def google_token_login(payload: GoogleTokenPayload, request: Request, response: 
         "authenticated": True,
         "user": {"id": uid, "name": habitflow.public_display_name(user)},
     }
+
+
+# ============================================================
+# GOOGLE HEALTH (successor to Google Fit; gated on GOOGLE_HEALTH_CLIENT_ID /
+# GOOGLE_HEALTH_CLIENT_SECRET — see docs/GOOGLE_FIT_RESEARCH.md)
+# ============================================================
+
+GOOGLE_HEALTH_STATE_COOKIE = "habitflow_health_state"
+GOOGLE_HEALTH_STATE_TTL_SECONDS = 600
+
+
+def _google_health_status_payload(user: dict[str, Any]) -> dict[str, Any]:
+    conn = user.get("google_health") if isinstance(user.get("google_health"), dict) else {}
+    data = user.get("google_health_data") if isinstance(user.get("google_health_data"), dict) else {}
+    return {
+        "configured": _google_health_enabled(),
+        "connected": bool(conn.get("refresh_token") or conn.get("access_token")),
+        "synced_at": data.get("synced_at"),
+        "steps": data.get("steps") if isinstance(data.get("steps"), list) else [],
+        "weight": data.get("weight") if isinstance(data.get("weight"), list) else [],
+    }
+
+
+def _google_health_enabled() -> bool:
+    from .services import google_health as _google_health
+
+    return _google_health.enabled()
+
+
+@app.get("/api/google-health/status")
+def google_health_status(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Everything the UI needs to render (or hide) the connection row.
+
+    `configured` is the honesty gate: false means this deployment never gets a
+    row, a button, or a promise — same contract as /api/auth/modes.
+    """
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    return _google_health_status_payload(user)
+
+
+@app.get("/api/google-health/connect")
+def google_health_connect(
+    request: Request,
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> Response:
+    """Return the Google consent URL, or 404 when the deployment has no client."""
+    from .services import google_health as _google_health
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    if not _google_health.enabled():
+        raise HTTPException(status_code=404, detail=_google_health.MSG_DISABLED)
+    state = secrets.token_urlsafe(32)
+    states = habitflow.data.setdefault("google_health_states", {})
+    states[state] = {"user_id": str(uid), "expires_at": int(time()) + GOOGLE_HEALTH_STATE_TTL_SECONDS}
+    habitflow.save_data(habitflow.data)
+    redirect_uri = f"{_google_redirect_base(request)}/api/google-health/callback"
+    url = _google_health.build_auth_url(redirect_uri, state)
+    response = Response(content=json.dumps({"url": url}), media_type="application/json")
+    response.set_cookie(
+        GOOGLE_HEALTH_STATE_COOKIE,
+        state,
+        max_age=GOOGLE_HEALTH_STATE_TTL_SECONDS,
+        httponly=True,
+        secure=_secure_cookie_for_request(request),
+        samesite="lax",
+        path="/",
+    )
+    return response
+
+
+@app.get("/api/google-health/callback")
+def google_health_callback(
+    request: Request,
+    code: str = Query(default=""),
+    state: str = Query(default=""),
+    error: str = Query(default=None),
+) -> RedirectResponse:
+    """Land back on Settings with an honest query flag either way.
+
+    No silent failures: denied consent (`error=access_denied`), a dead exchange
+    and a success each produce their own `?health=` value the Settings page
+    turns into a toast — the row itself only ever shows what is actually stored.
+    """
+    from .services import google_health as _google_health
+
+    base = _google_redirect_base(request)
+    settings_url = f"{base}/settings"
+    expected_state = request.cookies.get(GOOGLE_HEALTH_STATE_COOKIE, "")
+    states = habitflow.data.get("google_health_states") or {}
+    state_row = states.get(state)
+    valid = (
+        bool(state)
+        and bool(expected_state)
+        and hmac.compare_digest(state, expected_state)
+        and isinstance(state_row, dict)
+        and int(state_row.get("expires_at", 0)) > int(time())
+    )
+    if not valid:
+        return RedirectResponse(url=f"{settings_url}?health=failed")
+    states.pop(state, None)
+    habitflow.save_data(habitflow.data)
+    if error:
+        # The user pressed "cancel" at Google — not a failure, a choice.
+        redirect = RedirectResponse(url=f"{settings_url}?health=denied" if error == "access_denied"
+                                  else f"{settings_url}?health=failed")
+        redirect.delete_cookie(GOOGLE_HEALTH_STATE_COOKIE, path="/")
+        return redirect
+    if not _google_health.enabled():
+        redirect = RedirectResponse(url=f"{settings_url}?health=failed")
+        redirect.delete_cookie(GOOGLE_HEALTH_STATE_COOKIE, path="/")
+        return redirect
+    client_id = os.getenv("GOOGLE_HEALTH_CLIENT_ID", "").strip()
+    client_secret = os.getenv("GOOGLE_HEALTH_CLIENT_SECRET", "").strip()
+    redirect_uri = f"{base}/api/google-health/callback"
+    try:
+        tokens = _google_health.token_request(
+            {
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            },
+            failure=_google_health.MSG_CONNECT_FAILED,
+        )
+    except _google_health.GoogleHealthError:
+        redirect = RedirectResponse(url=f"{settings_url}?health=failed")
+        redirect.delete_cookie(GOOGLE_HEALTH_STATE_COOKIE, path="/")
+        return redirect
+
+    uid = str(state_row.get("user_id") or "")
+    user = habitflow.get_user(uid) if uid else None  # type: ignore[arg-type]
+    if user is None:
+        redirect = RedirectResponse(url=f"{settings_url}?health=failed")
+        redirect.delete_cookie(GOOGLE_HEALTH_STATE_COOKIE, path="/")
+        return redirect
+    from datetime import datetime, timezone
+
+    now = time()
+    previous = user.get("google_health") if isinstance(user.get("google_health"), dict) else {}
+    user["google_health"] = {
+        # A re-connect keeps the old refresh token unless Google rotated it —
+        # prompting consent again must not silently drop an existing grant.
+        "refresh_token": str(tokens.get("refresh_token") or previous.get("refresh_token") or ""),
+        "access_token": str(tokens.get("access_token") or ""),
+        "expires_at": int(now) + int(tokens.get("expires_in") or _google_health.DEFAULT_EXPIRES_IN),
+        "scope": str(tokens.get("scope") or _google_health.SCOPE),
+        "connected_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    habitflow.save_data(habitflow.data)
+
+    from .services.admin_auth import audit_log
+
+    audit_log(habitflow.data, "account.google_health", uid, target=uid,
+              summary="Google Health connect")
+    habitflow.save_data(habitflow.data)
+
+    redirect = RedirectResponse(url=f"{settings_url}?health=ok")
+    redirect.delete_cookie(GOOGLE_HEALTH_STATE_COOKIE, path="/")
+    return redirect
+
+
+@app.post("/api/google-health/sync")
+def google_health_sync(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Pull the trailing window (steps daily rollups + weight samples).
+
+    Failures surface as the service's Persian message and change nothing —
+    the previous good sync stays on screen instead of being replaced by zeros.
+    """
+    from .services import google_health as _google_health
+
+    uid = require_registered_user(user_id, authorization, session_token)
+    if not _google_health.enabled():
+        raise HTTPException(status_code=404, detail=_google_health.MSG_DISABLED)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    conn = user.get("google_health") if isinstance(user.get("google_health"), dict) else {}
+    if not (conn.get("refresh_token") or conn.get("access_token")):
+        raise HTTPException(status_code=409, detail=_google_health.MSG_NOT_CONNECTED)
+    try:
+        _google_health.sync(user, today=habitflow.today_key())
+    except _google_health.GoogleHealthError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    habitflow.save_data(habitflow.data)
+    return _google_health_status_payload(user)
+
+
+@app.post("/api/google-health/disconnect")
+def google_health_disconnect(
+    user_id: Optional[int] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    """Forget the tokens and the synced window for this account."""
+    uid = require_registered_user(user_id, authorization, session_token)
+    user = habitflow.get_user(uid)  # type: ignore[arg-type]
+    user.pop("google_health", None)
+    user.pop("google_health_data", None)
+    habitflow.save_data(habitflow.data)
+
+    from .services.admin_auth import audit_log
+
+    audit_log(habitflow.data, "account.google_health", uid, target=uid,
+              summary="Google Health disconnect")
+    habitflow.save_data(habitflow.data)
+    return {"ok": True}
 
 
 # ============================================================
