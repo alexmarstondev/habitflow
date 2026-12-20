@@ -1,0 +1,75 @@
+/* What's-new dialog — release highlights. Token-only, 0 hex (budgets). */
+
+.whats-new__badge {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+}
+
+.whats-new__list {
+  display: grid;
+  gap: var(--sp-6);
+  margin: var(--sp-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whats-new__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-8);
+  align-items: start;
+  padding: var(--sp-8);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.whats-new__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-glow);
+  color: var(--accent-bright);
+}
+
+.whats-new__copy b {
+  display: block;
+  font-size: var(--font-size-secondary);
+}
+
+.whats-new__copy p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.75;
+}
+
+.whats-new__note {
+  margin: var(--sp-8) 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.75;
+}
+
+.whats-new__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--sp-10);
+}
+
+@media (max-width: 560px) {
+  .whats-new__actions {
+    justify-content: stretch;
+  }
+
+  .whats-new__actions .btn {
+    width: 100%;
+  }
+}

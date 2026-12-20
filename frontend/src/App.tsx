@@ -17,6 +17,7 @@ import Onboarding from './shell/Onboarding'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
 import { LoadingScreen } from './components/LoadingScreen'
 import { ReportButton, ReportModal } from './components/ReportModal'
+import { WhatsNewDialog } from './components/WhatsNewDialog'
 import { RadioPlayer } from './components/radio/RadioPlayer'
 import { RadioOverlay } from './components/radio/RadioOverlay'
 import { getTelegramWebApp } from './lib/telegram'
@@ -34,6 +35,7 @@ import { initMediaKeys } from './lib/mediaKeys'
 import { initOfflineQueue, OFFLINE_QUEUED_EVENT, QUEUE_SYNCED_EVENT } from './lib/offlineQueue'
 import { recordToggle, takeLastToggle } from './lib/undo'
 import { canUseCalorieTracker } from './lib/calorieBeta'
+import { currentWhatsNew, markWhatsNewSeen, readSeenVersion, unseenWhatsNew, type WhatsNewRelease } from './lib/whatsNew'
 import './App.css'
 
 type TelegramStatus = 'connecting' | 'inside' | 'outside'
@@ -172,6 +174,10 @@ const activeNav = navOwner(view)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
 
   const [reportOpen, setReportOpen] = useState(false)
+  // What's-new dialog: the release being announced, or null. App decides when
+  // it may appear (once per version, signed-in, past onboarding); Settings
+  // asks for it through the `zentra:whats-new` event.
+  const [whatsNew, setWhatsNew] = useState<WhatsNewRelease | null>(null)
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme())
   // Uncommitted theme being tried on from the Appearance gallery. Painted live
   // (previewTheme) but never saved; null means nothing is pending.
@@ -218,6 +224,28 @@ const activeNav = navOwner(view)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem('hf_sidebar_collapsed') === '1',
   )
+
+  // What's new: once per version, and only once the user is actually inside
+  // the app — guests (the desktop shell opens as one) and first-run onboarding
+  // wait their turn so two dialogs never stack on a fresh account. The ref
+  // makes the attempt one-shot: closing the dialog (Escape/backdrop/X) must
+  // not pop it straight back open.
+  const whatsNewTried = useRef(false)
+  useEffect(() => {
+    if (whatsNewTried.current) return
+    if (loading || guestMode || browserAuth !== 'authenticated' || !onboardingDone) return
+    whatsNewTried.current = true
+    const unseen = unseenWhatsNew(readSeenVersion())
+    if (unseen) setWhatsNew(unseen)
+  }, [loading, guestMode, browserAuth, onboardingDone])
+
+  // Manual entry (Settings → درباره): reopening never changes what counts as
+  // seen — only the dialog's own button dismisses a version.
+  useEffect(() => {
+    const onOpen = () => setWhatsNew(currentWhatsNew())
+    window.addEventListener('zentra:whats-new', onOpen)
+    return () => window.removeEventListener('zentra:whats-new', onOpen)
+  }, [])
 
   useEffect(() => {
     const syncAppearance = () => {
@@ -950,6 +978,12 @@ const activeNav = navOwner(view)
 
     {addOpen && <AddHabitModal onClose={() => setAddOpen(false)} onSubmit={addHabit} />}
     {reportOpen && <ReportModal onClose={() => setReportOpen(false)} />}
+    {whatsNew && (
+      <WhatsNewDialog
+        release={whatsNew}
+        onDismiss={() => { markWhatsNewSeen(whatsNew.version); setWhatsNew(null) }}
+      />
+    )}
   </div></MotionConfig>
 }
 

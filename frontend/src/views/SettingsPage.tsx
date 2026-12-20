@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Bell, Check, Copy, Download, Eye, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, Upload, User } from 'lucide-react'
+import { Bell, Check, Copy, Download, Eye, Info, Link2, Mail, Monitor, Moon, RefreshCw, ShieldCheck, Sparkles, Sun, Trash2, Upload, User } from 'lucide-react'
 import {
   apiErrorMessage,
   attachEmail, deleteAccount, disableTwoFactor, enableTwoFactor, exportAccountData,
@@ -727,6 +727,13 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
     {!section && <section className="settings-card" id="settings-about">
       <b><Info size={14} /> درباره</b>
       <p className="settings-p">زنترا — سیستم رشد شخصی<br />عادت‌ها، فوکوس، اهداف و رقابت در یک سیستم.</p>
+      {/* Re-open the what's-new dialog for the current release; App owns the
+          dialog and listens for this event (the zentra:* seam used elsewhere). */}
+      <Button variant="ghost" className="settings-whats-new"
+        icon={<Sparkles size={15} aria-hidden="true" />}
+        onClick={() => window.dispatchEvent(new CustomEvent('zentra:whats-new'))}>
+        چه خبر زنترا؟
+      </Button>
       {/* Music credit — CC BY 4.0 requires it; English on purpose (proper
           nouns + licence name, no translation layer needed). */}
       {/* Open Food Facts barcode data — ODbL attribution (English on purpose:
