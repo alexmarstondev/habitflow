@@ -668,9 +668,10 @@ def month_payload(user_id: int, year: int, month: int) -> dict[str, Any]:
         for target_date in dates:
             day = user.get("days", {}).get(target_date.isoformat(), {})
             completed_ids = {str(item) for item in day.get("completed_habits", [])}
-            habit_days[str(jdatetime.date.fromgregorian(date=target_date).day)] = (
-                habit_id in completed_ids
-            )
+            # Keyed by ISO date like every other day map in the store (D1):
+            # day-of-month keys could not be resolved by date, so the habit
+            # strip never matched a completion and rendered flat grey.
+            habit_days[target_date.isoformat()] = habit_id in completed_ids
         habit_payload.append({
             "id": habit_id,
             "name": habit["name"],
@@ -3422,7 +3423,13 @@ def auth_modes() -> dict[str, Any]:
     promise a provider the backend cannot complete (Section 9.15).
     """
     google = bool(os.getenv("GOOGLE_CLIENT_ID", "").strip() and os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
-    telegram_bot = bool(os.getenv("BOT_TOKEN", "").strip())
+    token = os.getenv("BOT_TOKEN", "").strip()
+    # D5 (audit §13.3): presence alone lies — a token Telegram rejects (the
+    # production token is a known-invalid one) must not advertise bot reach on
+    # the login screen. The flag follows the bot thread's last get_me():
+    # production only reports started after get_me() succeeded in startup, and
+    # set_bot_error clears it the moment Telegram refuses the token.
+    telegram_bot = bool(token) and runtime_status(bool(token))["bot_started"]
     from .services import phone_auth as _phone_auth
     from .services import google_health as _google_health
 

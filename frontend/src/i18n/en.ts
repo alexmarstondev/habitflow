@@ -6,6 +6,7 @@
  * values. Do not edit by hand — regenerate.
  */
 export default {
+
  "— ارسال گزارش ناموفق بود": "— Report couldn't be sent",
  "— تغییر": "— change",
  "— گزارش به مدیر ارسال شد ✅": "— Report sent to admin ✅",
@@ -1238,7 +1239,7 @@ export default {
  "روز فعال": "Active day",
  "روز قبل": "Previous day",
  "روز کامل": "Full day",
- "روز و هفته‌ات را خودت بچین؛ کارهای انجام‌نشده به فردا می‌روند.": "Plan your day and week yourself; unfinished tasks roll over to tomorrow.",
+ "روز و هفته‌ات را خودت بچین؛ عادت‌ها هر روز تکرار می‌شوند و چک‌لیست هر روز از نو شروع می‌شود.": "Plan your day and week yourself; habits repeat daily and the checklist starts fresh each day.",
  "روز یک‌بار": "Once a day",
  "روزانه یا چند بار در هفته، با یادآور، آرشیو و نقشهٔ حرارتی هر عادت.": "Daily or several times a week, with reminders, archive, and a heatmap for each habit.",
  "روزت در یک نگاه": "Your day at a glance",
@@ -1573,7 +1574,7 @@ export default {
  "کاربران:": "Users:",
  "کاربران: {0} ارسال / {1} در انتظار · گروه‌ها:": "Users: {0} sent / {1} pending · Groups:",
  "کاربری با این نام پیدا نشد. نام کامل یا نام کاربری را امتحان کن.": "No user with this name was found. Try the full name or username.",
- "کارهای امروز با اولویت و دسته؛ هر کار انجام‌نشده به فردا منتقل می‌شود.": "Today's tasks with priorities and categories; anything left undone moves to tomorrow.",
+ "کارهای امروز با اولویت و دسته؛ بعد از ثبتِ روز، در آرشیو همان روز می‌ماند.": "Today's tasks with priorities and categories; once the day is logged, they stay in that day's archive.",
  "کارهای امروز در یک فهرست کوتاه؛ تیک بزن و برو سراغ بعدی.": "Today's tasks in a short list; check them off and move to the next one.",
  "کارهای امروز را تیک بزن و در پیشرفت همان روز ثبت کن.": "Tick today's tasks off and they count in that day's progress.",
  "کاسه": "Bowl",

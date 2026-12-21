@@ -90,7 +90,7 @@ const BENTO = [
   {
     key: 'checklist', icon: ListChecks, size: 'third',
     title: 'چک‌لیست و برنامه',
-    body: 'کارهای امروز با اولویت و دسته؛ هر کار انجام‌نشده به فردا منتقل می‌شود.',
+    body: 'کارهای امروز با اولویت و دسته؛ بعد از ثبتِ روز، در آرشیو همان روز می‌ماند.',
   },
   {
     key: 'audio', icon: Radio, size: 'third',

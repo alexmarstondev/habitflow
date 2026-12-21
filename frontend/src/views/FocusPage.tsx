@@ -892,6 +892,23 @@ const storageRestoreDone = useRef(false)
     setReportOpen(true)
   }
 
+  // D2: closing the report without submitting used to only close the modal,
+  // leaving the server session active — the next start 409'd on the orphan.
+  // Closing now abandons it (the same honest end as «لغو») and drops the
+  // draft, except when a save is already queued for retry: that retry owns
+  // the session and must still be able to land it.
+  function closeReport() {
+    const queuedSave = window.localStorage.getItem(PENDING_FOCUS_SAVE_KEY)
+    const serverId = pendingStudy?.serverSessionId ?? activeSessionIdRef.current
+    setReportOpen(false)
+    setPendingStudy(null)
+    setReportStep('choice')
+    window.localStorage.removeItem(PENDING_FOCUS_REPORT_KEY)
+    if (queuedSave || !serverId) return
+    activeSessionIdRef.current = null
+    void abandonFocusSession(serverId).catch(() => undefined)
+  }
+
   /** One tap, the defaults: no report, no counts, no rating. */
   async function quickSave() {
     if (!pendingStudy) return
@@ -1434,7 +1451,7 @@ const intent = sessionName.trim() || subject.trim() || objective.trim() || label
       ))}
       </div>
     </details>
-    {reportOpen && pendingStudy && <Modal open onClose={() => setReportOpen(false)}
+    {reportOpen && pendingStudy && <Modal open onClose={closeReport}
       className="wide study-report-modal" title={alarmAcknowledged ? 'گزارش پارت' : 'زمان پارت تمام شد'}>
         <span className="section-label">PART COMPLETE</span>
         <div className="completion-summary">

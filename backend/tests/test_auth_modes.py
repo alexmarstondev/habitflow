@@ -1,9 +1,16 @@
-"""Guest mode and Google OAuth endpoints (gated on environment config)."""
+"""Guest mode, Google OAuth and auth-modes endpoints (env-gated).
+
+Also carries the D5 contract (audit §13.3): `telegram_bot` in
+`/api/auth/modes` must follow the bot's last get_me(), not mere token
+presence — the known-invalid prod token used to advertise bot reach.
+"""
 from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
+from telegram.error import InvalidToken
 
+from backend import runtime_status
 from backend.api import app
 
 
@@ -105,3 +112,56 @@ def test_google_link_state_is_bound_to_authenticated_account(monkeypatch):
     state = client.cookies.get(api.GOOGLE_STATE_COOKIE)
     assert state
     assert api.habitflow.data["google_oauth_states"][state]["user_id"] == "123456"
+
+
+# ---------------------------------------------------------------------------
+# D5 (audit §13.3): telegram_bot must not be presence-only.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _restore_runtime_status():
+    """The status flags are process-global; put them back exactly as found."""
+    with runtime_status._lock:
+        before = (
+            runtime_status._bot_started,
+            runtime_status._bot_last_error,
+            runtime_status._bot_stopped,
+        )
+    yield
+    with runtime_status._lock:
+        (
+            runtime_status._bot_started,
+            runtime_status._bot_last_error,
+            runtime_status._bot_stopped,
+        ) = before
+
+
+def _telegram_bot(monkeypatch, token: str | None) -> bool:
+    if token is None:
+        monkeypatch.delenv("BOT_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("BOT_TOKEN", token)
+    return TestClient(app).get("/api/auth/modes").json()["telegram_bot"]
+
+
+def test_no_token_means_no_bot_reach(monkeypatch):
+    assert _telegram_bot(monkeypatch, None) is False
+
+
+def test_a_token_alone_advertises_nothing_until_the_bot_starts(monkeypatch):
+    # The D5 core: presence-only gating lied for the invalid prod token.
+    runtime_status.set_bot_started(False)
+    assert _telegram_bot(monkeypatch, "123456:present-but-unverified") is False
+
+
+def test_invalid_token_during_startup_keeps_the_flag_off(monkeypatch):
+    # production.run_bot's except path: get_me() raises InvalidToken →
+    # set_bot_error → the bot never reports started.
+    runtime_status.set_bot_error(InvalidToken("Unauthorized"), "123456:bad")
+    assert _telegram_bot(monkeypatch, "123456:bad") is False
+
+
+def test_running_bot_advertises_reach(monkeypatch):
+    runtime_status.set_bot_started(True)
+    assert _telegram_bot(monkeypatch, "123456:good") is True

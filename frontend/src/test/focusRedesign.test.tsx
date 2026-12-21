@@ -123,6 +123,7 @@ beforeEach(() => {
   api.getActiveFocusSession.mockImplementation(async () => ({ session: liveServerSession }))
   api.getDailyReport.mockResolvedValue({ date: '2026-03-10', text: '', stats: { progress: 0 }, submitted: false })
   api.completeActiveFocusSession.mockResolvedValue({ session: { id: 'srv-redesign-1', minutes: 15, xp: 30 }, summary: EMPTY_HISTORY.summary })
+  api.abandonFocusSession.mockResolvedValue({ session: { id: 'srv-redesign-1', status: 'abandoned' } })
 })
 
 afterEach(() => {
@@ -477,5 +478,43 @@ describe('Focus redesign — the save fork', () => {
     // With the save confirmed, neither the fork nor its draft survives.
     await waitFor(() => expect(screen.queryByRole('button', { name: /گزارش کامل/ })).toBeNull())
     expect(window.localStorage.getItem('zentra-focus-pending-report-v1')).toBeNull()
+  })
+})
+
+describe('Focus redesign — closing the report never orphans the session', () => {
+  // D2: the modal's X only closed the modal, so the server session stayed
+  // active and the next start 409'd on it (an orphan had to be abandoned by
+  // hand during the audit). X now abandons the session, like «لغو» does.
+  it('abandons the server session when the report is closed without saving', async () => {
+    const user = userEvent.setup()
+    restoreReport(pendingReport())
+    renderPage(<FocusPage />)
+
+    await screen.findByText('PART COMPLETE', {}, { timeout: 5000 })
+    await user.click(screen.getByRole('button', { name: 'بستن' }))
+
+    await waitFor(() => expect(api.abandonFocusSession).toHaveBeenCalledWith('srv-redesign-1'))
+    await waitFor(() => expect(screen.queryByText('PART COMPLETE')).toBeNull())
+    // The draft must not reopen the modal (or resurrect the session) on the
+    // next visit.
+    expect(window.localStorage.getItem('zentra-focus-pending-report-v1')).toBeNull()
+  })
+
+  it('lets a save already queued for retry keep the session it owns', async () => {
+    const user = userEvent.setup()
+    restoreReport(pendingReport())
+    window.localStorage.setItem('zentra-focus-pending-save-v1', JSON.stringify(pendingReport()))
+    // The queued save replays on mount and fails (offline) — that is the only
+    // state in which a retry still owns the session.
+    api.completeActiveFocusSession.mockRejectedValueOnce(new Error('offline'))
+    renderPage(<FocusPage />)
+
+    await screen.findByText('PART COMPLETE', {}, { timeout: 5000 })
+    await waitFor(() => expect(api.completeActiveFocusSession).toHaveBeenCalled())
+
+    await user.click(screen.getByRole('button', { name: 'بستن' }))
+
+    await waitFor(() => expect(screen.queryByText('PART COMPLETE')).toBeNull())
+    expect(api.abandonFocusSession).not.toHaveBeenCalled()
   })
 })

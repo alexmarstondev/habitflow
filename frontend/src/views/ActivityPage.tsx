@@ -176,7 +176,7 @@ export default function ActivityPage({ onStartFocus }: { onStartFocus?: () => vo
     for (const month of activityMonths) {
       for (const habit of month.habits) {
         const existing = byId.get(habit.id) ?? { name: habit.name, color: habit.color, days: {} }
-        for (const day of month.days) existing.days[day.date] = Boolean(habit.days[String(day.day)])
+        for (const day of month.days) existing.days[day.date] = Boolean(habit.days[day.date])
         byId.set(habit.id, existing)
       }
     }

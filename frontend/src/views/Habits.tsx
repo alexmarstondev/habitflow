@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Archive, CalendarDays, Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
   apiErrorMessage,
-  archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, isQueuedOffline, toggleHabit, updateHabit,
+  archiveHabit, createHabit, deleteHabit, getDashboard, getHabits, getMonth, isQueuedOffline, toggleHabit, updateHabit,
   type DashboardResponse, type HabitSchedule, type HabitWithSchedule,
 } from '../api'
 import { QUEUE_SYNCED_EVENT } from '../lib/offlineQueue'
@@ -195,6 +195,38 @@ export default function HabitsToday() {
     getHabits().then((r) => setHabits(r.habits)).catch(() => undefined)
   }
   useEffect(() => { load() }, [])
+
+  // D1: the 30-day strip under each card reads ISO-keyed day maps, so it
+  // fetches the one or two Jalali months its window actually spans — the
+  // dashboard's month follows the selected date, not this window.
+  const [stripDays, setStripDays] = useState<Record<string, Record<string, boolean>>>({})
+  useEffect(() => {
+    if (!dashboard?.today) return
+    const end = parseDay(dashboard.today)
+    const start = new Date(end)
+    start.setDate(end.getDate() - 29)
+    const jalaliOf = (date: Date) => {
+      const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric' }).formatToParts(date)
+      return { year: Number(parts.find((part) => part.type === 'year')?.value), month: Number(parts.find((part) => part.type === 'month')?.value) }
+    }
+    const covered = new Map<string, { year: number; month: number }>()
+    for (const date of [start, end]) {
+      const jalali = jalaliOf(date)
+      covered.set(`${jalali.year}-${jalali.month}`, jalali)
+    }
+    Promise.all([...covered.values()].map(({ year, month }) => getMonth(year, month)))
+      .then((payloads) => {
+        const merged: Record<string, Record<string, boolean>> = {}
+        for (const payload of payloads) {
+          for (const habit of payload.habits) {
+            if (!merged[habit.id]) merged[habit.id] = {}
+            for (const [iso, done] of Object.entries(habit.days ?? {})) merged[habit.id][iso] = Boolean(done)
+          }
+        }
+        setStripDays(merged)
+      })
+      .catch(() => undefined) // offline or a failed month: the strip marks «بدون داده»
+  }, [dashboard?.today])
 
   // One-time migration: categories used to live in this browser's localStorage,
   // which is why they vanished between web and desktop. Push any legacy map to
@@ -598,7 +630,7 @@ export default function HabitsToday() {
                 {periodLabel && <span className="habit-period">{periodLabel}</span>}
               </div>
               {info.days && <WeekdayChips days={info.days} />}
-              {monthHabit && dashboard?.today && <HabitHeatmap habit={monthHabit} today={dashboard.today} />}
+              {monthHabit && dashboard?.today && <HabitHeatmap habit={monthHabit} today={dashboard.today} days={stripDays[monthHabit.id]} />}
             </div>
 
             <div className="habit-tools" onClick={(e) => e.stopPropagation()}>
@@ -635,14 +667,13 @@ function RefreshSpinner() {
   return <span className="mini-spinner" aria-label="…" />
 }
 
-function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['month']>['habits'][number]; today: string }) {
-  const completedDates = habit.days ?? {}
+function HabitHeatmap({ habit, today, days }: { habit: NonNullable<DashboardResponse['month']>['habits'][number]; today: string; days?: Record<string, boolean> }) {
   const end = parseDay(today)
   const cells = Array.from({ length: 30 }, (_, index) => {
     const date = new Date(end)
     date.setDate(end.getDate() - (29 - index))
     const key = isoDay(date)
-    const completed = completedDates[key] === true
+    const completed = days?.[key]
     const isFuture = key > today
     return { key, completed, isFuture }
   })
@@ -650,13 +681,15 @@ function HabitHeatmap({ habit, today }: { habit: NonNullable<DashboardResponse['
 
   // No per-card head or legend: repeated on every card they were two rows of
   // chrome above a 15x2 strip — the cells plus their accessible label carry it.
+  // A day the fetched months do not cover reads «بدون داده», never a fake
+  // "not done": the strip must not claim non-completion for data it never saw.
   return <div className="habit-insights" aria-label={`فعالیت 30 روز اخیر ${habit.name}`}>
     <div className="habit-heatmap" role="img" aria-label={`${toFa(completedCount)} روز از 30 روز اخیر انجام شده`}>
       {cells.map((cell) => (
         <span
           key={cell.key}
-          className={`habit-heatmap-cell ${cell.completed ? 'is-complete' : ''} ${cell.isFuture ? 'is-future' : ''}`}
-          title={`${cell.key}: ${cell.completed ? 'انجام‌شده' : cell.isFuture ? 'آینده' : 'انجام‌نشده'}`}
+          className={`habit-heatmap-cell ${cell.completed ? 'is-complete' : ''} ${cell.completed === undefined && !cell.isFuture ? 'is-unknown' : ''} ${cell.isFuture ? 'is-future' : ''}`}
+          title={`${cell.key}: ${cell.isFuture ? 'آینده' : cell.completed === undefined ? 'بدون داده' : cell.completed ? 'انجام‌شده' : 'انجام‌نشده'}`}
         />
       ))}
     </div>

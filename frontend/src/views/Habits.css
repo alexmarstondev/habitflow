@@ -87,6 +87,7 @@
 .habit-heatmap-cell{display:block;aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--muted) 18%,var(--surface-2));border:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
 .habit-heatmap-cell.is-complete{background:var(--accent);border-color:color-mix(in srgb,var(--accent) 70%,transparent)}
 .habit-heatmap-cell.is-future{opacity:.45}
+.habit-heatmap-cell.is-unknown{background:transparent;border-style:dashed}
 
 .weekday-chips{display:flex;gap: var(--sp-4);margin-top: var(--sp-8);flex-wrap:wrap}
 .weekday-chips .chip{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size: var(--font-size-caption);color:var(--muted);transition:all var(--motion-fast) var(--ease-standard)}

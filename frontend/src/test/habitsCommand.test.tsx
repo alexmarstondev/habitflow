@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery as render } from './utils'
 import Habits from '../views/Habits'
 
@@ -9,11 +9,12 @@ vi.mock('../api', async () => {
     ...actual,
     getDashboard: vi.fn(),
     getHabits: vi.fn(),
+    getMonth: vi.fn(),
     updateHabit: vi.fn(),
   }
 })
 
-import { getDashboard, getHabits, updateHabit } from '../api'
+import { getDashboard, getHabits, getMonth, updateHabit } from '../api'
 
 /**
  * The Habits page used to be a list of tick boxes with no sense of journey. The
@@ -57,6 +58,9 @@ type TestHabit = { id: string; name: string; streak?: { current: number; best: n
 
 function mockHabits(dashboard: unknown = DASH, habits: TestHabit[] = DASH_HABITS) {
   vi.mocked(getDashboard).mockResolvedValue(dashboard as never)
+  // The 30-day strip fetches the months its window spans; default to none so
+  // no test reaches the network and every uncovered day reads «بدون داده».
+  vi.mocked(getMonth).mockResolvedValue({ year: 1405, month: 7, days: [], habits: [] } as never)
   vi.mocked(getHabits).mockResolvedValue({
     habits: habits.map((h) => ({ schedule: { type: 'daily' }, ...h })),
   } as never)
@@ -176,5 +180,44 @@ describe('Habits edit symmetry', () => {
       'h1',
       expect.objectContaining({ description: 'توضیح تازه', goal: '20 صفحه', reminder: '07:30' }),
     ))
+  })
+})
+
+/**
+ * D1 (audit probe 3): the strip's cells were indexed by date while the month
+ * payload keyed days by Jalali day-of-month, so no cell ever matched and all
+ * 30 rendered flat grey. The payload now keys by ISO date, the strip fetches
+ * the months its window spans, and a day those months never covered reads
+ * «بدون داده» — never a fake "not done".
+ */
+describe('Habits 30-day strip', () => {
+  it('paints real completions from the ISO-keyed maps and marks the rest no-data', async () => {
+    mockHabits()
+    vi.mocked(getMonth).mockResolvedValue({
+      year: 1405, month: 7, days: [],
+      habits: [
+        { id: 'h1', name: 'مطالعه صبحگاهی', days: { '2026-09-25': true, '2026-09-26': false }, progress: 60 },
+      ],
+    } as never)
+    render(<Habits />)
+    await whenLoaded()
+
+    // The first card's strip: the completed day paints accent instead of the
+    // flat grey that made the strip look like a dead placeholder (D1).
+    const cells = () => [...document.querySelectorAll('.habit-heatmap')][0]
+      .querySelectorAll<HTMLSpanElement>('.habit-heatmap-cell')
+    await waitFor(() => expect([...cells()].some((cell) => cell.classList.contains('is-complete'))).toBe(true))
+    const done = [...cells()].find((cell) => cell.classList.contains('is-complete'))!
+    expect(done.getAttribute('title')).toContain('2026-09-25')
+
+    // A covered day without a completion stays an honest "not done"…
+    const notDone = [...cells()].find((cell) => cell.getAttribute('title')?.includes('2026-09-26'))
+    expect(notDone?.getAttribute('title')).toContain('انجام‌نشده')
+    expect(notDone?.classList.contains('is-unknown')).toBe(false)
+
+    // …and days the fetched months never covered are no-data, never "not done".
+    const unknown = [...cells()].filter((cell) => cell.classList.contains('is-unknown'))
+    expect(unknown).toHaveLength(28)
+    expect(unknown.every((cell) => cell.getAttribute('title')?.includes('بدون داده'))).toBe(true)
   })
 })
