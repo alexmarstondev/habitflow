@@ -27,6 +27,11 @@ vi.mock('../api', async () => {
     getOverview: vi.fn(),
     getGoals: vi.fn(),
     getCalendarHistory: vi.fn(),
+    // ZENTRA PLACE reads these three on Home; mocked so the ratio tests never
+    // reach for a real socket in jsdom.
+    getFriends: vi.fn(),
+    getNotifications: vi.fn(),
+    getMyGroups: vi.fn(),
   }
 })
 
@@ -35,7 +40,11 @@ import CaloriesPage from '../views/CaloriesPage'
 import Progress from '../views/Progress'
 import Dashboard from '../views/Dashboard'
 import AchievementsPage from '../views/AchievementsPage'
-import { getAchievements, getActivity, getAnalytics, getChallenges, getFocusHistory, getGoals, getNutritionDay, getNutritionFoods, getNutritionProfile, getOverview, getXPHistory } from '../api'
+import {
+  getActivity, getAchievements, getAnalytics, getChallenges, getFocusHistory, getFriends, getGoals,
+  getMyGroups, getNotifications, getNutritionDay, getNutritionFoods, getNutritionProfile, getOverview,
+  getXPHistory,
+} from '../api'
 
 const LEVEL = {
   level: 1, title: 'Rookie', emoji: '🌱', xp_total: 50, xp_into_level: 50,
@@ -60,6 +69,9 @@ function mockDashboard() {
   vi.mocked(getGoals).mockResolvedValue({ goals: [] })
   vi.mocked(getActivity).mockResolvedValue(EMPTY_ACTIVITY)
   vi.mocked(getNutritionDay).mockRejectedValue(new Error('no nutrition'))
+  vi.mocked(getFriends).mockResolvedValue({ friends: [], incoming: [], outgoing: [] })
+  vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unread: 0 })
+  vi.mocked(getMyGroups).mockResolvedValue({ groups: [] })
 }
 
 // `completed_items: 3` with `total_items: 0` and the server's own stale

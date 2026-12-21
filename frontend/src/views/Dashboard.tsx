@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Check, Circle, Flame } from 'lucide-react'
 import {
-  getActivity, getCalendarHistory, getDashboard, getDailyReport, getNutritionDay, getOverview, isQueuedOffline, saveNote, toggleHabit,
+  getActivity, getCalendarHistory, getDashboard, getDailyReport, getFriends, getMyGroups, getNotifications,
+  getNutritionDay, getOverview, isQueuedOffline, saveNote, toggleHabit,
   type ActivityEvent, type ActivityRow, type CalendarHistoryResponse, type CalendarHistoryRow, type DailyReportResponse,
   type DashboardResponse, type LevelInfo,
 } from '../api'
@@ -356,9 +357,25 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
       />
 
       <div className="home-grid">
-        {/* The hero is the screen's one dominant surface, so it spans the full
-            width instead of being boxed into a column. Everything else reads as
-            supporting detail beneath it. */}
+        {/* 1 — the streak section comes FIRST (correction-plan step 1): the
+            run as one dominant number plus this week's bars plus the compact
+            year grid beside it — «هر دو باهم», never either/or — and ZENTRA
+            PLACE surfacing the social layer the server already has. */}
+        <div className="home-streak">
+          <StreakCard
+            streak={streak}
+            best={profile.checkin_streak.best}
+            week={week}
+            today={board.today}
+            todayDone={todayDone}
+          />
+
+          <YearHeatmap history={yearQuery.data} failed={yearQuery.isError} />
+
+          <ZentraPlace onNavigate={onNavigate} onOpenNotifications={onOpenNotifications} />
+        </div>
+
+        {/* 2 — today's mission: the ring, the real counts, the ✓/○ list. */}
         <TodayHero
           stats={stats}
           focusMinutes={focus.today_minutes}
@@ -373,8 +390,9 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
           level={level}
         />
 
-        {/* Primary: the decision (one CTA) and the four doors. Everything
-            that reports a number lives in the hero above or the rail beside. */}
+        {/* 3 — the decision (one CTA), the four doors and the day's note:
+             everything that reports a number lives in the band above or the
+             hero beside it. */}
         <div className="home-primary">
           <NextActionCard action={action} onRun={() => runAction(action)} busy={completing || reportBusy} />
 
@@ -385,26 +403,13 @@ const calorieTarget = nutrition && caloriesInUse ? nutrition.targets.calories : 
             checklist={{ done: stats.completed_checklist, total: stats.total_checklist }}
             caloriesActive={calories != null}
           />
-        </div>
-
-        {/* The year graph gets its own full-width row: it is Home's second
-            signature surface, and boxing it into a column shrank 53 weeks of
-            history into an unreadable strip. In the DOM it follows the
-            actions, so a phone reaches the CTA before the graph. */}
-        <YearHeatmap history={yearQuery.data} failed={yearQuery.isError} />
-
-        <div className="home-rail">
-          <StreakCard
-            streak={streak}
-            best={profile.checkin_streak.best}
-            week={week}
-            today={board.today}
-            todayDone={todayDone}
-          />
-
-          <WeeklyRhythm week={week} />
 
           <DailyNoteCard key={board.selected_date} date={board.selected_date} initial={board.note} />
+        </div>
+
+        {/* 4 — the small chart and the last five events. */}
+        <div className="home-rail">
+          <WeeklyRhythm week={week} />
 
           <RecentActivity groups={groups} today={board.today} onNavigate={onNavigate} />
         </div>
@@ -945,6 +950,86 @@ function YearHeatmap({ history, failed }: { history?: CalendarHistoryResponse; f
 }
 
 /* -------------------------------------------------------------------------
+   6a-b — ZENTRA PLACE: the social layer surfaced on Home (correction-plan
+   step 1, item 6). It reads only state the server already exposes — incoming
+   friend requests, unread notifications, a group's running shared timer — so
+   nothing here invents an event kind or a network. When none of that exists,
+   the panel says so instead of drawing an empty box.
+   ------------------------------------------------------------------------- */
+function ZentraPlace({ onNavigate, onOpenNotifications }: {
+  onNavigate: (view: View) => void
+  onOpenNotifications?: () => void
+}) {
+  const friends = useApiQuery(qk.friends, getFriends)
+  const notes = useApiQuery(qk.notifications, getNotifications)
+  const groups = useApiQuery(qk.myGroups, getMyGroups)
+
+  const pending = friends.isLoading || notes.isLoading || groups.isLoading
+
+  const rows: { key: string; icon: ZentraName; text: string; meta?: string; go: () => void }[] = []
+  // A person waiting on your answer outranks a running clock, which outranks
+  // an informational notice — order is what the panel shows when all three
+  // exist at once.
+  for (const person of (friends.data?.incoming ?? []).slice(0, 2)) {
+    rows.push({
+      key: `req-${person.user_id}`,
+      icon: 'friends',
+      text: `${person.name} درخواست دوستی داد`,
+      go: () => onNavigate('friends'),
+    })
+  }
+  for (const group of (groups.data?.groups ?? []).filter((item) => item.minutes_left > 0).slice(0, 1)) {
+    rows.push({
+      key: `timer-${group.id}`,
+      icon: 'focus',
+      text: `تایمر مشترک «${group.title}»`,
+      meta: `${toFaDigits(String(group.minutes_left))} دقیقه مانده`,
+      go: () => onNavigate('groups'),
+    })
+  }
+  for (const note of (notes.data?.notifications ?? []).filter((item) => !item.read).slice(0, 2)) {
+    rows.push({
+      key: `note-${note.id}`,
+      icon: 'bell',
+      text: note.title,
+      // Same fallback as the header's notice chip: without a notification
+      // centre to open, the click lands on Home rather than doing nothing.
+      go: () => (onOpenNotifications ? onOpenNotifications() : onNavigate('dashboard')),
+    })
+  }
+  const shown = rows.slice(0, 4)
+
+  return (
+    <section className="home-place" aria-label="بخش اجتماعی زنترا">
+      <div className="place-head">
+        <span className="home-label">ZENTRA PLACE</span>
+        {shown.length > 0 && <small>{toFaDigits(String(shown.length))} تازه</small>}
+      </div>
+
+      {pending ? (
+        <Skeleton height="74px" />
+      ) : shown.length === 0 ? (
+        <p className="place-empty">هنوز خبر تازه‌ای نیست</p>
+      ) : (
+        <ul className="place-list">
+          {shown.map((row) => (
+            <li key={row.key}>
+              <button type="button" onClick={row.go}>
+                <span className="place-mark" aria-hidden="true">
+                  <ZentraIcon name={row.icon} size={14} />
+                </span>
+                <span className="place-text">{row.text}</span>
+                {row.meta && <small>{row.meta}</small>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------------
    6b — Daily note. The backend has stored `day.note` all along (the Telegram
    flow asks for it, the daily report prints it) and `api.ts` had a `saveNote`
    wrapper with zero call sites, so the field was invisible from the web — a
@@ -1068,7 +1153,7 @@ function SkeletonBlock({ children, className = '' }: { children: ReactNode; clas
   return <section className={`home-skel ${className}`.trim()}>{children}</section>
 }
 
-/** Mirrors the real layout: header · hero · next · quick · rail. */
+/** Mirrors the real layout: header · streak band · mission · decision · feed. */
 function HomeSkeleton() {
   return (
     <div className="home-view home-skeleton" role="status" aria-busy="true" aria-label="در حال بارگذاری خانه">
@@ -1082,16 +1167,34 @@ function HomeSkeleton() {
       </header>
 
       <div className="home-grid">
-        <div className="home-primary">
-          <SkeletonBlock className="home-skel-hero">
-            <Skeleton width="132px" height="132px" radius="50%" />
-            <div className="home-skel-copy">
-              <Skeleton width="80px" height="12px" />
-              <Skeleton width="min(240px, 80%)" height="16px" />
-              <Skeleton width="100%" height="8px" radius="999px" />
-              <Skeleton width="100%" height="56px" />
-            </div>
+        {/* The band: run + year + place, one framed row (see .home-streak). */}
+        <div className="home-streak">
+          <SkeletonBlock className="home-skel-streak">
+            <Skeleton width="72px" height="12px" />
+            <Skeleton width="130px" height="46px" />
+            <Skeleton width="100%" height="34px" />
           </SkeletonBlock>
+          <SkeletonBlock className="home-skel-year">
+            <Skeleton width="72px" height="12px" />
+            <Skeleton width="100%" height="104px" />
+          </SkeletonBlock>
+          <SkeletonBlock className="home-skel-place">
+            <Skeleton width="104px" height="12px" />
+            <Skeleton width="100%" height="74px" />
+          </SkeletonBlock>
+        </div>
+
+        <SkeletonBlock className="home-skel-hero">
+          <Skeleton width="132px" height="132px" radius="50%" />
+          <div className="home-skel-copy">
+            <Skeleton width="80px" height="12px" />
+            <Skeleton width="min(240px, 80%)" height="16px" />
+            <Skeleton width="100%" height="8px" radius="999px" />
+            <Skeleton width="100%" height="56px" />
+          </div>
+        </SkeletonBlock>
+
+        <div className="home-primary">
           <SkeletonBlock className="home-skel-next">
             <Skeleton width="72px" height="12px" />
             <Skeleton width="min(260px, 90%)" height="16px" />
@@ -1103,16 +1206,16 @@ function HomeSkeleton() {
             <Skeleton height="44px" />
             <Skeleton height="44px" />
           </div>
+          <SkeletonBlock>
+            <Skeleton width="72px" height="12px" />
+            <Skeleton width="100%" height="78px" />
+          </SkeletonBlock>
         </div>
 
         <div className="home-rail">
           <SkeletonBlock>
             <Skeleton width="72px" height="12px" />
-            <Skeleton width="100%" height="58px" />
-          </SkeletonBlock>
-          <SkeletonBlock>
-            <Skeleton width="72px" height="12px" />
-            <Skeleton width="100%" height="64px" />
+            <Skeleton width="100%" height="140px" />
           </SkeletonBlock>
           <SkeletonBlock>
             <Skeleton width="140px" height="22px" />

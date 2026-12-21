@@ -1,5 +1,5 @@
 import {
-  Activity, Apple, Award, BarChart3, CalendarDays, ClipboardCheck, Flame, GitBranch,
+  Activity, Apple, Award, BarChart3, Bell, CalendarDays, ClipboardCheck, Flame, GitBranch,
   LayoutDashboard, Medal, Palette, Plus, Settings, ShieldCheck, Sun, Target, Timer, Trophy,
   User, UserPlus, Users, type LucideIcon, type LucideProps,
 } from 'lucide-react'
@@ -23,6 +23,9 @@ const ZENTRA_ICONS = {
   achievement: Award,
   group: Users,
   friends: UserPlus,
+  // Unread notices — Home's ZENTRA PLACE reads them as the same bell the
+  // topbar uses for the notification centre.
+  bell: Bell,
   calendar: CalendarDays,
   profile: User,
   settings: Settings,

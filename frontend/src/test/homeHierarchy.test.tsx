@@ -12,10 +12,18 @@ vi.mock('../api', async () => {
     getActivity: vi.fn(),
     getNutritionDay: vi.fn(),
     getCalendarHistory: vi.fn(),
+    // ZENTRA PLACE reads these three; mocked so Home never reaches for a
+    // real socket in jsdom.
+    getFriends: vi.fn(),
+    getNotifications: vi.fn(),
+    getMyGroups: vi.fn(),
   }
 })
 
-import { getActivity, getCalendarHistory, getGoals, getNutritionDay, getOverview } from '../api'
+import {
+  getActivity, getCalendarHistory, getFriends, getGoals, getMyGroups, getNotifications, getNutritionDay, getOverview,
+} from '../api'
+import dashboardCss from '../views/Dashboard.css?raw'
 
 const LEVEL = {
   level: 1, title: 'Rookie', emoji: '🌱', xp_total: 50, xp_into_level: 50,
@@ -48,6 +56,9 @@ function mockEmptyHome() {
   vi.mocked(getGoals).mockResolvedValue({ goals: [] })
   vi.mocked(getActivity).mockResolvedValue(EMPTY_ACTIVITY)
   vi.mocked(getNutritionDay).mockRejectedValue(new Error('no nutrition'))
+  vi.mocked(getFriends).mockResolvedValue({ friends: [], incoming: [], outgoing: [] })
+  vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unread: 0 })
+  vi.mocked(getMyGroups).mockResolvedValue({ groups: [] })
 }
 
 function renderHome() {
@@ -61,8 +72,8 @@ async function whenLoaded() {
 
 afterEach(() => vi.clearAllMocks())
 
-describe('Home structure — rebuilt hierarchy', () => {
-  it('spans the hero full width, then splits detail into primary (next→quick) and rail (momentum→rhythm→activity)', async () => {
+describe('Home structure — streak-first hierarchy', () => {
+  it('leads with the streak band (run + year grid + ZENTRA PLACE), then mission, decision and feed', async () => {
     mockEmptyHome()
     renderHome()
     await whenLoaded()
@@ -74,30 +85,37 @@ describe('Home structure — rebuilt hierarchy', () => {
     expect(view!.querySelector(':scope > .home-header')).not.toBeNull()
 
     const grid = view!.querySelector('.home-grid')
-    const primary = grid?.querySelector('.home-primary')
-    const rail = grid?.querySelector('.home-rail')
     expect(grid).not.toBeNull()
+
+    // The streak section comes FIRST (correction-plan step 1): the run, the
+    // compact year grid and the social place ride together as one band —
+    // «هر دو باهم», the big number and the grid never trade places.
+    const band = grid!.querySelector(':scope > .home-streak')
+    expect(band).not.toBeNull()
+    expect(band!.querySelector('.home-momentum')).not.toBeNull()
+    expect(band!.querySelector('.home-year')).not.toBeNull()
+    expect(band!.querySelector('.home-place')).not.toBeNull()
+
+    // Then today's mission, the decision column and the chart/feed column.
+    const hero = grid!.querySelector(':scope > .home-hero')
+    const primary = grid!.querySelector('.home-primary')
+    const rail = grid!.querySelector('.home-rail')
+    expect(hero).not.toBeNull()
     expect(primary).not.toBeNull()
     expect(rail).not.toBeNull()
 
-// The hero is the one dominant surface, so it spans the whole grid rather than
-// sitting inside a column - that is what removed the dead quadrant.
-expect(grid!.querySelector(':scope > .home-hero')).not.toBeNull()
+    expect(primary!.querySelector('.home-next')).not.toBeNull()
+    expect(primary!.querySelector('.home-quick')).not.toBeNull()
+    expect(primary!.querySelector('.home-note')).not.toBeNull()
 
-// …and the year graph is a full-width row of its own beneath it:53 weeks of
-// history squeezed into one column renders as an unreadable strip.
-expect(grid!.querySelector(':scope > .home-year')).not.toBeNull()
-
-// Primary: next action → quick actions.
-expect(primary!.querySelector('.home-next')).not.toBeNull()
-expect(primary!.querySelector('.home-quick')).not.toBeNull()
-
-    // Rail: momentum → weekly rhythm → recent activity.
-    expect(rail!.querySelector('.home-momentum')).not.toBeNull()
     expect(rail!.querySelector('.home-week')).not.toBeNull()
     expect(rail!.querySelector('.home-activity')).not.toBeNull()
 
-    // Mobile stacks in DOM order: primary must precede the rail.
+    // DOM order is the phone's stack: band → mission → decision → feed. The
+    // desktop columns are placed explicitly in CSS, so this order costs
+    // nothing there (see the single-screen block below).
+    expect(band!.compareDocumentPosition(hero!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(hero!.compareDocumentPosition(primary!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(primary!.compareDocumentPosition(rail!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
@@ -293,5 +311,79 @@ describe('Home redesign — year contribution graph', () => {
     expect(document.querySelector('.year-readout')?.textContent).toContain('3 / 3 عادت')
     fireEvent.mouseOut(perfect)
     expect(document.querySelector('.year-readout')?.textContent).toContain('روز فعال')
+  })
+})
+
+describe('Home redesign — one screen on desktop', () => {
+  it('caps the shell at the viewport so the document itself never scrolls on Home', () => {
+    // The shell stops just above the fixed radio bar; every surface then fits
+    // inside the grid or scrolls within its own column.
+    expect(dashboardCss).toMatch(/\.os-shell:has\(\.home-view\)/)
+    expect(dashboardCss).toMatch(/height:\s*calc\(100dvh - var\(--rp-bar-h, 66px\)\)/)
+    // Chrome (error + header) takes the auto rows; the grid takes the rest.
+    expect(dashboardCss).toMatch(/grid-template-rows:\s*auto auto minmax\(0, 1fr\)/)
+    // Short windows and every phone keep the natural document flow.
+    expect(dashboardCss).toMatch(/@media \(min-width: 1181px\) and \(min-height: 620px\)/)
+    expect(dashboardCss).toMatch(/@media \(max-width: 1180px\)/)
+  })
+
+  it('places the band across the top and the three columns explicitly', () => {
+    expect(dashboardCss).toMatch(/\.home-streak\s*\{[^}]*grid-column: 1 \/ -1/)
+    expect(dashboardCss).toMatch(/\.home-primary\s*\{[^}]*grid-column: 1;/)
+    expect(dashboardCss).toMatch(/\.home-hero\s*\{[^}]*grid-column: 2;/)
+    expect(dashboardCss).toMatch(/\.home-rail\s*\{[^}]*grid-column: 3;/)
+  })
+})
+
+describe('ZENTRA PLACE — the social layer, surfaced on Home', () => {
+  it('shows an incoming friend request, a running shared timer and an unread notice', async () => {
+    mockEmptyHome()
+    vi.mocked(getFriends).mockResolvedValue({
+      friends: [],
+      outgoing: [],
+      incoming: [{ user_id: 'u9', name: 'نگار', level: 2, streak: 5 }],
+    } as never)
+    vi.mocked(getNotifications).mockResolvedValue({
+      unread: 1,
+      notifications: [{
+        id: 'n1', kind: 'kudos', title: 'آفرین، امروز را بستی',
+        text: 'کار عالی', at: '2026-10-01T08:00:00Z', read: false,
+      }],
+    } as never)
+    vi.mocked(getMyGroups).mockResolvedValue({
+      groups: [{
+        id: 'g1', title: 'تمرکز صبحگاهی', minutes_left: 25,
+        my_submitted: false, member_count: 4, today: [],
+      }],
+    } as never)
+
+    const navigate = vi.fn()
+    render(<Dashboard onNavigate={navigate} onDateChange={() => undefined} loading={false} unread={0} data={BOARD} />)
+    await screen.findByText('پیشرفت امروز')
+
+    const place = document.querySelector('.home-place')!
+    await screen.findByText('نگار درخواست دوستی داد')
+    expect(place.textContent).toContain('ZENTRA PLACE')
+    expect(place.textContent).toContain('تایمر مشترک «تمرکز صبحگاهی»')
+    expect(place.textContent).toContain('25 دقیقه مانده')
+    expect(place.textContent).toContain('آفرین، امروز را بستی')
+
+    // Every row is a door to the surface it came from, not decoration.
+    const buttons = place.querySelectorAll('button')
+    expect(buttons.length).toBe(3)
+    fireEvent.click(buttons[0]!)
+    expect(navigate).toHaveBeenCalledWith('friends')
+    fireEvent.click(buttons[1]!)
+    expect(navigate).toHaveBeenCalledWith('groups')
+  })
+
+  it('says so in words when nothing social is pending', async () => {
+    mockEmptyHome()
+    renderHome()
+    await whenLoaded()
+
+    const place = document.querySelector('.home-place')!
+    await waitFor(() => expect(place.textContent).toContain('هنوز خبر تازه‌ای نیست'))
+    expect(place.querySelectorAll('button')).toHaveLength(0)
   })
 })

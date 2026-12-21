@@ -90,6 +90,62 @@
   height: 100%;
 }
 
+/* The zigzag ridges belong to the theme, not to the SVG file (correction-plan
+   step 1, item 5): `WelcomeArt` publishes the active theme's index as the
+   --zig-* variables (shape) and these rules repaint the four ridge paths from
+   theme tokens (colour), so a theme switch changes BOTH — the silhouette is
+   sheared/lifted/stretched differently and the range takes the theme's own
+   hues. The ridge paths are the only <path> elements in either artwork; the
+   sky, stars, sun and readability scrims stay inside the art-directed files. */
+.welcome-art__inner svg > path {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* Far → near: each ridge sits one step deeper in the theme's colour, and each
+   receives a different share of the theme's lift/skew/scale so the zigzag
+   pattern itself changes, not just its position. */
+.welcome-art__inner svg > path:nth-of-type(1) {
+  fill: color-mix(in srgb, var(--accent) 34%, var(--bg));
+  transform:
+    translateY(calc(var(--zig-lift, 0) * -1.4px))
+    skewX(calc(var(--zig-skew, 0deg) * .6))
+    scaleY(calc(var(--zig-scale, 1) * 1.06));
+}
+
+.welcome-art__inner svg > path:nth-of-type(2) {
+  fill: color-mix(in srgb, var(--accent) 24%, var(--bg));
+  transform:
+    translateY(calc(var(--zig-lift, 0) * -1px))
+    skewX(var(--zig-skew, 0deg))
+    scaleY(calc(var(--zig-scale, 1) * 1.03));
+}
+
+.welcome-art__inner svg > path:nth-of-type(3) {
+  fill: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  transform:
+    translateY(calc(var(--zig-lift, 0) * -.6px))
+    skewX(calc(var(--zig-skew, 0deg) * -1.3))
+    scaleY(var(--zig-scale, 1));
+}
+
+.welcome-art__inner svg > path:nth-of-type(4) {
+  fill: color-mix(in srgb, var(--accent) 7%, var(--ink));
+  transform:
+    translateY(calc(var(--zig-lift, 0) * .4px))
+    skewX(calc(var(--zig-skew, 0deg) * 1.7))
+    scaleY(calc(var(--zig-scale, 1) * .98));
+}
+
+/* The haze band between ridges follows the accent too — a warm orange band
+   over a violet range reads as two different scenes glued together. Matches
+   both artworks' haze gradient ids (wz-haze dark, wzl-haze light) and nothing
+   else: sky, glow and the readability scrims keep their own art direction. */
+.welcome-art__inner svg > rect[fill^="url(#wz-haze)"],
+.welcome-art__inner svg > rect[fill^="url(#wzl-haze)"] {
+  fill: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
 /* Content sits above the art. */
 .home-header > *:not(.welcome-art) {
   position: relative;
@@ -258,21 +314,26 @@
   cursor: default;
 }
 
-/* ---------- main composition ---------- */
+/* ---------- main composition ----------
+   Single column in DOM order (streak band → mission → decision → feed) for
+   phones and narrow windows; the desktop three-column arrangement with the
+   streak band across the top is set in the (min-width: 1181px) block below. */
 
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(300px, .92fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--home-gap);
   align-items: start;
   min-width: 0;
 }
 
-/* The hero owns the full width of the command centre. Everything below it is
-   supporting detail, arranged in two balanced columns - which also removes the
-   dead quadrant that appeared when the shorter column simply ran out. */
-.home-hero {
-  grid-column: 1 / -1;
+/* The streak section first (correction-plan step 1): the run, the compact
+   year grid and ZENTRA PLACE ride together as one band — «هر دو باهم», the
+   big number and the grid never trade places. */
+.home-streak {
+  display: grid;
+  gap: var(--home-gap);
+  min-width: 0;
 }
 
 .home-primary,
@@ -645,12 +706,101 @@
 .home-momentum,
 .home-week,
 .home-note,
-.home-activity {
+.home-activity,
+.home-place {
   min-width: 0;
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
+}
+
+/* ---------- ZENTRA PLACE: the social layer, surfaced on Home ---------- */
+
+.home-place {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 20px;
+}
+
+.place-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+
+.place-head small {
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+}
+
+.place-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-list li {
+  min-width: 0;
+}
+
+.place-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  color: var(--ink);
+  text-align: start;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 180ms ease, border-color 160ms ease;
+}
+
+.place-list button:hover {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+}
+
+.place-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  color: var(--accent-bright);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: 50%;
+}
+
+.place-text {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-label);
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.place-list small {
+  color: var(--muted);
+  font-size: var(--font-size-micro-10);
+  white-space: nowrap;
+}
+
+/* Absence stated in words: an empty box here would read as a failed render. */
+.place-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.7;
 }
 
 /* ---------- Daily note ---------- */
@@ -1224,34 +1374,27 @@
 
 /* ---------- responsive ---------- */
 
-/* Wide screens: a clean vertical stack of full-width bands — the hero stage,
-   the year panel, one command band, then ONE grouped 2×2 panel holding the
-   four supporting surfaces. The old `display: contents` scatter threw the
-   rail's cards into uneven grid cells, which left ragged heights, floating
-   borderless blocks and empty quadrants; folding them into a single panel
-   with hairline dividers restores alignment and removes four boxes at once. */
+/* Wide screens: three columns under ONE streak band. The band owns the top
+   row (run | year grid | ZENTRA PLACE); below it the mission sits between the
+   decision column and the chart/feed column. DOM order stays mobile-optimal —
+   placement here is explicit, so the two layouts never fight. */
 @media (min-width: 1181px) {
-  .home-year {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  /* Command band: the single decision beside the four doors, side by side so
-     the full width is used without four stretched boxes. */
-  .home-primary {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  .home-grid {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.34fr) minmax(0, 1.04fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    /* Stretch, not start: the columns must fill the row for the note to
+       absorb the leftover height instead of leaving a dead quadrant. */
     align-items: stretch;
+    min-height: 0;
   }
 
-  /* One panel, not four cards: the 1px gaps expose the container's line
-     colour as hairline dividers between the cells. */
-  .home-rail {
+  /* The band is one framed panel: the 1px gaps expose the container's line
+     colour as hairline dividers between its three cells — three boxes glued
+     together read as one surface, not as a row of cards. */
+  .home-streak {
     grid-column: 1 / -1;
-    grid-row: 4;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .92fr);
     gap: 1px;
     background: var(--line-soft);
     border: 1px solid var(--line);
@@ -1260,10 +1403,158 @@
     box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 2%, transparent);
   }
 
-  .home-rail > * {
+  .home-streak > * {
     background: var(--surface);
     min-width: 0;
     align-self: stretch;
+  }
+
+  /* The year graph was its own framed card; inside the band the frame belongs
+     to the band, so the cell only keeps its grid. */
+  .home-streak > .home-year {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .home-hero {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* decision → doors → note: the note's writing surface absorbs whatever
+     height the column has left, so no quadrant is left dead. */
+  .home-primary {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .home-primary .home-note {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .home-rail {
+    grid-column: 3;
+    grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    align-content: space-between;
+  }
+
+  /* Four doors in a narrow column read as four ellipsised slivers; a 2×2
+     gives each one a label you can actually read (dividers dropped, as on
+     the phone layout — a hairline would land mid-row). */
+  .home-primary .home-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-8);
+  }
+
+  .home-primary .home-quick button {
+    border-inline-start: 0;
+    padding-inline: 0;
+  }
+}
+
+/* ---------- desktop: Home is ONE screen (correction-plan step 1, item 4) ----------
+   The shell stops at the viewport, just above the fixed radio bar, so the
+   document itself can never scroll on Home: every surface either fits inside
+   the grid or scrolls within its own column. Windows shorter than 620px — and
+   every phone/tablet width — keep the natural document flow below. */
+@media (min-width: 1181px) and (min-height: 620px) {
+  .os-shell:has(.home-view) {
+    height: calc(100dvh - var(--rp-bar-h, 66px));
+    min-height: 0;
+  }
+
+  .os-shell:has(.home-view) .os-main {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .os-shell:has(.home-view) .os-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-block: var(--sp-16);
+  }
+
+  .os-shell:has(.home-view) .view-enter {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-view {
+    flex: 1 1 auto;
+    min-height: 0;
+    /* Three rows so a transient action error (row 1) can never push the
+       header or the grid out of their slots: header pinned to row 2, grid
+       takes the remaining height in row 3. */
+    grid-template-rows: auto auto minmax(0, 1fr);
+    overflow: hidden;
+    padding-block-end: 0;
+  }
+
+  .home-view > .home-header {
+    grid-row: 2;
+  }
+
+  .home-view > .home-grid {
+    grid-row: 3;
+  }
+
+  /* Compaction: the single-screen budget is paid out of padding and chart
+     height, never out of what a surface reports — every number, row and
+     control above stays exactly as it was. */
+  .home-header {
+    min-block-size: 148px;
+    padding: 16px 18px 14px;
+  }
+
+  .home-momentum,
+  .home-place {
+    gap: 11px;
+    padding: 16px 18px;
+  }
+
+  .home-year {
+    gap: 9px;
+    padding: 14px 16px;
+  }
+
+  .home-hero {
+    gap: 14px;
+    padding: clamp(16px, 1.8vw, 24px);
+  }
+
+  .home-next {
+    padding: 14px 18px;
+  }
+
+  .home-note,
+  .home-activity,
+  .home-week {
+    gap: 10px;
+    padding: 16px 18px;
+  }
+
+  .home-week .bklit-chart,
+  .week-empty {
+    min-height: 120px;
+  }
+
+  .activity-event {
+    padding: 6px 0;
   }
 }
 
@@ -1272,17 +1563,19 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .home-grid {
-    grid-template-columns: minmax(0, 1fr);
+  /* The band pairs the run with the year grid, and ZENTRA PLACE takes its
+     own full-width row beneath them. */
+  .home-streak {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+
+  .home-place {
+    grid-column: 1 / -1;
   }
 
   .home-rail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-  }
-
-  .home-activity {
-    grid-column: 1 / -1;
   }
 }
 
@@ -1294,6 +1587,11 @@
 
   .home-header {
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  /* One column per band cell: run, grid, place — stacked, as on a phone. */
+  .home-streak {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home-meta {
@@ -1432,7 +1730,8 @@
   .home-momentum,
   .home-year,
   .home-week,
-  .home-activity {
+  .home-activity,
+  .home-place {
     padding: 16px;
   }
 

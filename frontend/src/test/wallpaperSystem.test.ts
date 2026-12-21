@@ -112,6 +112,55 @@ describe('illustration scope', () => {
   })
 })
 
+describe('zigzag hero — colour AND shape per theme (correction-plan step 1, item 5)', () => {
+  it('publishes the active theme as a shape index plus derived transform variables', () => {
+    // The index is the theme's stable position in THEMES; the three variables
+    // are what the CSS consumes to shear, lift and stretch each ridge.
+    expect(WELCOME_ART).toMatch(/THEMES\.findIndex/)
+    expect(WELCOME_ART).toMatch(/'--zig-lift'/)
+    expect(WELCOME_ART).toMatch(/'--zig-skew'/)
+    expect(WELCOME_ART).toMatch(/'--zig-scale'/)
+    // Both attributes ride on the same element, so a theme switch can never
+    // update one without the other.
+    expect(WELCOME_ART).toMatch(/data-kind=\{kind\}/)
+    expect(WELCOME_ART).toMatch(/data-shape=\{zig\.index\}/)
+    // Reacting to the same event the theme system already dispatches.
+    expect(WELCOME_ART).toMatch(/THEME_CHANGE_EVENT/)
+  })
+
+  it('repaints the ridges from theme tokens — no literal colour in the rules', () => {
+    // Four ridge paths (the only <path> elements in either artwork) are
+    // recoloured with color-mix over --accent/--bg/--ink: a theme switch
+    // changes the range's hues without any hex entering the budget.
+    const ridges = DASHBOARD_CSS.match(
+      /\.welcome-art__inner svg > path:nth-of-type\(\d\) \{[^}]*\}/g,
+    ) ?? []
+    expect(ridges).toHaveLength(4)
+    for (const rule of ridges) {
+      expect(rule).toMatch(/fill: color-mix\(in srgb, var\(--(accent|bg|ink)/)
+      expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+      // Shape: each ridge gets a different share of the lift/skew/scale.
+      expect(rule).toMatch(/--zig-lift/)
+      expect(rule).toMatch(/--zig-skew/)
+      expect(rule).toMatch(/--zig-scale/)
+    }
+    // The base rule pins the box each transform is measured against.
+    expect(DASHBOARD_CSS).toMatch(
+      /\.welcome-art__inner svg > path \{[^}]*transform-box: fill-box;/,
+    )
+  })
+
+  it('leaves the readability scrims and sky inside the art-directed files', () => {
+    // Only the ridge paths are theme-driven; the #000 mask stops that keep the
+    // header's text legible live in Dashboard.css and must survive untouched.
+    expect(DASHBOARD_CSS.match(/#000/g)?.length).toBeGreaterThanOrEqual(2)
+    // The haze band follows the accent (two selector lines, one rule) — the
+    // sky/glow/scrim rects are not touched by any Dashboard.css rule.
+    expect(DASHBOARD_CSS.match(/\.welcome-art__inner svg > rect/g)).toHaveLength(2)
+    expect(DASHBOARD_CSS).not.toMatch(/\.welcome-art__inner svg > rect\[fill\^="url\(#wz-sc/)
+  })
+})
+
 describe('licence inventory', () => {
   it('keeps the unused photographs documented rather than silently dropped', () => {
     // The files are disconnected from the UI but still in the repo, so their

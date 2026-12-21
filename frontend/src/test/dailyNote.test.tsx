@@ -13,10 +13,17 @@ vi.mock('../api', async () => {
     getNutritionDay: vi.fn(),
     saveNote: vi.fn(),
     getCalendarHistory: vi.fn(),
+    // ZENTRA PLACE reads these three on Home; mocked so the note tests never
+    // reach for a real socket in jsdom.
+    getFriends: vi.fn(),
+    getNotifications: vi.fn(),
+    getMyGroups: vi.fn(),
   }
 })
 
-import { getActivity, getGoals, getNutritionDay, getOverview, saveNote } from '../api'
+import {
+  getActivity, getFriends, getGoals, getMyGroups, getNotifications, getNutritionDay, getOverview, saveNote,
+} from '../api'
 
 /**
  * The daily note existed everywhere except the screen people use: the backend
@@ -61,6 +68,9 @@ function mockApis() {
   vi.mocked(getGoals).mockResolvedValue({ goals: [] })
   vi.mocked(getActivity).mockResolvedValue({ events: [], days: [], summary: null } as never)
   vi.mocked(getNutritionDay).mockRejectedValue(new Error('no nutrition'))
+  vi.mocked(getFriends).mockResolvedValue({ friends: [], incoming: [], outgoing: [] })
+  vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unread: 0 })
+  vi.mocked(getMyGroups).mockResolvedValue({ groups: [] })
 }
 
 async function renderNote(initial: string) {

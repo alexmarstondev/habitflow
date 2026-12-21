@@ -12,10 +12,17 @@ vi.mock('../api', async () => {
     getActivity: vi.fn(),
     getNutritionDay: vi.fn(),
     getCalendarHistory: vi.fn(),
+    // ZENTRA PLACE reads these three on Home; mocked so the chart tests never
+    // reach for a real socket in jsdom.
+    getFriends: vi.fn(),
+    getNotifications: vi.fn(),
+    getMyGroups: vi.fn(),
   }
 })
 
-import { getActivity, getGoals, getNutritionDay, getOverview } from '../api'
+import {
+  getActivity, getFriends, getGoals, getMyGroups, getNotifications, getNutritionDay, getOverview,
+} from '../api'
 
 /**
  * WeeklyRhythm was reported as rendering blank.
@@ -85,6 +92,9 @@ function mockOverview(scores: number[]) {
   vi.mocked(getGoals).mockResolvedValue({ goals: [] })
   vi.mocked(getActivity).mockResolvedValue({ events: [], days: [], summary: null } as never)
   vi.mocked(getNutritionDay).mockRejectedValue(new Error('no nutrition'))
+  vi.mocked(getFriends).mockResolvedValue({ friends: [], incoming: [], outgoing: [] })
+  vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unread: 0 })
+  vi.mocked(getMyGroups).mockResolvedValue({ groups: [] })
 }
 
 function renderHome() {
