@@ -20,10 +20,12 @@ import { initializeTelegram } from './lib/telegram'
 import { initAppearance } from './lib/theme'
 import { initUiSound } from './lib/uiSound'
 import { startI18n } from './i18n/runtime'
+import { initInstallPrompt, initUpdateWatcher } from './lib/pwa'
 
 initAppearance()
 initUiSound()
 initializeTelegram()
+initInstallPrompt()
 // Language: fa is the source (no-op beyond <html lang/dir>); en starts the
 // DOM translation layer before React commits its first frame.
 void startI18n()
@@ -35,9 +37,12 @@ if (navigator.userAgent.includes('Electron')) {
   document.documentElement.classList.add('is-electron')
 }
 
-// Offline shell. Production only, so `npm run dev` is never intercepted, and
-// failures are swallowed — a missing service worker must never block startup.
+// Offline shell + update-reload. Production only, so `npm run dev` is never
+// intercepted, and failures are swallowed — a missing service worker must
+// never block startup. The watcher starts *before* register(): the first
+// claim has to be observed to tell it apart from a replacement (lib/pwa.ts).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  initUpdateWatcher()
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined)
   })

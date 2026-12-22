@@ -14,6 +14,7 @@ import {
 } from '../api'
 import { THEMES, applyReduceMotion, getReduceMotion, type AppearanceMode, type ThemeId } from '../lib/theme'
 import { getLang, switchLang } from '../i18n/runtime'
+import { promptInstall, subscribeInstallPrompt } from '../lib/pwa'
 import { PERSIAN_LATN } from '../lib/format'
 import { browserNotificationPermission, requestBrowserNotificationPermission, type BrowserPermission } from '../lib/notify'
 import { isUiSoundEnabled, playUiSoundPreview, setUiSoundEnabled } from '../lib/uiSound'
@@ -130,6 +131,11 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
   // Language choice — persisted by i18n/runtime; switching reloads, so a fresh
   // read is enough (no state to keep in sync).
   const lang = getLang()
+  // Install offer (D9): true only while Chromium holds a deferred prompt —
+  // iOS Safari never fires one, so it gets the apple-* meta tags instead of
+  // a button that could never work.
+  const [canInstall, setCanInstall] = useState(false)
+  useEffect(() => subscribeInstallPrompt(setCanInstall), [])
   const { message: linkToast, tone: linkToastTone, showToast, dismiss: dismissLinkToast } = useToast()
 
   useEffect(() => {
@@ -859,6 +865,15 @@ export default function SettingsPage({ collapsed, onCollapseChange, section, the
         onClick={() => window.dispatchEvent(new CustomEvent('zentra:whats-new'))}>
         چه خبر زنترا؟
       </Button>
+      {/* Install row (D9): renders only while the browser keeps a live
+          beforeinstallprompt offer; prompting consumes it (one-shot). */}
+      {canInstall && (
+        <Button variant="ghost" className="settings-whats-new"
+          icon={<Download size={15} aria-hidden="true" />}
+          onClick={() => void promptInstall()}>
+          نصب برنامه
+        </Button>
+      )}
       {/* Music credit — CC BY 4.0 requires it; English on purpose (proper
           nouns + licence name, no translation layer needed). */}
       {/* Open Food Facts barcode data — ODbL attribution (English on purpose:

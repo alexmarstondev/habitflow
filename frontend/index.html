@@ -6,6 +6,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=6" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- iOS standalone (D9): Safari's "Add to Home Screen" opens chromeless
+         and titled "Zentra". Status bar stays `default` on purpose — nothing
+         in the app pads env(safe-area-inset-top), so black-translucent would
+         slide the topbar under the clock. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Zentra" />
     <meta name="theme-color" content="#0b0b0d" />
     <meta name="description" content="Zentra | رشد روزانه، عادت‌سازی و استریک" />
     <meta property="og:type" content="website" />

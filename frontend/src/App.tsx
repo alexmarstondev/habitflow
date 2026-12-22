@@ -12,6 +12,8 @@ import { ZentraIcon } from './components/ui/ZentraIcon'
 import { IconButton } from './components/ui/IconButton'
 import { Toast } from './components/ui/Toast'
 import { useToast } from './components/ui/useToast'
+import { Button } from './components/ui/Button'
+import { UPDATE_READY_EVENT } from './lib/pwa'
 import { NotificationCenter, CommandPalette } from './shell/CommandCenter'
 import Onboarding from './shell/Onboarding'
 import HabitWizard, { type HabitWizardValue } from './components/HabitWizard/HabitWizard'
@@ -245,6 +247,17 @@ const activeNav = navOwner(view)
     const onOpen = () => setWhatsNew(currentWhatsNew())
     window.addEventListener('zentra:whats-new', onOpen)
     return () => window.removeEventListener('zentra:whats-new', onOpen)
+  }, [])
+
+  // Update-reload (D9): a redeploy claimed this tab while it was open, so
+  // the page runs pre-update assets. Persists until acted on (a stale tab
+  // should refresh on the user's call, never mid-typing) and yields while a
+  // notice toast is up — both are fixed at the same coordinates.
+  const [updateReady, setUpdateReady] = useState(false)
+  useEffect(() => {
+    const onUpdate = () => setUpdateReady(true)
+    window.addEventListener(UPDATE_READY_EVENT, onUpdate)
+    return () => window.removeEventListener(UPDATE_READY_EVENT, onUpdate)
   }, [])
 
   useEffect(() => {
@@ -920,6 +933,12 @@ const activeNav = navOwner(view)
       {error && <button className="error-banner" onClick={() => setError('')}><span>{error}</span><X size={16} /></button>}
 
       {notice && <Toast message={notice} tone={noticeTone} onDismiss={dismissNotice} />}
+
+      {updateReady && !notice && (
+        <Toast message="نسخهٔ جدیدی از زنترا آماده است."
+          action={<Button variant="primary" onClick={() => window.location.reload()}>تازه‌سازی</Button>}
+          onDismiss={() => setUpdateReady(false)} />
+      )}
 
       {reminderNotice && (
         <ReminderBanner
