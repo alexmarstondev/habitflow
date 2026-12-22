@@ -110,6 +110,13 @@ def synchronized(function):
 # ============================================================
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+# Env-gated alternate Telegram Bot API endpoint — must include the trailing
+# "/bot" (e.g. http://127.0.0.1:8081/bot). Unset keeps Telegram's official
+# https://api.telegram.org/bot. Two real uses: the e2e bot-runtime tests run
+# the genuine polling loop against a local stub through this switch, and a
+# deployment that cannot reach api.telegram.org can point at a self-hosted or
+# mirror Bot API server instead.
+BOT_API_BASE_URL = os.getenv("BOT_API_BASE_URL", "").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 if not WEBAPP_URL:
     # On Railway the public domain is injected as an env var. Use it so the
@@ -5069,12 +5076,10 @@ def create_application() -> Application:
         )
     logger.info("[BOT] Creating Telegram application")
 
-    application = (
-        Application.builder()
-        .token(BOT_TOKEN)
-        .post_init(post_init)
-        .build()
-    )
+    builder = Application.builder().token(BOT_TOKEN).post_init(post_init)
+    if BOT_API_BASE_URL:
+        builder = builder.base_url(BOT_API_BASE_URL)
+    application = builder.build()
     if application.job_queue is not None:
         application.job_queue.run_daily(
             send_daily_reminders,
